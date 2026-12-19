@@ -86,3 +86,13 @@ Checked on 2026-11-23:
 - **AI-generated art** is fine with a commercial license, from tools such as Scenario or PixelLab. Never prompt with another game's name, characters or art; every alien design is original.
 - **Log every asset** in [`docs/ASSET_LOG.md`](ASSET_LOG.md): file, tool, prompt, date and license.
 - **The concept boards** belong to the owner and aren't in the repo yet. The style test redoes their map and raid screens in portrait.
+- **Concept art (approved direction, D-039):** seven pieces in [`docs/art/concept/`](art/concept/README.md), made with Higgsfield from the designs above:
+  - the battle screen;
+  - a boss battle;
+  - key art;
+  - the hive;
+  - the towers;
+  - the colony base;
+  - the raid units.
+
+  Final art aims for their look: the same silhouettes, colors and layout as the placeholders, with painted shading, worn alien rock, magenta-veined lanes and a lot more detail. They are references, not game assets. Their README lists the prompts, the departures from the design, and the license check needed before anything traced from them ships.

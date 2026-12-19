@@ -405,6 +405,31 @@ Every design or technical decision, with its date, the options considered and th
   - **Starting tower stats:** the Plasma Torch's range of 2.2 tiles.
   - **Base:** the mini-game list above, with its reward rule.
 
+### D-039 · 2026-12-19 · The concept art direction
+
+- **Decision:** the owner approved the direction of seven concept pieces ("I like the direction"), saved in `docs/art/concept/` with their prompts. They are the target for the final-art style test and production (`docs/ART.md`):
+  - the battle screen;
+  - a boss battle;
+  - key art;
+  - the hive;
+  - the towers;
+  - the colony base;
+  - the raid units.
+- **What they keep from the placeholders:**
+  - the top-down portrait view and the Landfall 01 layout;
+  - the color meanings: cyan you, magenta the hive, violet shells and yellow eyes;
+  - each alien's silhouette and each tower's shape.
+- **What they add:** painted shading, worn rock, magenta-veined lanes, a detailed Core and colony, and the effects of each tower.
+- **Options:**
+  - keep the flat vector look of the placeholders as final art;
+  - wait for the style test after M2 with no target picture.
+- **Reason:**
+  - The owner asked for concept art of the planned look and approved it.
+  - A target picture lets the style test check one tower, one alien and one tile against something concrete.
+- **Limits:**
+  - These are references, not assets: nothing from them ships until it is redrawn or cleared.
+  - They were made with Higgsfield on the owner's plan. Before any of this art, or anything traced from it, ships, the plan's commercial-use terms must be confirmed and the shipped files logged in `docs/ASSET_LOG.md`.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

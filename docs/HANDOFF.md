@@ -4,6 +4,17 @@ Updated 2026-11-23. Read this first, then `docs/ENGINEERING.md` (the standing ru
 
 ## Where things stand
 
+- **Paused, 2026-12-19.** The owner is finishing another project first and will come back to this one. Nothing is in flight:
+  - the session branch is pushed, and its last code commit is green in CI (run 53);
+  - the concept art for the planned look is saved and approved (D-039).
+
+  When work resumes, start with the owner actions below:
+  - the M0 phone check;
+  - the playtest of run 51's APK;
+  - the Performance test screenshot;
+  - D-038's build prompt wording.
+
+  Then continue with Step 3.
 - **M0 is built and green in CI** on `m0-foundations`. `docs/milestones/M0.md` names the green `m0-foundations` run for this code.
 - **M0 is not done.** It's done when the owner's phone shows **Sim tests: ALL CHECKS PASS** and every Plugin Lab check passes (`docs/PLUGINS.md`). Nothing merges into `main` before that. Don't put M1 code on `m0-foundations`.
 - **M1 has started, on the builder's session branch** (D-033). The owner asked to be told when the game is ready to test, so M1 uses the recommended answers in `docs/milestones/M1.md`. The session branch no longer matches `m0-foundations`. A fix for M0 goes on the session branch as its own commit and is cherry-picked onto `m0-foundations`; M1 commits are never cherry-picked there.
