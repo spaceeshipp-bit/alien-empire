@@ -30,9 +30,30 @@ The Unfolded are flat geometric beings from a higher dimension, like living fold
 | File | What it shows |
 | --- | --- |
 | [`unfolded_bestiary.jpg`](unfolded_bestiary.jpg) | The six Unfolded. Three-quarter views only; a top-down view is still to draw. |
-| [`battle_unfolded.jpg`](battle_unfolded.jpg) | The Landfall 01 battle screen with the Unfolded in place of the hive. |
 
-Both were made with Higgsfield on the owner's account. The same license check applies. Their prompts are at the end of this file.
+It was made with Higgsfield on the owner's account. The same license check applies. Its prompt is at the end of this file. A first battle mockup with the Unfolded was removed: the owner found its shapes too basic.
+
+## The owner's favourite alternative: The Chorus on the abyss map
+
+On 2026-12-20 the owner picked The Chorus as the favourite of the four prototype factions, and a map of stone plates floating over a violet abyss as the favourite battle screen. Like the Unfolded, this is an exploration until the owner decides whether it replaces the hive or joins it.
+
+The Chorus are living sound in crystal and glass:
+
+| Class | Chorus | Idea |
+| --- | --- | --- |
+| Swarm | Chime | Spinning, ringing glass shards |
+| Armored | Geode | A rock boulder with crystal inside |
+| Shielded | Bell | A glass bell in a standing-wave bubble |
+| Air | Ribbon | A gliding wave of thin glass |
+| Cloaked | Lens | A disc seen only as a distortion |
+| Titan | Cathedral | Organ-pipe crystal that shatters into Chimes |
+
+| File | What it shows |
+| --- | --- |
+| [`chorus_bestiary.jpg`](chorus_bestiary.jpg) | The six Chorus beings. More painterly than the game's style, three-quarter views only, and the model added its own flavour text. |
+| [`battle_chorus_abyss.jpg`](battle_chorus_abyss.jpg) | A battle on the abyss map against the Chorus. The map is not Landfall 01's layout. |
+
+Both were made with Higgsfield on the owner's account; the same license check applies. Their prompts are at the end of this file.
 
 ## How they were made
 
@@ -110,8 +131,20 @@ No reference. Use case: characters (Seedream 5.5).
 
 > Creature design sheet for an original sci-fi mobile tower defense game. Alien faction 'THE UNFOLDED': flat geometric beings from a higher dimension that look like living folded paper and impossible polyhedra, not animals, no insects, no faces. Six designs in two rows of three on a dark navy (#0b1626) background, each drawn large in top-down view with a smaller three-quarter view beside it, with its name and class label beneath. Shared look: matte violet folded planes (#6b3fe6, lighter #9b7dff facets, dark #35208a creases), one glowing yellow (#ffe14d) point of light at each one's center, thin glowing fold lines. 1) SCRAP (swarm): small tumbling folded triangles that cartwheel along the ground in flocks, lime-green (#a5ef58) fold lines. 2) STRONGBOX (armored): a heavy cube nested inside thicker cubes that slides slowly, red-orange (#f04b12) glowing seams. 3) HYPERCUBE (shielded): a small folded core inside a rotating blue (#1791c5) wireframe tesseract cage. 4) GLIDER (air): a wide folded delta shape that sails through the air, white (#f6f3eb) glowing edges, soft shadow below. 5) EDGE (cloaked): a being turned sideways so it is only a thin dashed lavender (#edbbfb) line on the ground, nearly invisible, with one yellow point. 6) MANIFOLD (titan): a colossal slowly rotating polyhedron of many faces, coral (#f08c8e) glow, partly unfolding at one corner into small triangles. Flat bright shapes with soft painted shading, crisp edges, luminous glow on dark ground, strong distinct silhouettes readable at phone size, clean sans-serif labels, original designs.
 
-### battle_unfolded.jpg
+### chorus_bestiary.jpg
 
-References: `battle_landfall_01.jpg`, then `unfolded_bestiary.jpg`. Use case: interface (Nano Banana 3).
+No reference. Use case: characters (Seedream 5.5).
 
-> Recreate the first attached image, a portrait top-down tower defense battle screen, keeping its map, lanes, tower pads, towers, Core, HUD, bottom panel, colors and art style exactly. Replace every alien with the geometric folded-paper beings from the second attached sheet, seen straight from above: a flock of small tumbling violet folded triangles (Scraps) with lime-green fold lines being burned by the Plasma Torch flame in the upper-left hairpin, some bursting into paper fragments with yellow '+5' numbers; a heavy violet nested cube (Strongbox) with red-orange glowing seams on the lower lane being hit by the Railgun's thin cyan-white beam; a wide folded delta Glider with white glowing edges flying down the center air route with its shadow on the ground, shot at by the two Pulse Turrets' cyan tracers; and on the right lane a small core inside a rotating blue wireframe cage (Hypercube). Each being has one glowing yellow point at its center. No insects or animals anywhere. Flat bright shapes, crisp edges, luminous glow on dark ground, readable at phone size.
+> Creature design sheet for an original sci-fi mobile tower defense game. Alien faction 'THE CHORUS': living resonant crystal and glass lifeforms made of sound, not animals, no legs, no insects. Six designs in two rows of three on a dark navy (#0b1626) background, each drawn large in top-down view with a smaller three-quarter view beside it, with its name and class label beneath. Shared look: translucent violet singing glass (#6b3fe6, highlights #9b7dff), one glowing yellow (#ffe14d) resonant core inside each, visible concentric sound-wave ripples around them. 1) CHIME (swarm): a cluster of small spinning glass shards that roll and ring, lime-green (#a5ef58) glow. 2) GEODE (armored): a heavy rolling boulder of dull rock split open to show crystal inside, red-orange (#f04b12) glowing cracks. 3) BELL (shielded): a floating glass bell protected by a blue (#1791c5) spherical standing-wave bubble of rings. 4) RIBBON (air): a long flat ribbon of thin glass that glides through the air like a wave, white (#f6f3eb) glowing edges, soft shadow below. 5) LENS (cloaked): a nearly invisible disc seen only as a refraction that bends the ground behind it, faint lavender (#edbbfb) rim, only its yellow core visible. 6) CATHEDRAL (titan): an enormous towering organ-pipe crystal formation that drags itself forward, coral (#f08c8e) glow, cracks showing it will shatter into many chimes. Flat bright shapes with soft painted shading, crisp edges, luminous glow on dark ground, strong distinct silhouettes readable at phone size, clean sans-serif labels, original designs.
+
+### battle_chorus_abyss.jpg
+
+Made in two steps with Nano Banana 3. Step 1 drew the abyss map with the Unfolded, from `battle_landfall_01.jpg` as reference; step 2 kept that map and replaced the enemies, with `chorus_bestiary.jpg` as the second reference.
+
+**Step 1.**
+
+> Portrait top-down tower defense battle screen for an original sci-fi game, keeping the HUD, bottom panel and white-and-cyan human towers and cyan reactor Core of the attached reference, on a completely alien map. The battlefield is a surreal alien landscape unlike any Earth terrain: a floor of dark glassy tessellated plates floating over a glowing violet abyss, with two winding lanes that are ribbons of liquid magenta light flowing between the plates toward the Core at the bottom, hairpin bends included; tower pads are human hexagonal platforms anchored onto the plates with cyan tethers. Strange alien flora of the invaders grows along the lanes: spiraling non-euclidean spires, floating rings, mirror-like pools reflecting a sky that is not there. The invaders, THE UNFOLDED, are higher-dimensional beings, not animals, no insects, no faces: swarms of flickering iridescent folded shards with afterimages being burned by a Plasma Torch's orange flame with yellow '+5' numbers; a slow black-violet nested cube with red-orange light bleeding from seams, hit by a thin cyan-white Railgun beam; a razor-thin folded delta gliding down the middle with a mismatched shadow, under cyan tracer fire; a core in a blue self-intersecting wireframe cage; a nearly invisible lavender slit bending the ground around it; and a colossal many-faced polyhedron unfolding out of a rift at the top edge. Each has one glowing yellow point at its center. Iridescent sheen, chromatic aberration, space bending around them. Eerie, otherworldly, beautiful, highly detailed, crisp shapes with luminous glow on dark ground, readable at phone size, no perspective tilt.
+
+**Step 2.**
+
+> Recreate the first attached image, a portrait top-down tower defense battle screen, keeping exactly its world and layout: the dark stone plates floating over a violet abyss, the glowing magenta lanes, the crystal growths, the eye-like rift on the right, the cyan tethered tower pads, the white-and-cyan towers, the reactor Core, the HUD and the bottom panel. Change only the enemies, replacing every one with the crystal-and-sound beings of THE CHORUS from the second attached sheet, seen from above, each with one glowing yellow core and soft concentric sound-wave ripples: 1) the plain triangle in the center becomes a RIBBON: a long, elegant, twisting wave of thin iridescent glass gliding down the middle, casting a shadow, under the Pulse Turrets' cyan tracers; 2) the small beetle-like swarm near the Plasma Torch becomes CHIMES: clusters of spinning translucent glass shards with lime-green glow, shattering into glittering splinters in the orange flame with yellow '+5' numbers, no legs, no insects; 3) the cube hit by the Railgun beam becomes a GEODE: a cracked grey stone boulder with glowing amethyst crystal inside and red-orange cracks; 4) the blue wireframe cube becomes a BELL: a glass bell inside a blue sphere of ringed standing waves; 5) the small arrow shapes on the right lane become more Chimes and one LENS, a nearly invisible disc that bends the ground beneath it with a faint lavender rim; 6) the big polyhedron at the top becomes the CATHEDRAL: a towering cluster of organ-pipe amethyst crystals with coral-lit cracks, sending large sound rings across the plates. No triangles, no cubes, no animals, no insects. Iridescent refraction, luminous glow, crisp shapes readable at phone size.
