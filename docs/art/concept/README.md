@@ -12,6 +12,28 @@ Seven pieces showing what the finished game should look like. The owner approved
 | [`colony_base.jpg`](colony_base.jpg) | The colony base: the Command Nexus with the extractors, reactors, warehouse, research lab, foundry, barracks and hospital around it. Builder drones work on a building at 75%, a lane has scorch marks from a raid, and the HUD shows alloy, energy and xenite. |
 | [`raid_units.jpg`](raid_units.jpg) | The six human raid units, top-down as they appear on the battlefield, with three-quarter views. |
 
+## An alternative alien faction: The Unfolded
+
+Made on 2026-12-20, when the owner asked for aliens that aren't insect-like. Of four prototypes (The Chorus, The Unfolded, The Front, The Bloom), the owner chose to save this one. It is an exploration: the hive is still the game's enemy until the owner decides otherwise. It could replace the hive or join it, for example as a later act's enemy.
+
+The Unfolded are flat geometric beings from a higher dimension, like living folded paper. They fill the same six classes, so no rule changes:
+
+| Class | Unfolded | Idea |
+| --- | --- | --- |
+| Swarm | Scrap | Small tumbling folded triangles |
+| Armored | Strongbox | A cube nested inside thicker cubes |
+| Shielded | Hypercube | A core inside a rotating wireframe cage |
+| Air | Glider | A wide folded delta |
+| Cloaked | Edge | Turned sideways, so only a thin line shows |
+| Titan | Manifold | A huge polyhedron that unfolds into Scraps |
+
+| File | What it shows |
+| --- | --- |
+| [`unfolded_bestiary.jpg`](unfolded_bestiary.jpg) | The six Unfolded. Three-quarter views only; a top-down view is still to draw. |
+| [`battle_unfolded.jpg`](battle_unfolded.jpg) | The Landfall 01 battle screen with the Unfolded in place of the hive. |
+
+Both were made with Higgsfield on the owner's account. The same license check applies. Their prompts are at the end of this file.
+
 ## How they were made
 
 - **Tool and models:** Higgsfield, on the owner's account, on 2026-12-19. Higgsfield picked each model itself from the kind of picture:
@@ -81,3 +103,15 @@ Reference: the battle screen frame. Use case: interface.
 Reference: the tower half of the cast sheet, for its style. Use case: illustration. This is the second version; the first, with no reference, came out near-photoreal.
 
 > Unit design sheet for an original sci-fi mobile strategy game: the human colony's six raid units, arranged in two rows of three on a dark navy (#0b1626) background. Render them in exactly the same stylized game-art look as the attached tower sheet: clean flat bright shapes with soft painted shading, crisp outlines, white, pale steel (#dbe7f5) and cyan (#7cf3ff) livery with glowing cyan details, luminous glow on dark ground. Not photoreal. Each unit is drawn large in a straight top-down view facing up, exactly as it will appear on the battlefield, with a smaller three-quarter view beside it and its name underneath. 1) TROOPER SQUAD: four light-armored soldiers in sealed visored helmets with rifles, moving as one tight group. 2) HORNET GUNSHIP: a small, fast, fragile twin-rotor gunship with a nose cannon and a soft shadow below. 3) AEGIS WALKER: a two-legged walker projecting a translucent cyan dome shield over the units around it. 4) GHOST INFILTRATOR: a lean soldier in a sealed helmet, half dissolved into a shimmering stealth field, carrying a disruptor charge. 5) BULWARK MECH: a heavy, squat four-legged armored mech with thick front plating built to soak fire. 6) BREACHER TITAN: a huge slow siege machine with a drill ram and wall-breaker arms, much larger than the others. Clean modern sans-serif labels. Strong silhouettes readable at phone size, consistent lighting, luminous glow on dark ground, original designs.
+
+### unfolded_bestiary.jpg
+
+No reference. Use case: characters (Seedream 5.5).
+
+> Creature design sheet for an original sci-fi mobile tower defense game. Alien faction 'THE UNFOLDED': flat geometric beings from a higher dimension that look like living folded paper and impossible polyhedra, not animals, no insects, no faces. Six designs in two rows of three on a dark navy (#0b1626) background, each drawn large in top-down view with a smaller three-quarter view beside it, with its name and class label beneath. Shared look: matte violet folded planes (#6b3fe6, lighter #9b7dff facets, dark #35208a creases), one glowing yellow (#ffe14d) point of light at each one's center, thin glowing fold lines. 1) SCRAP (swarm): small tumbling folded triangles that cartwheel along the ground in flocks, lime-green (#a5ef58) fold lines. 2) STRONGBOX (armored): a heavy cube nested inside thicker cubes that slides slowly, red-orange (#f04b12) glowing seams. 3) HYPERCUBE (shielded): a small folded core inside a rotating blue (#1791c5) wireframe tesseract cage. 4) GLIDER (air): a wide folded delta shape that sails through the air, white (#f6f3eb) glowing edges, soft shadow below. 5) EDGE (cloaked): a being turned sideways so it is only a thin dashed lavender (#edbbfb) line on the ground, nearly invisible, with one yellow point. 6) MANIFOLD (titan): a colossal slowly rotating polyhedron of many faces, coral (#f08c8e) glow, partly unfolding at one corner into small triangles. Flat bright shapes with soft painted shading, crisp edges, luminous glow on dark ground, strong distinct silhouettes readable at phone size, clean sans-serif labels, original designs.
+
+### battle_unfolded.jpg
+
+References: `battle_landfall_01.jpg`, then `unfolded_bestiary.jpg`. Use case: interface (Nano Banana 3).
+
+> Recreate the first attached image, a portrait top-down tower defense battle screen, keeping its map, lanes, tower pads, towers, Core, HUD, bottom panel, colors and art style exactly. Replace every alien with the geometric folded-paper beings from the second attached sheet, seen straight from above: a flock of small tumbling violet folded triangles (Scraps) with lime-green fold lines being burned by the Plasma Torch flame in the upper-left hairpin, some bursting into paper fragments with yellow '+5' numbers; a heavy violet nested cube (Strongbox) with red-orange glowing seams on the lower lane being hit by the Railgun's thin cyan-white beam; a wide folded delta Glider with white glowing edges flying down the center air route with its shadow on the ground, shot at by the two Pulse Turrets' cyan tracers; and on the right lane a small core inside a rotating blue wireframe cage (Hypercube). Each being has one glowing yellow point at its center. No insects or animals anywhere. Flat bright shapes, crisp edges, luminous glow on dark ground, readable at phone size.
