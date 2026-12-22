@@ -567,6 +567,7 @@ func go(where: String) -> void:
 
 ## Opens a sheet: a name from PANELS. arg: what it's about, such as a building's id.
 func open(what: String, arg: String = "") -> void:
+	_toasts.clear()  # what waited its turn is old news now
 	if _panel != null:
 		_drop_panel()
 	_panel = (load(PANELS[what]) as GDScript).new()

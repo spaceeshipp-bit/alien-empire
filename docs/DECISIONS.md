@@ -658,6 +658,15 @@ Every design or technical decision, with its date, the options considered and th
 - **Unchanged until the owner says otherwise:** every other fairness target, including "Marathon progress" (a 12-hour player has at most 1.5 times the 2-hour player's base progress at day 60; it now pulls against this decision, and the owner has been asked), the limits on paid progress, new-player protection and secured resources.
 - **Departs from the build prompt:** the "Casual pace" target, and "Sessions work at any length". The owner's doc changes first; `docs/BUILD_PROMPT.md` stays as it is until then.
 
+### D-050 · 2026-12-22 · The app opens on the base
+
+- **Decision:** the base is the first screen. A shared frame (resources, navigation, alarm, sheets) sits over the base and the map, and one running empire (`client/game/empire_run.gd`) serves both, saved on the phone. The stage select and practice raids open from the Rift Gate. The phone tests (Performance test, Sim tests, Plugin Lab) moved to **gear button > Developer menu**, which can also skip time or start a new colony.
+- **Under threat, honestly:** the alarm shows only for a real march, with its real arrival time. It offers four answers, each lit only when it works: call help, shelter, Ward Note, recall. Reports open with the dead, the wounded and what was taken, then why, then a way to strike back. Nothing on these screens sells anything.
+- **Limits:**
+  - a Rift level plays its stage at the stage's own difficulty, whatever the level says, and the commander doesn't yet change the battle. Both need a sim change;
+  - time follows the phone's clock, so it can be cheated until the server keeps it (M4);
+  - the art is a stand-in, kept easy to replace (`docs/ART.md`).
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

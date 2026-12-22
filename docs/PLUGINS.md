@@ -1,6 +1,6 @@
 # Android plugins and the Plugin Lab
 
-M0 proves every Android plugin the game depends on with a test build on a real phone, before any game system relies on it. The test app opens on a home screen with **Sim tests** and **Plugin Lab**; the Lab has one check per plugin.
+M0 proves every Android plugin the game depends on with a test build on a real phone, before any game system relies on it. The test app opens on a home screen with **Sim tests** and **Plugin Lab**; the Lab has one check per plugin. On builds from the session branch the app opens on the base instead: both are under the gear button > **Developer menu**.
 
 This file has three parts: the plugins and how they get into the build, the owner's walkthrough (install the APK, then the one-time console setup), and what to do when a check fails. Everything here was checked on 2026-11-08 against the sources linked at the end.
 

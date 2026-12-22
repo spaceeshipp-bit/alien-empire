@@ -109,6 +109,16 @@ The map (`client/scenes/world.gd`, `client/game/world/`, D-048) uses the same st
 - **Risk is said out loud:** the army picker warns when a target is unscouted or its report is old, and says what is left to defend home. Warnings carry a sign as well as a color.
 - **Text thins out as you zoom out:** first names go, then levels; the badges stay.
 
+### The base
+
+The base (`client/scenes/base.gd`, `client/game/base/`, D-050) is a fortress on a plate in the abyss, seen from above at a slant. Its look is a stand-in until the owner picks a direction, so everything is built to be swapped.
+
+- **Buildings** (`client/art/buildings/`, drawn by `tools/art/buildings.py`): twelve, each told apart by its outline, with a new look at levels 1, 5, 10 and 15.
+- **To replace the art:** put `<building>_<look>.webp` or `.png` next to the `.svg`, at any size; it's used instead. Everything that depends on how a building is drawn (size, height, lights, moving parts) is in `client/game/base/dress.gd`. Set `MOVING` to false there and plain images are enough. Widths and footprints are in `client/art/buildings/info.gd`, from `tools/art/buildings.py`.
+- **Where things stand** is in `client/game/base/plan.gd`. The ground, roads and bunkers are one still mesh (`colony_ground.gd`).
+- **The wall** (`rampart.gd`) carries the towers the base really has, drawn small. At rest its light is a dim cyan. While an attack is on its way it turns red, the guns sweep and beacons turn. It swells slowly and never flashes.
+- **What you see is true:** the Warehouse yard fills with the stock, the note playing colors the Resonance Chamber, and a bubble over a building always means something to do there. A yellow one is full or urgent.
+
 ### Keeping it cheap
 
 - The ground is two vertex-colored meshes (`client/game/sketch.gd`), built once: two draw calls. Only nine mists and the lane sparks move.

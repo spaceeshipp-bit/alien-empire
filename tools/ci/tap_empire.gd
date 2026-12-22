@@ -204,7 +204,7 @@ func _rift() -> void:
 	_ui = current_scene._hud
 	_expect(str(EmpireRun.rift_run["commander"]) == "harrier" and current_scene._stage_id == str(_empire().rift()["stage"]), "the Rift's first level is played, with the commander picked")
 	await _tap_button("II")
-	await _tap_button(S.t("end.stages"))
+	await _tap_button(S.t("hud.quit"))
 	await _open("Base")
 	_expect(_shell.open_name() == "building" and EmpireRun.rift_run.is_empty(), "leaving it leads back to the gate")
 	await _press_node("Close")

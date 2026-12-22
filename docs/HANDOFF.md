@@ -96,7 +96,7 @@ Follow the build prompt's order. Standing concerns to carry forward:
 | Update your build prompt's Sim core line | D-026 changed it; the proposed wording is in D-026 | Your build prompt doc |
 | Change any of M1's answers if you want: M1 uses the recommendations for now (D-033) | Optional, any time before the M1 playtest ends | `docs/milestones/M1.md` |
 | Share the concept boards, if you'd like the placeholders to follow them more closely | Optional; final art later (D-031) | `docs/ART.md` |
-| Play the four stages and the raids from the newest green CI run on the session branch, and run Performance test on your low-end phone | M1's and M2's playtest and the 60 fps check | `docs/milestones/M2.md` |
+| Play the four stages and the raids from the newest green CI run on the session branch, and run Performance test on your low-end phone (gear button > Developer menu) | M1's and M2's playtest and the 60 fps check | `docs/milestones/M2.md` |
 | Fold your design-review approvals into your build prompt: tower targeting defaults, calling a wave early, the clean-wave bonus, the Plasma Torch's 2.2 tiles and the mini-game rules | They change the build prompt (working rule 4); the proposed wording is in D-038 | Your build prompt doc |
 | Say which phone is your low-end test phone (M1-D) | M1 must hold 60 fps on a low-end phone | `docs/milestones/M1.md` |
 | Q8, Gradle cache terms | Optional | `docs/DECISIONS.md` |

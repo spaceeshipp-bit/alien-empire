@@ -58,3 +58,26 @@ def test_the_sector_map_has_words_for_everything():
     wanted += [f"world.whose.{w}" for w in ("yours", "guild", "rival", "chorus", "nobody")]
     wanted += ["world.army.strong", "world.army.weak"]
     assert [key for key in wanted if key not in table] == []
+
+
+def test_the_base_has_words_for_everything():
+    """The rules' refusals and reasons are checked in Godot (client_tests.gd); these come from the config."""
+    table = json.loads((CLIENT / "strings" / "en.json").read_text(encoding="utf-8"))["strings"]
+    balance = REPO / "config" / "balance"
+    empire = json.loads((balance / "empire.json").read_text(encoding="utf-8"))
+    buildings = [b["id"] for b in empire["buildings"]]
+    assert len(buildings) == 12
+    wanted = [f"building.{b}{part}" for b in buildings for part in ("", ".about")]
+    wanted += [f"news.{n}" for n in ("built", "trained", "battle.won", "battle.lost", "scouted", "scouted_by", "guild_attacked", "overrun")]
+    wanted += [f"guide.{step}" for step in ("collect", "upgrade", "train", "send_scout", "send_attack")]
+    wanted += [f"answer.{a}" for a in ("help", "shelter", "ward", "recall")]
+    wanted += [f"ranks.{b}{part}" for b in ("power", "raids", "rift") for part in ("", ".about")]
+    assert [key for key in wanted if key not in table] == []
+
+
+def test_every_building_has_its_looks():
+    empire = json.loads((REPO / "config" / "balance" / "empire.json").read_text(encoding="utf-8"))
+    art = CLIENT / "art" / "buildings"
+    missing = [f"{b['id']}_{look}" for b in empire["buildings"] for look in (1, 5, 10, 15)
+               if not any((art / f"{b['id']}_{look}{kind}").exists() for kind in (".webp", ".png", ".svg"))]
+    assert missing == []
