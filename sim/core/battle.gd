@@ -27,7 +27,7 @@ const BattleSpec := preload("res://sim/core/battle_spec.gd")
 const CHECKPOINT_TICKS: int = 100
 ## Spawn keys pack the spawn tick above a 20-bit spawn sequence number.
 const SEQ_MASK: int = (1 << 20) - 1
-const COMMAND_KINDS := {"place": 1, "upgrade": 2, "sell": 3, "call_wave": 4, "retarget": 5, "deploy": 6}
+const COMMAND_KINDS := {"place": 1, "upgrade": 2, "sell": 3, "call_wave": 4, "retarget": 5, "deploy": 6, "ability": 7}
 
 ## BREACHED: the raid's Core fell, and the attacker won. REPELLED, or a raid that
 ## times out: the defender held.
@@ -35,7 +35,7 @@ enum Outcome { RUNNING, CLEARED, TIMED_OUT, LOST, BREACHED, REPELLED }
 ## What happened in the last tick (get_events), as in sim/native/src/core/battle.h.
 enum Event { SHOT = 1, KILL = 2, LEAK = 3, PLACED = 4, UPGRADED = 5, SOLD = 6, REFUSED = 7, WAVE_DONE = 8, CALLED = 9,
 	RETARGETED = 10, UNIT_SHOT = 11, TOWER_HIT = 12, WALL_HIT = 13, CORE_HIT = 14, DEPLOYED = 15, EMERGED = 16,
-	FELL = 17, TOWER_DOWN = 18, WALL_DOWN = 19, TOWER_DISABLED = 20 }
+	FELL = 17, TOWER_DOWN = 18, WALL_DOWN = 19, TOWER_DISABLED = 20, ABILITY_USED = 21 }
 ## Values per unit in unit_view().
 const UNIT_VIEW_STRIDE: int = 14
 ## Values per alien in status_view().
@@ -84,6 +84,13 @@ var kills: int:
 var refused_commands: int:
 	get:
 		return _native.get_refused_commands()
+## Rift levels: the tick the commander's ability is ready again (0: it's ready), and the tick until which the towers rally.
+var ability_ready_tick: int:
+	get:
+		return _native.get_ability_ready_tick()
+var rally_until: int:
+	get:
+		return _native.get_rally_until()
 ## Each wave's start tick now: calling a wave early moves every later one.
 var wave_starts: PackedInt64Array:
 	get:
@@ -149,6 +156,10 @@ func setup(config: SimConfig, spec: BattleSpec) -> bool:
 			errors.append("unknown tower %s" % id)
 		elif not tower_type.supported:
 			errors.append("tower %s has an ability this sim version doesn't run (%s)" % [id, ", ".join(tower_type.abilities)])
+	if spec.rift != null:
+		for id: String in spec.rift.tower_bonus_bp:
+			if config.tower(id) == null:
+				errors.append("rift: unknown tower %s" % id)
 	if not errors.is_empty():
 		return false
 	if not _native.setup(_config_data(config), _spec_data(config, spec)):
@@ -158,7 +169,8 @@ func setup(config: SimConfig, spec: BattleSpec) -> bool:
 
 
 ## Queues a player command for the next tick to run (or a later tick). kind is
-## place, upgrade, sell, call_wave (its tile is ignored) or retarget. what is the
+## place, upgrade, sell, call_wave (its tile is ignored), retarget or ability (the
+## commander's, centered on the tile, which a rally ignores). what is the
 ## tower id for place and the targeting rule (one of SimConfig.TARGETING) for
 ## retarget; the other kinds ignore it. Returns "" or why it was refused. The
 ## battle's state can still refuse it when it applies: not enough credits, a tile
@@ -166,7 +178,7 @@ func setup(config: SimConfig, spec: BattleSpec) -> bool:
 func queue_command(kind: String, tile: Vector2i, what: String = "", at_tick: int = -1) -> String:
 	if not COMMAND_KINDS.has(kind) or kind == "deploy":
 		return "unknown command %s" % kind  # deploy() deploys
-	if kind == "call_wave":
+	if kind == "call_wave" or (kind == "ability" and _spec != null and _spec.rift != null and _spec.rift.ability == "rally"):
 		tile = Vector2i.ZERO
 	var tower_index: int = -1
 	var rule: int = -1
@@ -224,7 +236,7 @@ func command_log() -> Array:
 	var names: PackedStringArray = _config.tower_ids()
 	for c: Dictionary in _native.get_commands():
 		var kind: String = COMMAND_KINDS.find_key(c.kind)
-		var args := {"tile": [c.col, c.row]} if kind != "call_wave" else {}
+		var args := {"tile": [c.col, c.row]} if kind != "call_wave" and not (kind == "ability" and _spec.rift.ability == "rally") else {}
 		if kind == "deploy":
 			args = {"unit": _config.unit_ids()[c.unit_index], "lane": _spec.lane_ids[c.lane_index]}
 		elif kind == "place":
@@ -408,4 +420,17 @@ func _spec_data(config: SimConfig, spec: BattleSpec) -> Dictionary:
 	}
 	if spec.is_raid:
 		out["raid"] = _raid_data(config, spec)
+	if spec.rift != null:
+		out["rift"] = _rift_data(config, spec.rift)
 	return out
+
+
+func _rift_data(config: SimConfig, rift: BattleSpec.Rift) -> Dictionary:
+	var shares := PackedInt64Array()
+	for id in config.tower_ids():
+		shares.append(10000 + rift.all_towers_bp + int(rift.tower_bonus_bp.get(id, 0)))
+	return {
+		"difficulty_bp": rift.difficulty_bp, "tower_bp": shares, "ability_kind": BattleSpec.ABILITIES.get(rift.ability, 0),
+		"cooldown_ticks": rift.cooldown_ticks, "radius_mt": rift.radius_mt, "damage_x100": rift.damage_x100,
+		"duration_ticks": rift.duration_ticks, "rate_bp": rift.rate_bp,
+	}

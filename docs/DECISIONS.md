@@ -695,6 +695,28 @@ Every design or technical decision, with its date, the options considered and th
   - time follows the phone's clock, so it can be cheated until the server keeps it (M4);
   - the art is a stand-in, kept easy to replace (`docs/ART.md`).
 
+### D-054 · 2026-12-22 · Rift levels and commanders in the lane battle: sim version 6
+
+- **Decision:** commander strength decides how deep a player gets in the Rift (owner). A battle spec may have a `rift` part: the level's difficulty, a damage share for towers, and one ability. Without it a battle plays as in version 5.
+- **Difficulty** scales every alien's HP and shield after its wave's scaling, each step truncated, the HP at least 1. It comes from the level alone: +2% of level 1 per level.
+- **The commander's level** adds 3% damage per level after the first to every tower, and to an Orbital Strike. Their passive adds up to 8% to its own towers. These add up, apply before the counter rating, and count in the Rift only: never on the map, so depth there can't be turned into raiding power.
+- **Abilities**, one per commander, ready at the start and then once every 45 seconds:
+  - Orbital Strike hits every alien in its radius once, cloaked or not, with no counter and no pierce. Its kills pay, and what they release joins at once.
+  - EMP Pulse takes the shield of every alien in its radius and holds it still.
+  - Rally makes every tower fire faster for a while.
+- **Order:** an ability is a command, so it acts before that tick's spawns and moves, where the last tick left the aliens. A use before it's ready is refused and counted, like any other refused command.
+- **Refused:** a raid with a `rift` part. The build prompt has abilities in raids too; that needs its own rules, since they would hit defenders.
+- **Evidence:** the autoplay builder, which never uses an ability, clears the four stages at the difficulty of level 7 to 9 with a level 1 commander, 19 to 23 with level 8 and 31 to 36 with level 15.
+- **Provisional:** every number above, in `config/balance/empire.json` under `commanders` and `rift`.
+
+### D-055 · 2026-12-22 · Raid rules that stop farming and keep fights fair
+
+- **Builder's choices, provisional, for the owner to change:**
+  - The cuts for hitting far weaker colonies, and for hitting the same one again, also shrink what the army can carry. The build prompt cuts only the loot, but the army's carry is what limits most raids.
+  - A lost attack counts as a hit on a colony only if it did partial-breach damage or killed a quarter of the garrison's HP. The build prompt counts every hit, which would let a player use up a rival's daily hits with tiny armies.
+  - A lost attack's report shows only what it fought.
+  - Marches take half as long at Nexus 1 and 2, and three quarters at 3.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

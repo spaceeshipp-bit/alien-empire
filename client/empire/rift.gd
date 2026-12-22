@@ -91,6 +91,24 @@ static func stage(e: RefCounted, level: int) -> String:
 	return rules["stages"][(level - 1) % (rules["stages"] as Array).size()]
 
 
+## What a level's battle needs from the empire: the stage to play, and the "rift" part of the lane sim's battle spec (D-054):
+## the level's difficulty, and what the commander brings. Their level adds damage to every tower, in the Rift only, and to
+## an Orbital Strike; their passive adds to its towers.
+static func battle(e: RefCounted, level: int, commander: String) -> Dictionary:
+	var rules: Dictionary = e._c["commanders"]
+	var spec: Dictionary = {"difficulty_bp": difficulty_bp(e, level), "all_towers_bp": 0, "tower_bonus_bp": {}}
+	if e._s["commanders"].has(commander):
+		var row: Dictionary = _row(e, commander)
+		spec["all_towers_bp"] = int(rules["rift_tower_bp_per_level"]) * (int(e._s["commanders"][commander]["level"]) - 1)
+		for tower: String in row["passive"]["towers"]:
+			spec["tower_bonus_bp"][tower] = _passive_bp(e, commander)
+		var ability: Dictionary = (rules["abilities"][row["ability"]] as Dictionary).duplicate()
+		ability["type"] = row["ability"]
+		ability["damage_x100"] = int(ability["damage_x100"]) * (FULL + int(spec["all_towers_bp"])) / FULL
+		spec["ability"] = ability
+	return {"stage": stage(e, level), "rift": spec}
+
+
 static func _first(e: RefCounted, level: int) -> Dictionary:
 	var rules: Dictionary = e._c["rift"]
 	var out: Dictionary = {}

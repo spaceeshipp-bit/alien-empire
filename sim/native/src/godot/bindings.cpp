@@ -119,6 +119,24 @@ Dictionary command_dict(const sim::Command &c) {
 	return d;
 }
 
+// A Rift level's "rift", which a spec may leave out.
+void read_rift_spec(Reader &r, const Dictionary &spec, sim::BattleSpec &s) {
+	if (!spec.has("rift")) {
+		return;
+	}
+	const Dictionary d = r.has(spec, "rift", Variant::DICTIONARY, "spec") ? as<Dictionary>(spec["rift"]) : Dictionary();
+	sim::RiftSpec rift;
+	rift.difficulty_bp = r.get_int(d, "difficulty_bp", "spec.rift");
+	rift.tower_bp = to_vector(r.get_ints(d, "tower_bp", "spec.rift"));
+	rift.ability.kind = r.get_int(d, "ability_kind", "spec.rift");
+	rift.ability.cooldown_ticks = r.get_int(d, "cooldown_ticks", "spec.rift");
+	rift.ability.radius_mt = r.get_int(d, "radius_mt", "spec.rift");
+	rift.ability.damage_x100 = r.get_int(d, "damage_x100", "spec.rift");
+	rift.ability.duration_ticks = r.get_int(d, "duration_ticks", "spec.rift");
+	rift.ability.rate_bp = r.get_int(d, "rate_bp", "spec.rift");
+	s.rift = rift;
+}
+
 // The raid parts of a config: "units" and the rules in "raid", which come together or not at all.
 void read_raid_config(Reader &r, const Dictionary &config, sim::BattleConfig &c) {
 	if (!config.has("raid")) {
@@ -340,6 +358,8 @@ void SimNativeBattle::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_credits_x100"), &SimNativeBattle::get_credits_x100);
 	ClassDB::bind_method(D_METHOD("get_kills"), &SimNativeBattle::get_kills);
 	ClassDB::bind_method(D_METHOD("get_refused_commands"), &SimNativeBattle::get_refused_commands);
+	ClassDB::bind_method(D_METHOD("get_ability_ready_tick"), &SimNativeBattle::get_ability_ready_tick);
+	ClassDB::bind_method(D_METHOD("get_rally_until"), &SimNativeBattle::get_rally_until);
 	ClassDB::bind_method(D_METHOD("get_wave_starts"), &SimNativeBattle::get_wave_starts);
 	ClassDB::bind_method(D_METHOD("get_towers"), &SimNativeBattle::get_towers);
 	ClassDB::bind_method(D_METHOD("get_alien_view"), &SimNativeBattle::get_alien_view);
@@ -427,6 +447,7 @@ bool SimNativeBattle::setup(const Dictionary &config, const Dictionary &spec) {
 	read_raid_config(r, config, c);
 	sim::BattleSpec s;
 	read_raid_spec(r, spec, s);
+	read_rift_spec(r, spec, s);
 	s.battle_id = r.get_string(spec, "battle_id", "spec");
 	s.seed = r.get_int(spec, "seed", "spec");
 	s.max_ticks = r.get_int(spec, "max_ticks", "spec");
@@ -573,6 +594,11 @@ bool SimNativeBattle::was_revealed(const sim::Alien &a) const {
 	return a.class_index == sim::CLOAKED && a.revealed_until >= battle.tick - 1;
 }
 
+// The share of its speed it loses on its next move: all of it while an EMP Pulse holds it.
+int64_t SimNativeBattle::shown_slow(const sim::Alien &a) const {
+	return battle.held(a, battle.tick) ? 10000 : a.slow_bp;
+}
+
 Array SimNativeBattle::get_aliens() const {
 	Array out;
 	for (const sim::Alien &a : battle.aliens) {
@@ -592,7 +618,7 @@ Array SimNativeBattle::get_aliens() const {
 		d["max_hp_x100"] = a.max_hp_x100;
 		d["max_shield_x100"] = a.max_shield_x100;
 		d["kill_credits_x100"] = a.kill_credits_x100;
-		d["slow_bp"] = a.slow_bp;
+		d["slow_bp"] = shown_slow(a);
 		d["revealed"] = was_revealed(a);
 		d["marked"] = a.marked;
 		out.push_back(d);
@@ -654,7 +680,7 @@ PackedInt64Array SimNativeBattle::get_status_view() const {
 	int64_t *w = out.ptrw();
 	for (const sim::Alien &a : battle.aliens) {
 		*w++ = a.id;
-		*w++ = a.slow_bp;
+		*w++ = shown_slow(a);
 		*w++ = was_revealed(a) ? 1 : 0;
 		*w++ = a.marked ? 1 : 0;
 	}

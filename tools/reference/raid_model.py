@@ -96,7 +96,7 @@ class Unit:
     aim: tuple[int, int] = (NOTHING, 0)
     next_pick: int = 0
     walls_met: int = 0
-    held_until: int = -1  # the last tick whose move it misses
+    wall_until: int = -1  # the last tick whose move it misses
     lent: int = 0
     lent_ever: bool = False
     disabled_one: bool = False
@@ -107,6 +107,7 @@ class Unit:
     slows: dict = field(default_factory=dict)
     seen: int | None = None
     marked: bool = False
+    held_until: int = 0  # an EMP Pulse's, which no raid has
 
     # The names sim_model.Alien uses, so its slow arithmetic serves here too.
     @property
@@ -324,7 +325,7 @@ def run(case, trace=None) -> pve.Result:
 
         def extras(units: list[Unit]) -> None:
             for u in units:
-                add(u.charge, *u.aim, u.next_pick, u.walls_met, max(0, u.held_until - c + 1), u.lent, u.lent_ever, u.disabled_one)
+                add(u.charge, *u.aim, u.next_pick, u.walls_met, max(0, u.wall_until - c + 1), u.lent, u.lent_ever, u.disabled_one)
 
         add(pve.MODEL_SIM_VERSION)
         text = case.config_hash.encode()
@@ -371,9 +372,9 @@ def run(case, trace=None) -> pve.Result:
         # 3. Moves
         for a in attackers:
             walls = on_lane[a.lane]
-            if a.held_until >= c and walls[a.walls_met - 1].hp <= 0:
-                a.held_until = c - 1
-            if a.held_until >= c or standing(a):
+            if a.wall_until >= c and walls[a.walls_met - 1].hp <= 0:
+                a.wall_until = c - 1
+            if a.wall_until >= c or standing(a):
                 continue
             total = a.carry + a.pace(c, rules.slow_max_bp)
             goal = a.distance + total // (pve.TICK_RATE * pve.FULL_BP)
@@ -384,7 +385,7 @@ def run(case, trace=None) -> pve.Result:
                 stop = next((b for b in reached if b.hp > 0 and rr.wall_hold_ticks), None)
                 a.walls_met += len(reached) if stop is None else reached.index(stop) + 1
             if stop is not None:
-                a.distance, a.carry, a.held_until = stop.at, 0, c + rr.wall_hold_ticks
+                a.distance, a.carry, a.wall_until = stop.at, 0, c + rr.wall_hold_ticks
             elif goal >= a.path.length:
                 a.distance, a.carry = a.path.length, 0
             else:

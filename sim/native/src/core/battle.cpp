@@ -29,6 +29,8 @@ void Battle::reset() {
 	credits_x100 = 0;
 	kills = 0;
 	refused_commands = 0;
+	ability_ready_tick = 0;
+	rally_until = 0;
 	wave_starts.clear();
 	wave_pending.clear();
 	wave_leaked.clear();
@@ -231,6 +233,9 @@ bool Battle::setup(BattleConfig config, BattleSpec spec) {
 	if (spec_.raid) {
 		check_raid();
 	}
+	if (spec_.rift) {
+		check_rift();
+	}
 	if (int64_t(commands.size()) > MAX_COMMANDS) {
 		errors.push_back("too many commands");
 	}
@@ -305,6 +310,20 @@ std::string Battle::queue_command(const Command &command) {
 	if (command.kind == CALL_WAVE) {
 		if (command.tower_index != -1 || command.col != 0 || command.row != 0 || command.rule != -1) {
 			return "call_wave takes no tower, tile or rule";
+		}
+		spec_.commands.push_back(command);
+		return "";
+	}
+	if (command.kind == USE_ABILITY) {
+		if (!spec_.rift || spec_.rift->ability.kind == NO_ABILITY) {
+			return "this battle has no ability";
+		}
+		if (command.tower_index != -1 || command.rule != -1) {
+			return "an ability takes no tower or rule";
+		}
+		if (spec_.rift->ability.kind == RALLY ? command.col != 0 || command.row != 0
+											  : !in_range(command.col, 0, MAX_TILE) || !in_range(command.row, 0, MAX_TILE)) {
+			return spec_.rift->ability.kind == RALLY ? "a rally takes no tile" : "that tile is out of range";
 		}
 		spec_.commands.push_back(command);
 		return "";
@@ -421,6 +440,13 @@ std::string Battle::state_hash() const {
 	if (spec_.raid) {
 		hash_raid(h);
 	}
+	if (spec_.rift) {
+		h.add_int(ability_ready_tick);
+		h.add_int(rally_until);
+		for (const Alien &a : aliens) {
+			h.add_int(a.held_until);
+		}
+	}
 	return h.finish_hex();
 }
 
@@ -488,7 +514,7 @@ int64_t Battle::level_damage(int64_t type_index, int64_t level) const {
 	for (int64_t l = 1; l < level; l++) {
 		damage = cap(damage * config_.upgrades.damage_growth_bp / 10000);
 	}
-	return damage;
+	return spec_.rift ? cap(damage * spec_.rift->tower_bp[size_t(type_index)] / 10000) : damage;
 }
 
 int64_t Battle::level_range(int64_t type_index, int64_t level) const {
@@ -546,9 +572,13 @@ void Battle::add_alien(int64_t enemy_index, int64_t lane_index, int64_t hp_bp, i
 	a.speed_mtps = type.speed_mtps;
 	a.armor = type.armor;
 	a.hp_x100 = std::max<int64_t>(1, cap(type.hp_x100 * hp_bp / 10000));
-	a.max_hp_x100 = a.hp_x100;
 	a.shield_x100 = type.shield_x100;
-	a.max_shield_x100 = type.shield_x100;
+	if (spec_.rift) {
+		a.hp_x100 = std::max<int64_t>(1, cap(a.hp_x100 * spec_.rift->difficulty_bp / 10000));
+		a.shield_x100 = cap(a.shield_x100 * spec_.rift->difficulty_bp / 10000);
+	}
+	a.max_hp_x100 = a.hp_x100;
+	a.max_shield_x100 = a.shield_x100;
 	a.last_hit_tick = tick;
 	a.leak_lives = type.leak_lives;
 	a.kill_credits_x100 = cap(type.kill_credits_x100 * credits_bp / 10000);
@@ -562,8 +592,9 @@ void Battle::add_alien(int64_t enemy_index, int64_t lane_index, int64_t hp_bp, i
 	spawned_count += 1;
 }
 
-// Aliens released by the ones killed this tick join after every tower has
-// acted, in order of death, where each fell. They move from the next tick.
+// Aliens released by the ones killed join after every tower has acted, in order
+// of death, where each fell, and move from the next tick. Those an ability's
+// kills release join at once, before this tick's spawns and moves.
 void Battle::release() {
 	for (int64_t id : releases_) {
 		const Alien *dead = find_alien(id);
@@ -582,7 +613,7 @@ void Battle::release() {
 bool Battle::move_aliens() {
 	bool any_leaked = false;
 	for (Alien &a : aliens) {
-		a.move_accum += speed_now(a);
+		a.move_accum += held(a, tick) ? 0 : speed_now(a);
 		const int64_t step_mt = a.move_accum / MOVE_UNITS;
 		a.move_accum -= step_mt * MOVE_UNITS;
 		a.distance_mt += step_mt;
@@ -698,6 +729,10 @@ void Battle::apply(const Command &command, int64_t index) {
 		deploy(command, index);
 		return;
 	}
+	if (command.kind == USE_ABILITY) {
+		use_ability(command, index);
+		return;
+	}
 	const int64_t tile = tile_index(command.col, command.row);
 	int64_t &occupant = tile_tower_[size_t(tile)];
 	const auto refuse = [&]() {
@@ -802,6 +837,66 @@ void Battle::call_wave(int64_t index) {
 	const int64_t bonus = std::min(skip * spec_.call_credits_per_s * 100 / TICK_RATE, spec_.call_credits_max * 100);
 	credits_x100 += bonus;
 	events.push_back({ CALLED, next, bonus, 0, 0 });
+}
+
+void Battle::check_rift() {
+	const RiftSpec &rift = *spec_.rift;
+	if (spec_.raid) {
+		errors.push_back("rift: a raid has none");
+	}
+	if (!in_range(rift.difficulty_bp, 1, MAX_SCALE_BP)) {
+		errors.push_back("rift: difficulty out of range");
+	}
+	if (rift.tower_bp.size() != config_.towers.size() ||
+			!std::all_of(rift.tower_bp.begin(), rift.tower_bp.end(), [](int64_t bp) { return in_range(bp, 0, MAX_MULT_BP); })) {
+		errors.push_back("rift: needs one damage share in range for each tower type");
+	}
+	const AbilitySpec &a = rift.ability;
+	if (!in_range(a.kind, NO_ABILITY, RALLY) || !in_range(a.cooldown_ticks, 1, MAX_TICKS) || !in_range(a.radius_mt, 0, MAX_STAT) ||
+			!in_range(a.damage_x100, 0, MAX_STAT) || !in_range(a.duration_ticks, 0, MAX_TICKS) || !in_range(a.rate_bp, 0, MAX_MULT_BP)) {
+		errors.push_back("rift: an ability value is out of range");
+	}
+}
+
+// The commander's ability, before this tick's spawns and moves. It reaches every
+// alien in its radius, cloaked or not, where the last tick left it. A strike is a
+// plain hit: no counter, no pierce, and the shield takes it as it is.
+void Battle::use_ability(const Command &command, int64_t index) {
+	const AbilitySpec &ability = spec_.rift->ability;
+	const bool rally = ability.kind == RALLY;
+	const int64_t x = rally ? 0 : command.col * 1000 + 500;
+	const int64_t y = rally ? 0 : command.row * 1000 + 500;
+	if (tick < ability_ready_tick) {
+		refused_commands += 1;
+		events.push_back({ REFUSED, index, 0, x, y });
+		return;
+	}
+	ability_ready_tick = tick + ability.cooldown_ticks;
+	const size_t at = events.size();
+	events.push_back({ ABILITY_USED, ability.kind, 0, x, y });
+	if (rally) {
+		rally_until = tick + ability.duration_ticks;
+		return;
+	}
+	const int64_t kills_before = kills;
+	for (Alien &a : aliens) {
+		if (!within(x, y, a.x, a.y, ability.radius_mt)) {
+			continue;
+		}
+		events[at].b += 1;
+		if (ability.kind == EMP_PULSE) {
+			a.shield_x100 = 0;
+			a.last_hit_tick = tick;
+			a.regen_accum = 0;
+			a.held_until = std::max(a.held_until, tick + ability.duration_ticks);
+		} else if (strike(a, ability.damage_x100, 10000, 0)) {
+			killed(a, 0);
+		}
+	}
+	if (kills != kills_before) {
+		release();
+		aliens.erase(std::remove_if(aliens.begin(), aliens.end(), [](const Alien &a) { return a.dead; }), aliens.end());
+	}
 }
 
 // A wave is done when every alien it planned has spawned and every one of
@@ -931,7 +1026,7 @@ Alien *Battle::pick_target(const Tower &tower, const TowerType &type) {
 		} else if (tower.targeting == TARGET_WEAKEST) {
 			score = -(a.max_hp_x100 + a.max_shield_x100);
 		} else if (tower.targeting == TARGET_FASTEST) {
-			score = speed_now(a);
+			score = held(a, tick + 1) ? 0 : speed_now(a);
 		}
 		if (best == nullptr || score > best_score ||
 				(score == best_score && (left < best_left || (left == best_left && a.id < best->id)))) {
@@ -967,7 +1062,11 @@ void Battle::towers_act() {
 				fire(t, type, *target);
 			}
 		}
-		t.charge = std::min(t.charge + type.shots_per_s_x100, SHOT_CHARGE);
+		int64_t gain = type.shots_per_s_x100;
+		if (tick < rally_until) {
+			gain = gain * (10000 + spec_.rift->ability.rate_bp) / 10000;
+		}
+		t.charge = std::min(t.charge + gain, SHOT_CHARGE);
 	}
 }
 
@@ -1004,8 +1103,12 @@ void Battle::hit(const Tower &tower, const TowerType &type, Alien &alien) {
 	if (!strike(alien, damage, type.shield_mult_bp, type.pierce_bp)) {
 		return;
 	}
+	killed(alien, tower.id);
+}
+
+void Battle::killed(const Alien &alien, int64_t tower_id) {
 	kills += 1;
-	events.push_back({ KILL, alien.id, tower.id, alien.x, alien.y });
+	events.push_back({ KILL, alien.id, tower_id, alien.x, alien.y });
 	if (spec_.raid) {
 		return;
 	}

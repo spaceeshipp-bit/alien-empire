@@ -22,7 +22,7 @@ const Invasion := preload("res://empire/invasion.gd")
 const Roads := preload("res://empire/roads.gd")
 const Index := preload("res://empire/index.gd")
 
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 const BUNDLE := "res://data/config_bundle.json"
 const FULL := 10000
 const HOUR := 3600
@@ -48,7 +48,7 @@ const WHYS: Array[String] = ["more_strength", "less_strength",  # {0} percent
 	"unit_beat"]  # your {0} beat their {1}
 ## State fields that hold a moment, for a phone whose clock went back.
 const TIMES: Array[String] = ["clock", "started", "at", "ends", "starts", "departs", "arrives", "res_at", "integrity_at", "next_act",
-	"next_level", "next_mood", "respawns", "respawns_at", "next_glass", "protected_until", "rested_until", "ready_at", "plays_until", "yield_at", "day_start", "stale_at", "next_spawn", "next_at", "called_at"]
+	"next_level", "next_mood", "respawns", "respawns_at", "next_glass", "protected_until", "rested_until", "ready_at", "plays_until", "yield_at", "day_start", "stale_at", "next_spawn", "next_at", "called_at", "calls_from"]
 
 var _c: Dictionary = {}  # data.empire
 var _units: Dictionary = {}  # unit id -> its raids.json and empire.json entries together
@@ -792,6 +792,11 @@ func rift() -> Dictionary:
 	return Rift.status(self)
 
 
+## What playing a level with this commander ("" for none) needs: {"stage", "rift"}. "rift" goes into the lane battle's spec.
+func rift_battle(level: int, commander: String) -> Dictionary:
+	return Rift.battle(self, level, commander)
+
+
 func finish_rift(level: int, commander: String, result: Dictionary) -> Dictionary:
 	return Rift.finish(self, level, commander, result)
 
@@ -891,6 +896,11 @@ func build(type: String, slot: int) -> String:
 	return ""
 
 
+func _win_speedup(seconds: int) -> void:
+	_s["speedup_s"] = int(_s["speedup_s"]) + seconds
+	_count("speedup_won_s", seconds)
+
+
 ## Earned speed-ups, in seconds of any work: won in fights (config "speedups"), kept until used.
 func speedups() -> Dictionary:
 	return {"seconds": _s["speedup_s"]}
@@ -920,11 +930,13 @@ func speed_up(what: String, id: String, seconds: int) -> String:
 	var used: int = mini(mini(seconds, left), _s["speedup_s"])
 	_s["speedup_s"] = int(_s["speedup_s"]) - used
 	work["ends"] = int(work["ends"]) - used
+	_count("speedup_%s_s" % what, used)
 	return ""
 
 
 func _finish_building(building: Dictionary) -> void:
 	building["level"] = int(building["level"]) + 1
+	_count("built_s", int(building["ends"]) - int(building["starts"]))
 	building["starts"] = 0
 	building["ends"] = 0
 	if building["type"] == "command_nexus" and int(building["level"]) >= int(_c["fairness"]["protected_until_nexus"]):
@@ -2005,7 +2017,7 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 	var speedup: int = 0
 	if owner == HOME and result["won"] and _c["speedups"]["per_level_s"].has(kind):
 		speedup = int(_c["speedups"]["per_level_s"][kind]) * their_level * _taper_now("raids" if kind == "rival" else "hunts") / FULL
-		_s["speedup_s"] = int(_s["speedup_s"]) + speedup
+		_win_speedup(speedup)
 	if owner == HOME and march["commander"] != "":
 		Rift.learn(self, march["commander"], _alien_supply(their_fallen) * int(_c["commanders"]["xp_per_enemy_supply"]))
 	_index.site(id)

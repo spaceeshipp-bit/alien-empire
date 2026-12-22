@@ -109,6 +109,8 @@ public:
 	int64_t get_credits_x100() const { return battle.credits_x100; }
 	int64_t get_kills() const { return battle.kills; }
 	int64_t get_refused_commands() const { return battle.refused_commands; }
+	int64_t get_ability_ready_tick() const { return battle.ability_ready_tick; }
+	int64_t get_rally_until() const { return battle.rally_until; }
 	godot::PackedInt64Array get_wave_starts() const;
 	godot::PackedStringArray get_checkpoints() const;
 	godot::PackedStringArray get_errors() const;
@@ -141,6 +143,7 @@ public:
 
 private:
 	bool was_revealed(const sim::Alien &a) const;
+	int64_t shown_slow(const sim::Alien &a) const;
 
 	sim::Battle battle;
 	bool ready = false;

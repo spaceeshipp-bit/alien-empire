@@ -183,7 +183,9 @@ struct SpawnGroup {
 // CALL_WAVE brings the next wave in now, for a bonus (D-036). RETARGET sets a
 // placed tower's targeting rule (D-041). DEPLOY sends one unit of the army down a
 // lane; it's the only command of a raid, and only a raid's (D-045).
-enum CommandKind : int64_t { PLACE = 1, UPGRADE = 2, SELL = 3, CALL_WAVE = 4, RETARGET = 5, DEPLOY = 6 };
+// USE_ABILITY has the commander use their ability, centered on a tile; only a
+// Rift battle with an ability takes it.
+enum CommandKind : int64_t { PLACE = 1, UPGRADE = 2, SELL = 3, CALL_WAVE = 4, RETARGET = 5, DEPLOY = 6, USE_ABILITY = 7 };
 
 struct Command {
 	int64_t tick = 0;
@@ -216,6 +218,31 @@ struct WallSpec {
 	int64_t lane_index = 0;
 	// Where it stands on the lane's ground path.
 	int64_t at_mt = 0;
+};
+
+// A commander's ability in a Rift battle.
+// - ORBITAL_STRIKE: every alien within radius_mt of the center takes one hit.
+// - EMP_PULSE: every alien within radius_mt loses its shield and stands still for duration_ticks.
+// - RALLY: every tower charges rate_bp faster for duration_ticks. It has no center.
+enum AbilityKind : int64_t { NO_ABILITY = 0, ORBITAL_STRIKE = 1, EMP_PULSE = 2, RALLY = 3 };
+
+struct AbilitySpec {
+	int64_t kind = NO_ABILITY;
+	// It's ready when the battle starts, and again this long after each use.
+	int64_t cooldown_ticks = 1;
+	int64_t radius_mt = 0;
+	int64_t damage_x100 = 0;
+	int64_t duration_ticks = 0;
+	int64_t rate_bp = 0;
+};
+
+// A Rift level: how strong its aliens are, and what the commander brings.
+struct RiftSpec {
+	// Scales every alien's HP and shield, after its wave's scaling.
+	int64_t difficulty_bp = 10000;
+	// Each tower type's damage at every level, by type index: 10000 leaves it as it is.
+	std::vector<int64_t> tower_bp;
+	AbilitySpec ability;
 };
 
 // A raid: the defender's saved base and the attacker's army.
@@ -253,6 +280,8 @@ struct BattleSpec {
 	int64_t clean_wave_credits = 0;
 	// Set for a raid, which has lanes and commands but no waves, credits or build tiles.
 	std::optional<RaidSpec> raid;
+	// Set for a Rift level; never together with a raid.
+	std::optional<RiftSpec> rift;
 };
 
 // What a raid unit is shooting at.
@@ -321,6 +350,8 @@ struct Alien {
 	int64_t revealed_until = -1;
 	// In range of a marking tower this tick.
 	bool marked = false;
+	// An EMP Pulse holds it still on every tick before this one.
+	int64_t held_until = 0;
 	int64_t armor = 0;
 	bool leaked = false;
 	bool dead = false;
@@ -376,6 +407,7 @@ enum EventKind : int64_t {
 	TOWER_DOWN = 18,  // a = tower id
 	WALL_DOWN = 19,  // a = the wall's index
 	TOWER_DISABLED = 20,  // a = tower id, b = the unit's id
+	ABILITY_USED = 21,  // a = its AbilityKind, b = how many aliens it hit; a KILL by it names tower 0
 };
 
 struct Event {
@@ -459,6 +491,8 @@ public:
 	int64_t upgrade_cost_x100(int64_t type_index, int64_t level) const;
 	// What selling this tower would return, x100.
 	int64_t refund_x100(const Tower &tower) const;
+	// Whether an EMP Pulse keeps this alien from moving on a tick.
+	bool held(const Alien &alien, int64_t on_tick) const { return on_tick < alien.held_until; }
 	// Whether towers see this alien for what it is: it isn't cloaked, or it's revealed.
 	bool visible(const Alien &alien) const { return alien.class_index != CLOAKED || tick <= alien.revealed_until; }
 	// The tower on this build tile, or nullptr.
@@ -484,6 +518,9 @@ public:
 	int64_t credits_x100 = 0;
 	int64_t kills = 0;
 	int64_t refused_commands = 0;
+	// Rift battles: when the ability is ready again, and until when the towers rally.
+	int64_t ability_ready_tick = 0;
+	int64_t rally_until = 0;
 	// Each wave's start tick now (calling a wave early moves the later ones),
 	// its aliens not yet resolved (planned spawns plus live ones), whether one
 	// leaked, and whether it's done.
@@ -537,6 +574,9 @@ private:
 	void add_alien(int64_t enemy_index, int64_t lane_index, int64_t hp_bp, int64_t credits_bp, int64_t distance_mt,
 			int64_t wave_index);
 	void call_wave(int64_t index);
+	void use_ability(const Command &command, int64_t index);
+	void killed(const Alien &alien, int64_t tower_id);
+	void check_rift();
 	void finish_waves();
 	void release();
 	bool move_aliens();
