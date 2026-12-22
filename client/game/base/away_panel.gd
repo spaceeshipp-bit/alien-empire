@@ -50,7 +50,8 @@ func _line(icon: String, text: String, color: Color) -> void:
 
 func _missed() -> Array:
 	var since: int = EmpireRun.now() - EmpireRun.away_seconds
-	return empire().reports().filter(func(r: Dictionary) -> bool: return int(r["at"]) >= since and not EmpireRun.has_read(r))
+	return empire().reports().filter(func(r: Dictionary) -> bool: return not EmpireRun.has_read(r) \
+			and (int(r["at"]) >= since or Advice.count(r.get("no_bed", {})) > 0))  # or its wounded came home to no bed since
 
 
 ## The bad news first: what raids took and who died, then the worst of them and what to do about it.
@@ -61,6 +62,7 @@ func _losses() -> Dictionary:
 	var hurt: int = 0
 	var taken: Dictionary = {}
 	var worst: Dictionary = {}
+	var overrun: String = ""
 	for r: Dictionary in _missed():
 		if str(r["kind"]) != "battle":
 			continue
@@ -72,7 +74,9 @@ func _losses() -> Dictionary:
 		raids += 1
 		for id: String in r["loot"]:
 			taken[id] = int(taken.get(id, 0)) + int(r["loot"][id])
-		if worst.is_empty() or int(toll["dead"]) + Advice.count(r["loot"]) > int(Reports.toll(worst)["dead"]) + Advice.count(worst["loot"]):
+		if r["overrun"]:
+			overrun = str(r["them"]["name"])
+		if worst.is_empty() or r["overrun"] and not worst["overrun"] or r["overrun"] == worst["overrun"] and int(toll["dead"]) + Advice.count(r["loot"]) > int(Reports.toll(worst)["dead"]) + Advice.count(worst["loot"]):
 			worst = r
 	if raids == 0 and dead == 0:
 		return {}
@@ -83,6 +87,8 @@ func _losses() -> Dictionary:
 	card.add_child(box)
 	if raids > 0:
 		box.add_child(Look.label(S.t("away.raided" if raids == 1 else "away.raided_more", [raids]), 28, Palette.DANGER, true))
+	if not overrun.is_empty():
+		note(S.t("report.overrun", [overrun]), Palette.TEXT, box)
 	if dead + hurt > 0:
 		note(S.t("away.dead", [dead, hurt]), Palette.TEXT, box)
 	var words: String = Look.words(taken)

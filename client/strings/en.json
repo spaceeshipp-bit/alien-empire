@@ -384,6 +384,7 @@
     "next.scout": "You had no fresh scout report. Scout it, then bring what beats what's there.",
     "next.too_strong": "You had {0}% of their strength. No choice of troops makes up for that. Pick a target below level {1}, or come back with a far bigger army.",
     "next.more": "You had {0}% of their strength. Train more before you go back.",
+    "next.more_even": "Your strength was enough on paper. Scout again, bring a better mix, and send more.",
     "next.shelter": "You had {0}% of their strength. You couldn't have held. Next time, collect everything and shelter your troops before they land.",
     "next.walls": "It was close. Raise the Nexus: every level makes your towers and walls stronger.",
     "next.counter": "Train {0}. They beat {1}, which did you the most harm.",

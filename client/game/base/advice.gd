@@ -66,7 +66,7 @@ static func _lost_attack(e: RefCounted, r: Dictionary) -> Dictionary:
 	if share < HOPELESS:
 		return {"text": S.t("next.too_strong", [share, int(r["level"])]), "go": "map", "to": ""}
 	var counter: Dictionary = _counter(e, r)
-	return counter if not counter.is_empty() else {"text": S.t("next.more", [share]), "go": "building", "to": "barracks"}
+	return counter if not counter.is_empty() else {"text": S.t("next.more", [share]) if share < 100 else S.t("next.more_even"), "go": "building", "to": "barracks"}
 
 
 static func _lost_base(e: RefCounted, r: Dictionary) -> Dictionary:
@@ -131,16 +131,20 @@ static func card(shell: Control, step: Dictionary) -> Control:
 	box.add_child(Look.label(step["text"], 22, Palette.TEXT, true))
 	var to: String = step["to"]
 	var go: String = step["go"]
-	var button: Button = Look.button(S.t("next.go_map") if go in ["site", "map"] else S.t("next.go", [S.t("building." + to)]), func() -> void:
-		match go:
-			"building":
-				shell.open_type(to)
-			"plot":
-				shell.open_plot(to)
-			"site":
-				shell.show_site(to)
-			"map":
-				shell.go("map"), Palette.EYE)
+	var button: Button = Look.button(S.t("next.go_map") if go in ["site", "map"] else S.t("next.go", [S.t("building." + to)]),
+			func() -> void: _open(shell, go, to), Palette.EYE)
 	button.name = "GoNext"
 	box.add_child(button)
 	return out
+
+
+static func _open(shell: Control, go: String, to: String) -> void:
+	match go:
+		"building":
+			shell.open_type(to)
+		"plot":
+			shell.open_plot(to)
+		"site":
+			shell.show_site(to)
+		"map":
+			shell.go("map")

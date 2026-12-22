@@ -126,6 +126,7 @@ func _battle(r: Dictionary) -> void:
 	var step: Dictionary = Advice.after(empire(), r)
 	if not step.is_empty():
 		add_child(Advice.card(shell, step))
+	_strike_back(r)
 	for side: String in ["you", "them"]:
 		_side(S.t("report.side." + side), r["sides"].get(side, {}), side == "them")
 	_act(r)
@@ -184,7 +185,6 @@ func _toll(r: Dictionary) -> void:
 		note(S.t("report.overrun", [str(r["them"]["name"])]), Palette.DANGER)
 	elif not r["attacking"] and str(r["site_kind"]) == "home" and not r["won"] and r.has("integrity"):
 		note(S.t("report.integrity", [int(r["integrity"])]), Palette.DANGER)
-	_strike_back(r)
 
 
 ## The way back at whoever did it, or why there's none now.
