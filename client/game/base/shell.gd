@@ -20,6 +20,8 @@ const Palette := preload("res://art/palette.gd")
 const S := preload("res://game/strings.gd")
 const Panel_ := preload("res://game/base/panel.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
+const Art := preload("res://game/art.gd")
+const Swarm := preload("res://game/base/swarm.gd")
 const Advice := preload("res://game/base/advice.gd")
 const Guide := preload("res://game/base/guide.gd")
 const PANELS := {
@@ -58,8 +60,10 @@ var quiet: bool = false:
 var _chips: Dictionary = {}  # resource -> [label, bar]
 var _builders: Label
 var _badge: Label
+var _chorus: bool = false  # the alarm is about the Chorus
 var _alarm: Button
 var _alarm_text: Label
+var _alarm_icon: TextureRect
 var _alarm_clock: Label
 var _answers: HBoxContainer
 var _vignette: TextureRect
@@ -190,6 +194,11 @@ func changed() -> void:
 func _tell(events: Array) -> void:
 	for e: Dictionary in events:
 		var key: String = "news." + str(e["kind"])
+		var fought: Dictionary = Swarm.report_of(e)
+		if not fought.is_empty():
+			if current != "base":  # the base shows the fight first
+				tell_swarm(fought)
+			continue
 		match str(e["kind"]):
 			"built":
 				toast(S.t(key, [S.t("building." + str(e.get("type", ""))), e.get("level", 1)]))
@@ -213,6 +222,15 @@ func _tell(events: Array) -> void:
 			_:
 				if S.has(key):
 					toast(S.t(key))
+
+
+func tell_swarm(report: Dictionary) -> void:
+	toast(S.t("news.swarm.won" if report["won"] else "news.swarm.lost"))
+
+
+## Whether the Chorus is on its way to the base.
+func swarm_nears() -> bool:
+	return not Swarm.coming().is_empty()
 
 
 # --- The bars ----------------------------------------------------------------------
@@ -317,7 +335,8 @@ func _make_alarm() -> void:
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_alarm.add_child(row)
-	row.add_child(Look.picture(Plan.icon("alert"), 42))
+	_alarm_icon = Look.picture(Plan.icon("alert"), 42)
+	row.add_child(_alarm_icon)
 	_alarm_text = Look.label("", 23)
 	_alarm_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_alarm_text.clip_text = true
@@ -372,8 +391,18 @@ func _make_vignette() -> void:
 func _show_alarm() -> void:
 	var coming: Array = attacks()
 	var stack: Control = _alarm.get_parent()
-	stack.visible = not coming.is_empty() and not (quiet or covered())
+	var swarm: Dictionary = Swarm.coming()
+	var chorus: bool = not swarm.is_empty() and (coming.is_empty() or int(swarm["arrives"]) < int(coming[0]["arrives"]))
+	stack.visible = (chorus or not coming.is_empty()) and not (quiet or covered())
 	_vignette.visible = under_attack() and current == "base"
+	if chorus != _chorus:
+		_chorus = chorus
+		_dress_alarm()
+	if chorus:
+		_alarm_text.text = S.t("swarm.bar" if coming.is_empty() else "swarm.bar_more", [coming.size()])
+		_alarm_clock.text = Clock.short(int(swarm["arrives"]) - EmpireRun.now())
+		_show_answers(current == "base")
+		return
 	if coming.is_empty():
 		return
 	var first: Dictionary = coming[0]
@@ -381,8 +410,22 @@ func _show_alarm() -> void:
 	var key: String = "alarm.bar_more" if coming.size() > 1 else ("alarm.bar" if at_home else "alarm.bar_away")
 	_alarm_text.text = S.t(key, [_owner_name(first), coming.size()])
 	_alarm_clock.text = Clock.short(int(first["arrives"]) - EmpireRun.now())
-	_answers.visible = under_attack() and current == "base"
-	if _answers.visible:
+	_show_answers(under_attack() and current == "base")
+
+
+## The Chorus is violet and shown as itself; a rival is red.
+func _dress_alarm() -> void:
+	var color: Color = Palette.HIVE if _chorus else Palette.DANGER
+	_alarm.add_theme_stylebox_override("normal", Look.box(Color(color.darkened(0.78), 0.97), 14, color, 3))
+	_alarm_icon.texture = Art.alien("swarmer") if _chorus else Plan.icon("alert")
+	for b: Button in _answers.get_children():
+		b.add_theme_stylebox_override("normal", Look.box(Color(0.07, 0.10, 0.19, 0.97), 14, Color(color, 0.8), 2))
+	(_answers.get_node("Answer_shelter") as Button).visible = not _chorus  # nobody dies to a swarm, and the hidden don't fight
+
+
+func _show_answers(on: bool) -> void:
+	_answers.visible = on
+	if on:
 		for b: Button in _answers.get_children():
 			b.disabled = not _can_answer(str(b.name).trim_prefix("Answer_"))
 			b.modulate.a = 0.8 if b.disabled else 1.0

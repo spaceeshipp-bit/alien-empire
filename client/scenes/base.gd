@@ -7,6 +7,7 @@ const EmpireRun := preload("res://game/empire_run.gd")
 const Shell := preload("res://game/base/shell.gd")
 const ColonyView := preload("res://game/base/colony_view.gd")
 const BuildingView := preload("res://game/base/building_view.gd")
+const Swarm := preload("res://game/base/swarm.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Look := preload("res://game/base/look.gd")
 const Clock := preload("res://game/base/clock.gd")
@@ -18,12 +19,15 @@ const Detail := preload("res://game/detail.gd")
 ## Away longer than this, and the base says what happened meanwhile.
 const AWAY_S := 300
 ## A bubble turns loud when the store is this full.
+## An invasion settled longer ago than this is only told.
+const FRESH_S := 20
 const NEARLY_FULL := 0.75
 
 var colony: ColonyView
 var shell: Shell
 
 var _redraw_in: float = 0.0
+var _fight: Node = null  # the invasion being shown at the wall
 
 
 func _ready() -> void:
@@ -124,7 +128,7 @@ func redraw() -> void:
 	for id: String in have:
 		full[id] = float(have[id]["amount"]) / maxf(1.0, float(have[id]["cap"]))
 	colony.rampart.show_towers(status["towers"])
-	colony.rampart.alarm(shell.under_attack())
+	colony.rampart.alarm(shell.under_attack() or shell.swarm_nears() or _fight != null, Palette.DANGER if shell.under_attack() else Palette.HIVE)
 	var note: String = ""
 	for boost: Dictionary in empire.boosts():
 		if bool(boost["active"]):
@@ -147,7 +151,7 @@ func _show_bubble(view: BuildingView, builder_idle: bool) -> void:
 			return
 	if view.type == "hospital" and str(EmpireRun.current().hospital()["blocked"]).is_empty():
 		view.show_bubble("army", true)
-	elif view.type == "watchtower" and not shell.attacks().is_empty():
+	elif view.type == "watchtower" and (not shell.attacks().is_empty() or shell.swarm_nears()):
 		view.show_bubble("alert", true)
 	elif view.type == "rift_gate" and _rift_waiting() > 0:
 		view.show_bubble("alloy", _rift_waiting() >= NEARLY_FULL * _rift_most())
@@ -181,7 +185,7 @@ func _on_bubble(view: BuildingView) -> void:
 		return
 	if Plan.PRODUCES.has(view.type) and int(view.data["waiting"]) > 0:
 		_collect(view)
-	elif view.type == "watchtower" and not shell.attacks().is_empty():
+	elif view.type == "watchtower" and (not shell.attacks().is_empty() or shell.swarm_nears()):
 		shell.open("alarm")
 	else:
 		_open_building(view)
@@ -228,9 +232,24 @@ func _fly_up(view: BuildingView, resource: String) -> void:
 		tween.tween_callback(icon.queue_free)
 
 
+## The fight at the wall, then how it went. Under an open sheet there's nothing to see: only the news.
+func _show_fight(report: Dictionary) -> void:
+	if shell.covered() or _fight != null or EmpireRun.now() - int(report["at"]) > FRESH_S:
+		shell.tell_swarm(report)
+		return
+	_fight = colony.show_fight(report)
+	_fight.over.connect(func() -> void:
+		_fight = null
+		shell.tell_swarm(report)
+		redraw())
+
+
 func _on_news(events: Array) -> void:
 	redraw()
 	for e: Dictionary in events:
+		var report: Dictionary = Swarm.report_of(e)
+		if not report.is_empty():
+			_show_fight(report)
 		if str(e["kind"]) == "built":
 			for view: BuildingView in colony.views.values():
 				if view.type == str(e.get("type", "")) and view.level == int(e.get("level", 0)):

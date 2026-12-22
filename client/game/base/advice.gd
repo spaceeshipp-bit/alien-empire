@@ -4,6 +4,7 @@ extends RefCounted
 ## nothing when there's nothing useful to say.
 
 const EmpireRun := preload("res://game/empire_run.gd")
+const Swarm := preload("res://game/base/swarm.gd")
 const Look := preload("res://game/base/look.gd")
 const Palette := preload("res://art/palette.gd")
 const S := preload("res://game/strings.gd")
@@ -18,6 +19,9 @@ static func after(e: RefCounted, r: Dictionary) -> Dictionary:
 	var beds: Dictionary = for_beds(e)
 	if not beds.is_empty():
 		return beds
+	if not r["won"] and Swarm.is_one(r):
+		var better: Dictionary = _counter(e, r)
+		return better if not better.is_empty() else {"text": S.t("next.swarm"), "go": "building", "to": "command_nexus"}
 	if not r["won"]:
 		return _lost_attack(e, r) if r["attacking"] else _lost_base(e, r)
 	return _heal(e)

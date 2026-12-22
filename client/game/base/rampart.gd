@@ -16,6 +16,7 @@ const GUN_SCALE := 0.36
 const POSTS := [0.19, 0.31, 0.25, 0.06, 0.44, 0.11, 0.39, 0.15, 0.35, 0.56, 0.94, 0.22, 0.28, 0.60, 0.90]
 
 var alarmed: bool = false
+var _warning: Color = Palette.DANGER
 
 var _wall := PackedVector2Array()
 var _light := MeshInstance2D.new()
@@ -107,20 +108,36 @@ func _add_gun(id: String, at: Vector2) -> void:
 	_paint()
 
 
-func alarm(on: bool) -> void:
-	if on != alarmed:
+## Where the guns are, for the shots of a fight at the wall.
+func gun_spots() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for gun: Array in _guns:
+		out.append(((gun[0] as Node2D).get_parent() as Node2D).position)
+	return out
+
+
+func wall() -> PackedVector2Array:
+	return _wall
+
+
+## color: red for a rival, violet for the Chorus.
+func alarm(on: bool, color: Color = Palette.DANGER) -> void:
+	if on != alarmed or color != _warning:
 		alarmed = on
+		_warning = color
 		_paint()
 
 
 func _paint() -> void:
-	_light.modulate = Palette.DANGER if alarmed else Color(Palette.YOU, 0.45)
+	_light.modulate = _warning if alarmed else Color(Palette.YOU, 0.45)
 	for beacon: Sprite2D in _beacons:
 		beacon.visible = alarmed
+		beacon.modulate = _warning
 	for gun: Array in _guns:
 		(gun[0] as Sprite2D).rotation = gun[2]
 		(gun[0] as Sprite2D).modulate = Color.WHITE if alarmed else Color(0.62, 0.68, 0.78)
 		(gun[1] as Sprite2D).visible = alarmed
+		(gun[1] as Sprite2D).modulate = _warning
 
 
 func _process(delta: float) -> void:

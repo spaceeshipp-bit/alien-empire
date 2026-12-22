@@ -9,6 +9,7 @@ signal plot(type: String)
 
 const Ground := preload("res://game/base/colony_ground.gd")
 const BuildingView := preload("res://game/base/building_view.gd")
+const WallFight := preload("res://game/base/wall_fight.gd")
 const Rampart := preload("res://game/base/rampart.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Art := preload("res://game/art.gd")
@@ -249,6 +250,15 @@ func flash(view: BuildingView, color: Color) -> void:
 		tween.tween_property(light, "scale", Vector2(2.6, 2.1), 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 		tween.tween_property(light, "modulate:a", 0.0, 0.6)
 		tween.chain().tween_callback(light.queue_free)
+
+
+## An invasion's fight at the wall, from its report. Returns the show, which says when it's over.
+func show_fight(report: Dictionary) -> WallFight:
+	look_at_place(Vector2(480, 200), 0.4)
+	var show := WallFight.new()
+	add_child(show)
+	show.start(report, rampart.wall(), rampart.gun_spots())
+	return show
 
 
 # --- Small life --------------------------------------------------------------------

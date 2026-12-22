@@ -260,6 +260,7 @@ func _watch() -> void:
 		note(S.t("watch.quiet"), Palette.CLAN)
 	else:
 		add_child(Look.button(S.t("watch.coming", [coming.size()]), func() -> void: shell.open("alarm"), Palette.DANGER))
+	_calls()
 	var status: Dictionary = empire().status()
 	if int(status["protected_until"]) > 0:
 		note(S.t("watch.protected", [Clock.short(int(status["protected_until"]) - EmpireRun.now())]))
@@ -275,6 +276,22 @@ func _watch() -> void:
 		heading(S.t("watch.spies"))
 		for r: Dictionary in spies.slice(0, 3):
 			note(S.t("watch.spy", [str(r["place"]), Clock.ago(int(r["at"]), EmpireRun.now())]))
+
+
+## The Chorus: when it comes next, and calling it early.
+func _calls() -> void:
+	var i: Dictionary = empire().invasion()
+	if bool(i["coming"]):
+		add_child(Look.button(S.t("swarm.watch"), func() -> void: shell.open("alarm"), Palette.HIVE))
+		return
+	var next: Label = note("", Palette.HIVE)
+	live(func() -> void: next.text = S.t("swarm.next", [Clock.short(maxi(0, int(i["next_at"]) - EmpireRun.now()))]))
+	var call: Button = Look.button(S.t("swarm.call"), func() -> void: order("call_invasion", [], S.t("news.invasion_incoming")), Palette.HIVE)
+	call.name = "CallSwarm"
+	call.disabled = not str(i["blocked"]).is_empty()
+	add_child(call)
+	if call.disabled:
+		note(S.t("reason." + str(i["blocked"])), Palette.RIVAL)
 
 
 func _notes() -> void:

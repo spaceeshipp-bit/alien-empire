@@ -22,11 +22,13 @@ func _run() -> void:
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await _open("Base")
 	await _at_home()
+	await _first_swarm()
 	await _on_the_map()
 	await _reports()
 	await _rift()
 	await _come_back()
 	await _under_attack()
+	await _lose_to_a_swarm()
 	await _lose_a_raid()
 	await _breached()
 	await _bad_night()
@@ -153,6 +155,70 @@ func _barracks() -> void:
 
 # --- The map and what comes of it ------------------------------------------------------
 
+## The first swarm of the Chorus: the alarm says who it is, the hint how to be ready, the
+## fight shows at the wall, and the report says what it paid.
+func _first_swarm() -> void:
+	_expect(await _later(func() -> bool: return bool(_empire().invasion()["coming"]), 30, 60), "the Chorus sets out in the first half hour")
+	_shell.beat()
+	await _until(func() -> bool: return not _shell.covered() and _shell._alarm.is_visible_in_tree())
+	_expect(bool(_empire().invasion()["first"]) and not _shell.under_attack(), "it's the first, and no rival")
+	_expect(_shell._alarm_text.text == S.t("swarm.bar"), "the alarm says it's the Chorus")
+	_expect(_says(_shell, S.t("guide.swarm")), "a hint says to get ready")
+	await _shot("swarm_alarm")
+	await _press_node("ShowMe")
+	await _wait(0.4)
+	_expect(_shell.open_name() == "alarm" and _says(_shell, S.t("swarm.first")), "and shows how")
+	_expect(_says(_shell, S.t("swarm.lose")), "it says what losing costs")
+	await _shot("swarm_ready")
+	await _press_node("Close")
+	await _swarm_lands("swarm_fight")
+	var r: Dictionary = _swarms()[0]
+	_expect(r["won"], "a new base with its troops home breaks it")
+	await _nav("reports")
+	await _press_node("Report_" + str(r["id"]))
+	_expect(_says(_shell, S.t("report.swarm.won")), "the report says so")
+	await _shot("swarm_won")
+	await _press_node("Close")
+
+
+func _swarm_lands(shot: String) -> void:
+	var before: int = _swarms().size()
+	_expect(await _later(func() -> bool: return _swarms().size() > before, 15, 200), "it lands")
+	_expect(_base._fight != null, "and the fight shows at the wall")
+	await _wait(3.4)
+	await _shot(shot)
+	_expect(await _until(func() -> bool: return _base._fight == null), "the fight ends")
+
+
+## Called early, with the wall's guns and nobody home: lost, at no cost to the stores.
+func _lose_to_a_swarm() -> void:
+	var kept: Dictionary = {}
+	for unit: String in _empire()._s["units"]:
+		kept[unit] = int(_empire()._s["units"][unit]["home"])
+		_empire()._s["units"][unit]["home"] = 0
+	_empire()._s["units"]["trooper_squad"]["home"] = 1
+	if not bool(_empire().invasion()["coming"]):
+		await _touch(_base.colony.to_screen(_base.colony.view_of("watchtower").position))
+		await _wait(0.4)
+		await _shot("swarm_call")
+		await _press_node("CallSwarm")
+		await _press_node("Close")
+	_expect(bool(_empire().invasion()["coming"]), "a swarm can be called")
+	var had: Array = [_amount("alloy"), _amount("energy")]
+	await _swarm_lands("swarm_breaks_in")
+	var r: Dictionary = _swarms()[0]
+	_expect(not r["won"], "one Trooper doesn't hold the wall")
+	_expect([_amount("alloy"), _amount("energy")] == had, "nothing left the stores")
+	await _nav("reports")
+	await _press_node("Report_" + str(r["id"]))
+	_expect(_says(_shell, S.t("report.swarm.cost")), "the report says what it cost")
+	_expect(_shell.find_child("Revenge", true, false) == null, "there's nobody to strike back at")
+	await _shot("swarm_lost")
+	await _press_node("Close")
+	for unit: String in kept:
+		_empire()._s["units"][unit]["home"] = kept[unit]
+
+
 func _on_the_map() -> void:
 	_expect(_shell._guide._step == "send_scout", "the guide moved on to scouting")
 	await _press_node("ShowMe")
@@ -178,7 +244,11 @@ func _on_the_map() -> void:
 
 
 func _reports_of(kind: String) -> Array:
-	return _empire().reports().filter(func(r: Dictionary) -> bool: return str(r["kind"]) == kind)
+	return _empire().reports().filter(func(r: Dictionary) -> bool: return str(r["kind"]) == kind and not bool(r.get("invasion", false)))
+
+
+func _swarms() -> Array:
+	return _empire().reports().filter(func(r: Dictionary) -> bool: return bool(r.get("invasion", false)))
 
 
 func _reports() -> void:

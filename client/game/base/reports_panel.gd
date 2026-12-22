@@ -3,6 +3,7 @@ extends "res://game/base/panel.gd"
 ## scouted you. arg: a report's id, to open that one.
 
 const BuildingPanel := preload("res://game/base/building_panel.gd")
+const Swarm := preload("res://game/base/swarm.gd")
 const Advice := preload("res://game/base/advice.gd")
 const FILTERS := ["all", "battles", "scouting"]
 const ICONS := {"battle": "army", "scout": "map", "scouted_by": "alert", "gather": "alloy"}
@@ -41,6 +42,8 @@ func build() -> void:
 static func headline(r: Dictionary) -> String:
 	var key: String = "report." + str(r["kind"])
 	if str(r["kind"]) == "battle":
+		if Swarm.is_one(r):
+			return S.t("report.swarm.won" if r["won"] else "report.swarm.lost")
 		key += (".attack" if r["attacking"] else ".defend") + (".won" if r["won"] else ".lost")
 	return S.t(key, [place_of(r)])
 
@@ -114,6 +117,8 @@ func _open(r: Dictionary) -> void:
 
 func _battle(r: Dictionary) -> void:
 	_toll(r)
+	if Swarm.is_one(r) and not r["won"]:
+		note(S.t("report.swarm.cost"), Palette.TEXT)
 	# The reasons first: they are what a player can do better next time.
 	if not (r["why"] as Array).is_empty():
 		var card: PanelContainer = Look.card(Color(color_of(r), 0.10), Color(color_of(r), 0.45))

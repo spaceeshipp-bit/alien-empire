@@ -1,6 +1,7 @@
 extends "res://game/base/panel.gd"
 ## While you were away: what the empire did, shown once when the app comes back.
 
+const Swarm := preload("res://game/base/swarm.gd")
 const Advice := preload("res://game/base/advice.gd")
 const Reports := preload("res://game/base/reports_panel.gd")
 
@@ -69,7 +70,7 @@ func _losses() -> Dictionary:
 		var toll: Dictionary = Reports.toll(r)
 		dead += int(toll["dead"])
 		hurt += int(toll["hurt"])
-		if r["attacking"] or r["won"]:
+		if r["attacking"] or r["won"] or Swarm.is_one(r):
 			continue
 		raids += 1
 		for id: String in r["loot"]:
