@@ -163,8 +163,8 @@ func _toll(r: Dictionary) -> void:
 	var taken: int = 0
 	for id: String in r["loot"]:
 		taken += int(r["loot"][id])
-	var gained: bool = r["attacking"]
-	for cell: Array in [["report.dead", dead, Palette.DANGER], ["report.hurt", hurt, Palette.RIVAL], ["report.looted" if gained else "report.taken", taken, Palette.CLAN if gained else Palette.DANGER]]:
+	var gained: bool = r["attacking"] or Swarm.is_one(r)
+	for cell: Array in [["report.dead", dead, Palette.DANGER], ["report.hurt", hurt, Palette.RIVAL], [("report.earned.short" if Swarm.is_one(r) else "report.looted") if gained else "report.taken", taken, Palette.CLAN if gained else Palette.DANGER]]:
 		var card: PanelContainer = Look.card()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(card)
@@ -180,7 +180,7 @@ func _toll(r: Dictionary) -> void:
 		note(S.t("report.no_bed", [no_bed]), Palette.DANGER)
 	var words: String = Look.words(r["loot"])
 	if not words.is_empty():
-		note(S.t("report.loot" if gained else "report.robbed", [words]), Palette.CLAN if gained else Palette.DANGER)
+		note(S.t("report.earned" if gained and Swarm.is_one(r) else ("report.loot" if gained else "report.robbed"), [words]), Palette.CLAN if gained else Palette.DANGER)
 	if int(r.get("speedup_s", 0)) > 0:
 		note(S.t("report.speedup", [Clock.short(int(r["speedup_s"]))]), Palette.EYE)
 	var lying: String = Look.words(r.get("loot_waiting", {}))

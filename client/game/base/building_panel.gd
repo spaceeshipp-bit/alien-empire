@@ -285,7 +285,9 @@ func _calls() -> void:
 		add_child(Look.button(S.t("swarm.watch"), func() -> void: shell.open("alarm"), Palette.HIVE))
 		return
 	var next: Label = note("", Palette.HIVE)
-	live(func() -> void: next.text = S.t("swarm.next", [Clock.short(maxi(0, int(i["next_at"]) - EmpireRun.now()))]))
+	live(func() -> void:
+		var left: int = int(i["next_at"]) - EmpireRun.now()
+		next.text = S.t("swarm.next", [Clock.short(left)]) if left > 0 else S.t("swarm.next_now"))
 	var call: Button = Look.button(S.t("swarm.call"), func() -> void: order("call_invasion", [], S.t("news.invasion_incoming")), Palette.HIVE)
 	call.name = "CallSwarm"
 	call.disabled = not str(i["blocked"]).is_empty()

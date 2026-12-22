@@ -237,9 +237,11 @@ func _show_fight(report: Dictionary) -> void:
 	if shell.covered() or _fight != null or EmpireRun.now() - int(report["at"]) > FRESH_S:
 		shell.tell_swarm(report)
 		return
+	shell.quiet = true  # the guide would cover it
 	_fight = colony.show_fight(report)
 	_fight.over.connect(func() -> void:
 		_fight = null
+		shell.quiet = false
 		shell.tell_swarm(report)
 		redraw())
 

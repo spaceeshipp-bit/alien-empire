@@ -2,7 +2,7 @@ extends Node2D
 ## The wall around the colony and the guns on it: the towers a raider meets, as
 ## many as the base really has. At rest the wall's light is a dim cyan and the guns
 ## look ahead; while an attack is on its way it burns red, the guns wake and sweep
-## the abyss, and beacons turn at the corners.
+## the abyss, and beacons swell at the corners.
 
 const Sketch := preload("res://game/sketch.gd")
 const Art := preload("res://game/art.gd")
@@ -43,10 +43,9 @@ func setup(edge: PackedVector2Array) -> void:
 	_light.mesh = light.mesh()
 	add_child(_light)
 	for share: float in [0.125, 0.375, 0.625, 0.875]:
-		var beacon: Sprite2D = Art.light_sprite(Art.BEAM)
+		var beacon: Sprite2D = Art.light_sprite(Art.GLOW)
 		beacon.position = _wall[int(share * _wall.size())] - Vector2(0, TALL + 8)
-		beacon.offset = Vector2(0, -92)
-		beacon.scale = Vector2(1.5, 1.9)
+		beacon.scale = Vector2.ONE * 3.0
 		beacon.modulate = Palette.DANGER
 		beacon.visible = false
 		add_child(beacon)
@@ -147,8 +146,7 @@ func _process(delta: float) -> void:
 	# A slow swell, never a flicker: it must be safe to look at.
 	_light.modulate.a = 0.75 + 0.25 * sin(_time * 3.0)
 	for i in _beacons.size():
-		(_beacons[i] as Sprite2D).rotation = _time * 1.5 + i * PI / 2.0
-		(_beacons[i] as Sprite2D).modulate.a = 0.6
+		(_beacons[i] as Sprite2D).modulate.a = 0.5 + 0.25 * sin(_time * 3.0 + i * PI / 2.0)
 	for i in _guns.size():
 		(_guns[i][0] as Sprite2D).rotation = float(_guns[i][2]) + sin(_time * 0.9 + i * 1.7) * 0.6
 		(_guns[i][1] as Sprite2D).modulate.a = 0.35 + 0.15 * sin(_time * 3.0)

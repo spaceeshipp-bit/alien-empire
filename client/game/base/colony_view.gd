@@ -20,6 +20,8 @@ const S := preload("res://game/strings.gd")
 const ZOOM := [0.68, 1.5]
 const START_ZOOM := 0.75  # the whole width
 const SLIP := 14.0  # how far a finger may move and still be tapping
+const FOOTROOM := 150.0
+const FIGHT_FOOTROOM := 230.0
 const HAULERS := 5
 const HAULER_SPEED := 52.0
 
@@ -39,6 +41,7 @@ var _touches: Dictionary = {}
 var _moved: float = 0.0
 var _speed := Vector2.ZERO
 var _glide_to: Variant = null
+var _footroom: float = FOOTROOM  # how much of the abyss shows below the near wall
 var _time: float = 0.0
 
 
@@ -166,7 +169,7 @@ func _place() -> void:
 	var half: Vector2 = _area.size / 2.0 / zoom
 	# Over the edge a little, so the abyss shows, but the colony never leaves.
 	var least := Vector2(half.x - 60.0, half.y - 90.0)
-	var most: Vector2 = Plan.SIZE - half + Vector2(60.0, 150.0)
+	var most: Vector2 = Plan.SIZE - half + Vector2(60.0, _footroom)
 	middle.x = clampf(middle.x, least.x, most.x) if least.x < most.x else Plan.SIZE.x / 2.0
 	middle.y = clampf(middle.y, least.y, most.y) if least.y < most.y else Plan.SIZE.y / 2.0
 	position = (_area.get_center() - middle * zoom).round()
@@ -254,10 +257,16 @@ func flash(view: BuildingView, color: Color) -> void:
 
 ## An invasion's fight at the wall, from its report. Returns the show, which says when it's over.
 func show_fight(report: Dictionary) -> WallFight:
-	look_at_place(Vector2(480, 200), 0.4)
+	_footroom = FIGHT_FOOTROOM  # the fight is outside the wall, clear of the bar below
+	look_at_place(Vector2(480, Plan.SIZE.y + 300.0), 0.5)
 	var show := WallFight.new()
 	add_child(show)
 	show.start(report, rampart.wall(), rampart.gun_spots())
+	show.over.connect(func() -> void:
+		var back: Tween = create_tween()
+		back.tween_method(func(room: float) -> void:
+			_footroom = room
+			_place(), FIGHT_FOOTROOM, FOOTROOM, 0.5).set_trans(Tween.TRANS_SINE))
 	return show
 
 

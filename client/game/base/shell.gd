@@ -351,7 +351,7 @@ func _make_alarm() -> void:
 		b.name = "Answer_" + str(answer[0])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_stylebox_override("normal", Look.box(Color(0.07, 0.10, 0.19, 0.97), 14, Color(Palette.DANGER, 0.8), 2))
-		b.add_theme_stylebox_override("disabled", Look.box(Color(0.05, 0.08, 0.14, 0.92), 14, Color(Palette.MUTED, 0.25), 2))
+		b.add_theme_stylebox_override("disabled", Look.box(Color(0.05, 0.08, 0.14, 0.97), 14, Color(Palette.MUTED, 0.25), 2))
 		_answers.add_child(b)
 		var column: VBoxContainer = Look.column(0)
 		column.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -428,7 +428,7 @@ func _show_answers(on: bool) -> void:
 	if on:
 		for b: Button in _answers.get_children():
 			b.disabled = not _can_answer(str(b.name).trim_prefix("Answer_"))
-			b.modulate.a = 0.8 if b.disabled else 1.0
+			b.modulate = Color(0.75, 0.75, 0.8) if b.disabled else Color.WHITE
 
 
 func _owner_name(march: Dictionary) -> String:
