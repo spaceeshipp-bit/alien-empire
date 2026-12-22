@@ -326,7 +326,63 @@
     "reward": { "alloy": 700, "energy": 400, "glass": 2 },
     "speedup_per_level_s": 200
   },
-  "prowl": { "from_nexus": 4, "around_s": 1800, "tiles": 24, "per_hour": 3, "site_bp": 8000, "march_bp": 4000, "army_percent": 70, "notice_s": 75 },
+  "wrecks": {
+    "from_nexus": 5,
+    "every_s": 9000,
+    "notice_s": 900,
+    "open_s": 5400,
+    "back_s": 300,
+    "contest_every_s": 600,
+    "contest_bp": 6000,
+    "contest_tiles": 30,
+    "guard_supply": 20,
+    "guard_supply_per_tier": 3,
+    "pieces": [
+      {
+        "id": "hull",
+        "tier": 0,
+        "from_tiles": 7,
+        "to_tiles": 14,
+        "pays": { "alloy": 2400, "energy": 1600, "glass": 0 }
+      },
+      {
+        "id": "core",
+        "tier": 1,
+        "from_tiles": 14,
+        "to_tiles": 24,
+        "pays": { "alloy": 600, "energy": 400, "glass": 30 }
+      }
+    ]
+  },
+  "goals": {
+    "from_nexus": 5,
+    "more_bp": 5000,
+    "guild_bp": 1000,
+    "list": [
+      {
+        "id": "hunt",
+        "need": 14,
+        "guild_adds": 1,
+        "reward": { "alloy": 0, "energy": 0, "glass": 3 },
+        "speedup_per_level_s": 0
+      },
+      {
+        "id": "raid",
+        "need": 5,
+        "guild_adds": 1,
+        "reward": { "alloy": 2400, "energy": 1600, "glass": 0 },
+        "speedup_per_level_s": 0
+      },
+      {
+        "id": "hold",
+        "need": 60,
+        "guild_adds": 10,
+        "reward": { "alloy": 0, "energy": 0, "glass": 0 },
+        "speedup_per_level_s": 900
+      }
+    ]
+  },
+  "prowl": { "from_nexus": 4, "around_s": 1800, "tiles": 24, "per_hour": 3, "site_bp": 6000, "march_bp": 4000, "army_percent": 70, "notice_s": 75 },
   "speedups": {
     "per_level_s": { "monster": 90, "nest": 120, "rival": 240, "gate": 450 }
   },

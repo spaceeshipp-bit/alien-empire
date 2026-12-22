@@ -283,6 +283,24 @@ func _march(t: int) -> void:
 		gathering = gathering or (march["owner"] == "home" and march["order"] == "gather" and march["phase"] != "back")
 	var free: int = int(slots["max"]) - int(slots["used"])
 	var army: Dictionary = _army(90)
+	if _e.guild_goal()["blocked"] == "" and _e.guild_goal()["id"] == "":
+		var goals: Array = ["hunt", "hold", "raid"]
+		if _e.pick_goal(goals[int(_e.guild_goal()["finished"]) % 3]) == "":
+			_did(t, "pick a goal")
+	for march: Dictionary in _e.marches():
+		if march["owner"] != "home" and march["phase"] == "back" and march["army_known"] and _e.preview("ambush", march["id"], army)["blocked"] == "" and _e.send("ambush", march["id"], army) == "":
+			_did(t, "ambush a convoy")
+			return
+	for site: Dictionary in sites:
+		if site["kind"] != "wreck" or site["owner"] == "home" or now < int(site["opens_at"]) or int(site["closes_at"]) - now < 1500:
+			continue
+		if not _fresh(site):
+			if _e.send("scout", site["id"], {}) == "":
+				_did(t, "scout")
+				return
+		elif free > 0 and _wins(army, site) and _e.send("attack", site["id"], army) == "":
+			_did(t, "attack wreck")
+			return
 	if free > 0 and not gathering and t > 600:  # the best deposit, taken from a rival if that looks good
 		var deposits: Array = sites.filter(func(site: Dictionary) -> bool: return site["kind"] == "deposit" and _far(site, home) < 250)
 		deposits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["level"]) > int(b["level"]))
@@ -346,7 +364,7 @@ func _wins(army: Dictionary, site: Dictionary) -> bool:
 	var real: Dictionary = _e._site(site["id"])
 	var units: Dictionary = real["units"] if site["kind"] in ["monster", "nest"] else site["known"]["army"]
 	for id: String in units:
-		theirs.append(_e._unit_stack(id, units[id], real.get("power_bp", 10000), real.get("power_bp", 10000), int(site["level"]) if site["kind"] == "rival" else 1))
+		theirs.append(_e._unit_stack(id, units[id], real.get("power_bp", 10000) if site["owner"] == "" else 10000, real.get("power_bp", 10000) if site["owner"] == "" else 10000, int(site["level"]) if site["kind"] == "rival" or site["owner"] != "" else 1))
 	if site["kind"] == "rival":
 		_e._tower_stacks(site["level"], site["known"]["towers"], 10000, theirs)
 	if not Fight.resolve(_e._c["fight"], ours, theirs)["won"]:
