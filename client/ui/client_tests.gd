@@ -25,15 +25,16 @@ class FakeBattle:
 	var credits_x100: int = 0
 	var aliens: Array = []
 	var towers: Array = []
+	var happened := PackedInt64Array()  # this tick's events
 
 	func alien_view() -> PackedInt64Array:
 		var out := PackedInt64Array()
 		for a: Dictionary in aliens:
-			out.append_array(PackedInt64Array([a.id, a.type_index, a.class_index, 0, a.x, a.y, 100, 100, 0, 0]))
+			out.append_array(PackedInt64Array([a.id, a.type_index, a.class_index, 0, a.x, a.y, a.get("hp", 100), 100, 0, 0]))
 		return out
 
 	func events() -> PackedInt64Array:
-		return PackedInt64Array()
+		return happened
 
 	func command_log() -> Array:
 		return []
@@ -128,6 +129,7 @@ static func run(host: Node) -> PackedStringArray:
 	_raids(host, bundle, expect)
 	_a_unit_at_a_wall(host, expect)
 	_low_detail(expect)
+	_a_cathedral(host, bundle, expect)
 	return failures
 
 
@@ -238,6 +240,38 @@ static func _low_detail(expect: Callable) -> void:
 		DirAccess.remove_absolute(Detail.SAVE)
 	else:
 		FileAccess.open(Detail.SAVE, FileAccess.WRITE).store_string(saved)
+
+
+## A Cathedral breaks a step at a time, and the Chimes it lets go don't stay on one spot.
+static func _a_cathedral(host: Node, bundle: Dictionary, expect: Callable) -> void:
+	var config := SimConfig.new()
+	config.load_bundle(bundle)
+	var battle := FakeBattle.new()
+	var map := MapView.new()
+	host.add_child(map)
+	map.setup(battle, config, Campaign.stages(bundle)[0], 60.0)
+	var titan := {"id": 1, "type_index": config.enemy("hive_carrier").index, "class_index": SimConfig.CLASSES.find("titan"), "x": 4500, "y": 0}
+	battle.aliens = [titan]
+	var wear: Array = []
+	for hp: int in [100, 74, 49, 10]:
+		titan.hp = hp
+		titan.y += 500
+		map.on_tick(0)
+		wear.append(map._aliens[1]._titan.wear)
+	expect.call(wear, [0, 1, 2, 3], "it breaks as its health falls")
+	expect.call(map._aliens[1].rise(), false, "it has risen by the time it is on the map")
+	battle.aliens = range(2, 8).map(func(id: int) -> Dictionary:
+		return {"id": id, "type_index": config.enemy("swarmer").index, "class_index": SimConfig.CLASSES.find("swarm"), "x": 4500, "y": titan.y})
+	battle.happened = PackedInt64Array([MapView.KILL, 1, 1, 4500, titan.y])
+	map.on_tick(0)
+	expect.call(map.alien_count(), 6, "it's gone, and six Chimes are there")
+	var places: Dictionary = {}
+	for alien: Node2D in map._aliens.values():
+		alien.animate(0.0, 2.0)
+		alien.animate(0.0, 2.0)
+		places[alien.stray().snapped(Vector2.ONE)] = true
+	expect.call(places.size(), 6, "each in a place of its own")
+	map.free()
 
 
 ## News about waves replaces older news instead of queueing up behind the battle.

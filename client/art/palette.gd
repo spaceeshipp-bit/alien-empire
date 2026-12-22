@@ -46,7 +46,7 @@ const ALIEN_SCALE := {
 		"shield_drone": 1.05,
 		"skimmer": 1.05,
 		"phaser": 1.0,
-		"hive_carrier": 1.0,
+		"hive_carrier": 1.35,
 	},
 }
 

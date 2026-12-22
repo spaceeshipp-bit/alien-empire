@@ -14,7 +14,8 @@ const FLYERS := ["hornet_gunship"]
 const Z_GLOW := 1
 const Z_BODY := {"breacher_titan": 2, "bulwark_mech": 3, "aegis_walker": 4, "ghost_infiltrator": 5, "trooper_squad": 6, "hornet_gunship": 8}
 const Z_BARS := 9
-const Z_DOME := 10
+## Under every unit: what stands inside a dome, or two, is never behind it.
+const Z_DOME := 1
 const FLASH_S := 0.09
 ## With more than this many on screen, each one moves its body every other frame,
 ## half of them at a time. They still travel every frame.
@@ -93,7 +94,7 @@ func setup(new_id: int, type_id: String, tile_px: float, new_side: String = Art.
 	var scale_by: float = float(Palette.UNIT_SCALE[type_id])
 	_px = tile_px / 100.0 * scale_by
 	_radius = tile_px * 0.36 * scale_by * float(Palette.UNIT_UNITS[type_id]) / 100.0
-	_body.material = Art.livery(side)
+	_body.material = Art.unit_livery(side)
 	_body.z_index = int(Z_BODY[type_id])
 	_body.position = Vector2.ZERO
 	_body.scale = Vector2(_px, _px)

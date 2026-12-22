@@ -23,6 +23,10 @@ const ShotFx := preload("res://game/shot_fx.gd")
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 const SimConfig := preload("res://sim/core/sim_config.gd")
+const Detail := preload("res://game/detail.gd")
+const TITAN_VIOLET := Color(0.72, 0.55, 1.0)
+## How far in from the edge a Cathedral rises to its full height, in tiles: any nearer and its crown would be cut off.
+const TITAN_RISES_AT := 0.8
 const STRIDE := 10
 ## Slows, reveals and marks come from battle.aliens, which builds a Dictionary for
 ## every alien: read only while a tower that causes them stands, or for as long
@@ -166,6 +170,8 @@ func on_tick(credits_before: int) -> void:
 		if alien == null:
 			alien = _take_view(id, view[i + 1], view[i + 2], view[i + 3] != 0)
 			alien.from = at
+			alien.born = _tick
+			alien.entry = at
 		else:
 			alien.from = alien.to
 		alien.to = at
@@ -173,13 +179,16 @@ func on_tick(credits_before: int) -> void:
 		var step: Vector2 = at - alien.from
 		if step.length_squared() > 0.01:
 			alien.heading = step.angle() - PI / 2.0
+		if alien.is_titan() and at.distance_to(alien.entry) >= tile_px * TITAN_RISES_AT and alien.rise():
+			_titan_arrives(at)
 		var hp: int = view[i + 6]
 		var shield: int = view[i + 8]
 		if hp != alien.hp or shield != alien.shield:
 			alien.hp = hp
 			alien.shield = shield
 			var max_shield: int = view[i + 9]
-			alien.set_health(hp / maxf(1.0, view[i + 7]), shield / maxf(1.0, max_shield), max_shield > 0)
+			if alien.set_health(hp / maxf(1.0, view[i + 7]), shield / maxf(1.0, max_shield), max_shield > 0):
+				_titan_breaks(at)
 	_sync_towers()
 	_sync_status()
 	_play_events(credits_before)
@@ -284,7 +293,9 @@ func _play_events(credits_before: int) -> void:
 				if alien != null:
 					at += alien.stray()
 				var color: Color = alien.color if alien != null else Palette.TEXT
-				if Art.FACTION == "chorus":
+				if alien != null and alien.is_titan():
+					_titan_falls(alien, at)
+				elif Art.FACTION == "chorus":
 					_fx.shatter(at, color, 10, tile_px * 4.2, tile_px * 0.42, 0.65)
 					_fx.burst(at, Palette.EYE, 5, tile_px * 1.8, tile_px * 0.06, 0.35)
 				else:
@@ -338,6 +349,43 @@ func _play_events(credits_before: int) -> void:
 		if each > 0:
 			for at: Vector2 in kills:
 				_fx.text(at, "+%d" % each, Palette.EYE)
+
+
+## The Cathedral comes: rings of its song roll out over the ground and crystal is thrown up, for about a second.
+func _titan_arrives(at: Vector2) -> void:
+	var foot: Vector2 = at + Vector2(0, tile_px * 0.3)
+	for i in (1 if Detail.low else 3):
+		_fx.ring(foot, tile_px * 0.3, tile_px * (2.2 + 0.9 * i), Palette.CLASS_COLORS["titan"], 3.0 - 0.6 * i, 0.7 + 0.15 * i)
+	_fx.shatter(foot, TITAN_VIOLET, 14, tile_px * 6.0, tile_px * 0.4, 0.9)
+	_fx.burst(foot, Palette.HEAT, 10, tile_px * 3.0, tile_px * 0.09, 0.7)
+	_fx.shake = maxf(_fx.shake, 0.7)
+	Input.vibrate_handheld(40)
+
+
+## Its health fell through another quarter: a spire goes.
+func _titan_breaks(at: Vector2) -> void:
+	var crown: Vector2 = at - Vector2(0, tile_px * 0.7)
+	_fx.shatter(crown, TITAN_VIOLET, 12, tile_px * 4.5, tile_px * 0.5, 0.8)
+	_fx.burst(crown, Palette.HEAT, 8, tile_px * 2.4, tile_px * 0.1, 0.5)
+	_fx.ring(crown, tile_px * 0.2, tile_px * 1.2, Palette.HEAT, 3.0, 0.4)
+	_fx.shake = maxf(_fx.shake, 0.4)
+
+
+## It falls: big pieces fly, its ruin sinks, and the Chimes it held fly out of it.
+func _titan_falls(titan: AlienView, at: Vector2) -> void:
+	titan.leave_ruin(_aliens_layer)
+	_fx.flak(at, tile_px * 0.95, Palette.HEAT, 0.6)
+	_fx.ring(at, tile_px * 0.3, tile_px * 1.7, Palette.CLASS_COLORS["titan"], 4.0, 0.45)
+	_fx.shatter(at - Vector2(0, tile_px * 0.4), TITAN_VIOLET, 18, tile_px * 8.5, tile_px * 0.8, 1.0)
+	_fx.shatter(at, Palette.CLASS_COLORS["titan"], 10, tile_px * 5.5, tile_px * 0.35, 0.8)
+	_fx.ring(at, tile_px * 0.4, tile_px * 3.0, TITAN_VIOLET, 4.0, 0.7)
+	_fx.shake = 1.0
+	Input.vibrate_handheld(80)
+	# The sim puts what it releases where it fell, on this same tick.
+	var released: Array = _aliens.values().filter(func(other: AlienView) -> bool:
+		return other.born == _tick and other.to.distance_to(at) < tile_px * 0.5)
+	for i in released.size():
+		(released[i] as AlienView).burst_out(i, released.size(), tile_px)
 
 
 func _shot(tower_id: int, target_id: int, impact: Vector2) -> void:

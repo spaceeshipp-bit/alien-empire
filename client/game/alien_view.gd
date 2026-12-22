@@ -2,7 +2,8 @@ extends Node2D
 ## One alien on screen, pooled. Motion comes from code (build prompt), and suits
 ## the being: the hive's insects walk with a bob, while in the Chorus the Chime's
 ## shards spin, the Geode rolls, the Bell sways and rings, the Ribbon undulates,
-## the Lens shimmers and the Cathedral sends out rings of sound (D-042). Every
+## the Lens shimmers and the Cathedral heaves along, sending out rings of sound (D-042;
+## game/titan_view.gd has the rest of it). Every
 ## alien flashes white when hit and glows in its class color. Health and shield
 ## bars show once it has taken damage.
 ##
@@ -13,6 +14,7 @@ extends Node2D
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 const Detail := preload("res://game/detail.gd")
+const TitanView := preload("res://game/titan_view.gd")
 
 enum Motion { WALK, SPIN, ROLL, SWAY, WAVE, SHIMMER, PULSE }
 
@@ -86,6 +88,10 @@ void fragment() {
 const SWARM_RANKS := [Vector2(-0.2, 0.0), Vector2(0.2, 0.05), Vector2(0.0, -0.06)]
 const FLIGHT_RANKS := [Vector2(-0.42, 0.0), Vector2(0.42, 0.0)]
 const SLOW_TINT := Color(0.62, 0.86, 1.35)
+## What a Cathedral lets go stays a ring around the place it fell, in tiles, once it has flown out and back.
+const RELEASED_RING := 0.3
+const RELEASED_REACH := 0.75
+const RELEASED_S := 0.8
 
 static var _wave_material: ShaderMaterial = null
 static var _ball_material: ShaderMaterial = null
@@ -99,13 +105,15 @@ var has_shield: bool = false
 var air: bool = false
 var flash: float = 0.0
 ## Where the map keeps what the sim said: the last two ticks' places, the way it
-## heads, its health as the sim counts it, and the last tick it was there.
+## heads, its health as the sim counts it, and the ticks it was last and first there.
 var from: Vector2 = Vector2.ZERO
 var to: Vector2 = Vector2.ZERO
 var heading: float = 0.0
 var hp: int = -1
 var shield: int = -1
 var tick: int = 0
+var born: int = 0  # the tick it first showed
+var entry: Vector2 = Vector2.ZERO  # and where
 var _body: Sprite2D
 var _light: Node2D  # the glow under the alien, and its ring of sound
 var _glow: Color = Color.WHITE
@@ -131,6 +139,9 @@ var _drawn_facing: float = 0.0
 var _stray: Vector2 = Vector2.ZERO
 var _stray_facing: float = INF
 var _marked: bool = false
+var _titan: TitanView = null  # only while this is a Cathedral
+var _loose: float = 0.0  # seconds left of flying out of a Cathedral
+var _loose_way: Vector2 = Vector2.ZERO
 
 
 func _init() -> void:
@@ -183,6 +194,16 @@ func setup(alien_id: int, type_id: String, klass: String, is_air: bool, tile_px:
 	_glow = Color(color, glow)
 	_glow_px = tile_px * 1.15 * size_tiles
 	_rings = _motion == Motion.SWAY or _motion == Motion.PULSE
+	_ring_rect = Rect2()
+	_loose = 0.0
+	if _motion == Motion.PULSE:
+		if _titan == null:
+			_titan = TitanView.new()
+			add_child(_titan)
+		_titan.setup(tile_px / 100.0 * scale_by, int(Z_BODY[type_id]))
+	elif _titan != null:
+		_titan.queue_free()
+		_titan = null
 	_light.queue_redraw()
 	_radius = tile_px * 0.36 * size_tiles
 	_phase = float(alien_id % 17) * 0.7
@@ -215,12 +236,39 @@ static func _ball() -> ShaderMaterial:
 
 ## How far this one is drawn from where the sim has it, in pixels: its place in its pack. Only for looks.
 func stray() -> Vector2:
+	if _loose > 0.0:
+		var gone: float = 1.0 - _loose / RELEASED_S
+		return _rank.rotated(facing) * minf(1.0, gone * 2.0) + _loose_way * sin(PI * sqrt(gone))
 	if _rank == Vector2.ZERO:
 		return Vector2.ZERO
 	if facing != _stray_facing:
 		_stray_facing = facing
 		_stray = _rank.rotated(facing)
 	return _stray
+
+
+func is_titan() -> bool:
+	return _titan != null
+
+
+## It was inside a Cathedral that just fell: it flies out, one of count, and
+## settles into its place in a ring. They all walk on the same spot in the sim.
+func burst_out(index: int, count: int, tile_px: float) -> void:
+	var way: Vector2 = Vector2.from_angle(TAU * (index + 0.5) / count)
+	_rank = way * RELEASED_RING * tile_px
+	_loose_way = way * RELEASED_REACH * tile_px
+	_loose = RELEASED_S
+	_stray_facing = INF
+
+
+## A Cathedral far enough in from where it entered. Returns true the first time: it rises.
+func rise() -> bool:
+	return _titan != null and _titan.rise()
+
+
+## The Cathedral falls: leaves its ruin sinking in host.
+func leave_ruin(host: Node2D) -> void:
+	TitanView.fall(host, position, _base_scale, _titan._px, _body.z_index, _body.scale.y / _base_scale)
 
 
 ## What the towers are doing to it. Returns true when a cloaked alien was just revealed.
@@ -237,12 +285,19 @@ func set_status(slow_bp: int, revealed: bool, marked: bool) -> bool:
 	return fresh
 
 
-func set_health(hp_share: float, shield_share: float, shielded: bool) -> void:
+## Returns true when that broke off another piece of a Cathedral.
+func set_health(hp_share: float, shield_share: float, shielded: bool) -> bool:
+	var broke: bool = false
 	if not is_equal_approx(hp_share, hp_ratio) or not is_equal_approx(shield_share, shield_ratio) or shielded != has_shield:
 		hp_ratio = hp_share
 		shield_ratio = shield_share
 		has_shield = shielded
 		queue_redraw()
+		if _titan != null and TitanView.wear_at(hp_ratio) != _titan.wear:
+			_titan.wear = TitanView.wear_at(hp_ratio)
+			_body.texture = TitanView.texture(_titan.wear)
+			broke = _titan.wear > 0
+	return broke
 
 
 func hit() -> void:
@@ -262,6 +317,7 @@ func animate(_t: float, delta: float) -> void:
 			return
 		delta = _owed
 	_owed = 0.0
+	_loose = maxf(0.0, _loose - delta)
 	delta *= 1.0 - minf(0.75, _slow * 2.0)
 	_clock += delta
 	var t: float = _clock
@@ -298,19 +354,19 @@ func animate(_t: float, delta: float) -> void:
 			_body.rotation = 0.35 * sin(t * 0.7 + _phase)
 			_body.scale = Vector2(_base_scale * (1.0 + 0.04 * sin(t * 4.0 + _phase)), _base_scale * (1.0 + 0.04 * cos(t * 4.0 + _phase)))
 		Motion.PULSE:
-			var beat: float = maxf(0.0, sin(t * 2.6 + _phase))
-			beat *= beat * beat
-			_body.scale = Vector2(_base_scale * (1.0 + 0.02 * beat), _base_scale * (1.0 + 0.05 * beat))
-			_sound(fposmod((t * 2.6 + _phase - PI / 2.0) / TAU, 1.0), Vector2(0.7, 1.75), 0.7, 0.6)
+			_sound(_titan.pose(_body, _base_scale, delta), Vector2(0.7, 1.75), 0.7 + 0.1 * _titan.wear, 0.6)
 	if air:
 		_body.position = Vector2(0, -_radius * 0.12 * (1.0 + sin(t * 2.4 + _phase)))
 	# The trail behind a slowed alien turns with it; otherwise it can stay as drawn.
 	if (_slow > 0.0 and absf(facing - _drawn_facing) > 0.05) or _drawn_low != Detail.low:
 		_light.queue_redraw()
-	var tint: Color = Color(1.0, 1.0, 1.0, alpha) if _slow <= 0.0 else Color(SLOW_TINT, alpha)
+	var tint: Color = Color(1.0, 1.0, 1.0, alpha)
+	if _slow > 0.0:  # a Cathedral keeps more of its own color, and its fire
+		tint = Color(SLOW_TINT if _titan == null else SLOW_TINT.lerp(Color.WHITE, 0.6), alpha)
 	if flash > 0.0:
 		flash -= delta / (1.0 - minf(0.75, _slow * 2.0))
-		var f: float = 1.0 + 2.0 * clampf(flash / FLASH_S, 0.0, 1.0)
+		# Something this big, hit this often, only glints: full white would strobe.
+		var f: float = 1.0 + (2.0 if _titan == null else 0.45) * clampf(flash / FLASH_S, 0.0, 1.0)
 		_body.modulate = Color(f, f, f, lerpf(alpha, 1.0, (f - 1.0) / 2.0))
 	elif _body.modulate != tint:
 		_body.modulate = tint
@@ -363,10 +419,11 @@ func _draw() -> void:
 	if hp_ratio >= 0.999 and (not has_shield or shield_ratio >= 0.999):
 		return
 	var width: float = _radius * 1.7
-	var bar := Rect2(Vector2(-width / 2.0, -_radius * 1.42), Vector2(width, 4.0))
+	var tall: float = 6.0 if _titan != null else 4.0
+	var bar := Rect2(Vector2(-width / 2.0, -_radius * (1.72 if _titan != null else 1.42)), Vector2(width, tall))
 	draw_texture_rect_region(light, bar.grow(1.0), Art.SOLID, Color(0, 0, 0, 0.6))
 	var hp_color: Color = Color(0.55, 1.0, 0.55).lerp(Palette.DANGER, 1.0 - hp_ratio)
-	draw_texture_rect_region(light, Rect2(bar.position, Vector2(width * maxf(hp_ratio, 0.0), 4.0)), Art.SOLID, hp_color)
+	draw_texture_rect_region(light, Rect2(bar.position, Vector2(width * maxf(hp_ratio, 0.0), tall)), Art.SOLID, hp_color)
 	if has_shield:
 		var shield_bar := Rect2(bar.position - Vector2(0, 6), Vector2(width * maxf(shield_ratio, 0.0), 3.0))
 		draw_texture_rect_region(light, shield_bar, Art.SOLID, Palette.CLASS_COLORS["shielded"])

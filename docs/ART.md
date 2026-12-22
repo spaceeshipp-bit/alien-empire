@@ -22,9 +22,18 @@ The enemy ids, classes and stats are the same for both. `FACTION` in `client/gam
 | `shield_drone` | Shielded | **Bell**: a glass bell in a ringed bubble | Sways, with ripples under it | Shield Drone |
 | `skimmer` | Air | **Ribbon**: one twisting wave of glass | Undulates (a small shader). A flight parts to either side of its route, so it doesn't cover the towers under it | Skimmer |
 | `phaser` | Cloaked | **Lens**: a clear disc, seen by its rim | A faint shimmer until a Sensor Beacon reveals it, then solid in a cyan ring | Phaser |
-| `hive_carrier` | Titan | **Cathedral**: organ pipes and spires around a furnace | Stands upright, sends out rings of sound | Hive Carrier |
+| `hive_carrier` | Titan | **Cathedral**: organ pipes and spires around a furnace | Leans and sinks as it walks, sends out rings of sound, and carries its splinters around it (below) | Hive Carrier |
 
 The Chorus breaks into glass splinters when killed; the hive bursts into sparks.
+
+### The Cathedral
+
+A Titan is 2.3 tiles across, so `client/game/titan_view.gd` gives it more than the others get:
+
+- **Arrival:** it enters sunk to its door, then rises to its full height 0.8 tiles in, once its crown fits on the map. Three rings of sound and thrown-up crystal go with it, for about a second.
+- **Wear:** at 75%, 50% and 25% health its sprite changes (`fx/cathedral_1.svg` to `_3.svg`): cracks open, spires snap, and more firelight leaks out. Glass flies each time.
+- **Death:** its ruin sinks and fades in 0.9 seconds. The six Chimes it releases fly out of it, then keep to a ring; the sim has all six on one spot.
+- **Staying out of the way:** it is drawn under towers and all other aliens. A hit makes it glint instead of flashing white, because something this big hit this often would strobe. Nothing flashes the whole screen.
 
 ### What the towers do to them
 
@@ -60,14 +69,14 @@ Slows, reveals and marks come from `battle.aliens`, which builds a Dictionary fo
 
 The raid screen (`client/scenes/raid.gd`, D-046) and the scouting screen show all of it.
 
-- **Two liveries, one drawing.** Units, towers, pads, walls and the Core are drawn in cyan. `Art.livery("rival")` is a shared material that turns the cyan to amber and the pale plating to brass. Never draw amber into one of these sprites (a tool test checks).
+- **Two liveries, one drawing.** Units, towers, pads, walls and the Core are drawn in cyan. `Art.livery("rival")` is a shared material that turns the cyan to amber and the pale plating to brass. A rival's units use `Art.unit_livery()`: a deeper amber with a bright amber outline, so the garrison stands out among yours. Never draw amber into one of these sprites (a tool test checks).
 - **Units** (`client/art/units/`, `client/game/unit_view.gd`) walk by how far they are moved, so a unit that stops stands still:
 
 | Unit | Class | Looks like | Moves |
 | --- | --- | --- | --- |
 | Trooper Squad | Swarm | Four soldiers | Marches, and loses a soldier with each quarter of its health |
 | Hornet Gunship | Air | Twin-rotor gunship | Rotors spin; its shadow falls far off |
-| Aegis Walker | Shielded | Two-legged walker with a round emitter | Legs swing; its dome is drawn at its real radius |
+| Aegis Walker | Shielded | Two-legged walker with a round emitter | Legs swing; its dome is drawn at its real radius, under the units and clear in the middle, so two domes over each other hide nobody |
 | Ghost Infiltrator | Cloaked | Dark soldier breaking into squares | Flickers. Yours stay easy to follow, a rival's barely show until revealed |
 | Bulwark Mech | Armored | Squat four-legged mech | Opposite legs step together |
 | Breacher Titan | Titan | Tracked siege machine, 1.7 tiles | Treads run and the drill turns |
@@ -84,7 +93,7 @@ The raid screen (`client/scenes/raid.gd`, D-046) and the scouting screen show al
 - In a crowd (over 90 aliens or 40 raid units), each body moves every other frame, half of them at a time. They still travel every frame.
 - Aliens are drawn up to 0.42 of a tile from where the sim has them, to spread packs out. Shots, bursts and kills go to where they are drawn; nothing feeds back.
 - Set an alien's color in what it draws, not with `modulate`: each different `modulate` splits the batch.
-- **Low detail** (`client/game/detail.gd`) drops what only decorates: about 60% of the sparks and splinters, plain glows, sound rings, cast shadows, the drifting mist and the lane sparks. It comes on by itself once at least half the frames take over 21 ms for four seconds in a row, and stays on until the app restarts. `Detail.set_mode(AUTO, HIGH or LOW)` is the player's switch, saved on the phone.
+- **Low detail** (`client/game/detail.gd`) drops what only decorates: about 60% of the sparks and splinters, plain glows, sound rings, cast shadows, most of a Cathedral's splinters and its shafts of light, the drifting mist and the lane sparks. It comes on by itself once at least half the frames take over 21 ms for four seconds in a row, and stays on until the app restarts. `Detail.set_mode(AUTO, HIGH or LOW)` is the player's switch, saved on the phone.
 - **The performance screen** (`client/scenes/perf.gd`) measures a crowded real battle (300 entities) and a raid (60 units a side), each at full and low detail, and ends with one RESULT line. Its draw calls were about 1,330 before the Chorus art; the crowded battle now takes about 120.
 - **Its worst moment is reading statuses:** `battle.aliens` builds a Dictionary for every alien, 2 to 3 ms for 280 on a desktop. The map does it at most twice a second in a crowd. A packed list from the sim would remove it.
 

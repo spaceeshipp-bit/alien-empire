@@ -475,38 +475,67 @@ def lens() -> str:
     return "".join(g)
 
 
-def cathedral() -> str:
-    """Titan: organ pipes and spires of amethyst around a furnace that sings."""
+def stump(x, y, width, height, deg=0.0, dark=0.0) -> str:
+    """A crystal snapped off: the facets of prism() under a jagged break, with fire showing in it."""
+    tones = [(GLASS, GLASS_2, AMETHYST), (GLASS_2, SHELL_LIGHT, "#6a3cc9"), (SHELL_LIGHT, AMETHYST, AMETHYST_DARK)][int(dark)]
+    w, c = width / 2, CLASSES["titan"]["color"]
+    p = _turn([(-w, 0), (-w, -height), (-w * 0.3, -height + w * 0.9), (w * 0.45, -height - w * 0.5), (w, -height + w * 0.7), (w, 0),
+               (-w * 0.3, 0), (w * 0.45, 0)], x, y, deg)
+    top = "M" + " L".join(f"{f(q[0])} {f(q[1])}" for q in p[1:5])
+    return "".join([poly([p[0], p[1], p[2], p[6]], fill=tones[0]), poly([p[6], p[2], p[3], p[7]], fill=tones[1]),
+                    poly([p[7], p[3], p[4], p[5]], fill=tones[2]),
+                    circle((p[1][0] + p[4][0]) / 2, (p[1][1] + p[4][1]) / 2, width * 0.95, fill="url(#forge)", op=0.7),
+                    path(top, stroke=c, sw=3.0), path(top, stroke="#ffe3b0", sw=1.2)])
+
+
+# Cracks that open as the Cathedral is worn down: at which wear, and where.
+CATHEDRAL_CRACKS = [
+    (0, "M0 -6 L-4 -18 L2 -30 L-2 -42"), (0, "M-12 12 L-22 6 L-27 -8 L-35 -12"), (0, "M12 12 L21 4 L28 -6 L36 -8"),
+    (1, "M-2 -42 L5 -50 L0 -61"), (1, "M-22 6 L-34 8 L-43 0 L-49 -10"), (1, "M28 -6 L27 -20 L33 -31"), (1, "M-14 36 L-26 44 L-34 42 L-42 48"),
+    (2, "M-27 -8 L-24 -22 L-31 -34"), (2, "M21 4 L35 9 L44 4 L50 10"), (2, "M14 36 L25 45 L36 42 L46 50"), (2, "M2 -30 L-7 -34 L-9 -44"), (2, "M-6 44 L-3 54 L-9 62"),
+    (3, "M-10 18 L-17 24 L-28 22 L-38 30"), (3, "M10 18 L18 25 L27 21 L40 28"), (3, "M4 42 L9 52 L5 64"), (3, "M-4 -18 L-13 -14 L-18 -22"), (3, "M0 -6 L10 -12 L17 -8 L20 -20"),
+]
+
+
+def cathedral(wear=0) -> str:
+    """Titan: organ pipes and spires of amethyst around a furnace that sings. Wear, 0 to 3,
+    is how far it's been broken: cracks open, then spires snap and the fire inside shows.
+    Its drifting splinters are the game's (client/game/titan_view.gd), so they can fly."""
     c = CLASSES["titan"]["color"]
     g = [shadow(3, 38, 82, 42), ellipse(0, 40, 80, 34, fill=HALO_BY_COLOR[c], op=0.55)]
     g += [ellipse(0, 42, rx, ry, stroke=c, sw=1.2, op=op) for rx, ry, op in ((82, 35, 0.4), (73, 30, 0.65))]
-    for x, y, w, h, deg, dark in [  # back row: spires
-            (-44, 30, 13, 66, -14, 2), (44, 30, 13, 62, 14, 2), (-31, 28, 15, 88, -6, 1), (31, 28, 15, 84, 6, 1),
-            (-17, 26, 11, 92, -2, 2), (17, 26, 11, 96, 2, 2)]:
-        g.append(prism(x, y, w, h, deg, dark))
-    g.append(prism(0, 28, 21, 108, 0, 0))
+    if wear >= 2:  # firelight through the gaps
+        g.append(circle(0, -4, 30 + wear * 8, fill="url(#forge)", op=0.55))
+    for x, y, w, h, deg, dark, snaps, left in [  # back row: spires, the wear each snaps at, and how much of it stays
+            (-44, 30, 13, 66, -14, 2, 2, 0.5), (44, 30, 13, 62, 14, 2, 3, 0.55), (-31, 28, 15, 88, -6, 1, 3, 0.52), (31, 28, 15, 84, 6, 1, 2, 0.58),
+            (-17, 26, 11, 92, -2, 2, 9, 1.0), (17, 26, 11, 96, 2, 2, 3, 0.74)]:
+        g.append(stump(x, y, w, h * left, deg, dark) if wear >= snaps else prism(x, y, w, h, deg, dark))
+    g.append(stump(0, 28, 21, 78, 0, 0) if wear >= 3 else prism(0, 28, 21, 108, 0, 0))
     # Organ pipes: a rank rising to the middle on each side.
     for side in (-1, 1):
         for i in range(5):
             x, h = side * (12 + i * 6.2), 58 - i * 7
+            if wear >= 2 and (i, side) in ((3, -1), (1, 1)) or wear >= 3 and (i, side) in ((1, -1), (4, 1)):
+                h *= 0.62  # broken short
+                g.append(circle(x, 34 - h, 5.5, fill="url(#forge)"))
             g.append(f'<rect x="{f(x - 2.9)}" y="{f(34 - h)}" width="5.8" height="{f(h)}" rx="2.6" fill="#d9ccf5" stroke="{AMETHYST_DARK}" stroke-width="0.9"/>')
             g.append(f'<rect x="{f(x + 0.4)}" y="{f(34 - h + 1.5)}" width="2.2" height="{f(h - 2)}" rx="1.1" fill="#7a54c4"/>')
             g.append(f'<rect x="{f(x - 1.9)}" y="{f(46 - h)}" width="3.8" height="4.6" rx="1.4" fill="{SHELL_DEEP}"/>')
-    # The furnace: a pointed door with fire behind it, and cracks climbing from it.
-    g.append(circle(0, 22, 27, fill="url(#forge)", op=0.95))
+    # The furnace: a pointed door with fire behind it.
+    g.append(circle(0, 22, 27 + wear * 3, fill="url(#forge)", op=0.95))
     g.append(path("M-11 38 L-11 14 L0 -5 L11 14 L11 38 Z", fill="#5a1c1c", stroke=GLASS_2, sw=2.2))
     g.append(path("M-7.5 38 L-7.5 16 L0 3 L7.5 16 L7.5 38 Z", fill=HEAT))
-    for d in ("M0 -6 L-4 -18 L2 -30 L-2 -42", "M-12 12 L-22 6 L-27 -8 L-35 -12", "M12 12 L21 4 L28 -6 L36 -8"):
-        g.append(path(d, stroke=c, sw=2.8) + path(d, stroke="#ffd9a0", sw=1.0))
-    g.append(core_light(0, 20, 8.5))
+    g.append(core_light(0, 20, 8.5 + wear))
     # Front row: shards bursting from the foot.
     for x, y, w, h, deg, dark in [(-58, 42, 12, 36, -48, 2), (58, 42, 12, 36, 48, 2), (-50, 48, 13, 40, -30, 1), (50, 48, 13, 40, 30, 1),
                                   (-36, 54, 13, 36, -20, 1), (36, 54, 13, 34, 22, 1), (-20, 58, 12, 28, -14, 0), (21, 58, 12, 27, 14, 0),
                                   (-64, 52, 9, 24, -68, 1), (64, 52, 9, 24, 68, 1), (0, 62, 13, 26, 3, 0), (-10, 63, 9, 17, -24, 1), (11, 63, 9, 17, 26, 1)]:
         g.append(prism(x, y, w, h, deg, dark))
+    for at, d in CATHEDRAL_CRACKS:
+        if at <= wear:
+            wide = 1.0 + 0.12 * (wear - at)  # the older, the wider
+            g.append((path(d, stroke=HEAT, sw=6.5 * wide, op=0.2) if wear else "") + path(d, stroke=c, sw=2.8 * wide) + path(d, stroke="#ffd9a0", sw=1.0 * wide))
     g.append(spots([(-28, 60), (29, 60), (-52, 52), (52, 53)], c, 2.2))
-    for x, y, s, deg in [(-66, -14, 11, 20), (-58, -38, 8, -14), (64, -20, 11, -18), (57, -44, 8, 24), (-70, 14, 7, 40), (71, 10, 7, -36)]:
-        g.append(shard(x, y, s, s * 0.55, deg))
     return "".join(g)
 
 
@@ -530,7 +559,7 @@ FACTIONS = {
         ("shield_drone", "Bell", "shielded", bell, 1.05),
         ("skimmer", "Ribbon", "air", ribbon, 1.05),
         ("phaser", "Lens", "cloaked", lens, 1.0),
-        ("hive_carrier", "Cathedral", "titan", cathedral, 1.0),
+        ("hive_carrier", "Cathedral", "titan", cathedral, 1.35),
     ],
 }
 ALIENS = FACTIONS["hive"]  # the enemy ids and classes every faction covers
@@ -871,23 +900,25 @@ def whole_unit(key) -> str:
 # --- What a raid leaves behind --------------------------------------------------------------
 
 def dome() -> str:
-    """The Aegis shield: a bubble of hexagons, 200 across, drawn at its real radius."""
+    """The Aegis shield, 200 across, drawn at its real radius: a bright rim with hexagons
+    fading in toward it. The middle stays clear, so two domes over each other still show the units inside."""
     g = [circle(0, 0, 96, fill="url(#domeGlass)")]
-    size, cells = 15.0, []
+    size, rows = 15.0, {}
+    pull = lambda px, py: (px * min(1, 93 / max(1, math.hypot(px, py))), py * min(1, 93 / max(1, math.hypot(px, py))))
     for row in range(-7, 8):
         for col in range(-7, 8):
             x, y = (col + (row % 2) * 0.5) * size * math.sqrt(3), row * size * 1.5
-            if math.hypot(x, y) <= 92 - size * 0.4:
-                pts = hexagon(x, y, size - 1.2, 30)
-                pull = lambda px, py: (px * min(1, 93 / max(1, math.hypot(px, py))), py * min(1, 93 / max(1, math.hypot(px, py))))
-                cells.append("M" + " L".join(f"{f(a)} {f(b)}" for a, b in (pull(px, py) for px, py in pts)) + " Z")
-    g.append(path(" ".join(cells), stroke=YOU, sw=1.3, op=0.42))
+            out = math.hypot(x, y)
+            if 52 < out <= 92 - size * 0.4:
+                pts = [pull(px, py) for px, py in hexagon(x, y, size - 1.2, 30)]
+                rows.setdefault(0.2 if out < 68 else 0.45, []).append("M" + " L".join(f"{f(a)} {f(b)}" for a, b in pts) + " Z")
+    g += [path(" ".join(cells), stroke=YOU, sw=1.3, op=op) for op, cells in sorted(rows.items())]
     g.append(circle(0, 0, 95, stroke=YOU, sw=6, op=0.25) + circle(0, 0, 95, stroke=YOU, sw=2.6) + circle(0, 0, 92, stroke="#ffffff", sw=0.9, op=0.7))
     g.append(arc(84, 205, 255, stroke="#ffffff", sw=5, op=0.55) + arc(84, 262, 269, stroke="#ffffff", sw=4, op=0.45))
     return "".join(g)
 
 
-DOME_DEFS = f'<radialGradient id="domeGlass"><stop offset="0" stop-color="{YOU}" stop-opacity="0.03"/><stop offset="0.75" stop-color="{YOU}" stop-opacity="0.1"/><stop offset="1" stop-color="{YOU}" stop-opacity="0.34"/></radialGradient>'
+DOME_DEFS = f'<radialGradient id="domeGlass"><stop offset="0.62" stop-color="{YOU}" stop-opacity="0"/><stop offset="0.85" stop-color="{YOU}" stop-opacity="0.08"/><stop offset="1" stop-color="{YOU}" stop-opacity="0.3"/></radialGradient>'
 SCORCH_DEFS = ('<radialGradient id="scorch"><stop offset="0" stop-color="#05070d" stop-opacity="0.85"/><stop offset="0.6" stop-color="#05070d" stop-opacity="0.5"/>'
                '<stop offset="1" stop-color="#05070d" stop-opacity="0"/></radialGradient>')
 
@@ -1055,5 +1086,7 @@ def sprite_files() -> dict[str, str]:
         files[f"icons/{kind}.svg"] = sprite_svg(class_icon(kind), 26)
     files["fx/halo.svg"] = sprite_svg(halo(), 100)
     files["fx/light.svg"] = sprite_svg(light(), 400, height=200)
+    for wear in (1, 2, 3):
+        files[f"fx/cathedral_{wear}.svg"] = sprite_svg(cathedral(wear), ALIEN_UNITS["hive_carrier"], CHORUS_DEFS)
     files["fx/geode_back.svg"] = sprite_svg(geode(back=True), 100, CHORUS_DEFS)
     return files
