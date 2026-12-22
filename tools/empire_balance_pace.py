@@ -46,6 +46,11 @@ func _init() -> void:
 	var totals: Dictionary = _e.save()["totals"]
 	_log.append({"summary": true, "sped_s": int(totals.get("speedup_build_s", 0)), "build_s": int(totals.get("speedup_build_s", 0)) + int(totals.get("built_s", 0)),
 		"won_s": int(totals.get("speedup_won_s", 0))})
+	var did: Array = []
+	for row: Array in _done:
+		if row[1] != "collect" and (int(row[0]) / DAY + 1) in [1, 7, 14, 30, 60]:
+			did.append(row)
+	_log.append({"choices": true, "did": did})
 	print("BALANCE " + JSON.stringify(_log))
 	quit()
 
@@ -103,9 +108,33 @@ def asleep(at: int, hours: int) -> bool:
     return not (second < active // 2 or 11 * HOUR <= second < 11 * HOUR + active - active // 2)
 
 
+def by_hour(did: list[list[Any]], hours: int) -> dict[int, list[dict[str, Any]]]:
+    """For days 1, 7, 14, 30 and 60: each hour of play in order, with the choices made in it (collecting isn't one), how many
+    kinds of choice, the share the commonest kind took, and the longest wait between two."""
+    out: dict[int, list[dict[str, Any]]] = {}
+    active = hours * HOUR
+    for day in sorted({int(t) // DAY for t, _ in did}):
+        starts = [(day * DAY, active)] if day == 0 else [(day * DAY, active // 2), (day * DAY + 11 * HOUR, active - active // 2)]
+        rows = []
+        for start, length in starts:
+            for hour in range(0, length, HOUR):
+                mine = sorted((int(t), what) for t, what in did if start + hour <= int(t) < start + min(hour + HOUR, length))
+                kinds: dict[str, int] = {}
+                for _, what in mine:
+                    kinds[what] = kinds.get(what, 0) + 1
+                edges = [start + hour] + [t for t, _ in mine] + [start + min(hour + HOUR, length)]
+                span = min(HOUR, length - hour)
+                rows.append({"hour": len(rows) + 1, "choices_per_10_minutes": round(len(mine) * 600 / span, 1), "kinds": len(kinds),
+                             "commonest": max(kinds, key=lambda k: kinds[k]) if kinds else "", "commonest_share": round(max(kinds.values()) / len(mine), 2) if mine else 0,
+                             "longest_wait_minutes": round(max(b - a for a, b in zip(edges, edges[1:])) / 60, 1)})
+        out[day + 1] = rows
+    return out
+
+
 def measure(run: dict[str, Any], days: int, hours: int) -> dict[str, Any]:
     summary = next((b for b in run["battles"] if b.get("summary")), {"sped_s": 0, "build_s": 1})
-    battles = [b for b in run["battles"] if not b.get("summary")]
+    did = next((b["did"] for b in run["battles"] if b.get("choices")), [])
+    battles = [b for b in run["battles"] if not b.get("summary") and not b.get("choices")]
     ours = [b for b in battles if b["attacking"]]
     swarms = [b for b in battles if b.get("invasion")]
     battles = [b for b in battles if not b.get("invasion")]
@@ -135,7 +164,7 @@ def measure(run: dict[str, Any], days: int, hours: int) -> dict[str, Any]:
             "threats_per_active_hour": round((len(home) + len(ground)) / max(days * hours, 1), 2),
             "threats_that_succeeded_per_day": round(sum(1 for b in home + ground if not b["won"]) / days, 2),
             "nights_with_a_loss": len([v for v in nights.values() if v > 0]), "worst_night_hours_of_production": round(worst, 1),
-            "all_nights_hours_of_production": round(sum(nights.values()), 1), "last_day": run["days"][-1][:160] if run["days"] else ""}
+            "all_nights_hours_of_production": round(sum(nights.values()), 1), "last_day": run["days"][-1][:160] if run["days"] else "", "by_hour": by_hour(did, hours)}
 
 
 def main() -> int:
@@ -166,7 +195,11 @@ def main() -> int:
         print(json.dumps(out, indent=1))
     else:
         for row in rows:
-            print(json.dumps(row))
+            print(json.dumps({key: value for key, value in row.items() if key != "by_hour"}))
+            for day, hours_of_day in row["by_hour"].items():
+                print("  seed %d day %d, per hour of play: choices per 10 minutes %s; kinds %s; commonest share %s; longest wait (min) %s" % (
+                    row["seed"], day, [h["choices_per_10_minutes"] for h in hours_of_day], [h["kinds"] for h in hours_of_day],
+                    [h["commonest_share"] for h in hours_of_day], [h["longest_wait_minutes"] for h in hours_of_day]))
         print("median over %d seeds: %s" % (len(rows), json.dumps(out["median"])))
         print("%s  A night asleep: worst %.1f hours of production lost (proposed limit %d)" % ("PASS" if out["night_within_limit"] else "FAIL", worst, NIGHT_LIMIT_HOURS))
     return 0
