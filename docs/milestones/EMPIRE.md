@@ -55,10 +55,11 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
     - its report is a battle report on `home` with `invasion` true and `them.site` "". `loot` is the reward, {} when lost
     - losing costs the reward and wounds. No resources, no Integrity, and nobody dies: those without a bed fight on
     - each one called in the 24 hours from the first call is 15% bigger than the last: `next_called_bp` in `invasion()` is the size of the next (10000 is the usual size). What they pay counts as a hunt for the reward taper
+    - `reward` and `speedup_s` are what winning would pay now, the taper included; `called_supply` is the supply one called now would bring
     - about 90% of a full army at home holds one that comes by itself, and 40% the first time
   - a beginner can always start again: healing is free below Nexus 3 (`fight.heal_free_below_nexus`), units and Nexus 3 are cheap early (`early_cost_bp`), and no site at the door is above tier 2
   - **builder's choices the owner can change** (provisional): the cuts for hitting far weaker colonies and for hitting the same one again also shrink what the army can carry; a lost attack counts as a hit on a colony only if it did partial-breach damage or killed a quarter of the garrison's HP; marches are half as long at Nexus 1 and 2 (`march.early_travel_bp`)
-  - **the whole base grows:** from Nexus 5, the next Nexus level needs every other building at the Nexus's level: `others_first`
+  - **the whole base grows:** from Nexus 5, the next Nexus level needs every other building at the Nexus's level: `others_first`. Those that cost Chorus glass don't count
   - **ground costs upkeep:** each camp and gathering team takes 2% of the base's alloy production, a held gate 10%: `upkeep` in `resources()["alloy"]`, alloy an hour. It never goes below nothing in store
   - a rival who takes a camp of ours keeps it, for up to 12 hours, until it's retaken; one who beats a gathering team takes up to 60% of its load and works the deposit
   - a report's reasons name `bad_matchups` or `good_matchups` only when the troops' match-ups differ by at least 15%
