@@ -2,8 +2,9 @@ extends "res://game/base/panel.gd"
 ## One building: what it does, its upgrade, and its own controls. arg: its id.
 
 const Stepper := preload("res://game/base/stepper.gd")
-const LongPress := preload("res://game/long_press.gd")
+const Campaign := preload("res://game/campaign.gd")
 
+var _picked: String = ""  # the commander for the Rift
 var _counts: Dictionary = {}  # unit id -> how many the player set
 
 
@@ -52,7 +53,7 @@ func build() -> void:
 			add_child(Look.button(S.t("relay.open"), func() -> void: shell.open("guild"), Palette.CLAN))
 			_upgrade(b)
 		"resonance_chamber":
-			_notes(b)
+			_notes()
 			_upgrade(b)
 		"rift_gate":
 			_rift()
@@ -180,7 +181,9 @@ func _unit_card(t: Dictionary) -> void:
 		progress(int(have["training_ends"]), int(t["train_s"]) * int(have["training"]), Palette.HEAT, box)
 	var reason: String = str(t["blocked"])
 	if not reason.is_empty():
-		note(S.t("reason." + reason), Palette.RIVAL, box)
+		var opens: bool = reason == "locked" and int(t["building_level"]) > int(building()["level"])
+		if reason != "queue_busy" or int(have.get("training", 0)) == 0:
+			note(S.t("train.opens", [int(t["building_level"])]) if opens else S.t("reason." + reason), Palette.RIVAL, box)
 		return
 	var most: int = int(t["max"])
 	var foot: HBoxContainer = Look.row(10)
@@ -246,6 +249,11 @@ func _watch() -> void:
 		note(S.t("watch.quiet"), Palette.CLAN)
 	else:
 		add_child(Look.button(S.t("watch.coming", [coming.size()]), func() -> void: shell.open("alarm"), Palette.DANGER))
+	var status: Dictionary = empire().status()
+	if int(status["protected_until"]) > 0:
+		note(S.t("watch.protected", [Clock.short(int(status["protected_until"]) - EmpireRun.now())]))
+	if int(status["integrity"]) < 100:
+		note(S.t("watch.integrity", [int(status["integrity"])]), Palette.RIVAL)
 	var scouts: int = 0
 	for m: Dictionary in shell.own_marches():
 		scouts += 1 if str(m["order"]) == "scout" else 0
@@ -258,7 +266,7 @@ func _watch() -> void:
 			note(S.t("watch.spy", [str(r["place"]), Clock.ago(int(r["at"]), EmpireRun.now())]))
 
 
-func _notes(b: Dictionary) -> void:
+func _notes() -> void:
 	note(S.t("note.rule"))
 	for boost: Dictionary in empire().boosts():
 		var id: String = boost["id"]
@@ -269,12 +277,8 @@ func _notes(b: Dictionary) -> void:
 		var box: VBoxContainer = Look.column(8)
 		card.add_child(box)
 		box.add_child(Look.label(S.t("boost." + id), 25, color))
-		var rule: Dictionary = {}
-		for r: Dictionary in EmpireRun.rules()["boosts"]:
-			if str(r["id"]) == id:
-				rule = r
-		var strength: int = maxi(int(rule["attack_bp"]), int(rule["defense_bp"])) + int(EmpireRun.rules()["boost_rules"]["per_level_bp"]) * (int(b["level"]) - 1)
-		note(S.t("boost.%s.about" % id, [strength / 100.0]), Palette.TEXT, box)
+		var strength: int = maxi(int(boost["attack_bp"]), int(boost["defense_bp"]))
+		note(S.t("boost.%s.about" % id, [Look.percent(strength)]), Palette.TEXT, box)
 		if on:
 			progress(int(boost["ends"]), int(EmpireRun.rules()["boost_rules"]["plays_s"]), color, box)
 			box.add_child(Look.button(S.t("boost.stop"), func() -> void: order("set_boost", [""]), Palette.MUTED, 60))
@@ -284,15 +288,81 @@ func _notes(b: Dictionary) -> void:
 		else:
 			var row: HBoxContainer = Look.row(16)
 			box.add_child(row)
-			row.add_child(Look.price({"glass": int(rule["glass"])}, empire().resources()))
+			row.add_child(Look.price(boost["cost"], empire().resources()))
 			row.add_child(Look.seconds(int(EmpireRun.rules()["boost_rules"]["switch_s"])))
 			var button: Button = Look.button(S.t("boost.play"), func() -> void: order("set_boost", [id], S.t("boost.started")), color)
 			button.name = "Play_" + id
 			box.add_child(button)
+			var why: Label = note("", Palette.RIVAL, box)
+			live(func() -> void:
+				for now: Dictionary in empire().boosts():
+					if str(now["id"]) == id:
+						_blocked(button, why, str(now["blocked"])))
 
 
 func _rift() -> void:
-	add_child(Look.button(S.t("rift.open"), func() -> void: get_tree().change_scene_to_file("res://scenes/stage_select.tscn"), Palette.HIVE))
+	var rift: Dictionary = empire().rift()
+	var card: PanelContainer = Look.card(Color(Palette.HIVE, 0.10), Color(Palette.HIVE, 0.6))
+	add_child(card)
+	var box: VBoxContainer = Look.column(10)
+	card.add_child(box)
+	box.add_child(Look.label(S.t("rift.level", [int(rift["level"]), S.t("stage." + str(rift["stage"]))]), 26, Palette.HIVE))
+	var reward: HBoxContainer = Look.row(10)
+	box.add_child(reward)
+	reward.add_child(Look.label(S.t("rift.first"), 21, Palette.MUTED))
+	reward.add_child(Look.price(rift["first_clear"]))
+	reward.add_child(Look.label(S.t("rift.xp", [int(rift["first_clear"]["xp"])]), 21))
+	note(S.t("rift.commander"), Palette.MUTED, box)
+	var row: HBoxContainer = Look.row(8)
+	box.add_child(row)
+	for c: Dictionary in empire().commanders():
+		row.add_child(_commander(c))
+	var enter: Button = Look.button(S.t("rift.open", [int(rift["level"])]), func() -> void:
+		EmpireRun.rift_run = {"level": int(rift["level"]), "commander": _leader()}
+		Campaign.chosen = str(rift["stage"])
+		get_tree().change_scene_to_file("res://scenes/battle.tscn"), Palette.HIVE)
+	enter.name = "EnterRift"
+	box.add_child(enter)
+	var waiting: Dictionary = rift["waiting"]
+	if int(rift["best"]) > 0:
+		var yields: PanelContainer = Look.card()
+		add_child(yields)
+		var line: HBoxContainer = Look.row(16)
+		yields.add_child(line)
+		note(S.t("rift.yield", [int(rift["best"]), Look.words(rift["yield_per_hour"]), Look.words(waiting) if not Look.words(waiting).is_empty() else S.t("rift.empty")]), Palette.TEXT, line)
+		var collect: Button = Look.button(S.t("collect.button"), func() -> void: order("collect_rift"))
+		collect.name = "CollectRift"
+		collect.custom_minimum_size.x = 160
+		line.add_child(collect)
+	add_child(Look.button(S.t("more.stages"), func() -> void: get_tree().change_scene_to_file("res://scenes/stage_select.tscn"), Palette.MUTED, 66))
+
+
+## The commander picked for the next level: the first who isn't leading a march, until the player picks.
+func _leader() -> String:
+	var free: Array = empire().commanders().filter(func(c: Dictionary) -> bool: return str(c["busy"]).is_empty()).map(func(c: Dictionary) -> String: return str(c["id"]))
+	return _picked if free.has(_picked) else ("" if free.is_empty() else str(free[0]))
+
+
+func _commander(c: Dictionary) -> Control:
+	var id: String = c["id"]
+	var on: bool = id == _leader()
+	var out: Button = Look.button("", func() -> void:
+		_picked = id
+		rebuild(), Palette.YOU if on else Palette.MUTED, 118)
+	out.name = "Commander_" + id
+	out.disabled = not str(c["busy"]).is_empty()
+	out.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var column: VBoxContainer = Look.column(2)
+	column.set_anchors_preset(Control.PRESET_FULL_RECT)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	out.add_child(column)
+	for line: Array in [[S.t("commander." + id), 23, Palette.TEXT], [S.t("commander.level", [int(c["level"])]), 19, Palette.EYE],
+			[S.t("commander.busy") if out.disabled else S.t("commander.strong", [S.t("class." + str(c["passive"]["class"]))]), 17, Palette.MUTED]]:
+		var text: Label = Look.label(line[0], line[1], line[2])
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(text)
+	return out
 
 
 func _next_nexus(b: Dictionary) -> void:

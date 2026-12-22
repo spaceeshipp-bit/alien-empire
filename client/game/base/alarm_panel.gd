@@ -19,9 +19,9 @@ func build() -> void:
 		add_child(card)
 		var box: VBoxContainer = Look.column(8)
 		card.add_child(box)
-		box.add_child(Look.label(S.t("alarm.from", [shell.site_name(str(m["owner"]), m["from"])]), 25))
+		box.add_child(Look.label(S.t("alarm.from" if str(m["to_site"]) == EmpireRun.HOME else "alarm.from_away", [shell.site_name(str(m["owner"]), m["from"]), shell.site_name(str(m["to_site"]), m["to"])]), 25))
 		progress(int(m["arrives"]), int(m["arrives"]) - int(m["departs"]), Palette.DANGER, box)
-		if (m["army"] as Dictionary).is_empty():
+		if not m["army_known"]:
 			note(S.t("alarm.unknown"), Palette.MUTED, box)
 		else:
 			box.add_child(BuildingPanel.units_strip(m["army"], 50))

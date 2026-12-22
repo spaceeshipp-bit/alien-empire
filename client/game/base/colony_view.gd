@@ -95,6 +95,10 @@ func view_of(type: String) -> BuildingView:
 	return null
 
 
+func plot_at(type: String) -> Vector2:
+	return (_plots[type] as Node2D).position
+
+
 func _make_plot(type: String) -> Node2D:
 	var out := Node2D.new()
 	var pad := Node2D.new()

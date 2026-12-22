@@ -57,7 +57,7 @@ func _ready() -> void:
 
 func refresh() -> void:
 	_step = step()
-	visible = not _step.is_empty() and not shell.covered()
+	visible = not _step.is_empty() and not shell.covered() and not shell.quiet
 	if not _step.is_empty():
 		_count.text = S.t("guide.count", [STEPS.find(_step) + 1, STEPS.size()])
 		_text.text = S.t("guide." + _step)
@@ -72,4 +72,23 @@ func _go() -> void:
 		"train":
 			shell.open_type("barracks")
 		_:
-			shell.go("map")
+			shell.show_site(_easy_site())
+
+
+## The nearest stray Chorus of the lowest level: something a new army can beat.
+static func _easy_site() -> String:
+	var home := Vector2.ZERO
+	var sites: Array = EmpireRun.current().world()["sites"]
+	for site: Dictionary in sites:
+		if str(site["kind"]) == "home":
+			home = Vector2(site["x"], site["y"])
+	var best: String = ""
+	var best_cost: float = INF
+	for site: Dictionary in sites:
+		if str(site["kind"]) != "monster" or int(site["respawns"]) > 0:
+			continue
+		var cost: float = float(site["level"]) * 100.0 + home.distance_to(Vector2(site["x"], site["y"]))
+		if cost < best_cost:
+			best_cost = cost
+			best = str(site["id"])
+	return best

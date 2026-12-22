@@ -41,7 +41,13 @@ static func headline(r: Dictionary) -> String:
 	var key: String = "report." + str(r["kind"])
 	if str(r["kind"]) == "battle":
 		key += (".attack" if r["attacking"] else ".defend") + (".won" if r["won"] else ".lost")
-	return S.t(key, [str(r["place"])])
+	return S.t(key, [place_of(r)])
+
+
+## Who it was with: the attacker when you were attacked, else where it happened.
+static func place_of(r: Dictionary) -> String:
+	var given: String = str(r["them"]["name"]) if str(r["kind"]) == "battle" and not r["attacking"] else str(r.get("place", ""))
+	return given if not given.is_empty() else S.t("site." + str(r.get("site_kind", "monster")))
 
 
 static func color_of(r: Dictionary) -> Color:
@@ -102,7 +108,7 @@ func _open(r: Dictionary) -> void:
 			note(S.t("report.scouted_by.about"), Palette.TEXT)
 			_act(r)
 		"gather":
-			note(S.t("report.gather.about", [Look.words(r["loot"])]), Palette.TEXT)
+			note(S.t("report.gather.about", [Look.words(r["stored"])]), Palette.TEXT)
 
 
 func _battle(r: Dictionary) -> void:
@@ -132,7 +138,7 @@ static func reason_text(w: Dictionary) -> String:
 			text = str(int(a))
 		for kind: String in ["unit.%s", "tower.%s", "enemy.%s", "class.%s", "boost.%s"]:
 			if S.has(kind % text):
-				text = S.t(kind % text)
+				text = S.t((kind + ".short") % text if S.has((kind + ".short") % text) else kind % text)
 				break
 		args.append(text)
 	return S.t("why." + str(w["key"]), args)

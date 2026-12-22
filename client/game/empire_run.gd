@@ -10,6 +10,8 @@ const SaveFile := preload("res://game/save_file.gd")
 const JsonFile := preload("res://sim/core/json_file.gd")
 const RULES := "res://empire/empire.gd"
 const BUNDLE := "res://data/config_bundle.json"
+## Your own site's id on the map, and the owner of your marches.
+const HOME := "home"
 const SAVE := "user://empire.json"
 const BASE_SCENE := "res://scenes/base.tscn"
 const WORLD_SCENE := "res://scenes/world.tscn"
@@ -18,6 +20,8 @@ const WORLD_SCENE := "res://scenes/world.tscn"
 ## the map centers on, and what the base opens ("reports", or a building's id).
 static var focus_site: String = ""
 static var open_panel: String = ""
+## The Rift level the battle screen is playing, {"level", "commander"}, or {} for a plain stage.
+static var rift_run: Dictionary = {}
 ## Why there is no empire, when current() is null.
 static var problem: String = ""
 ## The events of the last tick() that had any.
@@ -34,7 +38,6 @@ static var skew: int = 0
 static var _empire: RefCounted
 static var _rules: Dictionary = {}
 static var _supply: Dictionary = {}
-static var _read: Dictionary = {}  # ids of the reports the player opened
 static var _last: int = 0
 static var _path: String = SAVE
 
@@ -75,6 +78,13 @@ static func command(what: String, args: Array = []) -> String:
 	return refused
 
 
+## The Rift level being played was cleared: returns what it paid.
+static func finish_rift(stars: int) -> Dictionary:
+	var paid: Dictionary = current().finish_rift(int(rift_run["level"]), str(rift_run["commander"]), {"cleared": true, "stars": stars})
+	save()
+	return paid
+
+
 ## Remembers something the guide or a one-time message waits for.
 static func mark_done(what: String) -> void:
 	did[what] = true
@@ -84,14 +94,6 @@ static func mark_done(what: String) -> void:
 static func restart_guide() -> void:
 	did.clear()
 	save()
-
-
-## Your own site's id.
-static func home() -> String:
-	for site: Dictionary in current().world()["sites"]:
-		if str(site["kind"]) == "home":
-			return str(site["id"])
-	return "home"
 
 
 ## How much of the army limit one of a unit takes.
@@ -105,18 +107,20 @@ static func rules() -> Dictionary:
 	if _rules.is_empty():
 		var file: Dictionary = JsonFile.read_dict(BUNDLE)
 		if file["ok"]:
-			_rules = file["data"].get("empire", {})
-			for unit: Dictionary in file["data"]["raids"]["units"]:
+			var data: Dictionary = file["data"]["data"]
+			_rules = data["empire"]
+			for unit: Dictionary in data["raids"]["units"]:
 				_supply[unit["id"]] = int(unit["supply"])
 	return _rules
 
 
 static func has_read(report: Dictionary) -> bool:
-	return _read.has(str(report["id"]))
+	return bool(report["read"])
 
 
 static func mark_read(report: Dictionary) -> void:
-	_read[str(report["id"])] = true
+	current().read_report(str(report["id"]))
+	save()
 
 
 ## Tests and the developer menu: as if this many more seconds had passed.
@@ -127,14 +131,9 @@ static func skip(seconds: int) -> void:
 static func save() -> void:
 	if _empire == null:
 		return
-	var failed: String = SaveFile.write(_path, {"at": now(), "skew": skew, "empire": _empire.save(), "read": _still_there(), "did": did.keys()})
+	var failed: String = SaveFile.write(_path, {"at": now(), "skew": skew, "empire": _empire.save(), "did": did.keys()})
 	if not failed.is_empty():
 		push_warning("empire: can't save: " + failed)
-
-
-## Which of the reports still kept were read, so the list doesn't grow for ever.
-static func _still_there() -> Array:
-	return _empire.reports().filter(has_read).map(func(r: Dictionary) -> String: return str(r["id"]))
 
 
 ## Starts again from nothing. The next current() makes a new game.
@@ -149,7 +148,6 @@ static func reset() -> void:
 ## Lets go of the empire without saving; the next current() reads the save again. path: tests only.
 static func close(path: String = SAVE) -> void:
 	_empire = null
-	_read = {}
 	did = {}
 	_path = path
 	_last = 0
@@ -158,6 +156,7 @@ static func close(path: String = SAVE) -> void:
 	focus_site = ""
 	open_panel = ""
 	news = []
+	rift_run = {}
 	away_events = []
 	away_seconds = 0
 	away_told = false
@@ -178,8 +177,6 @@ static func _open() -> void:
 		skew = maxi(0, int(saved.get("skew", 0)))
 		_last = int(saved.get("at", 0))
 		var before: int = _last
-		for id: Variant in saved.get("read", []):
-			_read[str(id)] = true
 		for what: Variant in saved.get("did", []):
 			did[str(what)] = true
 		var failed: String = made.restore(saved["empire"], now())

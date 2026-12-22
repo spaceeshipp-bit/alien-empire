@@ -9,8 +9,6 @@ extends Control
 signal news(events: Array)
 ## Something the player did went through; read the state again.
 signal acted
-## On the map, something asked to see this site (also in EmpireRun.focus_site).
-signal focus(site: String)
 ## The guide wants a building pointed out; the base screen glides to it.
 signal show_building(type: String)
 
@@ -41,6 +39,13 @@ const LOCK_MS := 350
 const TOAST_SECONDS := 2.2
 
 var current: String = "base"
+## True while the screen shows something of its own at the bottom: the guide's banner stays away.
+var quiet: bool = false:
+	set(value):
+		if value != quiet:
+			quiet = value
+			if _guide != null:
+				_guide.refresh()
 
 var _chips: Dictionary = {}  # resource -> [label, bar]
 var _builders: Label
@@ -87,6 +92,11 @@ func area() -> Rect2:
 	return Rect2(0, TOP, size.x, size.y - TOP - BOTTOM)
 
 
+## How many pixels are taken at the bottom now: the navigation, and the guide's banner when it shows.
+func low() -> float:
+	return BOTTOM + (_guide.size.y + 24.0 if _guide != null and _guide.visible else 0.0)
+
+
 func _process(delta: float) -> void:
 	if _toast_left > 0.0:
 		_toast_left -= delta
@@ -114,6 +124,18 @@ func beat() -> void:
 		_panel.tick()
 
 
+## Sends a command, says done if it went through or why it didn't. Returns whether it did.
+func send(what: String, args: Array = [], done: String = "") -> bool:
+	var refused: String = EmpireRun.command(what, args)
+	if not refused.is_empty():
+		refuse(refused)
+		return false
+	if not done.is_empty():
+		toast(done)
+	changed()
+	return true
+
+
 ## After a command went through: everything on screen reads the state again.
 func changed() -> void:
 	refresh()
@@ -133,7 +155,11 @@ func _tell(events: Array) -> void:
 				toast(S.t(key, [e.get("count", 1), S.t("unit.%s.short" % e.get("unit", ""))]))
 			"battle":
 				toast(S.t(key + (".won" if e.get("won", false) else ".lost")))
-			"march_arrived", "attack_incoming":
+			"scouted", "scouted_by":
+				toast(S.t(key, [e.get("from_name", "")]))
+			"guild_attacked":
+				toast(S.t(key, [e["name"]]))
+			"march_home", "march_arrived", "attack_incoming", "boost_started":
 				pass  # the map and the alarm show these
 			_:
 				if S.has(key):
@@ -289,10 +315,9 @@ func refresh() -> void:
 		(_chips[id][1] as ProgressBar).value = float(r["amount"]) / maxf(1.0, float(r["cap"]))
 		var full: bool = int(r["amount"]) >= int(r["cap"])
 		(_chips[id][0] as Label).add_theme_color_override("font_color", Palette.EYE if full else Palette.TEXT)
-	var busy: int = 0
-	for b: Dictionary in empire.buildings():
-		busy += 1 if int(b["upgrade_ends"]) > 0 else 0
-	var crews: int = builders()
+	var status: Dictionary = empire.status()
+	var busy: int = int(status["builders_busy"])
+	var crews: int = int(status["builders"])
 	_builders.text = "%d/%d" % [crews - busy, crews]
 	_builders.add_theme_color_override("font_color", Palette.HEAT if busy < crews else Palette.MUTED)
 	var unread: int = unread_reports()
@@ -304,14 +329,11 @@ func refresh() -> void:
 	var coming: Array = attacks()
 	_alarm.visible = not coming.is_empty()
 	if _alarm.visible:
-		_alarm.text = S.t("alarm.bar" if coming.size() == 1 else "alarm.bar_more", [Clock.short(int(coming[0]["arrives"]) - EmpireRun.now()), coming.size()])
+		var key: String = "alarm.bar_more" if coming.size() > 1 else ("alarm.bar" if str(coming[0]["to_site"]) == EmpireRun.HOME else "alarm.bar_away")
+		_alarm.text = S.t(key, [Clock.short(int(coming[0]["arrives"]) - EmpireRun.now()), coming.size()])
 
 
 	_guide.refresh()
-
-
-func builders() -> int:
-	return int(EmpireRun.rules().get("builders", 2))
 
 
 ## Enemy marches on their way to you, soonest first.
@@ -322,7 +344,7 @@ func attacks() -> Array:
 
 
 func own_marches() -> Array:
-	return EmpireRun.current().marches().filter(func(m: Dictionary) -> bool: return str(m["owner"]) == EmpireRun.home())
+	return EmpireRun.current().marches().filter(func(m: Dictionary) -> bool: return str(m["owner"]) == EmpireRun.HOME)
 
 
 ## A site's name for a sentence, or its tile when it's bare ground.
@@ -343,7 +365,7 @@ func show_site(id: String) -> void:
 	EmpireRun.focus_site = id
 	if current == "map":
 		close()
-		focus.emit(id)
+		get_tree().current_scene.open_site(id)
 	else:
 		go("map")
 

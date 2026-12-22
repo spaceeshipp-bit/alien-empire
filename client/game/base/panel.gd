@@ -56,14 +56,7 @@ func empire() -> RefCounted:
 
 ## Sends a command and says why if it was refused. Returns whether it went through.
 func order(what: String, args: Array = [], done: String = "") -> bool:
-	var refused: String = EmpireRun.command(what, args)
-	if refused.is_empty():
-		if not done.is_empty():
-			shell.toast(done)
-		shell.changed()
-		return true
-	shell.refuse(refused)
-	return false
+	return shell.send(what, args, done)
 
 
 func heading(text: String) -> void:

@@ -31,7 +31,7 @@ func build() -> void:
 	live(func() -> void:
 		var reason: String = str(_offer().get("blocked", ""))
 		button.disabled = not reason.is_empty()
-		why.text = "" if reason.is_empty() else (S.t("plot.needs_nexus", [_needs()]) if reason == "needs_nexus" else S.t("reason." + reason)))
+		why.text = "" if reason.is_empty() else (S.t("plot.needs_nexus", [int(_offer()["unlock_nexus"])]) if reason == "nexus_level" else S.t("reason." + reason)))
 
 
 func _offer() -> Dictionary:
@@ -39,10 +39,3 @@ func _offer() -> Dictionary:
 		if str(o["type"]) == arg:
 			return o
 	return {}
-
-
-func _needs() -> int:
-	for rule: Dictionary in EmpireRun.rules()["buildings"]:
-		if str(rule["id"]) == arg:
-			return int(rule["unlock_nexus"])
-	return 1

@@ -10,6 +10,8 @@ func title() -> String:
 
 func build() -> void:
 	var troops: Dictionary = empire().troops()
+	var status: Dictionary = empire().status()
+	note(S.t("army.limit", [int(status["army_supply"]), int(status["army_limit"])]))
 	var any: bool = false
 	for unit: String in troops:
 		var t: Dictionary = troops[unit]

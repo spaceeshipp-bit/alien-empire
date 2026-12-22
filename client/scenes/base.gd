@@ -41,9 +41,11 @@ func _ready() -> void:
 	add_child(sky)
 	colony = ColonyView.new()
 	add_child(colony)
-	colony.picked.connect(func(view: BuildingView) -> void: shell.open("building", view.id))
+	colony.picked.connect(func(view: BuildingView) -> void: _open_building(view))
 	colony.bubble.connect(_on_bubble)
-	colony.plot.connect(func(type: String) -> void: shell.open("plot", type))
+	colony.plot.connect(func(type: String) -> void:
+		colony.look_at_place(colony.plot_at(type), 0.2)
+		shell.open("plot", type))
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	shell = Shell.new()
@@ -70,6 +72,8 @@ func _say_problem() -> void:
 func _open_first() -> void:
 	var wanted: String = EmpireRun.open_panel
 	EmpireRun.open_panel = ""
+	if colony.view_of(wanted) != null:  # a building's type
+		wanted = colony.view_of(wanted).id
 	if Shell.PANELS.has(wanted):
 		shell.open(wanted)
 	elif colony.views.has(wanted):
@@ -130,7 +134,8 @@ func redraw() -> void:
 	for boost: Dictionary in empire.boosts():
 		if bool(boost["active"]):
 			note = boost["id"]
-	var idle: bool = buildings.filter(func(b: Dictionary) -> bool: return int(b["upgrade_ends"]) > 0).size() < shell.builders()
+	var status: Dictionary = empire.status()
+	var idle: bool = int(status["builders_busy"]) < int(status["builders"])
 	var now: int = EmpireRun.now()
 	for view: BuildingView in colony.views.values():
 		view.show_time(now)
@@ -150,19 +155,47 @@ func _show_bubble(view: BuildingView, builder_idle: bool) -> void:
 		view.show_bubble("army", true)
 	elif view.type == "watchtower" and not shell.attacks().is_empty():
 		view.show_bubble("alert", true)
+	elif view.type == "rift_gate" and _rift_waiting() > 0:
+		view.show_bubble("alloy", _rift_waiting() >= NEARLY_FULL * _rift_most())
 	elif builder_idle and not view.upgrading() and str(b["blocked"]).is_empty():
 		view.show_bubble("up")
 	else:
 		view.show_bubble("")
 
 
+## What the Rift Gate has collected, all resources together.
+func _rift_waiting() -> int:
+	return _sum(EmpireRun.current().rift()["waiting"])
+
+
+func _rift_most() -> int:
+	var rift: Dictionary = EmpireRun.current().rift()
+	return maxi(1, _sum(rift["yield_per_hour"]) * int(rift["waiting_hours_max"]))
+
+
+static func _sum(amounts: Dictionary) -> int:
+	var out: int = 0
+	for id: String in amounts:
+		out += int(amounts[id])
+	return out
+
+
 func _on_bubble(view: BuildingView) -> void:
+	if view.type == "rift_gate" and _rift_waiting() > 0:
+		if shell.send("collect_rift"):
+			colony.flash(view, Palette.HIVE)
+		return
 	if Plan.PRODUCES.has(view.type) and int(view.data["waiting"]) > 0:
 		_collect(view)
 	elif view.type == "watchtower" and not shell.attacks().is_empty():
 		shell.open("alarm")
 	else:
-		shell.open("building", view.id)
+		_open_building(view)
+
+
+func _open_building(view: BuildingView) -> void:
+	_show(view)
+	shell.open("building", view.id)
 
 
 ## One tap collects from every building of the kind.
