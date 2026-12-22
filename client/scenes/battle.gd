@@ -3,22 +3,16 @@ extends Node2D
 ## times a second; the map draws between ticks; taps become commands for the
 ## next tick, the same commands a replay of the battle needs (D-034).
 ##
-## User arguments, for CI and recordings:
-##   --stage <id>          which stage to play (default: the one picked on the
-##                         stage select, or the first)
-##   --autoplay            a simple builder plays: the stage's reference layout,
-##                         then upgrades, whenever the credits allow
-##   --fast                run the whole battle at once (no waiting on frames)
-##   --replay-out <path>   write the spec with its command log and the result,
-##                         for the worker to replay and compare
-##   --quit-at-end         quit when the battle ends
+## User arguments, for CI and recordings: --stage <id> plays that stage (default:
+## the one picked on the stage select, or the first), and those in
+## game/battle_run.gd. Autoplay builds the stage's reference layout, then upgrades.
 
 const S := preload("res://game/strings.gd")
 const MapView := preload("res://game/map_view.gd")
 const Hud := preload("res://game/hud.gd")
 const Palette := preload("res://art/palette.gd")
-const SimLibrary := preload("res://ui/sim_library.gd")
-const JsonFile := preload("res://sim/core/json_file.gd")
+const BattleRun := preload("res://game/battle_run.gd")
+const BattleClock := preload("res://game/battle_clock.gd")
 const Stage := preload("res://sim/core/stage.gd")
 
 const Campaign := preload("res://game/campaign.gd")
@@ -26,8 +20,6 @@ const Autoplay := preload("res://game/autoplay.gd")
 const Hints := preload("res://game/hints.gd")
 const Matchups := preload("res://game/matchups.gd")
 
-const TICK := 1.0 / 20.0
-const MAX_TICKS_PER_FRAME := 8
 
 var _battle: RefCounted
 var _config: RefCounted
@@ -42,15 +34,12 @@ var _order: PackedStringArray = PackedStringArray()
 var _retargeted: Dictionary = {}
 var _map: MapView
 var _hud: Hud
-var _accumulator: float = 0.0
+var _run: BattleRun
+var _clock := BattleClock.new()
 var _paused: bool = false
 var _ended: bool = false
 var _autoplay: bool = false
-var _fast: bool = false
-var _replay_out: String = ""
-var _quit_at_end: bool = false
 var _started: bool = false
-var _speed: int = 1
 ## The tower whose card was tapped once: its range shows, and a second tap builds it.
 var _armed: String = ""
 var _clean_waves: int = 0
@@ -61,17 +50,11 @@ var _sheet_key: Array = []
 
 
 func _ready() -> void:
-	var args: PackedStringArray = OS.get_cmdline_user_args()
-	_autoplay = args.has("--autoplay")
-	_fast = args.has("--fast")
-	_quit_at_end = args.has("--quit-at-end")
-	var out_at: int = args.find("--replay-out")
-	if out_at >= 0 and out_at + 1 < args.size():
-		_replay_out = args[out_at + 1]
+	_run = BattleRun.new()
+	_autoplay = _run.autoplay
 	_stage_id = Campaign.chosen
-	var stage_at: int = args.find("--stage")
-	if _stage_id.is_empty() and stage_at >= 0 and stage_at + 1 < args.size():
-		_stage_id = args[stage_at + 1]
+	if _stage_id.is_empty():
+		_stage_id = BattleRun.arg("--stage")
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	_hud = Hud.new()
@@ -94,8 +77,7 @@ func _ready() -> void:
 		_deselect()
 	)
 	_hud.speed_pressed.connect(func() -> void:
-		_speed = 2 if _speed == 1 else 1
-		_hud.set_speed(_speed)
+		_hud.set_speed(_clock.toggle_speed())
 	)
 	_hud.call_pressed.connect(_on_call)
 	_hud.tower_info_pressed.connect(func(tower_id: String) -> void:
@@ -111,21 +93,17 @@ func _ready() -> void:
 		_ended = true
 		_hud.show_end(false, problem)
 		printerr(problem)
-		if _quit_at_end:
+		if _run.quit_at_end:
 			get_tree().quit(1)
 
 
 ## Loads the config and the stage and sets up the battle. Returns "" or what went wrong.
 func _start() -> String:
-	if not SimLibrary.loaded():
-		return S.t("error.no_sim")
-	var bundle_file: Dictionary = JsonFile.read_dict(Campaign.BUNDLE)
-	if not bundle_file["ok"]:
-		return S.t("error.setup", [bundle_file["error"]])
-	var bundle: Dictionary = bundle_file["data"]
-	_config = load("res://sim/core/sim_config.gd").new()
-	if not _config.load_bundle(bundle):
-		return S.t("error.setup", ["; ".join(_config.errors)])
+	var loaded: Dictionary = BattleRun.load_config()
+	if not loaded["problem"].is_empty():
+		return loaded["problem"]
+	var bundle: Dictionary = loaded["bundle"]
+	_config = loaded["config"]
 	_order = Campaign.ids(bundle)
 	if _stage_id.is_empty() and not _order.is_empty():
 		_stage_id = _order[0]
@@ -135,20 +113,16 @@ func _start() -> String:
 	# Waves have no jitter in M1 (D-033), so the seed changes nothing yet; the
 	# server issues it from M4.
 	_spec_data = Stage.build_spec(_stage, 1 + (Time.get_ticks_usec() % 1000000))
-	_spec = load("res://sim/core/battle_spec.gd").new()
-	if not _spec.parse(_spec_data):
-		return S.t("error.setup", ["; ".join(_spec.errors)])
-	_battle = load("res://sim/core/battle.gd").new()
-	if not _battle.setup(_config, _spec):
-		return S.t("error.setup", ["; ".join(_battle.errors)])
-	var view: Vector2 = get_viewport().get_visible_rect().size
-	var room := Vector2(view.x, view.y - Hud.TOP_HEIGHT - Hud.SHEET_HEIGHT)
-	var tile: float = floorf(minf(room.x / float(_stage["width"]), room.y / float(_stage["height"])))
-	var map_size := Vector2(float(_stage["width"]), float(_stage["height"])) * tile
+	var made: Dictionary = BattleRun.set_up(_config, _spec_data)
+	if not made["problem"].is_empty():
+		return made["problem"]
+	_spec = made["spec"]
+	_battle = made["battle"]
+	var place: Dictionary = BattleRun.fit(get_viewport().get_visible_rect().size, float(_stage["width"]), float(_stage["height"]))
 	_map = MapView.new()
-	_map.position = Vector2((view.x - map_size.x) / 2.0, Hud.TOP_HEIGHT + (room.y - map_size.y) / 2.0).floor()
+	_map.position = place["at"]
 	add_child(_map)
-	_map.setup(_battle, _config, _stage, tile)
+	_map.setup(_battle, _config, _stage, place["tile"])
 	_map.tile_tapped.connect(_on_tile)
 	_started = _autoplay
 	if not _started:
@@ -178,21 +152,12 @@ func _process(delta: float) -> void:
 	if not _started:
 		_update_hud()
 		return
-	if _fast:
+	if _run.fast:
 		while not _ended:
 			_step()
 		_update_hud()
 		return
-	var tick_time: float = TICK / _speed
-	_accumulator += delta
-	var steps: int = 0
-	while _accumulator >= tick_time and steps < MAX_TICKS_PER_FRAME and not _ended:
-		_accumulator -= tick_time
-		steps += 1
-		_step()
-	if steps == MAX_TICKS_PER_FRAME:
-		_accumulator = 0.0  # a long stall: drop the backlog rather than race
-	_map.alpha = clampf(_accumulator / tick_time, 0.0, 1.0)
+	_map.alpha = _clock.run(delta, _step, func() -> bool: return _ended)
 	_update_hud()
 
 
@@ -218,7 +183,7 @@ func _update_hud() -> void:
 			wave += 1
 		elif next < 0 or starts[i] < starts[next]:
 			next = i
-	var next_seconds: int = int(ceil(float(starts[next] - tick) * TICK)) if next >= 0 else -1
+	var next_seconds: int = int(ceil(float(starts[next] - tick) * BattleClock.TICK)) if next >= 0 else -1
 	_hud.set_status(wave, starts.size(), next_seconds, _battle.lives, _battle.credits_x100 / 100)
 	if next >= 0:
 		_hud.set_next_wave(_wave_classes(next), _uncovered(_wave_classes(next)))
@@ -538,16 +503,4 @@ func _finish() -> void:
 	print("Battle %s: %s at tick %d, lives %d, kills %d, credits %d, hash %s" % [
 		_stage["id"], result["outcome"], result["ticks"], result["lives"], result["kills"],
 		int(result["credits_x100"]) / 100, result["final_hash"]])
-	if not _replay_out.is_empty():
-		var spec_with_log: Dictionary = _spec_data.duplicate(true)
-		spec_with_log["commands"] = _battle.command_log()
-		var file := FileAccess.open(_replay_out, FileAccess.WRITE)
-		if file == null:
-			printerr("can't write %s: %s" % [_replay_out, error_string(FileAccess.get_open_error())])
-			if _quit_at_end:
-				get_tree().quit(1)
-			return
-		file.store_string(JSON.stringify({"spec": spec_with_log, "result": result}, " "))
-		file.close()
-	if _quit_at_end:
-		get_tree().quit(0)
+	_run.finish(get_tree(), _spec_data, _battle)

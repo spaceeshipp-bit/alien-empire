@@ -7,6 +7,8 @@ const S := preload("res://game/strings.gd")
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 const Campaign := preload("res://game/campaign.gd")
+const RaidLog := preload("res://game/raid_log.gd")
+const UnitPicture := preload("res://game/unit_picture.gd")
 const JsonFile := preload("res://sim/core/json_file.gd")
 
 ## Cards ignore taps for a moment, so a double tap on Play can't also pick a stage.
@@ -29,6 +31,7 @@ func _ready() -> void:
 		column.add_child(Ui.label(S.t("stages.stars", [total, order.size() * Campaign.MAX_STARS]), 24, Palette.EYE))
 		for i in stages.size():
 			column.add_child(_card(stages, i, order, stars))
+		column.add_child(_raid_card(bundle["data"]))
 	else:
 		column.add_child(Ui.label(S.t("error.setup", [bundle["error"]]), 24, Ui.RED))
 	column.add_child(Ui.button(S.t("stages.back"), func() -> void:
@@ -104,6 +107,40 @@ func _card(stages: Array, index: int, order: PackedStringArray, stars: Dictionar
 	margin.minimum_size_changed.connect(fit)
 	fit.call_deferred()
 	_ignore_mouse(margin)
+	return card
+
+
+## The way to the raids, in a rival's amber, with how many bases have fallen.
+func _raid_card(bundle: Dictionary) -> Control:
+	var bases: Array = RaidLog.bases(bundle)
+	var best: Dictionary = RaidLog.load_best()
+	var breached: int = bases.filter(func(b: Dictionary) -> bool: return best.get(b["id"], {}).get("breached", false)).size()
+	var card := Button.new()
+	card.name = "raids"
+	card.custom_minimum_size = Vector2(0, 132)
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		var style: StyleBox = _style(state, true)
+		if style is StyleBoxFlat:
+			style.border_color = Color(Palette.RIVAL, 0.8)
+		card.add_theme_stylebox_override(state, style)
+	card.pressed.connect(func() -> void:
+		if Time.get_ticks_msec() >= _open_at:
+			get_tree().change_scene_to_file("res://scenes/raid_prep.tscn")
+	)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 24
+	row.offset_right = -24
+	row.add_theme_constant_override("separation", 18)
+	card.add_child(row)
+	var words := VBoxContainer.new()
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_child(Ui.label(S.t("raid.title"), 32, Palette.RIVAL))
+	words.add_child(Ui.label(S.t("raid.card", [breached, bases.size()]), 22, Ui.TEXT))
+	row.add_child(words)
+	row.add_child(UnitPicture.make("breacher_titan", 96))
+	_ignore_mouse(row)
 	return card
 
 

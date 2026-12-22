@@ -9,6 +9,7 @@ const Palette := preload("res://art/palette.gd")
 const Art := preload("res://game/art.gd")
 const S := preload("res://game/strings.gd")
 const Matchups := preload("res://game/matchups.gd")
+const UnitPicture := preload("res://game/unit_picture.gd")
 const SimConfig := preload("res://sim/core/sim_config.gd")
 
 const WIDTH := 640.0
@@ -86,6 +87,45 @@ func show_wave(config: SimConfig, wave: int, aliens: Array, tower_ids: Array) ->
 	_end()
 
 
+## A raid unit: what it does, which units it beats, and which units and towers beat it.
+func show_unit(config: SimConfig, id: String, tower_ids: Array) -> void:
+	_begin()
+	var title: Control = _title(S.t("unit." + id))
+	var picture: Control = UnitPicture.make(id, 84)
+	title.add_child(picture)
+	title.move_child(picture, 0)
+	_box.add_child(title)
+	for line: String in Matchups.unit_traits(config, id):
+		_box.add_child(_text(line, 21, Palette.MUTED))
+	var beats: Dictionary = Matchups.by_unit(config, id)
+	for g: String in ["strong", "weak"]:
+		var row := _grade_row(g, beats[g].is_empty(), false, "info.by_unit.")
+		for unit: String in beats[g]:
+			row.get_child(1).add_child(_unit_chip(unit))
+		_box.add_child(row)
+	var units: Dictionary = Matchups.by_unit(config, id, true)
+	var towers: Dictionary = Matchups.towers_against_unit(config, id, tower_ids)
+	for g: String in ["strong", "weak", "cant_hit"]:
+		if units[g].is_empty() and towers[g].is_empty():
+			continue
+		var row := _grade_row(g, false, true)
+		for tower: String in towers[g]:
+			row.get_child(1).add_child(_chip(Art.tower_head(tower), S.t("tower." + tower)))
+		for unit: String in units[g]:
+			row.get_child(1).add_child(_unit_chip(unit))
+		_box.add_child(row)
+	_end()
+
+
+func _unit_chip(id: String) -> Control:
+	var chip: Control = _chip(null, S.t("unit." + id))
+	chip.get_child(0).queue_free()
+	var picture: Control = UnitPicture.make(id, 34)
+	chip.add_child(picture)
+	chip.move_child(picture, 0)
+	return chip
+
+
 func _begin() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -133,10 +173,10 @@ func _title(text: String, picture: Texture2D = null) -> Control:
 
 
 ## A grade's name on the left (the word carries it, not the color alone), its chips on the right.
-func _grade_row(g: String, none: bool, about_tower: bool = false) -> HBoxContainer:
+func _grade_row(g: String, none: bool, about_tower: bool = false, words: String = "info.grade.") -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	var label := _text(S.t(("info.by_tower." if about_tower else "info.grade.") + g), 21, GRADE_COLORS[g])
+	var label := _text(S.t(("info.by_tower." if about_tower else words) + g), 21, GRADE_COLORS[g])
 	label.custom_minimum_size = Vector2(132, 0)
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	row.add_child(label)

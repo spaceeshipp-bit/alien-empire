@@ -5,7 +5,7 @@ extends RefCounted
 ## it is cleared. The stage to play next is handed to the battle screen here,
 ## because changing scenes carries nothing over.
 
-const JsonFile := preload("res://sim/core/json_file.gd")
+const SaveFile := preload("res://game/save_file.gd")
 
 const BUNDLE := "res://data/config_bundle.json"
 const SAVE := "user://campaign.json"
@@ -30,13 +30,7 @@ static func ids(bundle: Dictionary) -> PackedStringArray:
 
 ## Best stars by stage id. A missing or damaged save reads as nothing cleared.
 static func load_stars(path: String = SAVE) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {}
-	var parser := JSON.new()
-	if parser.parse(FileAccess.get_file_as_string(path)) != OK or typeof(parser.data) != TYPE_DICTIONARY:
-		push_warning("campaign: %s can't be read; starting over" % path)
-		return {}
-	var saved: Variant = parser.data.get("stars", {})
+	var saved: Variant = SaveFile.read(path).get("stars", {})
 	var out: Dictionary = {}
 	if typeof(saved) == TYPE_DICTIONARY:
 		for id: String in saved:
@@ -46,20 +40,12 @@ static func load_stars(path: String = SAVE) -> Dictionary:
 
 
 ## Keeps the better of the saved stars and these. Returns "" or what went wrong.
-## The new save is written beside the old one and renamed into place, so a phone
-## that dies halfway keeps the old one.
 static func record(id: String, stars: int, path: String = SAVE) -> String:
 	var best: Dictionary = load_stars(path)
 	if stars <= int(best.get(id, 0)):
 		return ""
 	best[id] = mini(stars, MAX_STARS)
-	var file := FileAccess.open(path + ".new", FileAccess.WRITE)
-	if file == null:
-		return error_string(FileAccess.get_open_error())
-	file.store_string(JSON.stringify({"stars": best}))
-	file.close()
-	var renamed: int = DirAccess.rename_absolute(path + ".new", path)
-	return "" if renamed == OK else error_string(renamed)
+	return SaveFile.write(path, {"stars": best})
 
 
 ## The first stage is always open; the others open once the one before is cleared.
