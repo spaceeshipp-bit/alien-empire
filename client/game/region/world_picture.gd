@@ -12,9 +12,8 @@ const POINTS: Array = [
 	["region.pale_waste", Vector2(0.27, 0.23), Color(0.85, 0.87, 0.92)], ["region.maze", Vector2(0.17, 0.52), Color(0.85, 0.87, 0.92)], ["region.glasswood", Vector2(0.24, 0.76), Color(0.85, 0.87, 0.92)],
 	["region.wound", Vector2(0.55, 0.86), Color(0.85, 0.87, 0.92)], ["region.ash_plains", Vector2(0.86, 0.60), Color(0.85, 0.87, 0.92)], ["region.crater_fields", Vector2(0.74, 0.76), Color(0.85, 0.87, 0.92)]]
 const GATES: Array = [Vector2(0.277, 0.447), Vector2(0.557, 0.457), Vector2(0.440, 0.543), Vector2(0.400, 0.597), Vector2(0.723, 0.430), Vector2(0.720, 0.563)]
-const YOU := Vector2(0.50, 0.66)
 
-
+var you := Vector2(0.50, 0.66)  # share of the picture
 var _picture: Texture2D = load(Land.DIR + "world.webp")
 
 
@@ -39,6 +38,6 @@ func _draw() -> void:
 		draw_rect(Rect2(at - Vector2(wide / 2.0 + 8.0, px * 0.8), Vector2(wide + 16.0, px * 1.45)), Marks.INK)
 		draw_line(at + Vector2(-wide / 2.0 - 8.0, px * 0.65), at + Vector2(wide / 2.0 + 8.0, px * 0.65), Color(point[2], 0.9), 1.5)
 		draw_string(font, at + Vector2(-wide / 2.0, px * 0.33), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, (point[2] as Color).lightened(0.25))
-	var you: Vector2 = from + YOU * SIZE
-	draw_circle(you, 6.0, Marks.SIDES["yours"])
-	draw_arc(you, 12.0, 0, TAU, 6, Marks.SIDES["yours"], 2.0, true)
+	var here: Vector2 = from + you * SIZE
+	draw_circle(here, 6.0, Marks.SIDES["yours"])
+	draw_arc(here, 12.0, 0, TAU, 6, Marks.SIDES["yours"], 2.0, true)

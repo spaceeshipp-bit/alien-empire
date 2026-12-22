@@ -37,7 +37,7 @@ const PLACES: Array = [
 	["deposit", "", 6, "Alloy pit", Vector2(0.6, 0.5)],
 	["nest", "chorus", 6, "Chorus nest", Vector2(3.62, 3.25)],
 	["nest", "chorus", 8, "Chorus nest", Vector2(0.55, 2.6)],
-	["nest", "chorus", 10, "Chorus nest", Vector2(6.5, 0.35)],
+	["nest", "chorus", 10, "Chorus nest", Vector2(7.45, 0.85)],
 	["nest", "chorus", 4, "Chorus nest", Vector2(3.35, 7.6)],
 	["nest", "chorus", 5, "Chorus nest", Vector2(1.4, 8.6)],
 	["camp", "yours", 0, "Your camp", Vector2(2.75, 3.62)],
@@ -70,35 +70,20 @@ const ARMIES: Array = [
 	["mine", "yours", 4, [2, 2], 0.8, 20.0, true],
 ]
 
+## In the big online world (75 pieces wide), this region lies south of the War Voice. The Ward Voice is
+## far to the right, out of sight. [picture, where, how wide]
+const YOU := Vector2(0.345, 0.66)
+const CITADELS: Array = [["war", Vector2(2.6, -6.4) * PIECE, 3400.0], ["ward", Vector2(27.2, -6.5) * PIECE, 3400.0]]
+
 var view := RegionView.new()
+var alone: bool = false  # without the shell around it
 var _armies: Array = []
 
 
 func _ready() -> void:
 	add_child(view)
-	var busy: Dictionary = {}
-	var sites: Array = []
-	for row: Array in PLACES:
-		sites.append({"kind": row[0], "side": row[1], "level": row[2], "name": row[3], "at": row[4] * PIECE})
-		busy[Vector2i((row[4] as Vector2).floor())] = true
-	var roads: Dictionary = {}
-	for name: String in ROADS:
-		roads[name] = Roads.smooth(ROADS[name].map(func(at: Vector2) -> Vector2: return at * PIECE))
-		for at: Vector2 in roads[name]:
-			busy[Vector2i((at / PIECE).floor())] = true
-	view.land.is_free = _is_free.bind(roads.values(), sites)
-	view.show_region(LandPlan.new(CORNERS, busy.keys(), BRIDGES), roads.values(), sites, Rect2(0.3 * PIECE, 0.8 * PIECE, 7.2 * PIECE, 8.6 * PIECE))
-	for row: Array in ARMIES:
-		var path: PackedVector2Array = roads[row[0]].duplicate()
-		if row[6]:
-			path.reverse()
-		var far: float = 0.0
-		for i in path.size() - 1:
-			far += path[i].distance_to(path[i + 1])
-		_armies.append({"path": path, "far": far, "gone": far * float(row[4]), "count": row[2], "mix": row[3], "side": row[1], "speed": row[5], "danger": row[0] == "rival", "left": 0})
-	view.show_armies(_armies)
-	view.look_at_land(Vector2(3.42, 5.18) * PIECE, 0.42)
-	if ResourceLoader.exists(SHELL):
+	lay_out()
+	if not alone and ResourceLoader.exists(SHELL):
 		var above := CanvasLayer.new()
 		above.layer = 2
 		add_child(above)
@@ -108,16 +93,43 @@ func _ready() -> void:
 		above.add_child(shell)
 
 
-## Room for a ridge: no road or place within reach.
-func _is_free(at: Vector2, room: float, roads: Array, sites: Array) -> bool:
-	for site: Dictionary in sites:
-		if (site["at"] as Vector2).distance_to(at) < room + 210.0:
-			return false
-	for road: PackedVector2Array in roads:
-		for spot: Vector2 in road:
-			if spot.distance_to(at) < room + 40.0:
-				return false
-	return true
+func lay_out() -> void:
+	var busy := PackedVector3Array()
+	var sites: Array = []
+	for row: Array in PLACES:
+		var at: Vector2 = row[4] * PIECE
+		sites.append({"kind": row[0], "side": row[1], "level": row[2], "name": row[3], "at": LandPlan.bend(at)})
+		busy.append(Vector3(at.x, at.y, float(RegionView.Places.LOOKS[row[0]][1]) * (0.6 if row[0] == "home" else 0.85)))
+	var roads: Dictionary = {}
+	for name: String in ROADS:
+		var line: PackedVector2Array = Roads.smooth(ROADS[name].map(func(at: Vector2) -> Vector2: return at * PIECE))
+		for i in range(0, line.size(), 2):
+			busy.append(Vector3(line[i].x, line[i].y, 78.0))
+		for i in line.size():
+			line[i] = LandPlan.bend(line[i])
+		roads[name] = line
+	view.land.citadels = CITADELS
+	view.whole.you = YOU
+	view.show_region(LandPlan.new(CORNERS, BRIDGES), busy, roads.values(), sites, Rect2(0.3 * PIECE, 0.8 * PIECE, 7.2 * PIECE, 8.6 * PIECE))
+	for row: Array in ARMIES:
+		var path: PackedVector2Array = roads[row[0]].duplicate()
+		if row[6]:
+			path.reverse()
+		var far: float = 0.0
+		for i in path.size() - 1:
+			far += path[i].distance_to(path[i + 1])
+		_armies.append({"path": path, "far": far, "gone": far * float(row[4]), "count": row[2], "mix": row[3], "side": row[1], "speed": row[5], "danger": row[0] == "rival", "left": 0})
+	view.show_armies(_armies)
+	view.look_at_land(Vector2(3.95, 4.95) * PIECE, 0.42)
+
+
+## Sends out as many armies as this, on the same roads.
+func crowd(count: int) -> void:
+	for i in range(_armies.size(), count):
+		var one: Dictionary = _armies[i % ARMIES.size()].duplicate()
+		one["gone"] = fposmod(float(one["gone"]) + 300.0 * i, one["far"])
+		_armies.append(one)
+	view.show_armies(_armies)
 
 
 func _process(delta: float) -> void:

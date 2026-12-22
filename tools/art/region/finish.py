@@ -1,6 +1,6 @@
-"""Turns baked land pieces and place pictures into the game's files in client/art/region/.
+"""Turns the AI-made pictures (prompts.json) and the rendered vehicles into the game's files in client/art/region/.
 
-python tools/art/region/finish.py <baked pieces> <place pictures> <vehicles.png> <world picture>
+python tools/art/region/finish.py <folder of pictures> <vehicles.png> <world picture>
 """
 
 import sys
@@ -8,7 +8,6 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageFilter
-from pieces import PIECES, TALL, WIDE
 
 OUT = Path(__file__).resolve().parents[3] / "client/art/region"
 PLACES = {"home": 768, "rival": 640, "guild": 640, "mine": 640, "nest": 448, "camp": 448, "gate": 448}
@@ -39,16 +38,27 @@ def road(rng) -> Image.Image:
     return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha * 235]).astype(np.uint8))
 
 
-def main(baked: Path, places: Path, vehicles: Path, world: Path) -> None:
+def repeats(picture: Image.Image, size: int, keep: float) -> Image.Image:
+    """Evens out the light of a texture and makes it repeat without a seam, by fading in its own other half at the edges."""
+    a = np.asarray(picture.convert("RGB").resize((size, size), Image.LANCZOS), float)
+    soft = np.asarray(Image.fromarray(a.astype(np.uint8)).filter(ImageFilter.GaussianBlur(size / 7)), float)
+    a = a - (soft - a.mean((0, 1))) * keep
+    t = np.minimum(np.arange(size), size - 1 - np.arange(size)) / (size * 0.13)
+    t = np.clip(t, 0, 1)
+    t = t * t * (3 - 2 * t)
+    a = a * t[None, :, None] + np.roll(a, size // 2, 1) * (1 - t[None, :, None])
+    a = a * t[:, None, None] + np.roll(a, size // 2, 0) * (1 - t[:, None, None])
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8))
+
+
+def main(places: Path, vehicles: Path, world: Path) -> None:
     rng = np.random.default_rng(8)
-    for sub in ("land", "far", "places"):
-        (OUT / sub).mkdir(parents=True, exist_ok=True)
-    for name in PIECES:
-        piece = Image.open(baked / f"{name}.png").convert("RGB")
-        assert piece.size == (WIDE, TALL)
-        piece = piece.filter(ImageFilter.UnsharpMask(1.4, 70, 1))
-        piece.save(OUT / "land" / f"{name}.webp", quality=90, method=6)
-        piece.resize((round(WIDE * 0.4), round(TALL * 0.4)), Image.LANCZOS).save(OUT / "far" / f"{name}.webp", quality=88, method=6)
+    (OUT / "places").mkdir(parents=True, exist_ok=True)
+    for name in ("ground", "cliff"):
+        repeats(Image.open(places / f"{name}.png"), 1024, 0.85).save(OUT / f"{name}.webp", quality=92, method=6)
+    for name in ("war", "ward"):
+        Image.open(places / f"{name}.png").convert("RGBA").resize((576, 768), Image.LANCZOS).save(OUT / "places" / f"{name}.webp", quality=92, method=6)
+    Image.open(places / "rocks.png").convert("RGBA").save(OUT / "rocks.webp", quality=92, method=6)
     for name, size in PLACES.items():
         picture = Image.open(places / f"{name}.png").convert("RGBA")
         rgba = np.asarray(picture, float)
@@ -63,7 +73,7 @@ def main(baked: Path, places: Path, vehicles: Path, world: Path) -> None:
         rgb = rgba[..., :3] * 0.92
         picture = Image.fromarray(np.dstack([rgb, alpha * 255]).clip(0, 255).astype(np.uint8))
         picture.crop(picture.getbbox()).resize((size, round(size * picture.crop(picture.getbbox()).height / picture.crop(picture.getbbox()).width)), Image.LANCZOS).save(OUT / "places" / f"{name}.webp", quality=92, method=6, exact=False)
-    Image.open(places / "horizon.png").convert("RGB").resize((2048, 878), Image.LANCZOS).crop((0, 0, 2048, 800)).save(OUT / "horizon.webp", quality=90, method=6)
+    Image.open(places / "sky.png").convert("RGB").resize((1536, 658), Image.LANCZOS).save(OUT / "sky.webp", quality=90, method=6)
     cars = np.asarray(Image.open(vehicles).convert("RGBA"), float)
     cars[:288, :, :3] *= 0.72  # battle-worn, not showroom
     Image.fromarray(cars.astype(np.uint8)).save(OUT / "vehicles.webp", quality=92, method=6)
@@ -73,4 +83,4 @@ def main(baked: Path, places: Path, vehicles: Path, world: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(*(Path(p) for p in sys.argv[1:5]))
+    main(*(Path(p) for p in sys.argv[1:4]))

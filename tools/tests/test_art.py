@@ -192,16 +192,12 @@ def test_color_vision_simulation_keeps_greys_grey():
         assert out == pytest.approx([0.5, 0.5, 0.5], abs=0.01), vision
 
 
-def test_the_region_counts_the_pieces_that_were_baked():
-    """The game picks land by number, so its count must be the generator's."""
-    sys.path.insert(0, str(REPO / "tools/art/region"))
-    import pieces
-
-    code = (REPO / "client/game/region/land_plan.gd").read_text()
-    counted = {kind: int(n) for kind, n in re.findall(r'"(\w+)": (\d+)', re.search(r"KINDS: Dictionary = \{(.*?)\}", code).group(1))}
-    made: dict = {}
-    for name in pieces.PIECES:
-        made[name.rsplit("_", 1)[0]] = made.get(name.rsplit("_", 1)[0], 0) + 1
-    assert counted == made
+def test_the_regions_pictures_are_there_and_logged():
+    """Every AI-made picture of the region has its prompt, and the asset log names them."""
+    made = json.loads((REPO / "tools/art/region/prompts.json").read_text())["pictures"]
+    folder = REPO / "client/art/region"
+    for name in made:
+        assert (folder / f"{name}.webp").is_file() or (folder / f"places/{name}.webp").is_file(), name
     log = (REPO / "docs/ASSET_LOG.md").read_text()
-    assert "client/art/region/places/" in log
+    for name in ("places/", "ground.webp", "cliff.webp", "rocks.webp", "sky.webp", "vehicles.webp"):
+        assert f"client/art/region/{name}" in log, name

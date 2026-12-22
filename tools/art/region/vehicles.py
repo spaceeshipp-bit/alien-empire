@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 import bpy
-from bake import eye, light, node, picture
+from studio import eye, light, node, picture
 
 CELL, TURNS = 96, 16
 SPAN = 1.0  # Blender units a cell shows

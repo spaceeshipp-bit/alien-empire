@@ -1,5 +1,5 @@
 {
-  "about": "What made the AI pictures of the region's places, so they can be made again or replaced. Made with Higgsfield (Nano Banana 3), with docs/art/concept/world_region.jpg as the style reference.",
+  "about": "What made the AI pictures of the region, so they can be made again or replaced. Made with Higgsfield (Nano Banana 3), with docs/art/concept/world_region.jpg as the style reference.",
   "pictures": {
     "home": {
       "job": "9b2c1a80-c3a0-448e-a281-3ff3ad8ab05b",
@@ -43,11 +43,41 @@
       "aspect_ratio": "1:1",
       "prompt": "Isolated game map sprite on a fully transparent background: an ancient alien relic gate, a huge upright weathered golden ring held by two dark stone buttresses on a round stepped platform, faint golden light inside the ring and engraved lines glowing. Same realistic rendering and mood as the reference picture. View from 45 degrees above, slightly turned, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of dark dusty ground that breaks up into loose gravel at its rim. No sky, no landscape, no text."
     },
-    "horizon": {
-      "job": "3f707974-66ae-4c87-9e7f-744491d3c739",
+    "ground": {
+      "job": "83373abb-2411-4b62-aa8f-b5d1637bf637",
+      "resolution": "1k",
+      "aspect_ratio": "1:1",
+      "prompt": "Seamless tileable texture for a game: only the bare dark basalt plateau ground of the reference picture, seen straight from above, flat and even. Large calm smooth slabs of charcoal grey volcanic rock with a few long thin cracks between slabs and soft patches of dark brown-grey dust in the low places. Low contrast, matte, quiet, no pebbles noise, no big rocks, no cliffs, no craters, no roads, no objects. Same even brightness everywhere from edge to edge, soft light from the upper left. No text, no border."
+    },
+    "cliff": {
+      "job": "1d92426c-d651-4be7-bbdf-ba6b448434f1",
+      "resolution": "1k",
+      "aspect_ratio": "1:1",
+      "prompt": "Seamless tileable texture for a game: a sheer basalt cliff wall as in the canyons of the reference picture, seen straight from the front, filling the whole picture edge to edge. Tall massive vertical blocks and buttresses of dark grey rock with deep vertical fissures, broken ledges and chipped edges, realistic and detailed. Even flat lighting from the upper left, no sky, no ground, no fog, no glow, no purple. Same brightness from top to bottom and left to right. No text, no border."
+    },
+    "sky": {
+      "job": "6b15d519-c5f1-4dee-9684-a145459296dc",
       "resolution": "2k",
       "aspect_ratio": "21:9",
-      "prompt": "Wide panorama of only the far horizon and sky of the reference picture: heavy dark grey-violet storm clouds with a pale glow at the horizon, distant rain and one faint lightning bolt far right, rows of hazy basalt mesas fading into violet-grey fog. In the middle distance left of center stands one huge jagged citadel of dark red obsidian spikes with a red-orange burning heart and a thin red beam rising into the clouds, half sunk in fog. The bottom quarter is nothing but even violet-grey fog. Realistic, somber, muted colors. No buildings, no text."
+      "prompt": "Wide panorama of only the far horizon and stormy sky of the reference picture, with no tower, no citadel, no crystals and no buildings at all. Heavy dark layered storm clouds above, a pale warm lilac-grey glow along the horizon, layers of distant flat-topped mesas fading into bright lilac-grey haze, banks of low mist in front of them. The lowest quarter of the picture is only soft pale lilac-grey mist. Same realistic rendering, wide, empty, tense. No text."
+    },
+    "war": {
+      "job": "b472ec0d-c9fe-4a88-9801-35d2d39ee0ab",
+      "resolution": "1k",
+      "aspect_ratio": "3:4",
+      "prompt": "Isolated game sprite on a fully transparent background: a colossal hostile alien citadel seen from far away at eye level, alone. A jagged mass of dark red-black obsidian spikes and broken blades around a burning red-orange heart, with a thin red beam rising from its top. It stands on a rough dark rock base. Same realistic rendering as the reference, sun from the upper left. No sky, no landscape, no mist, no text."
+    },
+    "ward": {
+      "job": "cc6343fe-9a59-4cfe-87ef-863b11dbdef9",
+      "resolution": "1k",
+      "aspect_ratio": "3:4",
+      "prompt": "Isolated game sprite on a fully transparent background: a colossal serene alien citadel seen from far away at eye level, alone. Tall smooth curved pale blue-white stone and glass towers, rounded and flowing like polished shells, nested around a cold white-blue shining heart, with a thin pale blue beam rising from its top. It stands on a rough dark rock base. Same realistic rendering as the reference, sun from the upper left. No sky, no landscape, no mist, no text."
+    },
+    "rocks": {
+      "job": "1212e79a-8613-48fd-bb71-98b803df789f",
+      "resolution": "1k",
+      "aspect_ratio": "1:1",
+      "prompt": "Isolated game map sprites on a fully transparent background, four separate pieces of dark basalt landscape in a two by two grid with wide empty space between them: top left a jagged rocky ridge, top right a cluster of big broken boulders, bottom left a shallow round impact crater with a low rim, bottom right a single craggy rock spire with rubble. Same realistic rendering and dark charcoal rock as the reference. Orthographic view from 45 degrees above, sun from the upper left, soft contact shadow to the lower right, each standing on a thin irregular patch of dark dust. No sky, no text, no lines between them."
     }
   }
 }

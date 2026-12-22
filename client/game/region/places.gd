@@ -10,6 +10,8 @@ const Detail := preload("res://game/detail.gd")
 ## kind: [picture, width in land units, how far its picture's middle stands above its spot, as a share of its width]
 const LOOKS: Dictionary = {"home": ["home", 470.0, 0.0], "rival": ["rival", 390.0, 0.04], "guild": ["guild", 370.0, 0.05], "deposit": ["mine", 400.0, 0.0],
 	"nest": ["nest", 250.0, 0.12], "camp": ["camp", 210.0, 0.02], "gate": ["gate", 260.0, 0.16]}
+## Side: the light it throws on the land around it.
+const SHINE: Dictionary = {"yours": Color(0.20, 0.55, 0.75), "guild": Color(0.14, 0.62, 0.30), "rival": Color(0.85, 0.36, 0.10), "chorus": Color(0.48, 0.20, 0.80), "": Color(0.62, 0.48, 0.30)}
 ## kind: [[where in the picture (from its middle, in widths), size in widths, color, how unsteady]]
 const LAMPS: Dictionary = {
 	"home": [[Vector2(0.0, -0.05), 0.34, Color(0.25, 0.85, 1.0), 0.12], [Vector2(-0.30, 0.17), 0.07, Color(1.0, 0.6, 0.25), 0.5], [Vector2(0.31, 0.17), 0.07, Color(1.0, 0.6, 0.25), 0.5]],
@@ -29,13 +31,14 @@ varying float clear;
 void vertex() { clear = COLOR.r; }
 void fragment() {
 	vec4 look = texture(TEXTURE, UV);
-	COLOR = vec4(mix(haze, look.rgb, clear), look.a * smoothstep(0.0, 0.3, clear));
+	COLOR = vec4(mix(haze, look.rgb * mix(1.7, 1.12, clear), clear), look.a * smoothstep(0.0, 0.3, clear));
 }
 """
 
 var lens: Lens
 var sites: Array = []
 var _sprites: Array = []
+var ground := Node2D.new()  # what lies under places and armies: light and shadow
 var _glow := Node2D.new()
 
 
@@ -61,12 +64,15 @@ func show_sites(new_sites: Array) -> void:
 		_glow.material = Art.additive()
 		_glow.draw.connect(_draw_glow)
 		_glow.z_index = 1
+		ground.material = Art.additive()
+		ground.draw.connect(_draw_ground)
 		add_child(_glow)
 
 
-## How wide a site looks now, in pixels.
+## How wide a site looks now, in pixels. In the distance it's drawn bigger than it is, to stay a landmark.
 func wide(site: Dictionary) -> float:
-	return float(LOOKS[site["kind"]][1]) * lens.zoom * lens.nearness(site["at"])
+	var near: float = lens.nearness(site["at"])
+	return float(LOOKS[site["kind"]][1]) * lens.zoom * near * (1.1 + 0.75 * smoothstep(0.85, 0.45, near))
 
 
 func see(window: Rect2) -> void:
@@ -76,13 +82,21 @@ func see(window: Rect2) -> void:
 		var size: float = wide(site)
 		var at: Vector2 = lens.to_screen(site["at"])
 		var sprite: Sprite2D = _sprites[i]
-		sprite.visible = near > 0.19 and window.grow(size).has_point(at)
+		sprite.visible = near > 0.2 and window.grow(size).has_point(at)
 		if sprite.visible:
 			sprite.position = at - Vector2(0, float(LOOKS[site["kind"]][2]) * size)
 			sprite.scale = Vector2.ONE * size / sprite.texture.get_width()
-			var far: float = 1.0 - smoothstep(0.19, 0.72, near)
-			sprite.self_modulate = Color(1.0 - far * far * 0.9, 1, 1)
+			var far: float = 1.0 - smoothstep(0.17, 0.72, near)
+			sprite.self_modulate = Color(1.0 - far * far * 0.5, 1, 1)
 	_glow.queue_redraw()
+	ground.queue_redraw()
+
+
+func _draw_ground() -> void:
+	for i in sites.size():
+		if _sprites[i].visible:
+			var size: float = wide(sites[i]) * 1.9
+			ground.draw_texture_rect(Art.halo(), Rect2(lens.to_screen(sites[i]["at"]) - Vector2(size, size * 0.62) / 2.0, Vector2(size, size * 0.62)), false, Color(SHINE[sites[i]["side"]], 0.34))
 
 
 func _draw_glow() -> void:
@@ -97,4 +111,4 @@ func _draw_glow() -> void:
 			var beat: float = 0.5 + 0.25 * sin(clock * 7.3 + i * 2.1 + lamp[0].x * 40.0) + 0.25 * sin(clock * 17.1 + i)
 			var wide_px: float = size * float(lamp[1])
 			_glow.draw_texture_rect(Art.halo(), Rect2(_sprites[i].position + lamp[0] * size - Vector2.ONE * wide_px / 2.0, Vector2.ONE * wide_px), false,
-				Color(lamp[2], 0.5 * (1.0 - float(lamp[3]) * beat) * _sprites[i].self_modulate.r))
+				Color(lamp[2], (0.5 + 0.35 * smoothstep(0.8, 0.4, lens.nearness(sites[i]["at"]))) * (1.0 - float(lamp[3]) * beat) * _sprites[i].self_modulate.r))

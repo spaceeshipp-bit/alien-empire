@@ -1,24 +1,21 @@
 extends RefCounted
-## Which land piece lies where. The land is a grid of pieces, PIECE land units wide. Each corner
-## of the grid belongs to a plateau, and a ravine runs wherever neighboring corners belong to
-## different ones. So a world of any size needs only its corners, and no picture of the world.
+## Where the ravines run. The land is a grid of pieces, PIECE units (8 tiles) wide. Each corner of the
+## grid belongs to a plateau, and a ravine runs wherever neighboring corners belong to different
+## ones. So a world of any size needs only its corners. Nothing here looks like a grid: the lines
+## wander inside their pieces, and bend() bows the whole land, places and roads with it.
 
-const PIECE := 1024.0  # 8 tiles
-## How many pictures there are for each way a ravine can run (tools/art/region/pieces.py).
-const KINDS: Dictionary = {"open": 12, "ns": 5, "ew": 5, "ne": 2, "es": 2, "sw": 2, "nw": 2, "nes": 1, "esw": 1, "nsw": 1, "new": 1, "nesw": 1}
-const PLAIN: Array = [1, 2, 11, 12]  # open pieces with nothing in the middle, for places and roads
-const BRIDGES: Array = [4, 5]  # of the straight ones
+const PIECE := 1024.0
+const MIDDLE := Vector2(PIECE, PIECE) / 2.0
+const SIDES: Dictionary = {"n": Vector2(0, -1), "e": Vector2(1, 0), "s": Vector2(0, 1), "w": Vector2(-1, 0)}
 
 var _rows: PackedStringArray = []
-var _busy: Dictionary = {}  # pieces that need a plain middle: Vector2i -> true
 var _bridges: Dictionary = {}
+var _lines: Dictionary = {}  # piece -> pairs of points
 
 
 ## corners: rows of letters, one for each corner. Past its edges the land goes on as at the edge.
-func _init(corners: PackedStringArray, busy: Array, bridges: Array) -> void:
+func _init(corners: PackedStringArray, bridges: Array) -> void:
 	_rows = corners
-	for at: Vector2i in busy:
-		_busy[at] = true
 	for at: Vector2i in bridges:
 		_bridges[at] = true
 
@@ -37,12 +34,43 @@ func ravine(at: Vector2i) -> String:
 	return ("n" if nw != ne else "") + ("e" if ne != se else "") + ("s" if sw != se else "") + ("w" if nw != sw else "")
 
 
-## The name of the picture for a piece. The same piece always gets the same one.
-func piece(at: Vector2i) -> String:
+func is_bridge(at: Vector2i) -> bool:
+	return _bridges.has(at)
+
+
+## The middle line of a piece's ravines: pairs of points, each pair a straight bit. They enter at the
+## middle of an edge, and in the piece they wander, with a side gully here and there.
+func lines(at: Vector2i) -> PackedVector2Array:
+	if _lines.has(at):
+		return _lines[at]
+	var out := PackedVector2Array()
 	var way: String = ravine(at)
-	var pick: int = posmod(hash(Vector2i(at.x * 7919 + 13, at.y * 104729 + 7)), 1 << 20)
-	if way.is_empty():
-		return "open_%d" % (PLAIN[pick % PLAIN.size()] if _busy.has(at) else 1 + pick % int(KINDS["open"]))
-	if way == "ns" or way == "ew":
-		return "%s_%d" % [way, BRIDGES[pick % BRIDGES.size()] if _bridges.has(at) else 1 + pick % (BRIDGES[0] - 1)]
-	return "%s_%d" % [way, 1 + pick % int(KINDS[way])]
+	if not way.is_empty():
+		var luck := RandomNumberGenerator.new()
+		luck.seed = hash(at * 31 + Vector2i(7, 3))
+		var corner: Vector2 = Vector2(at) * PIECE
+		var bridge: bool = is_bridge(at)
+		var hub: Vector2 = corner + MIDDLE + (Vector2.ZERO if bridge else Vector2(luck.randf_range(-90, 90), luck.randf_range(-90, 90)))
+		for side: String in way:
+			var end: Vector2 = corner + MIDDLE + (SIDES[side] as Vector2) * PIECE / 2.0
+			var between: Vector2 = (end + hub) / 2.0 + (SIDES[side] as Vector2).orthogonal() * luck.randf_range(-70, 70) * (0.3 if bridge else 1.0)
+			out.append_array([end, between, between, hub])
+		if not bridge:
+			for side: String in SIDES:  # gullies end blind in the plateau
+				if not way.contains(side) and luck.randf() < 0.6:
+					out.append_array([hub, hub + (SIDES[side] as Vector2) * luck.randf_range(170, 330) + (SIDES[side] as Vector2).orthogonal() * luck.randf_range(-120, 120)])
+	_lines[at] = out
+	return out
+
+
+## The land's bow: where a spot of the rules' straight grid is drawn. No line on it stays straight.
+static func bend(at: Vector2) -> Vector2:
+	return at + Vector2(150.0 * sin(at.y * 0.0021 + 1.3) + 58.0 * sin(at.y * 0.0057 + at.x * 0.0013),
+		130.0 * sin(at.x * 0.0024 + 0.7) + 52.0 * sin(at.x * 0.0061 - at.y * 0.0011 + 2.0))
+
+
+static func unbend(at: Vector2) -> Vector2:
+	var out: Vector2 = at
+	for i in 12:
+		out += (at - bend(out)) * 0.8
+	return out

@@ -8,7 +8,7 @@ signal place_tapped(site: Dictionary)
 const Lens := preload("res://game/region/lens.gd")
 const Land := preload("res://game/region/land.gd")
 const LandPlan := preload("res://game/region/land_plan.gd")
-const Roads := preload("res://game/region/roads.gd")
+const Detail := preload("res://game/detail.gd")
 const Places := preload("res://game/region/places.gd")
 const Columns := preload("res://game/region/columns.gd")
 const Marks := preload("res://game/region/marks.gd")
@@ -25,8 +25,6 @@ var places := Places.new()
 var columns := Columns.new()
 var marks := Marks.new()
 var whole := WorldPicture.new()
-var _sky := Sprite2D.new()
-var _roads := Roads.new()
 var _fingers: Dictionary = {}
 var _moved: float = 0.0
 var _speed: Vector2 = Vector2.ZERO
@@ -34,33 +32,29 @@ var _speed: Vector2 = Vector2.ZERO
 
 func _init() -> void:
 	lens = land.lens
-	var night := ColorRect.new()
-	night.color = Land.HAZE
-	night.size = Vector2(720, 1600)
-	night.z_index = -400
-	add_child(night)
-	_sky.texture = load(Land.DIR + "horizon.webp")
-	_sky.z_index = -399
-	var fade := Shader.new()
-	fade.code = "shader_type canvas_item;\nvoid fragment() { COLOR.a = 1.0 - smoothstep(0.66, 0.97, UV.y); }"
-	_sky.material = ShaderMaterial.new()
-	(_sky.material as ShaderMaterial).shader = fade
-	add_child(_sky)
 	add_child(land)
-	add_child(_roads)
-	add_child(columns)
-	add_child(places)
-	add_child(marks)
-	add_child(whole)
+	for one: Node2D in [places.ground, columns, places, marks, whole]:
+		add_child(one)
 	for one: Node in [places, columns, marks]:
 		one.set("lens", lens)
 	marks.places = places
 
 
-func show_region(plan: LandPlan, roads: Array, sites: Array, around: Rect2) -> void:
-	land.plan = plan
+func _ready() -> void:
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if Detail.low else Viewport.MSAA_2X
+	get_viewport().scaling_3d_scale = 0.75 if Detail.low else 1.0
+
+
+func _exit_tree() -> void:
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	get_viewport().scaling_3d_scale = 1.0
+
+
+## busy: Vector3(x, y, room) that needs open ground, in the rules' straight grid. All else is where bend() puts it.
+func show_region(plan: LandPlan, busy: PackedVector3Array, roads: Array, sites: Array, around: Rect2) -> void:
+	land.set_land(plan, busy)
 	bounds = around
-	_roads.lay(roads, land)
+	land.lay_roads(roads, 92.0, 420.0)
 	places.show_sites(sites)
 
 
@@ -85,17 +79,15 @@ func _process(delta: float) -> void:
 	var above: float = 1.0 - smoothstep(WHOLE.y, WHOLE.x, lens.zoom)  # how far out we are
 	whole.modulate.a = above
 	whole.visible = above > 0.0
-	for one: CanvasItem in [land, _roads, columns, places, marks, _sky]:
+	for one: Node2D in [places.ground, columns, places, marks]:
 		one.visible = above < 1.0
+	land.visible = above < 1.0
 	if above >= 1.0:
 		return
 	land.see(window, Time.get_ticks_msec() / 1000.0)
 	places.see(Rect2(Vector2.ZERO, window))
 	columns.queue_redraw()
 	marks.queue_redraw()
-	# The horizon stands still while the land moves under it, and turns a little with the eye
-	_sky.position = Vector2(window.x / 2.0 + 90.0 - (lens.eye.x - bounds.get_center().x) * 0.03, lens.middle.y - lens.horizon - 40.0)
-	_sky.scale = Vector2.ONE * 0.6
 
 
 func _drag(by: Vector2) -> void:
