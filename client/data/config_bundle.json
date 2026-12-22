@@ -1,5 +1,5 @@
 {
- "config_hash": "e29c9cf03ca843354f98f5154add1548846249599eb6076a2065c49b1ee18dcb",
+ "config_hash": "da1659bfda1a900863184666a8b8887baab3214cb6dee523cc431a5da87baef1",
  "data": {
   "counters": {
    "counters": {
@@ -144,7 +144,7 @@
    },
    "base_defense": {
     "core_hp_x100": 60000,
-    "level_growth_bp": 10300,
+    "level_growth_bp": 10600,
     "levels_per_tower": 3,
     "nexus_levels_per_slot": 3,
     "order": [
@@ -180,7 +180,7 @@
     },
     {
      "attack_bp": 0,
-     "defense_bp": 1500,
+     "defense_bp": 2000,
      "glass": 4,
      "id": "ward_note"
     }
@@ -420,6 +420,41 @@
     "tower_threat_bp": 8000,
     "wall_threat_bp": 6000
    },
+   "gates": {
+    "attack_bp_each": 150,
+    "defense_bp_each": 150,
+    "hold_s": 86400,
+    "most_per_side": 3,
+    "places": [
+     {
+      "x": 80,
+      "y": 90
+     },
+     {
+      "x": 80,
+      "y": 150
+     },
+     {
+      "x": 160,
+      "y": 90
+     },
+     {
+      "x": 160,
+      "y": 150
+     },
+     {
+      "x": 120,
+      "y": 84
+     },
+     {
+      "x": 120,
+      "y": 156
+     }
+    ],
+    "regrow_s": 21600,
+    "supply": 110,
+    "tier": 8
+   },
    "gather": {
     "max_s": 14400,
     "min_s": 900,
@@ -458,12 +493,66 @@
    },
    "map": {
     "alien_growth_bp": 10200,
+    "base_apart_tiles": 6,
+    "canyons": [
+     {
+      "bridges": [
+       1,
+       3,
+       5,
+       7,
+       9,
+       11
+      ],
+      "radius": 80,
+      "x": 120,
+      "y": 120
+     },
+     {
+      "bridges": [
+       0,
+       4,
+       8
+      ],
+      "radius": 22,
+      "x": 80,
+      "y": 120
+     },
+     {
+      "bridges": [
+       6,
+       2,
+       10
+      ],
+      "radius": 22,
+      "x": 160,
+      "y": 120
+     }
+    ],
+    "citadels": [
+     {
+      "id": "war_voice",
+      "x": 80,
+      "y": 120
+     },
+     {
+      "id": "ward_voice",
+      "x": 160,
+      "y": 120
+     }
+    ],
+    "cluster_apart": 22,
+    "cluster_tiles": 8,
+    "clusters": 25,
     "deposit_amount": 1500,
     "deposit_respawn_s": 1800,
-    "deposits": 10,
-    "guildmates": 4,
-    "height": 40,
+    "deposits": 42,
+    "guild_tiles": 16,
+    "guildmates": 6,
+    "height": 240,
+    "home_from_edge": 20,
     "hunts_per_tier": 8,
+    "land_radius": 116,
     "monster_respawn_s": 900,
     "monster_reward": {
      "alloy": 260,
@@ -471,8 +560,8 @@
     },
     "monster_supply": 14,
     "monster_supply_per_tier": 2,
-    "monsters": 12,
-    "near_tiles": 6,
+    "monsters": 45,
+    "near_tiles": 7,
     "nest_respawn_s": 1800,
     "nest_reward": {
      "alloy": 460,
@@ -481,13 +570,50 @@
     },
     "nest_supply": 24,
     "nest_supply_per_tier": 3,
-    "nests": 12,
+    "nests": 40,
+    "regions": [
+     {
+      "id": "pale_waste",
+      "x": 48,
+      "y": 44
+     },
+     {
+      "id": "maze",
+      "x": 34,
+      "y": 112
+     },
+     {
+      "id": "glasswood",
+      "x": 48,
+      "y": 160
+     },
+     {
+      "id": "wound",
+      "x": 86,
+      "y": 196
+     },
+     {
+      "id": "ash_plains",
+      "x": 206,
+      "y": 100
+     },
+     {
+      "id": "crater_fields",
+      "x": 184,
+      "y": 184
+     },
+     {
+      "id": "no_mans_land",
+      "x": 120,
+      "y": 120
+     }
+    ],
     "reward_growth_bp": 12500,
-    "rifts": 2,
-    "rivals": 10,
+    "rifts": 6,
+    "rivals": 42,
     "tier_above_nexus": 2,
     "tier_below_nexus": 5,
-    "width": 40
+    "width": 240
    },
    "march": {
     "base_s": 20,
@@ -495,10 +621,12 @@
     "camp_s": 43200,
     "camp_speed_bp": 15000,
     "extra_slot_nexus": 15,
-    "max_s": 1200,
+    "far_from_tiles": 10,
+    "max_s": 7200,
     "min_s": 60,
     "notice_army_level": 4,
-    "per_tile_s": 24,
+    "per_far_tile_s": 12,
+    "per_tile_s": 22,
     "reinforce_s": 43200,
     "report_stale_s": 1800,
     "scout_energy": 15,
@@ -597,9 +725,40 @@
       "Saltgrave",
       "Cinder Hold",
       "Farrow",
-      "Nightglass"
+      "Nightglass",
+      "Gravemark",
+      "Thornwall",
+      "Coldforge",
+      "Sable Rock",
+      "Harrowgate",
+      "Bleakwater",
+      "Emberline",
+      "Widow's Reach",
+      "Stonejaw",
+      "Ravenholt",
+      "Dreadmoor",
+      "Pyre",
+      "Shardfall",
+      "Old Bastion",
+      "Grimhollow",
+      "Wolfsend",
+      "Rust Haven",
+      "Kestrel Keep",
+      "Nine Pillars",
+      "Scour",
+      "Mournhold",
+      "Tarn",
+      "Ashen Gate",
+      "Last Lantern",
+      "Brackwell",
+      "Skarn",
+      "Duskfall",
+      "Vulture Rock",
+      "Hexmoor",
+      "Iron Tide"
      ]
     },
+    "raid_tiles": 40,
     "reckless_bp": 2500,
     "regrow_bp": 2500,
     "temperaments": [
