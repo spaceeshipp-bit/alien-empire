@@ -44,20 +44,32 @@ static func prey(e: RefCounted, march: Dictionary) -> Dictionary:
 	return e._march(march["to_march"]) if march.get("to_march", "") != "" else e._holder(march["to_site"])
 
 
+## A rival's loaded march on its way home, seen by our scout while it was gathering: worth meeting.
+static func is_convoy(e: RefCounted, march: Dictionary) -> bool:
+	return march["phase"] == "back" and int(march.get("seen", 0)) == 1 and e._kind(march["owner"]) == "rival" and e._sum(march["load"]) > 0
+
+
+## What a march has with it at a moment, and what it would have packed up by then.
+static func carried(e: RefCounted, march: Dictionary, at: int) -> Dictionary:
+	if march["phase"] == "busy" and march["order"] == "gather":
+		return e._plus(march["load"], e._gathered(march, mini(at, march["ends"])))
+	if march["phase"] == "busy" and march["order"] == "hold" and e._kind(march["to_site"]) == "wreck":
+		return e._plus(march["load"], e.Wrecks.stripped(e, march, mini(at, march["ends"])))
+	return march["load"]
+
+
 static func at_stake(e: RefCounted, march: Dictionary) -> Dictionary:
 	var target: Dictionary = prey(e, march)
 	if target.is_empty() or target["owner"] != HOME:
 		return {}
-	var load: Dictionary = target["load"]
-	if target["phase"] == "busy" and target["order"] == "gather":
-		load = e._plus(load, e._gathered(target, mini(march["arrives"], target["ends"])))
-	load = e._scale(load, e._c["fairness"]["gatherer_loss_max_bp"])
-	return {"alloy": int(load.get("alloy", 0)), "energy": int(load.get("energy", 0)), "troops": e._supply_of(target["army"]), "site": target["phase"] == "busy"}
+	var load: Dictionary = e._scale(carried(e, target, march["arrives"]), e._c["fairness"]["gatherer_loss_max_bp"])
+	return {"alloy": int(load.get("alloy", 0)), "energy": int(load.get("energy", 0)), "glass": int(load.get("glass", 0)), "troops": e._supply_of(target["army"]), "site": target["phase"] == "busy"}
 
 
 ## They meet. The loser of a fight for cargo gives most of it up; an attack that is beaten turns home; one that wins goes on.
 static func fight(e: RefCounted, march: Dictionary, now: int) -> void:
 	var target: Dictionary = e._march(march["to_march"])
+	var convoy: bool = march["owner"] == HOME and target["phase"] == "back"
 	var sides: Array = [march, target]
 	var place: Array = march["to"].duplicate()
 	var stacks: Array = []
@@ -78,7 +90,7 @@ static func fight(e: RefCounted, march: Dictionary, now: int) -> void:
 		sides[i]["wounded"] = e._plus(sides[i]["wounded"], hurt[i])
 	var loot: Dictionary = {}
 	if result["won"]:
-		loot = e._fit(e._scale(target["load"], e._c["fairness"]["gatherer_loss_max_bp"]), e._carry_of(march["army"], e._owner_level(march["owner"])))
+		loot = e._fit(e._scale(target["load"], int(e._c["fairness"]["gatherer_loss_max_bp"]) * (e._taper("raids") if convoy else FULL) / FULL), e._carry_of(march["army"], e._owner_level(march["owner"])))
 		target["load"] = e._minus(target["load"], loot)
 		march["load"] = e._plus(march["load"], loot)
 		if target["phase"] == "out":
@@ -102,7 +114,30 @@ static func fight(e: RefCounted, march: Dictionary, now: int) -> void:
 		"no_bed": {}, "scouted": false, "overrun": false, "revenge": e._grudge(HOME, them["owner"]), "why": e._why(result["reasons"], me == 0),
 	})
 	sides[me]["report"] = filed
+	if won:
+		e.Goals.count(e, "raid", 1, HOME)
 	e._emit("battle", {"site": "", "won": won, "attacking": me == 0, "report": filed})
+
+
+static func _enough(e: RefCounted, now: int) -> bool:
+	var recent: int = 0
+	for raid: Dictionary in e._s["raids"]:
+		recent += 1 if raid["on"] != HOME and now - int(raid["at"]) < HOUR else 0
+	return recent >= int(e._c["prowl"]["per_hour"]) or e.Rivals._raids_today(e, now, false) >= int(e._c["fairness"]["ai_field_raids_per_day"])
+
+
+## A rival who planned to come for a place of the player's sets out, if it's still worth it. Whether it did.
+static func come(e: RefCounted, id: String, site: Dictionary, now: int) -> bool:
+	var at: String = site["aim"]
+	if e._holder(at).get("owner", "") != HOME or _enough(e, now) or not e.Rivals._may_touch_player(e, site, now) or e._attack_blocked(id, site["level"], at) != "" \
+			or now - int(e._s["invasion"]["acted_at"]) > int(e._c["prowl"]["around_s"]):
+		return false
+	var army: Dictionary = e.Rivals._army(e, site, int(e._c["prowl"]["army_percent"]))
+	if army.is_empty():
+		return false
+	e.Rivals._count_raid(e, id, at, now)
+	e.Rivals._send(e, site, "attack", at, army)
+	return true
 
 
 ## Something of the player's is out there: a camp, a gathering team, a gate, or a loaded march on its way home. While the
@@ -117,10 +152,7 @@ static func tempt(e: RefCounted, march: Dictionary) -> void:
 		return
 	if e._roll(FULL) >= int(rules["march_bp" if moving else "site_bp"]):
 		return
-	var recent: int = 0
-	for raid: Dictionary in e._s["raids"]:
-		recent += 1 if raid["on"] != HOME and now - int(raid["at"]) < HOUR else 0
-	if recent >= int(rules["per_hour"]) or e.Rivals._raids_today(e, now, false) >= int(e._c["fairness"]["ai_field_raids_per_day"]):
+	if _enough(e, now):
 		return
 	var able: Array = []
 	for id: String in e._index.around(march["from"] if moving else march["to"], rules["tiles"]):
@@ -130,14 +162,14 @@ static func tempt(e: RefCounted, march: Dictionary) -> void:
 	while not able.is_empty():
 		var id: String = able.pop_at(e._roll(able.size()))
 		var site: Dictionary = e._s["sites"][id]
+		if not moving:  # it comes once there's something to take, not at once
+			site["plan"] = "ground"
+			site["aim"] = march["to_site"]
+			site["next_act"] = now + mini(int(march["ends"]) - now, 2 * HOUR) * (20 + e._roll(35)) / 100
+			e._index.site(id)
+			return
 		var army: Dictionary = e.Rivals._army(e, site, int(rules["army_percent"]))
 		if army.is_empty():
-			continue
-		if not moving:
-			if e._attack_blocked(id, site["level"], march["to_site"]) == "":
-				e.Rivals._count_raid(e, id, march["to_site"], now)
-				e.Rivals._send(e, site, "attack", march["to_site"], army)
-				return
 			continue
 		var met: Dictionary = meeting(e, id, march, army, rules["notice_s"])
 		if not met.is_empty():

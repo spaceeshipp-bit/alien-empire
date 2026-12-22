@@ -264,6 +264,7 @@ static func _in_band(e: RefCounted, site: Dictionary, at: String) -> bool:
 
 
 static func _guild_act(e: RefCounted, site: Dictionary, id: String) -> void:
+	e.Goals.helped(e, id)
 	var roll: int = e._roll(100)
 	var help: int = e._c["rivals"]["guild_gift_reinforce"]
 	if roll < help and e._room_at(HOME) > 0:
@@ -280,6 +281,10 @@ static func _guild_act(e: RefCounted, site: Dictionary, id: String) -> void:
 
 
 static func _rival_act(e: RefCounted, site: Dictionary, id: String, now: int) -> void:
+	if site["plan"] == "ground":
+		site["plan"] = ""
+		if e.Field.come(e, id, site, now):
+			return
 	if site["plan"] == "attack":
 		site["plan"] = ""
 		if _may_raid_player(e, site, id, now):
