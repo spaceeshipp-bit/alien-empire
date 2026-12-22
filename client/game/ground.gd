@@ -11,6 +11,7 @@ extends Node2D
 
 const Palette := preload("res://art/palette.gd")
 const Art := preload("res://game/art.gd")
+const Detail := preload("res://game/detail.gd")
 const Sketch := preload("res://game/sketch.gd")
 
 ## Tiles drawn beyond the map's edges, so taller and wider screens still see ground.
@@ -70,6 +71,7 @@ var _taken: Array = []  # spots the tethers and growths use, in tiles
 var _mists: Array = []  # [Sprite2D, home, reach, pace]
 var _runners: Array = []  # [Sprite2D, path in px, length, offset]
 var _time: float = 0.0
+var _still: bool = false
 
 
 func setup(stage_data: Dictionary, tile_px: float, ground: String = HOME) -> void:
@@ -86,6 +88,7 @@ func setup(stage_data: Dictionary, tile_px: float, ground: String = HOME) -> voi
 	_taken.clear()
 	_mists.clear()
 	_runners.clear()
+	_still = false
 	_rng.seed = hash(String(stage["id"]))
 	_core = Vector2(float(stage["core"][0]), float(stage["core"][1])) + Vector2(0.5, 0.5)
 	for t: Array in stage["build_tiles"]:
@@ -122,6 +125,12 @@ func _add_mesh(sketch: Sketch) -> void:
 
 
 func _process(delta: float) -> void:
+	if _still != Detail.low:  # in low detail the mist holds still and the lane sparks go
+		_still = Detail.low
+		for r: Array in _runners:
+			(r[0] as Sprite2D).visible = not _still
+	if _still:
+		return
 	_time += delta
 	for m: Array in _mists:
 		var phase: float = _time * float(m[3])

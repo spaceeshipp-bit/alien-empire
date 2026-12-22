@@ -171,11 +171,13 @@ func set_disabled(left: float) -> void:
 		_off_view.draw.connect(_draw_off)
 		add_child(_off_view)
 	_off = clampf(left, 0.0, 1.0)
-	_head.modulate = Color(0.4, 0.44, 0.52) if _off > 0.0 else Color.WHITE
+	var shade: Color = Color(0.4, 0.44, 0.52) if _off > 0.0 else Color.WHITE
+	if _head.modulate != shade:
+		_head.modulate = shade
 	if _sweep != null:
 		_sweep.visible = _off <= 0.0
-	if _off_view != null:
-		_off_view.queue_redraw()
+	if _off_view != null and _off <= 0.0:
+		_off_view.queue_redraw()  # wipe it
 
 
 ## Dead: a burning wreck stays where it stood. Call fx_layer.explode() for the bang.
@@ -222,7 +224,8 @@ func animate(delta: float) -> void:
 		_idle += delta
 		_head.rotation = lerp_angle(_head.rotation, aim + PI / 2.0 + 0.35, minf(1.0, delta * 3.0))
 		_flash.visible = false
-		_off_view.queue_redraw()
+		if int((_idle - delta) * 20.0) != int(_idle * 20.0):
+			_off_view.queue_redraw()
 		return
 	if _sweep != null:  # it never aims: its mast turns with the fan
 		_sweep.rotation = fposmod(_sweep.rotation + delta * SWEEP_TURN, TAU)

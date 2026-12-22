@@ -1,59 +1,162 @@
 extends Node2D
 ## Short-lived light: tracers, railgun beams, splash rings, sparks, glass
-## splinters and floating credits. Every effect is one cell of the shared light
-## texture, drawn additively in one pass, so hundreds of them cost one node and
-## one batch. They live in fixed arrays: nothing is allocated while they play,
-## and when all slots are full new ones are dropped.
+## splinters and floating credits. Every effect is one instance of one mesh,
+## written once when it starts; a shader then flies, turns and fades it by its
+## age. So hundreds of effects are one draw call and cost no script time while
+## they play. When all slots are used, a new effect takes the oldest's.
+##
+## Keep this layer unscaled and unturned: the instances carry speeds and times
+## where a transform would go.
 
 const Art := preload("res://game/art.gd")
+const Detail := preload("res://game/detail.gd")
 
 const MAX_BITS := 420
 const Z_FX := 12
 enum { BEAM, RING, SPARK, SPLINTER, PUFF }
-## Fields of one effect in _bits.
-enum { KIND, X, Y, VX, VY, TURN, SPIN, SIZE, SIZE_END, WIDTH, LIFE, LIFE_MAX, FIELDS }
+enum { X, Y }
+
+## How an instance is packed (every kind of number keeps the precision it needs:
+## Godot stores colors and custom data as half floats, transforms as full ones):
+##   transform x: velocity, y: start time and life, origin: where it starts
+##   color: its color, and its width
+##   custom: size at first, size at last, turn, and 100 × kind + spin
+const FLIGHT_SHADER := "shader_type canvas_item;
+render_mode blend_add, skip_vertex_transform;
+uniform float now = 0.0;
+varying flat vec4 tint;
+varying flat vec4 cell;
+varying flat float core;
+varying vec2 across;
+void vertex() {
+	vec2 speed = MODEL_MATRIX[0].xy;
+	float gone = (now - MODEL_MATRIX[1].x) / max(MODEL_MATRIX[1].y, 0.001);
+	float left = 1.0 - gone;
+	float age = now - MODEL_MATRIX[1].x;
+	float kind = floor(INSTANCE_CUSTOM.w / 100.0 + 0.5);
+	float spin = INSTANCE_CUSTOM.w - kind * 100.0;
+	float size = INSTANCE_CUSTOM.x;
+	float wide = COLOR.a;
+	vec2 span = vec2(size);
+	core = 0.0;
+	if (kind < 0.5) { // beam
+		span = vec2(size, wide * 3.4 * (0.5 + 0.5 * left));
+		cell = vec4(60.0, 208.0, 80.0, 184.0);
+		tint = vec4(COLOR.rgb, left);
+		core = 1.0;
+	} else if (kind < 1.5) { // ring
+		span = vec2(mix(size, INSTANCE_CUSTOM.y, 1.0 - left * left * left) * 2.2727);
+		cell = vec4(200.0, 0.0, 200.0, 200.0);
+		tint = vec4(COLOR.rgb, (1.0 - gone * gone) * wide * 0.7);
+	} else if (kind < 2.5) { // spark
+		span = vec2(size * 4.0 * (0.35 + 0.65 * left));
+		cell = vec4(200.0, 200.0, 200.0, 200.0);
+		tint = vec4(COLOR.rgb, left);
+	} else if (kind < 3.5) { // splinter
+		span = vec2(size * (0.55 + 0.45 * left));
+		cell = vec4(400.0, 0.0, 200.0, 200.0);
+		tint = vec4(COLOR.rgb, min(1.0, left * 1.8));
+	} else { // puff
+		span = vec2(mix(INSTANCE_CUSTOM.y, size, left * left));
+		cell = vec4(620.0, 220.0, 160.0, 160.0);
+		tint = vec4(COLOR.rgb, left * wide);
+	}
+	if (gone >= 1.0 || gone < 0.0) {
+		span = vec2(0.0); // over: nothing to fill
+	}
+	float turn = INSTANCE_CUSTOM.z + spin * age;
+	vec2 at = VERTEX * span;
+	at = vec2(at.x * cos(turn) - at.y * sin(turn), at.x * sin(turn) + at.y * cos(turn));
+	// Drag takes a tenth of the speed every sixtieth of a second.
+	VERTEX = MODEL_MATRIX[3].xy + speed * (1.0 - exp(-6.32 * age)) / 6.32 + at;
+	across = UV;
+}
+void fragment() {
+	vec4 light = texture(TEXTURE, (cell.xy + across * cell.zw) * TEXTURE_PIXEL_SIZE);
+	COLOR = light * tint;
+	if (core > 0.5) { // a beam's white-hot middle
+		float v = (across.y - 0.5) * 3.4;
+		if (abs(v) < 0.5) {
+			float hot = texture(TEXTURE, (cell.xy + vec2(across.x, v + 0.5) * cell.zw) * TEXTURE_PIXEL_SIZE).a * 0.6 * tint.a;
+			COLOR = vec4(COLOR.rgb * COLOR.a + vec3(hot), 1.0);
+		}
+	}
+}"
+
+static var _shader: Shader = null
+static var _quad: ArrayMesh = null
 
 var shake: float = 0.0
-var _bits: PackedFloat32Array = PackedFloat32Array()
-var _colors: PackedColorArray = PackedColorArray()
-var _count: int = 0
+var _now: float = 0.0
+var _count: int = 0  # effects started so far
+var _bits := PackedFloat32Array()  # where the last MAX_BITS of them started (the client tests look)
+var _flight: MultiMesh
+var _flyers: MultiMeshInstance2D
+var _look: ShaderMaterial
+var _last_end: float = 0.0
 var _texts: Array = []  # [pos, text, color, life, max_life]
 var _labels: Node2D
 var _font: Font
 
 
 func _init() -> void:
-	_bits.resize(MAX_BITS * FIELDS)
-	_colors.resize(MAX_BITS)
-	material = Art.additive()
 	z_index = Z_FX
+	_bits.resize(MAX_BITS * 2)
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = FLIGHT_SHADER
+		_quad = _unit_quad()
+	_look = ShaderMaterial.new()
+	_look.shader = _shader
+	_flight = MultiMesh.new()
+	_flight.transform_format = MultiMesh.TRANSFORM_2D
+	_flight.use_colors = true
+	_flight.use_custom_data = true
+	_flight.mesh = _quad
+	_flight.instance_count = MAX_BITS
+	_flyers = MultiMeshInstance2D.new()
+	_flyers.multimesh = _flight
+	_flyers.texture = Art.light()
+	_flyers.material = _look
+	_flyers.visible = false
+	# Its instances' transforms aren't transforms, so it can't work out its own bounds.
+	RenderingServer.canvas_item_set_custom_rect(_flyers.get_canvas_item(), true, Rect2(-10000, -10000, 20000, 20000))
+	add_child(_flyers)
+
+
+static func _unit_quad() -> ArrayMesh:
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector2Array([Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)])
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES)
+	return mesh
 
 
 func _ready() -> void:
 	_font = ThemeDB.fallback_font
-	_labels = Node2D.new()  # outlined text can't add light, so it draws on its own
+	_labels = Node2D.new()
 	_labels.draw.connect(_draw_texts)
 	add_child(_labels)
 
 
 func _add(kind: int, at: Vector2, velocity: Vector2, turn: float, spin: float, size: float, size_end: float, width: float, life: float, color: Color) -> void:
-	if _count >= MAX_BITS:
-		return
-	var i: int = _count * FIELDS
-	_bits[i + KIND] = kind
-	_bits[i + X] = at.x
-	_bits[i + Y] = at.y
-	_bits[i + VX] = velocity.x
-	_bits[i + VY] = velocity.y
-	_bits[i + TURN] = turn
-	_bits[i + SPIN] = spin
-	_bits[i + SIZE] = size
-	_bits[i + SIZE_END] = size_end
-	_bits[i + WIDTH] = width
-	_bits[i + LIFE] = life
-	_bits[i + LIFE_MAX] = life
-	_colors[_count] = color
+	var slot: int = _count % MAX_BITS
 	_count += 1
+	_bits[slot * 2 + X] = at.x
+	_bits[slot * 2 + Y] = at.y
+	_flight.set_instance_transform_2d(slot, Transform2D(velocity, Vector2(_now, life), at))
+	_flight.set_instance_color(slot, Color(color.r, color.g, color.b, width))
+	_flight.set_instance_custom_data(slot, Color(size, size_end, turn, 100.0 * kind + spin))
+	_last_end = maxf(_last_end, _now + life)
+	_flyers.visible = true
+
+
+## Fewer of what only decorates, in low detail.
+static func _some(count: int) -> int:
+	return maxi(1, count * 2 / 5) if Detail.low else count
 
 
 func tracer(from: Vector2, to: Vector2, color: Color, width: float, life: float) -> void:
@@ -72,7 +175,7 @@ func bolt(from: Vector2, to: Vector2, color: Color, width: float, life: float) -
 		if i < steps - 1:
 			next = from + line * ((i + 1.0) / steps) + side * randf_range(-1.0, 1.0) * line.length() * 0.11
 		tracer(at, next, color, width, life)
-		if i == steps / 2:
+		if i == steps / 2 and not Detail.low:
 			tracer(at, at + (next - at).rotated(randf_range(0.5, 0.9) * (1.0 if randf() < 0.5 else -1.0)) * 1.2, color, width * 0.6, life * 0.7)
 		at = next
 
@@ -89,7 +192,7 @@ func explode(center: Vector2, color: Color, size: float) -> void:
 ## A shell going off in the air: one flash, then puffs spread over its splash.
 func flak(center: Vector2, radius: float, color: Color, life: float) -> void:
 	_add(PUFF, center, Vector2.ZERO, randf() * TAU, 0.0, radius * 1.25, radius * 1.9, 0.9, life * 0.7, color)
-	for i in 4:
+	for i in (1 if Detail.low else 4):
 		var away: Vector2 = Vector2.from_angle(TAU * (i + randf() * 0.7) / 4.0) * radius * randf_range(0.5, 0.72)
 		_add(PUFF, center + away, away * 0.8, randf() * TAU, 1.5, radius * 0.3, radius * 0.75, 0.7, life * randf_range(0.7, 1.0), color.lerp(Color(1.0, 0.92, 0.75), randf() * 0.7))
 
@@ -100,6 +203,7 @@ func ring(center: Vector2, r0: float, r1: float, color: Color, width: float, lif
 
 
 func burst(center: Vector2, color: Color, count: int, speed: float, size: float, life: float) -> void:
+	count = _some(count)
 	for i in count:
 		var angle: float = TAU * (i + randf() * 0.6) / count
 		_add(SPARK, center, Vector2.from_angle(angle) * speed * randf_range(0.5, 1.0), 0.0, 0.0,
@@ -112,6 +216,7 @@ func jet(from: Vector2, to: Vector2, color: Color, count: int, size: float, life
 	var pull: float = 6.32
 	var speed: float = from.distance_to(to) * pull / (1.0 - exp(-pull * life))
 	var aim: float = (to - from).angle()
+	count = _some(count)
 	for i in count:
 		var reach: float = (i + 1.0) / count
 		_add(SPARK, from, Vector2.from_angle(aim + randf_range(-0.16, 0.16)) * speed * reach * randf_range(0.85, 1.1), 0.0, 0.0,
@@ -120,6 +225,7 @@ func jet(from: Vector2, to: Vector2, color: Color, count: int, size: float, life
 
 ## Something made of glass breaks: splinters tumble out, half clear glass and half its own color.
 func shatter(center: Vector2, color: Color, count: int, speed: float, size: float, life: float) -> void:
+	count = _some(count)
 	for i in count:
 		var angle: float = TAU * (i + randf() * 0.8) / count
 		var tint: Color = color if i % 2 == 0 else Color(0.86, 0.78, 1.0)
@@ -132,69 +238,20 @@ func text(at: Vector2, value: String, color: Color) -> void:
 
 
 func _process(delta: float) -> void:
+	Detail.watch(delta)
 	shake = maxf(0.0, shake - delta * 3.0)
+	_now += delta
+	if _flyers.visible:
+		if _now >= _last_end:
+			_flyers.visible = false
+		else:
+			_look.set_shader_parameter("now", _now)
 	if not _texts.is_empty():
 		for i in range(_texts.size() - 1, -1, -1):
 			_texts[i][3] -= delta
 			if _texts[i][3] <= 0.0:
 				_texts.remove_at(i)
 		_labels.queue_redraw()
-	if _count == 0:
-		return
-	var drag: float = pow(0.9, delta * 60.0)
-	var n: int = 0
-	while n < _count:
-		var i: int = n * FIELDS
-		_bits[i + LIFE] -= delta
-		if _bits[i + LIFE] <= 0.0:  # the last one takes its slot
-			_count -= 1
-			var last: int = _count * FIELDS
-			for f in FIELDS:
-				_bits[i + f] = _bits[last + f]
-			_colors[n] = _colors[_count]
-			continue
-		_bits[i + X] += _bits[i + VX] * delta
-		_bits[i + Y] += _bits[i + VY] * delta
-		_bits[i + VX] *= drag
-		_bits[i + VY] *= drag
-		_bits[i + TURN] += _bits[i + SPIN] * delta
-		n += 1
-	queue_redraw()
-
-
-func _draw() -> void:
-	var light: Texture2D = Art.light()
-	var unit := Rect2(-0.5, -0.5, 1.0, 1.0)
-	for n in _count:
-		var i: int = n * FIELDS
-		var at := Vector2(_bits[i + X], _bits[i + Y])
-		var left: float = _bits[i + LIFE] / _bits[i + LIFE_MAX]
-		var size: float = _bits[i + SIZE]
-		var color: Color = _colors[n]
-		match int(_bits[i + KIND]):
-			BEAM:
-				var width: float = _bits[i + WIDTH] * (0.5 + 0.5 * left)
-				draw_set_transform(at, _bits[i + TURN], Vector2(size, width * 3.4))
-				draw_texture_rect_region(light, unit, Art.BEAM, Color(color, left))
-				draw_set_transform(at, _bits[i + TURN], Vector2(size, width))
-				draw_texture_rect_region(light, unit, Art.BEAM, Color(1.0, 1.0, 1.0, left * 0.6))
-			RING:
-				var gone: float = 1.0 - left
-				var across: float = lerpf(size, _bits[i + SIZE_END], 1.0 - left * left * left) * 2.0 * 100.0 / 88.0
-				draw_set_transform(at, 0.0, Vector2(across, across))
-				draw_texture_rect_region(light, unit, Art.RING, Color(color, (1.0 - gone * gone) * _bits[i + WIDTH] * 0.7))
-			SPARK:
-				var dot: float = size * 4.0 * (0.35 + 0.65 * left)
-				draw_set_transform(at, 0.0, Vector2(dot, dot))
-				draw_texture_rect_region(light, unit, Art.SPARK, Color(color, left))
-			PUFF:
-				var wide: float = lerpf(_bits[i + SIZE_END], size, left * left)
-				draw_set_transform(at, _bits[i + TURN], Vector2(wide, wide))
-				draw_texture_rect_region(light, unit, Art.PUFF, Color(color, left * _bits[i + WIDTH]))
-			SPLINTER:
-				draw_set_transform(at, _bits[i + TURN], Vector2(size, size) * (0.55 + 0.45 * left))
-				draw_texture_rect_region(light, unit, Art.SPLINTER, Color(color, minf(1.0, left * 1.8)))
-	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_texts() -> void:

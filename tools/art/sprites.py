@@ -723,12 +723,12 @@ def trooper(x, y) -> str:
     g.append(_both(lambda s: circle(s * 11, 2.5, 5.2, fill="#f4f9ff", stroke=INK, sw=1.6) + path(f"M{s * 13.5} 0 L{s * 13.5} 5", stroke=YOU, sw=2.2)))
     g.append(circle(0, 0, 8.2, fill="url(#metal)", stroke=INK, sw=2.2) + path("M-5.5 -4 Q0 -9 5.5 -4", stroke=YOU, sw=3.4))
     g.append(path("M0 -1 L0 6", stroke="#8296b2", sw=1.4))
-    return f'<g transform="translate({f(x)} {f(y)})">{"".join(g)}</g>'
+    return f'<g transform="translate({f(x)} {f(y)}) scale(1.16)">{"".join(g)}</g>'
 
 
 # Each soldier stays inside a quarter of the sprite, so the game can march, and lose, them one by one.
 def trooper_squad() -> str:
-    return trooper(-24, -23) + trooper(23, -27) + trooper(-23, 28) + trooper(25, 24)
+    return trooper(-25, -20) + trooper(24, -23) + trooper(-24, 31) + trooper(26, 28)
 
 
 def hornet_gunship() -> str:
@@ -847,7 +847,7 @@ def breacher_titan() -> str:
 
 # (unit id, name, class, drawing, scale against a tile)
 UNITS = [
-    ("trooper_squad", "Trooper Squad", "swarm", trooper_squad, 0.95),
+    ("trooper_squad", "Trooper Squad", "swarm", trooper_squad, 1.05),
     ("hornet_gunship", "Hornet Gunship", "air", hornet_gunship, 1.0),
     ("aegis_walker", "Aegis Walker", "shielded", aegis_walker, 1.0),
     ("ghost_infiltrator", "Ghost Infiltrator", "cloaked", ghost_infiltrator, 0.88),

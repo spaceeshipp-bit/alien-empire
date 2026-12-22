@@ -113,7 +113,8 @@ def cast_sheet(faction: str) -> str:
 
 def amber(drawing: str) -> str:
     """A rival's livery, near enough for a preview: the game does it in a shader (client/game/art.gd)."""
-    return drawing.replace(c.YOU, c.RIVAL).replace("url(#coreGlow)", "url(#rivalGlow)").replace("#17466a", "#5a3a12")
+    return (drawing.replace(c.YOU, c.RIVAL).replace("url(#coreGlow)", "url(#rivalGlow)").replace("#17466a", "#5a3a12")
+            .replace("url(#metal)", "url(#rivalMetal)").replace(c.METAL_2, "#b98a45").replace("#f4f9ff", "#f7d9a0").replace(c.METAL, "#e3b566"))
 
 
 def raid_sheet() -> str:
@@ -151,6 +152,7 @@ def raid_sheet() -> str:
         b.append(f'<g transform="translate({c.f(x + cw / 2)} {y + 118}) scale({scale})">{drawing}</g>')
         b.append(text(x + cw / 2, y + 238, name, 27, c.TEXT, 700))
     glow = f'<radialGradient id="rivalGlow"><stop offset="0" stop-color="#ffffff"/><stop offset="0.35" stop-color="{c.RIVAL}"/><stop offset="1" stop-color="{c.RIVAL}" stop-opacity="0"/></radialGradient>'
+    glow += '<linearGradient id="rivalMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7d9a0"/><stop offset="1" stop-color="#b98a45"/></linearGradient>'
     return c.doc(W, H, "".join(b), GLOW_DEFS + c.GHOST_DEFS + c.SCORCH_DEFS + c.EMBER_DEFS + glow)
 
 

@@ -8,6 +8,7 @@ extends Node2D
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 const DamageView := preload("res://game/damage_view.gd")
+const Detail := preload("res://game/detail.gd")
 
 const FLYERS := ["hornet_gunship"]
 const Z_GLOW := 1
@@ -15,12 +16,22 @@ const Z_BODY := {"breacher_titan": 2, "bulwark_mech": 3, "aegis_walker": 4, "gho
 const Z_BARS := 9
 const Z_DOME := 10
 const FLASH_S := 0.09
+## With more than this many on screen, each one moves its body every other frame,
+## half of them at a time. They still travel every frame.
+const CROWD := 40
+## The units whose parts move within the sprite; the rest only turn and shift, without redrawing.
+const WALKERS := ["trooper_squad", "aegis_walker", "bulwark_mech"]
+const MACHINES := ["hornet_gunship", "breacher_titan"]
 const SHADOW := Color(0.0, 0.0, 0.02, 0.4)
 const SLOW_TINT := Color(0.62, 0.86, 1.35)
 const THREAD := Color(0.11, 0.165, 0.27)
 ## Where guns fire from, in units of a hundredth of a tile, in the sprite's own up-facing space.
 const MUZZLES := {"trooper_squad": Vector2(5, -46), "hornet_gunship": Vector2(0, -46), "aegis_walker": Vector2(27, -38),
 		"ghost_infiltrator": Vector2(3, -40), "bulwark_mech": Vector2(0, -40), "breacher_titan": Vector2(0, -84)}
+
+static var _frame: int = -1
+static var _seen: int = 0
+static var _crowd: int = 0
 
 var id: int = 0
 var unit_id: String = ""
@@ -46,6 +57,13 @@ var _kick: float = 0.0
 var _slow: float = 0.0
 var _revealed: bool = false
 var _marked: bool = false
+var _owed: float = 0.0  # time since it last moved its body
+var _walks: bool = false
+var _runs: bool = false
+var _drawn_gait: float = INF
+var _drawn_turn: float = 0.0
+var _drawn_low: bool = false
+var _lit: bool = false  # the glow was drawn with a muzzle flash or a slow in it
 
 
 func _init() -> void:
@@ -68,6 +86,10 @@ func setup(new_id: int, type_id: String, tile_px: float, new_side: String = Art.
 	side = new_side
 	color = Art.side_color(side)
 	air = type_id in FLYERS
+	_walks = type_id in WALKERS
+	_runs = type_id in MACHINES
+	_drawn_gait = INF
+	_owed = 0.0
 	var scale_by: float = float(Palette.UNIT_SCALE[type_id])
 	_px = tile_px / 100.0 * scale_by
 	_radius = tile_px * 0.36 * scale_by * float(Palette.UNIT_UNITS[type_id]) / 100.0
@@ -100,6 +122,8 @@ func setup(new_id: int, type_id: String, tile_px: float, new_side: String = Art.
 
 ## Shares of full health and shield, 0 to 1. A Trooper Squad shows as many soldiers as it has left.
 func set_health(hp: float, shield: float, shielded: bool) -> void:
+	if unit_id == "trooper_squad" and ceili(hp * 4.0 - 0.001) != ceili(hp_ratio * 4.0 - 0.001):
+		_body.queue_redraw()
 	if not is_equal_approx(hp, hp_ratio) or not is_equal_approx(shield, shield_ratio) or shielded != has_shield:
 		hp_ratio = hp
 		shield_ratio = shield
@@ -152,6 +176,18 @@ func muzzle() -> Vector2:
 
 
 func animate(_t: float, delta: float) -> void:
+	var frame: int = Engine.get_process_frames()
+	if frame != _frame:
+		_frame = frame
+		_crowd = _seen
+		_seen = 0
+	_seen += 1
+	if _crowd > CROWD or Detail.low:
+		_owed += delta
+		if (frame + id) % 2 != 0:
+			return
+		delta = _owed
+	_owed = 0.0
 	_clock += delta
 	var moved: float = position.distance_to(_last) if _last != Vector2.INF else 0.0
 	_last = position
@@ -171,8 +207,13 @@ func animate(_t: float, delta: float) -> void:
 		"hornet_gunship":
 			_body.rotation += sin(_clock * 1.9) * 0.07
 			_body.position += Vector2(sin(_clock * 1.3), sin(_clock * 2.1)) * _radius * 0.07
-	_body.queue_redraw()
-	if _slow > 0.0 or _kick > 0.0:
+	# Redraw only what has changed inside the sprite: legs that stepped, turning
+	# machinery, or a shadow that would point the wrong way.
+	if _runs or (_walks and absf(_gait - _drawn_gait) > 0.12) or absf(_body.rotation - _drawn_turn) > 0.12 or _drawn_low != Detail.low:
+		_body.queue_redraw()
+	var lit: bool = _slow > 0.0 or _kick > 0.0
+	if _kick > 0.0 or lit != _lit:
+		_lit = lit
 		_light.queue_redraw()
 	if _dome_px > 0.0:
 		_dome.scale = Vector2.ONE * _dome_px * (1.0 + 0.012 * sin(_clock * 3.0)) / (96.0 * Art.PX_PER_UNIT)
@@ -191,12 +232,15 @@ func animate(_t: float, delta: float) -> void:
 
 
 func _draw_body() -> void:
+	_drawn_gait = _gait
+	_drawn_turn = _body.rotation
+	_drawn_low = Detail.low
 	var texture: Texture2D = Art.unit(unit_id)
 	var units: float = float(Palette.UNIT_UNITS[unit_id])
 	var whole := Rect2(-units / 2.0, -units / 2.0, units, units)
 	# Its own outline as a shadow, cast to the lower right whichever way it turns.
 	var cast: Vector2 = (Vector2(22, 26) if air else Vector2(3, 5)).rotated(-_body.rotation)
-	if unit_id != "trooper_squad" and unit_id != "ghost_infiltrator":
+	if unit_id != "trooper_squad" and unit_id != "ghost_infiltrator" and (air or not _drawn_low):
 		_body.draw_texture_rect(texture, Rect2(whole.position + cast, whole.size), false, SHADOW)
 	match unit_id:
 		"trooper_squad":
@@ -205,7 +249,8 @@ func _draw_body() -> void:
 				var quarter := Vector2(i % 2, i / 2) * 50.0
 				var step := Vector2(sin(_gait * 1.3 + i * 1.9) * 1.4, -absf(cos(_gait * 1.3 + i * 1.9)) * 4.0) * _moving
 				var from := Rect2(quarter * Art.PX_PER_UNIT, Vector2(50, 50) * Art.PX_PER_UNIT)
-				_body.draw_texture_rect_region(texture, Rect2(quarter - Vector2(50, 50) + cast, Vector2(50, 50)), from, SHADOW)
+				if not _drawn_low:
+					_body.draw_texture_rect_region(texture, Rect2(quarter - Vector2(50, 50) + cast, Vector2(50, 50)), from, SHADOW)
 				_body.draw_texture_rect_region(texture, Rect2(quarter - Vector2(50, 50) + step, Vector2(50, 50)), from)
 		"aegis_walker":
 			_draw_legs(2, 1)

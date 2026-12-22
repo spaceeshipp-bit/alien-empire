@@ -62,7 +62,7 @@ const ALIEN_UNITS := {
 
 ## Raid units: scale against a tile, sprite size in units, and class.
 const UNIT_SCALE := {
-	"trooper_squad": 0.95,
+	"trooper_squad": 1.05,
 	"hornet_gunship": 1.0,
 	"aegis_walker": 1.0,
 	"ghost_infiltrator": 0.88,

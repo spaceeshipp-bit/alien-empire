@@ -20,15 +20,16 @@ const TowerView := preload("res://game/tower_view.gd")
 const CoreView := preload("res://game/core_view.gd")
 const FxLayer := preload("res://game/fx_layer.gd")
 const ShotFx := preload("res://game/shot_fx.gd")
-const Glide := preload("res://game/glide.gd")
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 const SimConfig := preload("res://sim/core/sim_config.gd")
 const STRIDE := 10
 ## Slows, reveals and marks come from battle.aliens, which builds a Dictionary for
 ## every alien: read only while a tower that causes them stands, or for as long
-## after as the config lets them last, and only every STATUS_EVERY ticks.
+## after as the config lets them last, and only every STATUS_EVERY ticks, less often in a crowd.
 const STATUS_EVERY := 3
+## With 280 aliens a read costs as much as a whole frame's other scripts, so it comes twice a second.
+const STATUS_EVERY_CROWDED := 10
 ## Event kinds, as sim/core/battle.gd's Event: not preloaded here, so this
 ## script loads even where the sim library didn't.
 const SHOT := 1
@@ -70,7 +71,7 @@ var _fx: FxLayer
 var _core: CoreView
 var _aliens: Dictionary = {}  # alien id -> AlienView
 var _pool: Array = []
-var _glide := Glide.new()  # where each alien was before the last tick, and is after it
+var _tick: int = 0
 var _towers: Dictionary = {}  # tower id -> TowerView
 var _tower_state: Dictionary = {}  # tower id -> the tower's Dictionary from the sim
 var _sold: Dictionary = {}  # tower ids sold, so the end screen can still name them
@@ -104,13 +105,12 @@ func setup(battle: RefCounted, config: SimConfig, stage: Dictionary, tile_size: 
 		if type.slow_bp > 0 or type.reveals or type.marks:
 			_status_towers[id] = true
 			_status_linger = maxi(_status_linger, type.slow_ticks)
-	_status_linger += STATUS_EVERY + 1  # and one more look after the last of them ends
+	_status_linger += STATUS_EVERY_CROWDED + 1  # and one more look after the last of them ends
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for child in get_children():
 		child.queue_free()
 	_aliens.clear()
 	_pool.clear()
-	_glide = Glide.new()
 	_towers.clear()
 	_tower_state.clear()
 	_build_tiles.clear()
@@ -146,6 +146,10 @@ func size_px() -> Vector2:
 	return _ground.size_px()
 
 
+func alien_count() -> int:
+	return _aliens.size()
+
+
 func core_position() -> Vector2:
 	return _core.position
 
@@ -154,24 +158,35 @@ func core_position() -> Vector2:
 ## credits_before is the player's credits (x100) before the tick.
 func on_tick(credits_before: int) -> void:
 	var view: PackedInt64Array = _battle.alien_view()
-	var present: Dictionary = {}
+	_tick += 1
 	for i in range(0, view.size(), STRIDE):
 		var id: int = view[i]
-		present[id] = true
-		var at := Vector2(float(view[i + 4]), float(view[i + 5])) * k
-		var alien: Variant = _aliens.get(id)
+		var at := Vector2(view[i + 4], view[i + 5]) * k
+		var alien: AlienView = _aliens.get(id)
 		if alien == null:
 			alien = _take_view(id, view[i + 1], view[i + 2], view[i + 3] != 0)
-		_glide.move(id, at)
-		var max_hp: float = maxf(1.0, float(view[i + 7]))
-		var max_shield: int = view[i + 9]
-		alien.set_health(float(view[i + 6]) / max_hp, float(view[i + 8]) / maxf(1.0, float(max_shield)), max_shield > 0)
+			alien.from = at
+		else:
+			alien.from = alien.to
+		alien.to = at
+		alien.tick = _tick
+		var step: Vector2 = at - alien.from
+		if step.length_squared() > 0.01:
+			alien.heading = step.angle() - PI / 2.0
+		var hp: int = view[i + 6]
+		var shield: int = view[i + 8]
+		if hp != alien.hp or shield != alien.shield:
+			alien.hp = hp
+			alien.shield = shield
+			var max_shield: int = view[i + 9]
+			alien.set_health(hp / maxf(1.0, view[i + 7]), shield / maxf(1.0, max_shield), max_shield > 0)
 	_sync_towers()
 	_sync_status()
 	_play_events(credits_before)
-	for id: int in _aliens.keys():
-		if not present.has(id):
-			_release(id)
+	if _aliens.size() > view.size() / STRIDE:
+		for id: int in _aliens.keys():
+			if (_aliens[id] as AlienView).tick != _tick:
+				_release(id)
 
 
 func _sync_status() -> void:
@@ -180,13 +195,13 @@ func _sync_status() -> void:
 		if _status_towers.has(tower.tower_id):
 			_status_until = _ticks + _status_linger
 			break
-	if _ticks > _status_until or _ticks % STATUS_EVERY != 0:
+	if _ticks > _status_until or _ticks % clampi(_aliens.size() / 28, STATUS_EVERY, STATUS_EVERY_CROWDED) != 0:
 		return
 	for a: Dictionary in _battle.aliens:
 		var alien: AlienView = _aliens.get(int(a.id))
 		if alien != null and alien.set_status(int(a.slow_bp), bool(a.revealed), bool(a.marked)):
 			# Not alien.position: a view fresh from the pool still stands where its last alien died.
-			_fx.ring(_glide.now(int(a.id)) + alien.stray(), tile_px * 0.2, tile_px * 0.75, Palette.YOU, 4.0, 0.4)
+			_fx.ring(alien.to + alien.stray(), tile_px * 0.2, tile_px * 0.75, Palette.YOU, 4.0, 0.4)
 
 
 func _take_view(id: int, type_index: int, class_index: int, air: bool) -> AlienView:
@@ -205,7 +220,6 @@ func _release(id: int) -> void:
 	alien.visible = false
 	_pool.append(alien)
 	_aliens.erase(id)
-	_glide.drop(id)
 
 
 func _sync_towers() -> void:
@@ -352,12 +366,14 @@ func _flash_splash(impact: Vector2, radius: float, air: bool) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	var turn: float = minf(1.0, delta * 12.0)
 	for id: int in _aliens:
 		var alien: AlienView = _aliens[id]
-		alien.position = _glide.at(id, alpha) + alien.stray()
-		var step: Vector2 = _glide.step(id)
-		if step.length_squared() > 0.01:
-			alien.facing = lerp_angle(alien.facing, step.angle() - PI / 2.0, minf(1.0, delta * 12.0))
+		if alien.facing != alien.heading:
+			alien.facing = lerp_angle(alien.facing, alien.heading, turn)
+			if absf(angle_difference(alien.facing, alien.heading)) < 0.01:
+				alien.facing = alien.heading
+		alien.position = alien.from.lerp(alien.to, alpha) + alien.stray()
 		alien.animate(_time, delta)
 	for tower: TowerView in _towers.values():
 		var state: Dictionary = _tower_state.get(tower.id, {})
