@@ -653,9 +653,9 @@ Every design or technical decision, with its date, the options considered and th
 
 ### D-049 · 2026-12-22 · A tense, competitive game for people who play hours a day
 
-- **Decision (owner):** the game isn't casual. It's tense and competitive, and needs hours a day of real playing time. The fairness target "Casual pace" (a 30-minute player stays within 5 Nexus levels of the 2-hour player at day 60) no longer applies.
-- **Builder's reading:** the reference player is active for 2 to 4 hours a day. Those hours must be filled with decisions, not waiting. Someone who plays 30 minutes a day falls behind, and nothing is tuned to prevent it.
-- **Unchanged until the owner says otherwise:** every other fairness target, including "Marathon progress" (a 12-hour player has at most 1.5 times the 2-hour player's base progress at day 60), the limits on paid progress, new-player protection and secured resources.
+- **Decision (owner):** the game isn't casual. It's tense and competitive, and needs hours a day of real playing time. Expect people to play 8 hours a day or more. The fairness target "Casual pace" (a 30-minute player stays within 5 Nexus levels of the 2-hour player at day 60) no longer applies.
+- **Builder's reading:** the reference player is active for 8 hours a day, in one long sitting or several. Those hours must be filled with decisions, not waiting. Someone who plays 30 minutes a day falls behind, and nothing is tuned to prevent it. Even an 8-hour player is away for 16, so offline defense still matters.
+- **Unchanged until the owner says otherwise:** every other fairness target, including "Marathon progress" (a 12-hour player has at most 1.5 times the 2-hour player's base progress at day 60; it now pulls against this decision, and the owner has been asked), the limits on paid progress, new-player protection and secured resources.
 - **Departs from the build prompt:** the "Casual pace" target, and "Sessions work at any length". The owner's doc changes first; `docs/BUILD_PROMPT.md` stays as it is until then.
 
 ## Open questions for the owner

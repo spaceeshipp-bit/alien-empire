@@ -12,7 +12,7 @@ Status: draft, 2026-12-22. The first section is what the owner said. Everything 
 - Attacks vary by the troops and vehicles trained in the base.
 - The base has a wide variety of buildings that are critical and special to this game.
 - The tower defense is a game inside the base. Its levels get harder and harder, how strong your commanders are matters to it, and it produces resources and other items you need to succeed.
-- This isn't a casual game. It should be tense and competitive, and it needs hours a day of real playing time (D-049).
+- This isn't a casual game. It should be tense and competitive, and it needs hours a day of real playing time: expect 8 or more (D-049).
 
 ## Proposed: what tense and competitive means here
 
