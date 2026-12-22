@@ -1,6 +1,6 @@
 extends Node2D
 ## The performance screen (M1 done-when: 60 fps on a low-end phone). It plays
-## the three worst cases at full detail, then again at low detail:
+## the worst cases at full detail, then again at low detail:
 ##
 ##   wave   a real battle on the battle screen's own map: about 290 aliens of
 ##          every kind held at the build prompt's ceiling of 300 entities, 13
@@ -11,6 +11,9 @@ extends Node2D
 ##
 ##   base   the whole base at its highest look, under attack: every building,
 ##          the guns and beacons, drones and haulers, two upgrades running.
+##
+##   region, map_far   the new world map with 30 armies marching, moving over the land,
+##          as it opens and from as far out as the land is drawn.
 ##
 ## It shows each one's frame times at the 50th, 95th and 99th percentile, the
 ## time spent in scripts, and one RESULT line, so a screenshot is the evidence.
@@ -33,9 +36,10 @@ const SimLibrary := preload("res://ui/sim_library.gd")
 const ColonyView := preload("res://game/base/colony_view.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Palette := preload("res://art/palette.gd")
+const Region := preload("res://scenes/region.gd")
 
 ## Each run: which case, and whether at low detail.
-const RUNS := [["wave", false], ["raid", false], ["base", false], ["wave", true], ["raid", true], ["base", true]]
+const RUNS := [["wave", false], ["raid", false], ["base", false], ["region", false], ["map_far", false], ["wave", true], ["raid", true], ["base", true], ["region", true], ["map_far", true]]
 const STAGE := "landfall_02"
 ## 60 fps and 30 fps, with a little room for the jitter of a frame that did make its slot.
 const FPS60_MS := 18.0
@@ -188,6 +192,8 @@ func _next_run() -> void:
 		_step = _start_wave()
 	elif kind == "base":
 		_step = _start_base()
+	elif kind == "region" or kind == "map_far":
+		_step = _start_region(0.42 if kind == "region" else 0.285)
 	else:
 		_step = _start_raid()
 
@@ -298,6 +304,25 @@ func _start_base() -> Callable:
 		_time += delta
 		colony.zoom = 0.68
 		colony.look_at_place(Vector2(Plan.SIZE.x / 2.0, Plan.SIZE.y * (0.5 + 0.5 * sin(_time))), 0.5, true)
+
+
+# --- The new world map ----------------------------------------------------------------------
+
+func _start_region(zoom: float) -> Callable:
+	var region := Region.new()
+	region.alone = true
+	_case.add_child(region)
+	region.crowd(30)
+	_entities = 30
+	_time = 0.0
+	var stands := [false]  # measure only once all the land in sight is there
+	return func(delta: float) -> void:  # slowly north and back, so new land is always being shaped
+		_time += delta
+		region.view.look_at_land(Vector2(3.9 + 0.6 * sin(_time * 0.5), 5.4 - 2.0 * absf(sin(_time * 0.25))) * Region.PIECE, zoom)
+		stands[0] = stands[0] or _time > 0.0 and region.view.land.ready_to_show()
+		if not stands[0]:
+			_time = 0.001
+			_skip = maxi(_skip, 2)
 
 
 # --- The wave: a real battle, crowded -----------------------------------------------------

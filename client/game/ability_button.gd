@@ -10,7 +10,7 @@ const S := preload("res://game/strings.gd")
 
 const SIZE := Vector2(132, 150)
 const RADIUS := 56.0
-## A second tap this soon after the first is the same tap.
+## A second tap this soon after one that counted is the same tap. One refused for coming too early locks nothing.
 const LOCK_MS := 300
 const COLORS := {"orbital_strike": Palette.HEAT, "emp_pulse": Palette.ION, "rally": Palette.EYE}
 
@@ -85,7 +85,8 @@ func _gui_input(event: InputEvent) -> void:
 	elif _down:
 		_down = false
 		if Rect2(Vector2.ZERO, size).has_point(press.position) and Time.get_ticks_msec() >= _locked_until:
-			_locked_until = Time.get_ticks_msec() + LOCK_MS
+			if ready_now():
+				_locked_until = Time.get_ticks_msec() + LOCK_MS
 			pressed.emit()
 
 
