@@ -197,6 +197,8 @@ func _tell(events: Array) -> void:
 					toast(S.t(key + (".won" if e.get("won", false) else ".lost")))
 			"scouted", "scouted_by":
 				toast(S.t(key, [e.get("from_name", "")]))
+			"gate_taken":
+				toast(S.t(key, [_owner_name({"owner": e["by"]}), e["name"]]))
 			"guild_attacked":
 				toast(S.t(key, [e["name"]]))
 			"march_home", "march_arrived", "attack_incoming", "boost_started":
@@ -376,7 +378,7 @@ func _show_alarm() -> void:
 	if _answers.visible:
 		for b: Button in _answers.get_children():
 			b.disabled = not _can_answer(str(b.name).trim_prefix("Answer_"))
-			b.modulate.a = 0.55 if b.disabled else 1.0
+			b.modulate.a = 0.8 if b.disabled else 1.0
 
 
 func _owner_name(march: Dictionary) -> String:
@@ -567,6 +569,7 @@ func go(where: String) -> void:
 
 ## Opens a sheet: a name from PANELS. arg: what it's about, such as a building's id.
 func open(what: String, arg: String = "") -> void:
+	_toasts.clear()  # what waited its turn is old news now
 	if _panel != null:
 		_drop_panel()
 	_panel = (load(PANELS[what]) as GDScript).new()

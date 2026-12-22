@@ -82,6 +82,24 @@ def check_empire(part: dict[str, Any], raids: dict[str, Any], towers: set[str], 
     if part["rivals"]["think_min_s"] >= part["rivals"]["think_max_s"]:
         errors.append("empire: rivals.think_min_s must be below think_max_s")
 
+    world = part["map"]
+    size = min(world["width"], world["height"])
+    if world["land_radius"] * 2 > size:
+        errors.append("empire: map.land_radius reaches past the edge of the map")
+    canyons = world["canyons"]
+    for i, canyon in enumerate(canyons):
+        if len(set(canyon["bridges"])) != len(canyon["bridges"]) or not all(0 <= b < 12 for b in canyon["bridges"]):
+            errors.append(f"empire: canyon {i + 1} needs different bridges from 0 to 11")
+    outer = canyons[0]
+    for i, canyon in enumerate(canyons[1:], 2):
+        gap = ((canyon["x"] - outer["x"]) ** 2 + (canyon["y"] - outer["y"]) ** 2) ** 0.5
+        if gap + canyon["radius"] * 1.036 + 4 > outer["radius"]:
+            errors.append(f"empire: canyon {i} must lie inside the first one with room to walk between")
+    if outer["radius"] * 1.036 + 4 > world["land_radius"]:
+        errors.append("empire: the first canyon leaves no outer land")
+    if {c["id"] for c in world["citadels"]} != {"war_voice", "ward_voice"}:
+        errors.append("empire: citadels must be war_voice and ward_voice")
+
     if {b["id"] for b in part["boosts"]} != {"war_note", "ward_note"}:
         errors.append("empire: boosts must be war_note and ward_note")
     if {t["id"] for t in temperaments} != {"raider", "even", "turtle", "vengeful", "wildcard"}:

@@ -60,4 +60,8 @@ func _ward() -> void:
 		if bool(boost["active"]):
 			note(S.t("alarm.ward_on"), Palette.CLAN)
 			return
-		add_child(Look.button(S.t("alarm.ward"), func() -> void: shell.open_type("resonance_chamber"), Palette.ION))
+		var play: Button = Look.button(S.t("alarm.ward"), func() -> void: order("set_boost", ["ward_note"], S.t("boost.started")), Palette.ION)
+		play.disabled = not str(boost["blocked"]).is_empty()
+		add_child(play)
+		if play.disabled:
+			note(S.t("reason." + str(boost["blocked"])), Palette.RIVAL)

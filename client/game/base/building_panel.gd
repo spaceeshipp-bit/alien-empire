@@ -1,6 +1,7 @@
 extends "res://game/base/panel.gd"
 ## One building: what it does, its upgrade, and its own controls. arg: its id.
 
+const Art := preload("res://game/art.gd")
 const Stepper := preload("res://game/base/stepper.gd")
 const Campaign := preload("res://game/campaign.gd")
 
@@ -386,6 +387,13 @@ func units_row(units: Dictionary) -> Control:
 	return units_strip(units)
 
 
+## A picture of a unit, or of an alien.
+static func who(id: String, side: float, livery: String = Art.YOURS) -> Control:
+	if S.has("unit." + id):
+		return UnitPicture.make(id, side, livery)
+	return Look.picture(Art.alien(id), side)
+
+
 static func units_strip(units: Dictionary, side: float = 58.0) -> Control:
 	var out := HFlowContainer.new()
 	out.add_theme_constant_override("h_separation", 14)
@@ -393,7 +401,7 @@ static func units_strip(units: Dictionary, side: float = 58.0) -> Control:
 		if int(units[unit]) <= 0:
 			continue
 		var row: HBoxContainer = Look.row(4)
-		row.add_child(UnitPicture.make(unit, side))
+		row.add_child(who(unit, side))
 		row.add_child(Look.label("×%d" % int(units[unit]), 22))
 		out.add_child(row)
 	return out

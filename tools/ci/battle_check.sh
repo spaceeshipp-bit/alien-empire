@@ -88,7 +88,14 @@ for play in tap_battle:landfall_03 tap_raid:twin_forks; do
     -- --replay-out "$root/$out/client.json" --shots "$root/$out"
   replay "$out" "${play##*:}"
 done
-echo "RESULT: PASS (${#stages[@]} stage(s), every base, and a battle and a raid played by touch: each replays to the same hash)"
+
+# The empire game played by touch, as a new player: base, map, attack, report, Rift, alarm.
+out="build/battle-check/tap_empire"
+mkdir -p "$out"
+user="$(mktemp -d)"
+XDG_DATA_HOME="$user" tools/ci/run_godot.sh 600 xvfb-run -a -s "-screen 0 1280x1600x24" \
+  godot --path client --rendering-driver opengl3 --script "$root/tools/ci/tap_empire.gd" -- --shots "$root/$out"
+echo "RESULT: PASS (${#stages[@]} stage(s), every base, and a battle and a raid played by touch: each replays to the same hash; and the empire game played by touch)"
 
 if [ -n "$video" ]; then
   out="build/battle-check"

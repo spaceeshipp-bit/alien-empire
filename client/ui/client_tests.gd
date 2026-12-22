@@ -20,6 +20,12 @@ const WorldArt := preload("res://game/world/world_art.gd")
 const EmpireRun := preload("res://game/empire_run.gd")
 const BattleShow := preload("res://game/world/battle_show.gd")
 const MarchLines := preload("res://game/world/march_lines.gd")
+const Empire := preload("res://empire/empire.gd")
+const Shell := preload("res://game/base/shell.gd")
+const Plan := preload("res://game/base/plan.gd")
+const Guide := preload("res://game/base/guide.gd")
+const Reports := preload("res://game/base/reports_panel.gd")
+const EMPIRE_SAVE := "user://empire_base_test.json"
 const SAVE := "user://campaign_test.json"
 const HINT_SAVE := "user://hints_test.json"
 const RAID_SAVE := "user://raids_test.json"
@@ -156,6 +162,8 @@ static func run(host: Node) -> PackedStringArray:
 	_a_quiet_moment(host, expect)
 	_low_detail(expect)
 	_the_pause_menu(host, expect)
+	_the_base(host, expect)
+	_the_base_at_war(host, expect)
 	await _a_crowded_wave(host, config, expect)
 	_a_cathedral(host, bundle, expect)
 	_the_sector_map(host, bundle, expect)
@@ -640,5 +648,91 @@ static func _orders_on_the_map(host: Node, expect: Callable) -> void:
 	await host.get_tree().process_frame
 	scene.free()
 	DirAccess.remove_absolute("user://last_army_test.json")
+	EmpireRun.reset()
+	EmpireRun.close()
+
+
+## Every building has a place, the texts cover the rules, and every panel opens on the real empire.
+static func _the_base(host: Node, expect: Callable) -> void:
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.reset()
+	var empire: RefCounted = EmpireRun.current()
+	expect.call(EmpireRun.problem, "", "the empire starts")
+	for reason: String in Empire.REASONS:
+		expect.call(S.has("reason." + reason), true, "words for the refusal " + reason)
+	for why: String in Empire.WHYS:
+		expect.call(S.has("why." + why), true, "words for the reason " + why)
+	for what: Dictionary in empire.buildable():
+		var type: String = what["type"]
+		expect.call(S.has("building." + type) and S.has("building.%s.about" % type), true, "words for " + type)
+		expect.call(Plan.SPOTS.has(type) and (Plan.SPOTS[type] as Array).size() >= int(what["max"]), true, "room for every " + type)
+	EmpireRun.close(EMPIRE_SAVE)
+	expect.call(EmpireRun.current().buildings(), empire.buildings(), "the base comes back from the save")
+	expect.call(Guide.step(), "collect", "the guide starts with collecting")
+	EmpireRun.skip(600)
+	EmpireRun.tick()
+	for step: Array in [["collect", [""]], ["upgrade", ["command_nexus"]], ["train", ["trooper_squad", 2]]]:
+		var args: Array = step[1]
+		for b: Dictionary in EmpireRun.current().buildings():
+			if (step[0] == "collect" and str(b["type"]) == "alloy_extractor") or str(b["type"]) == str(args[0]):
+				args = [b["id"]]
+		expect.call(EmpireRun.command(step[0], args), "", "the guide's step works: " + str(step[0]))
+	expect.call(Guide.step(), "send_scout", "and it moves on by itself")
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.current()
+	expect.call(Guide.step(), "send_scout", "also after a restart")
+	EmpireRun.mark_done("guide_closed")
+	expect.call(Guide.step(), "", "closed, it stays closed")
+	var shell := Shell.new()
+	host.add_child(shell)
+	for sheet: String in ["army", "reports", "guild", "ranks", "more", "alarm", "away"]:
+		shell.open(sheet)
+		expect.call(shell.open_name() == sheet and shell._panel.get_child_count() > 0, true, "the %s sheet opens" % sheet)
+	for b: Dictionary in EmpireRun.current().buildings():
+		shell.open("building", str(b["id"]))
+		expect.call(shell._panel.get_child_count() > 1, true, "%s has something to do" % b["type"])
+	for what: Dictionary in EmpireRun.current().buildable():
+		shell.open("plot", str(what["type"]))
+		expect.call(shell._panel.get_child_count() > 0, true, "the plot of %s opens" % what["type"])
+	shell.close()
+	expect.call(shell.covered(), false, "and closing leaves the base clear")
+	shell.queue_free()
+	EmpireRun.reset()
+	EmpireRun.close()
+
+
+## A rival comes: the alarm offers only answers that work, and
+## the report counts what it cost.
+static func _the_base_at_war(host: Node, expect: Callable) -> void:
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.reset()
+	var empire: RefCounted = EmpireRun.current()
+	var shell := Shell.new()
+	host.add_child(shell)
+	expect.call([shell._alarm.is_visible_in_tree(), shell.under_attack()], [false, false], "no alarm in peace")
+	var rival: Dictionary = empire.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")[0]
+	empire._s["protected_until"] = 0
+	empire._depart(str(rival["id"]), "attack", empire._spot("home"), "home", {"trooper_squad": 60})
+	expect.call(shell.under_attack(), true, "a rival is on its way")
+	shell.refresh()
+	expect.call(shell._answers.visible, true, "the answers show with the alarm")
+	for button: Button in shell._answers.get_children():
+		var what: String = str(button.name).trim_prefix("Answer_")
+		expect.call(button.disabled, not shell._can_answer(what), "%s is offered only when it works" % what)
+	if shell._can_answer("shelter"):
+		shell._answer("shelter")
+		expect.call(shell._can_answer("shelter"), not (Shell.BuildingPanel.fitting(empire, shell._at_home()) as Dictionary).is_empty(), "sheltering takes everyone who fits")
+	for i in 400:
+		if not shell.under_attack():
+			break
+		EmpireRun.skip(30)
+		EmpireRun.tick()
+	var hits: Array = empire.reports().filter(func(r: Dictionary) -> bool: return str(r["kind"]) == "battle" and not r["attacking"])
+	expect.call(hits.is_empty(), false, "the raid leaves a report")
+	if not hits.is_empty():
+		shell.open("reports", str(hits[0]["id"]))
+		expect.call(shell._panel.find_child("Revenge", true, false) is Button, true, "with a way to strike back")
+		expect.call(Reports.headline(hits[0]).contains(str(hits[0]["them"]["name"])), true, "and it names who did it")
+	shell.queue_free()
 	EmpireRun.reset()
 	EmpireRun.close()

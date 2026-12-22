@@ -140,10 +140,8 @@ static func _counters(e: RefCounted, site: Dictionary, army: Dictionary) -> Arra
 
 
 static func _march_of(e: RefCounted, id: String) -> Dictionary:
-	for march: Dictionary in e._s["marches"]:
-		if march["owner"] == id:
-			return march
-	return {}
+	var all: Array = e._index.marches_by(id)
+	return all[0] if not all.is_empty() else {}
 
 
 static func act(e: RefCounted, site: Dictionary, now: int) -> void:
@@ -203,9 +201,9 @@ static func helpers(e: RefCounted, march: Dictionary) -> Array:
 	var target: String = march["to_site"]
 	var out: Array = []
 	var room: int = e._room_at(target)
-	for id: String in e._s["sites"].keys():
+	for id: String in e._index.of_kind("guild"):
 		var site: Dictionary = e._s["sites"][id]
-		if site["kind"] != "guild" or id == target or not _march_of(e, id).is_empty():
+		if id == target or not _march_of(e, id).is_empty():
 			continue
 		var army: Dictionary = _army(e, site, 60)
 		if army.is_empty() or e._supply_of(army) > room:
@@ -242,7 +240,7 @@ static func _pick_worth(e: RefCounted, from: Array, worth: Callable) -> String:
 static func _targets(e: RefCounted, from: String, kinds: Array, tiles: int) -> Array:
 	var here: Array = e._spot(from)
 	var out: Array = []
-	for id: String in e._s["sites"]:
+	for id: String in e._index.around(here, tiles):
 		var site: Dictionary = e._s["sites"][id]
 		if id != from and kinds.has(site["kind"]) and int(site.get("respawns", 0)) == 0 and e._distance(here, [site["x"], site["y"]]) <= tiles * 100:
 			out.append(id)
@@ -257,10 +255,7 @@ static func _gather(e: RefCounted, site: Dictionary, id: String) -> void:
 	var free: Array = _targets(e, id, ["deposit"], 14).filter(func(at: String) -> bool:
 		if not _in_band(e, site, at):
 			return false
-		for march: Dictionary in e._s["marches"]:
-			if march["to_site"] == at:
-				return false
-		return true)
+		return e._index.marches_to(at).is_empty())
 	var target: String = _pick_worth(e, free, func(at: String) -> int: return e._site(at)["level"])
 	if target != "":
 		_send(e, site, "gather", target, _army(e, site, 40))
@@ -321,6 +316,9 @@ static func _rival_act(e: RefCounted, site: Dictionary, id: String, now: int) ->
 			_fight_for_ground(e, site, id, now)
 	elif e._roll(4) == 0:
 		var spot: Array = e.WorldMap._near(e, e._spot(id), 3, 7)
+		for bridge: Dictionary in e.Roads.net(e)["bridges"]:  # one near a bridge may close it
+			if e._distance(e._spot(id), [bridge["x"], bridge["y"]]) <= 1400 and e._site_at([bridge["x"], bridge["y"]]) == "" and e._roll(2) == 0:
+				spot = [bridge["x"], bridge["y"]]
 		_send(e, site, "camp", spot, _army(e, site, 40))
 
 
@@ -335,13 +333,13 @@ static func _anger(e: RefCounted, site: Dictionary, id: String, row: Dictionary)
 ## Deposits and camps others hold, guildmates and other rivals: the better the ground, the likelier the fight.
 static func _fight_for_ground(e: RefCounted, site: Dictionary, id: String, now: int) -> void:
 	var may: bool = _may_touch_player(e, site, now) and _raids_today(e, now, false) < int(e._c["fairness"]["ai_field_raids_per_day"])
-	var weak: Array = _targets(e, id, ["guild", "rival", "monster", "nest", "deposit", "camp"], 14).filter(func(at: String) -> bool:
+	var weak: Array = _targets(e, id, ["guild", "rival", "monster", "nest", "deposit", "camp", "gate"], 14).filter(func(at: String) -> bool:
 		var level: int = e._site(at)["level"]
 		if level > int(site["level"]) + 2 or level < int(site["level"]) - 3 or e._attack_blocked(id, site["level"], at) != "":
 			return false
 		return e._holder(at).get("owner", "") != HOME or may)
 	var target: String = _pick_worth(e, weak, func(at: String) -> int:
-		return int(e._site(at)["level"]) * {"deposit": 3, "camp": 2}.get(e._kind(at), 1) + (10 if e._holder(at).get("owner", "") == HOME and e._grudge(id, HOME) else 0))
+		return int(e._site(at)["level"]) * {"deposit": 3, "camp": 2, "gate": 3}.get(e._kind(at), 1) + (10 if e._holder(at).get("owner", "") == HOME and e._grudge(id, HOME) else 0))
 	if target == "":
 		return
 	if e._holder(target).get("owner", "") == HOME:
@@ -370,6 +368,8 @@ static func _may_touch_player(e: RefCounted, site: Dictionary, now: int) -> bool
 static func _may_raid_player(e: RefCounted, site: Dictionary, id: String, now: int) -> bool:
 	if not _may_touch_player(e, site, now) or e._attack_blocked(id, site["level"], HOME) != "":
 		return false
+	if e._distance(e._spot(id), e._spot(HOME)) > int(e._c["rivals"]["raid_tiles"]) * 100:
+		return false
 	return e._attack_on_home().is_empty() and _raids_today(e, now, true) < int(e._c["fairness"]["ai_raids_per_day"])
 
 
@@ -377,7 +377,7 @@ static func _may_raid_player(e: RefCounted, site: Dictionary, id: String, now: i
 static func noticed(e: RefCounted) -> void:
 	var now: int = e._s["clock"]
 	var rules: Dictionary = e._c["rivals"]
-	for id: String in e._s["sites"].keys():
+	for id: String in e._index.around(e._spot(HOME), rules["raid_tiles"]):
 		var site: Dictionary = e._s["sites"][id]
 		if site["kind"] != "rival" or not site.has("saw") or now - int(site["saw"]["at"]) > int(rules["memory_s"]) or site["plan"] != "" or not _march_of(e, id).is_empty():
 			continue
@@ -385,6 +385,7 @@ static func noticed(e: RefCounted) -> void:
 		if e._roll(100) < int(row["attack_player"]) + _anger(e, site, id, row) and _may_raid_player(e, site, id, now):
 			site["plan"] = "attack"
 			site["next_act"] = now + 20 + e._roll(60)
+			e._index.site(id)
 			return
 
 
@@ -399,6 +400,7 @@ static func welcome(e: RefCounted, march: Dictionary) -> void:
 	if march["order"] == "scout" and site["plan"] == "scout":
 		site["plan"] = "attack"
 		site["next_act"] = int(e._s["clock"]) + 30 + _prepare(e, site)
+		e._index.site(march["owner"])
 
 
 ## Trains counters to what the scout saw, one batch as large as the player's own could be. Returns how long that takes.
@@ -420,8 +422,8 @@ static func _dares(e: RefCounted, site: Dictionary) -> bool:
 	if e._roll(FULL) < int(rules["reckless_bp"]):
 		return true
 	var saw: Dictionary = site["saw"].duplicate(true)
-	for march: Dictionary in e._s["marches"]:
-		if march["owner"] == HOME and march["order"] != "scout" and int(march["departs"]) > int(saw["at"]) and march["phase"] != "back":
+	for march: Dictionary in e._index.marches_by(HOME):
+		if march["order"] != "scout" and int(march["departs"]) > int(saw["at"]) and march["phase"] != "back":
 			for unit: String in saw["army"]:  # it can't tell who left, only that many did
 				saw["army"][unit] = int(saw["army"][unit]) * int(rules["guess_left_bp"]) / FULL
 	var army: Dictionary = _army(e, site, 100, _counters(e, site, saw["army"]))

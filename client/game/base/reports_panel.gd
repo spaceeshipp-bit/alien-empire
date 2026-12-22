@@ -157,10 +157,12 @@ func _toll(r: Dictionary) -> void:
 	var words: String = Look.words(r["loot"])
 	if not words.is_empty():
 		note(S.t("report.loot" if gained else "report.robbed", [words]), Palette.CLAN if gained else Palette.DANGER)
+	var lying: String = Look.words(r.get("loot_waiting", {}))
+	if not gained and not lying.is_empty():
+		note(S.t("report.uncollected", [lying]), Palette.RIVAL)
 	if r["overrun"] and not r["attacking"]:
 		note(S.t("news.overrun"), Palette.DANGER)
-	if str(r["site_kind"]) == "home" or (r["attacking"] and not r["won"]):
-		_strike_back(r)
+	_strike_back(r)
 
 
 ## The way back at whoever did it, or why there's none now.
@@ -207,15 +209,18 @@ func _side(name_text: String, stacks: Dictionary, rival: bool) -> void:
 			row.add_child(UnitPicture.make(id, 48, "rival" if rival else "yours"))
 			row.add_child(Look.label(S.t("unit.%s.short" % id), 21))
 		else:
+			if S.has("enemy." + id):
+				row.add_child(BuildingPanel.who(id, 48))
 			row.add_child(Look.label(_other_name(id), 21))
 		row.add_child(Look.spacer())
 		row.add_child(Look.label("×%d" % int(stack["sent"]), 22))
 		var lost := PackedStringArray()
-		if int(stack.get("lost", 0)) > 0:
-			lost.append(S.t("report.lost", [int(stack["lost"])]))
+		var gone: int = int(stack.get("lost", 0)) - int(stack.get("wounded", 0))
+		if gone > 0:
+			lost.append(S.t("report.lost", [gone]))
 		if int(stack.get("wounded", 0)) > 0:
 			lost.append(S.t("report.wounded", [int(stack["wounded"])]))
-		var losses: Label = Look.label(" ".join(lost) if not lost.is_empty() else S.t("report.unhurt"), 20, Palette.RIVAL if not lost.is_empty() else Palette.MUTED)
+		var losses: Label = Look.label(" · ".join(lost) if not lost.is_empty() else S.t("report.unhurt"), 20, Palette.RIVAL if not lost.is_empty() else Palette.MUTED)
 		losses.custom_minimum_size.x = 210
 		losses.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(losses)

@@ -22,6 +22,8 @@
     "march",
     "relay",
     "gather",
+    "gates",
+    "speedups",
     "boosts",
     "boost_rules",
     "map",
@@ -182,6 +184,7 @@
         "beds_bp",
         "load_bp",
         "nexus_multiplier_bp",
+        "early_cost_bp",
         "early_time_bp"
       ],
       "properties": {
@@ -224,6 +227,14 @@
           "$ref": "common.schema.json#/$defs/bp",
           "minimum": 10000,
           "maximum": 30000
+        },
+        "early_cost_bp": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.schema.json#/$defs/bp"
+          }
         },
         "early_time_bp": {
           "type": "array",
@@ -835,6 +846,8 @@
       "required": [
         "base_s",
         "per_tile_s",
+        "far_from_tiles",
+        "per_far_tile_s",
         "min_s",
         "max_s",
         "slots",
@@ -859,6 +872,16 @@
         "per_tile_s": {
           "type": "integer",
           "minimum": 1,
+          "maximum": 31536000
+        },
+        "far_from_tiles": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "per_far_tile_s": {
+          "type": "integer",
+          "minimum": 0,
           "maximum": 31536000
         },
         "min_s": {
@@ -979,6 +1002,123 @@
         }
       }
     },
+    "gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tier",
+        "supply",
+        "places",
+        "hold_s",
+        "regrow_s",
+        "most_per_side",
+        "attack_bp_each",
+        "defense_bp_each"
+      ],
+      "properties": {
+        "tier": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "supply": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "places": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y"
+            ],
+            "properties": {
+              "x": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            }
+          }
+        },
+        "hold_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "regrow_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "most_per_side": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "attack_bp_each": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "defense_bp_each": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      }
+    },
+    "speedups": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "per_level_s"
+      ],
+      "properties": {
+        "per_level_s": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "monster",
+            "nest",
+            "rival",
+            "gate"
+          ],
+          "properties": {
+            "monster": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "nest": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "rival": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "gate": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        }
+      }
+    },
     "boosts": {
       "type": "array",
       "minItems": 1,
@@ -1040,7 +1180,17 @@
       "required": [
         "width",
         "height",
+        "land_radius",
+        "canyons",
+        "citadels",
+        "regions",
+        "home_from_edge",
         "near_tiles",
+        "base_apart_tiles",
+        "clusters",
+        "cluster_tiles",
+        "cluster_apart",
+        "guild_tiles",
         "rivals",
         "guildmates",
         "nests",
@@ -1067,16 +1217,151 @@
         "width": {
           "type": "integer",
           "minimum": 24,
-          "maximum": 200
+          "maximum": 1000
         },
         "height": {
           "type": "integer",
           "minimum": 24,
-          "maximum": 200
+          "maximum": 1000
+        },
+        "land_radius": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "canyons": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y",
+              "radius",
+              "bridges"
+            ],
+            "properties": {
+              "x": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "radius": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "bridges": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                }
+              }
+            }
+          }
+        },
+        "citadels": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "x",
+              "y"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "x": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            }
+          }
+        },
+        "regions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "x",
+              "y"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "x": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            }
+          }
+        },
+        "home_from_edge": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
         },
         "near_tiles": {
           "type": "integer",
           "minimum": 1,
+          "maximum": 1000000
+        },
+        "base_apart_tiles": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "clusters": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "cluster_tiles": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "cluster_apart": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "guild_tiles": {
+          "type": "integer",
+          "minimum": 0,
           "maximum": 1000000
         },
         "rivals": {
@@ -1280,6 +1565,7 @@
         "dare_odds_bp",
         "guess_left_bp",
         "memory_s",
+        "raid_tiles",
         "grudge_per_hit",
         "grudge_max",
         "help_bp",
@@ -1389,6 +1675,11 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 31536000
+        },
+        "raid_tiles": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
         },
         "grudge_per_hit": {
           "type": "integer",

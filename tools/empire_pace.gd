@@ -1,8 +1,11 @@
 extends SceneTree
-## Plays the empire game with a simple, sensible player and prints how fast it goes:
-## the first hour without a break, then a 5-minute visit every 3 hours in 16 waking hours.
+## Plays the empire game with a simple, sensible player and prints how fast it goes and
+## where it drags: hours=4 a day (D-049: 3 to 5 hours is usual, 8 to 12 dedicated), half in
+## the morning and half in the evening. The first day is one sitting.
 ##
-##   godot --headless --path client -s "$PWD/tools/empire_pace.gd" -- [days=3] [seeds=3]
+##   godot --headless --path client -s "$PWD/tools/empire_pace.gd" -- [days=3] [seeds=3] [hours=4]
+##
+## A choice is anything the player decides besides collecting. A gap is the longest wait between two.
 ##
 ## The player collects, upgrades the cheapest useful thing, trains toward a mixed army, clears a Rift
 ## level now and then, hunts, scouts and raids when its estimate says it wins. It judges fights with the
@@ -22,46 +25,86 @@ var _e: RefCounted
 var _done: Array = []  # [second, what] of everything the player did
 var _built: Array = []
 var _rift_free_at: int = 0
+var _playing_until: int = 0
+var _sped: int = 0
 var _raids: Dictionary = {}
 
 
 func _init() -> void:
-	var args: Dictionary = {"days": 3, "seeds": 3}
+	var args: Dictionary = {"days": 3, "seeds": 3, "hours": 4}
 	for arg: String in OS.get_cmdline_user_args():
 		var parts: PackedStringArray = arg.split("=")
 		if parts.size() == 2 and args.has(parts[0]):
 			args[parts[0]] = int(parts[1])
 	for seed: int in range(1, int(args["seeds"]) + 1):
-		_play(seed, args["days"])
+		_play(seed, args["days"], int(args["hours"]) * HOUR)
 	quit()
 
 
-func _play(seed: int, days: int) -> void:
+func _play(seed: int, days: int, active: int) -> void:
 	_e = Empire.new()
 	_e.new_game({}, seed, START)
 	_done = []
 	_built = []
-	_raids = {"won": 0, "lost": 0, "held": 0, "fell": 0, "guild": 0}
+	_raids = {"won": 0, "lost": 0, "held": 0, "fell": 0, "ground": 0, "guild": 0}
 	_rift_free_at = 300
+	_playing_until = 0
 	print("\n== seed %d ==" % seed)
-	var t: int = 0
-	while t <= HOUR:
+	for day in days:
+		var sittings: Array = [[0, active]] if day == 0 else [[day * DAY, active / 2], [day * DAY + 11 * HOUR, active - active / 2]]
+		var from: int = _done.size()
+		var before: Dictionary = _income()
+		for sitting: Array in sittings:
+			_sit(sitting[0], int(sitting[0]) + int(sitting[1]))
+			if day == 0:
+				_first_hour()
+		_day(day, sittings, from, before)
+
+
+func _sit(t: int, end: int) -> void:
+	while t < end:
 		_visit(t)
 		t += STEP
-	_first_hour()
-	var next: int = HOUR
-	while t < days * DAY:
-		if t % DAY < 16 * HOUR and t >= next:
-			var end: int = t + VISIT
-			while t < end:
-				_visit(t)
-				t += STEP
-			next = t + 3 * HOUR - VISIT
-		else:
-			t += STEP
-		if t % DAY < STEP:
-			_print_line("day %d" % (t / DAY), t)
-	_print_split()
+		if t < _playing_until:  # a Rift battle takes the player's whole attention
+			t = _playing_until
+
+
+## A day in a few lines: how full it was, of what, and what it earned while playing and away.
+func _day(day: int, sittings: Array, from: int, before: Dictionary) -> void:
+	var counts: Dictionary = {}
+	var gap: int = 0
+	var full: int = 0
+	var windows: int = 0
+	for sitting: Array in sittings:
+		var last: int = sitting[0]
+		var seen: Dictionary = {}
+		for did: Array in _done.slice(from):
+			if did[1] == "collect" or int(did[0]) < int(sitting[0]) or int(did[0]) >= int(sitting[0]) + int(sitting[1]):
+				continue
+			counts[did[1]] = int(counts.get(did[1], 0)) + 1
+			gap = maxi(gap, int(did[0]) - last)
+			last = int(did[0]) + (RIFT_BATTLE if did[1] == "rift" else 0)
+			seen[(int(did[0]) - int(sitting[0])) / VISIT] = true
+		full += seen.size()
+		windows += int(sitting[1]) / VISIT
+	var end: int = int(sittings[-1][0]) + int(sittings[-1][1])
+	_print_line("day %d" % (day + 1), end)
+	var line: PackedStringArray = []
+	var all: int = 0
+	var most: int = 0
+	for what: String in counts:
+		line.append("%s %d" % [what, counts[what]])
+		all += int(counts[what])
+		most = maxi(most, counts[what])
+	print("    %d choices (%s); most common %d%%; %d of %d five-minute windows had one; longest gap %d:%02d" % [all, ", ".join(line), most * 100 / maxi(all, 1), full, windows, gap / 60, gap % 60])
+	var now: Dictionary = _income()
+	var sum: int = 0
+	for source: String in now:
+		sum += int(now[source]) - int(before[source])
+	var split: PackedStringArray = []
+	for source: String in now:
+		split.append("%s %d%%" % [source, (int(now[source]) - int(before[source])) * 100 / maxi(sum, 1)])
+	print("    earned %d alloy and energy: %s" % [sum, ", ".join(split)])
 
 
 func _visit(t: int) -> void:
@@ -72,7 +115,9 @@ func _visit(t: int) -> void:
 			var kind: String = _e.reports()[0]["site_kind"]
 			if event["attacking"]:
 				_raids["won" if event["won"] else "lost"] += 1
-			elif kind == "home":
+			elif kind != "home":
+				_raids["ground"] += 1
+			else:
 				_raids["held" if event["won"] else "fell"] += 1
 		elif event["kind"] == "reinforced" and event["site"] == "home":
 			_raids["guild"] += 1
@@ -81,7 +126,15 @@ func _visit(t: int) -> void:
 			_did(t, "collect")
 	if _e.rift()["waiting"]["alloy"] >= 20 and _e.collect_rift() == "":
 		_did(t, "collect")
+	if _e.help()["blocked"] == "" and _e.call_help() == "":
+		_did(t, "call help")
 	_upgrade(t)
+	for building: Dictionary in _e.buildings():
+		var left: int = int(building["upgrade_ends"]) - _e.clock()
+		if left > 0 and (left <= int(_e.speedups()["seconds"]) or left > 4 * HOUR) and _e.speed_up("build", building["id"], left) == "":
+			_did(t, "speed up")
+			_sped += left
+			break
 	if _e.heal() == "":
 		_did(t, "heal")
 	_train(t)
@@ -141,7 +194,8 @@ func _train(t: int) -> void:
 func _rift(t: int) -> void:
 	if t < _rift_free_at:
 		return
-	_rift_free_at = t + (600 if t < HOUR else 3 * HOUR)
+	_rift_free_at = t + 900
+	_playing_until = t + RIFT_BATTLE
 	var rift: Dictionary = _e.rift()
 	if rift["blocked"] == "":
 		var level: int = rift["level"] if int(rift["level"]) <= int(_e.nexus()) * 3 else rift["best"]
@@ -158,29 +212,44 @@ func _march(t: int) -> void:
 	var now: int = _e.clock()
 	var gathering: bool = false
 	for march: Dictionary in _e.marches():
-		gathering = gathering or (march["owner"] == "home" and march["order"] == "gather")
-	if int(slots["used"]) < int(slots["max"]) and not gathering and t > 600:
-		for site: Dictionary in sites.slice(0, 30):
-			if site["kind"] == "deposit" and _e.send("gather", site["id"], _army(35)) == "":
+		gathering = gathering or (march["owner"] == "home" and march["order"] == "gather" and march["phase"] != "back")
+	var free: int = int(slots["max"]) - int(slots["used"])
+	var army: Dictionary = _army(90)
+	if free > 0 and not gathering and t > 600:  # the best deposit, taken from a rival if that looks good
+		var deposits: Array = sites.filter(func(site: Dictionary) -> bool: return site["kind"] == "deposit" and _far(site, home) < 250)
+		deposits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["level"]) > int(b["level"]))
+		for site: Dictionary in deposits:
+			if site["owner"] == "" and _e.send("gather", site["id"], _army(40)) == "":
 				_did(t, "gather")
 				return
-	if int(slots["used"]) < int(slots["max"]):
-		var army: Dictionary = _army(90)
-		for site: Dictionary in sites.slice(0, 25):
-			if not (site["kind"] in ["monster", "nest", "rival"]) or (site["kind"] == "rival" and (site["known"].is_empty() or now > int(site["known"]["stale_at"]))):
-				continue
-			if t < HOUR and site["kind"] == "rival":
-				continue  # stays under protection at first
-			if _e.preview("attack", site["id"], army)["blocked"] == "" and _wins(army, site):
-				if _e.send("attack", site["id"], army) == "":
-					_did(t, "attack " + String(site["kind"]))
-					return
-	if t > 300 and int(slots["scouts_used"]) < int(slots["scouts_max"]):
-		for site: Dictionary in sites.slice(0, 20):
-			if site["kind"] == "rival" and (site["known"].is_empty() or now - int(site["known"]["at"]) > 4 * HOUR) and int(site["level"]) <= int(_e.nexus()) + 1:
-				if _e.send("scout", site["id"], {}) == "":
-					_did(t, "scout")
+			if site["owner"] != "" and _fresh(site) and _wins(army, site) and _e.send("attack", site["id"], army) == "":
+				_did(t, "take a deposit")
 				return
+	if free > (0 if gathering else 1) or (free > 0 and t < 600):
+		for site: Dictionary in sites.slice(0, 30):
+			if site["kind"] in ["monster", "nest", "rival"] and (t > HOUR or site["kind"] != "rival") and _fresh(site) and _wins(army, site) and _e.send("attack", site["id"], army) == "":
+				_did(t, "attack " + String(site["kind"]))
+				return
+		for row: Dictionary in _e.guild():
+			if int(row["attacked_at"]) > 0 and row["helped"] == "" and _e.send("reinforce", row["id"], _army(30)) == "":
+				_did(t, "help a guildmate")
+				return
+	for march: Dictionary in _e.marches():  # help isn't needed for ever
+		if march["owner"] == "home" and march["order"] == "reinforce" and march["phase"] == "busy" and _e.clock() - int(march["arrives"]) > 600 and _e.recall(march["id"]) == "":
+			_did(t, "recall")
+			return
+	if t > 300 and int(slots["scouts_used"]) < int(slots["scouts_max"]):
+		for site: Dictionary in sites.slice(0, 25):
+			var wanted: bool = site["kind"] == "rival" and int(site["level"]) <= int(_e.nexus()) + 1 and (site["known"].is_empty() or _e.clock() - int(site["known"]["at"]) > HOUR)
+			wanted = wanted or (site["kind"] == "deposit" and String(site["owner"]).begins_with("rival") and int(site["level"]) >= int(_e.nexus()) - 1 and not _fresh(site))
+			if wanted and _e.send("scout", site["id"], {}) == "":
+				_did(t, "scout")
+				return
+
+
+## Nests and monsters show what they are; anything else needs a report less than half an hour old.
+func _fresh(site: Dictionary) -> bool:
+	return site["kind"] in ["monster", "nest"] or (not site["known"].is_empty() and _e.clock() <= int(site["known"]["stale_at"]))
 
 
 func _far(a: Dictionary, b: Dictionary) -> int:
@@ -207,7 +276,7 @@ func _wins(army: Dictionary, site: Dictionary) -> bool:
 	for id: String in army:
 		ours.append(_e._unit_stack(id, army[id], 10000, 10000))
 	var real: Dictionary = _e._site(site["id"])
-	var units: Dictionary = site["known"]["army"] if site["kind"] == "rival" else real["units"]
+	var units: Dictionary = real["units"] if site["kind"] in ["monster", "nest"] else site["known"]["army"]
 	for id: String in units:
 		theirs.append(_e._unit_stack(id, units[id], real.get("power_bp", 10000), real.get("power_bp", 10000)))
 	if site["kind"] == "rival":
@@ -233,8 +302,7 @@ func _first_hour() -> void:
 		for did: Array in _done:
 			n += 1 if int(did[0]) >= start and int(did[0]) < start + VISIT and did[1] != "collect" else 0
 		windows.append(str(n))
-	print("choices made in each 5 minutes, besides collecting: ", " ".join(windows))
-	_print_line("hour 1", HOUR)
+	print("choices made in each 5 minutes: ", " ".join(windows))
 
 
 func _print_line(label: String, t: int) -> void:
@@ -242,20 +310,15 @@ func _print_line(label: String, t: int) -> void:
 	var levels: PackedStringArray = []
 	for building: Dictionary in _e.buildings():
 		levels.append("%s %d" % [String(building["type"]).left(6), building["level"]])
-	print("%s: Nexus %d, army %d of %d supply, alloy %d energy %d (cap %d), %d upgrades, Rift %d, battles won %d lost %d, raids on us held %d fell %d, help came %d" % [label, _e.nexus(),
+	print("%s: Nexus %d, army %d of %d supply, alloy %d energy %d (cap %d), %d upgrades, Rift %d, battles won %d lost %d, raids on us held %d fell %d, fights for our camps and teams %d, help came %d" % [label, _e.nexus(),
 		_e.status()["army_supply"], _e.status()["army_limit"], res["alloy"]["amount"], res["energy"]["amount"], res["alloy"]["cap"], _built.size(), _e.rift()["best"],
-		_raids["won"], _raids["lost"], _raids["held"], _raids["fell"], _raids["guild"]])
+		_raids["won"], _raids["lost"], _raids["held"], _raids["fell"], _raids["ground"], _raids["guild"]])
 	print("   ", ", ".join(levels))
 
 
-func _print_split() -> void:
+func _income() -> Dictionary:
 	var totals: Dictionary = _e.save()["totals"]
-	var sum: int = 0
-	var by: Dictionary = {}
+	var out: Dictionary = {}
 	for source: String in ["made", "won", "gathered", "rift"]:
-		by[source] = int(totals.get(source + "_alloy", 0)) + int(totals.get(source + "_energy", 0))
-		sum += int(by[source])
-	var line: PackedStringArray = []
-	for source: String in by:
-		line.append("%s %d%%" % [source, int(by[source]) * 100 / maxi(sum, 1)])
-	print("where %d alloy and energy came from: %s" % [sum, ", ".join(line)])
+		out[source] = int(totals.get(source + "_alloy", 0)) + int(totals.get(source + "_energy", 0))
+	return out
