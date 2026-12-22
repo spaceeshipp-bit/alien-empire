@@ -1,6 +1,6 @@
 # Competitive balance: what is measured, what fails, what the owner decides
 
-This is the balance record for the empire game (D-048 to D-052). It says what was measured, with what, how sure the result is, and what is still wrong. Sections 2 to 10 are for `config/balance/empire.json` at wt-sim commit `a2e91a7`; section 0 is for `df88395` and section 0a, the latest, for `545d8f8`. Rerun the checks after any change to that file.
+This is the balance record for the empire game (D-048 to D-052). It says what was measured, with what, how sure the result is, and what is still wrong. Sections 2 to 10 are for `config/balance/empire.json` at wt-sim commit `a2e91a7`; section 0 is for `df88395` section 0a for `545d8f8`, and section 0b, the latest, for `81c4df3`. Rerun the checks after any change to that file.
 
 **The game is not balanced yet.** At the latest commit measured, two of the eleven checkable fairness targets fail, level pace is at risk, invasions are a free farm, and raids on the player almost never succeed. Section 0 has the current state; section 2 has the state before the fixes. Nothing here should be read as "balanced" because one check passes.
 
@@ -95,6 +95,25 @@ Hours 5 to 12 are as full as hours 2 to 4 in the first week. By day 14 play thin
 **Nexus 15 and day 70.** Not yet measured in play; the rules agent's 60-day runs will say. From build times alone, with both builders always busy and resources never short, Nexus 15 comes on day 87 with nothing skipped and day 61 with 30% skipped. The real player is far behind that bound (Nexus 10 on day 14 against a bound of day 3.4). If it fails, the one number to change is `growth.build_time_bp`, 14400 to 14550.
 
 **Proposed, not built:** a guild works fund where alloy extends gate and citadel bonuses. It needs screens and the owner's say.
+
+## 0b. Latest: wt-sim `81c4df3`
+
+Section 0a asked for raiders that bring more than one march. The rules agent added joint raids (two rivals, the second 30 seconds after the first, each up to 115% of the march limit, only if the player acted in the last half hour) and field threats on camps, gathering teams, gates and loaded marches. Two fights within a minute count here as one raid, lost if either is.
+
+| Real game, 12 days | 4 hours a day, 6 seeds | 12 hours a day, 3 seeds |
+| --- | --- | --- |
+| Raids on the base that fell | 25 of 95 (26%); by seed 5, 6, 1, 5, 3, 5 | 10 of 66 (15%); by seed 6, 1, 3 |
+| Awake / asleep | 17 of 74 / 8 of 21 | 10 of 65 / 0 of 1 |
+| Worst night, hours of production | 6.1 (others 0.0 to 3.9); limit 8 | 1.3 |
+| Threats per hour of play | 0.8 to 1.9, median 1.2 | 0.9 to 1.3 |
+| Fights for the player's ground, lost | 198 of 299 | 224 of 396 |
+| Invasions lost | 4 of 154 | 32 of 184 |
+| Building time skipped | 28% to 31% | 27% to 31% |
+| Nexus on day 12, upgrades | 9; 124 to 126 | 10; 143 to 147 |
+
+**The aims are met for the 4-hour player:** about one raid in four succeeds, there is more than one real threat an hour, and no night costs more than 8 hours of production. Losing cargo and camps does not slow progress: Nexus and upgrades on day 12 are the same as before these threats existed, and fights still bring in 250 to 300 hours of production.
+
+**Still short:** the 12-hour player loses only 15% of raids, and its night is nearly free because it is rarely away. Six and three seeds, 12 days: the spread between seeds is wide, and nothing past day 12 is measured at this commit.
 
 ## 1. How it is measured
 
