@@ -1,5 +1,5 @@
 extends Control
-## Test build home screen: the battles, through the stage select, and M0's checks. Started with the user argument
+## The developer menu, behind the base's settings: M0's checks for a phone, and shortcuts for testing. Started with the user argument
 ## --run-tests-and-quit (desktop CI), it runs the sim tests, checks that the
 ## Plugin Lab builds, runs the client's own tests, prints the report and exits with 0 only if all passed.
 ## Nothing here needs the sim library (SimLibrary), so the Plugin Lab opens
@@ -8,6 +8,7 @@ extends Control
 const Ui := preload("res://ui/ui_kit.gd")
 const SimLibrary := preload("res://ui/sim_library.gd")
 const BuildInfo := preload("res://ui/build_info.gd")
+const EmpireRun := preload("res://game/empire_run.gd")
 const Strings := preload("res://game/strings.gd")
 
 
@@ -18,14 +19,13 @@ func _ready() -> void:
 		var client_ok: bool = await _client_tests()
 		get_tree().quit(0 if sim_ok and lab_ok and client_ok else 1)
 		return
-	var column: VBoxContainer = Ui.screen(self, "Alien Empire TD")
+	var column: VBoxContainer = Ui.screen(self, Strings.t("more.developer"))
 	column.add_child(Ui.label("M2 test build · %s · %s · Godot %s" % [
 		BuildInfo.label(), SimLibrary.label(), Engine.get_version_info()["string"],
 	], 22, Ui.MUTED))
-	column.add_child(Ui.button(Strings.t("menu.play"), func() -> void:
-		get_tree().change_scene_to_file("res://scenes/stage_select.tscn")
+	column.add_child(Ui.button(Strings.t("dev.back"), func() -> void:
+		get_tree().change_scene_to_file(EmpireRun.BASE_SCENE)
 	))
-	column.add_child(Ui.label(Strings.t("menu.play_hint"), 22, Ui.MUTED))
 	column.add_child(Ui.button("Performance test", func() -> void:
 		get_tree().change_scene_to_file("res://scenes/perf.tscn")
 	))
@@ -39,6 +39,21 @@ func _ready() -> void:
 		"Sim tests replay fixed battles and compare their hashes with the ones recorded on desktop. "
 		+ "Plugin Lab tries billing, ads, push, sign-in and Play Integrity on this phone.",
 		22, Ui.MUTED))
+	for skip: Array in [["dev.hour", 3600], ["dev.day", 86400]]:
+		column.add_child(Ui.button(Strings.t(skip[0]), func() -> void:
+			EmpireRun.skip(skip[1])
+			EmpireRun.tick()
+			get_tree().change_scene_to_file(EmpireRun.BASE_SCENE)
+		))
+	var reset: Button = Ui.button(Strings.t("dev.reset"), func() -> void: pass)
+	reset.pressed.connect(func() -> void:  # asks once more, on the button itself
+		if reset.text == Strings.t("dev.reset"):
+			reset.text = Strings.t("dev.reset_sure")
+			return
+		EmpireRun.reset()
+		get_tree().change_scene_to_file(EmpireRun.BASE_SCENE)
+	)
+	column.add_child(reset)
 
 
 ## Desktop CI only: the sim's unit tests and golden battles, printed as a report.

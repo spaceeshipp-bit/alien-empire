@@ -1,0 +1,253 @@
+extends Control
+## The player's base, where the app opens: the colony from above
+## (game/base/colony_view.gd) inside the empire's frame (game/base/shell.gd). A tap
+## on a building opens its panel; a tap on the bubble over it collects.
+
+const EmpireRun := preload("res://game/empire_run.gd")
+const Shell := preload("res://game/base/shell.gd")
+const ColonyView := preload("res://game/base/colony_view.gd")
+const BuildingView := preload("res://game/base/building_view.gd")
+const Plan := preload("res://game/base/plan.gd")
+const Look := preload("res://game/base/look.gd")
+const Clock := preload("res://game/base/clock.gd")
+const Palette := preload("res://art/palette.gd")
+const S := preload("res://game/strings.gd")
+const Ui := preload("res://ui/ui_kit.gd")
+const Detail := preload("res://game/detail.gd")
+
+## Away longer than this, and the base says what happened meanwhile.
+const AWAY_S := 300
+## A bubble turns loud when the store is this full.
+const NEARLY_FULL := 0.75
+
+var colony: ColonyView
+var shell: Shell
+
+var _redraw_in: float = 0.0
+
+
+func _ready() -> void:
+	if OS.get_cmdline_user_args().has("--run-tests-and-quit"):
+		get_tree().change_scene_to_file.call_deferred("res://scenes/boot.tscn")
+		return
+	Detail.start()
+	if EmpireRun.current() == null:
+		_say_problem()
+		return
+	var sky := ColorRect.new()
+	sky.color = Color(0.05, 0.03, 0.13)
+	sky.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(sky)
+	colony = ColonyView.new()
+	add_child(colony)
+	colony.picked.connect(func(view: BuildingView) -> void: _open_building(view))
+	colony.bubble.connect(_on_bubble)
+	colony.plot.connect(func(type: String) -> void:
+		colony.look_at_place(colony.plot_at(type), 0.2)
+		shell.open("plot", type))
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	shell = Shell.new()
+	shell.current = "base"
+	layer.add_child(shell)
+	shell.acted.connect(redraw)
+	shell.news.connect(_on_news)
+	shell.show_building.connect(show_type)
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+	redraw()
+	colony.look_at_place(Vector2(480, 640), 0.5, true)
+	_open_first()
+
+
+## No empire: say why, and leave the way to the phone checks open.
+func _say_problem() -> void:
+	var column: VBoxContainer = Ui.screen(self, S.t("base.problem"))
+	column.add_child(Ui.label(EmpireRun.problem, 24, Ui.RED))
+	column.add_child(Ui.button(S.t("more.developer"), func() -> void: get_tree().change_scene_to_file("res://scenes/boot.tscn")))
+
+
+## What the player came for: something the map asked to open, or what they missed.
+func _open_first() -> void:
+	var wanted: String = EmpireRun.open_panel
+	EmpireRun.open_panel = ""
+	if colony.view_of(wanted) != null:  # a building's type
+		wanted = colony.view_of(wanted).id
+	if Shell.PANELS.has(wanted):
+		shell.open(wanted)
+	elif colony.views.has(wanted):
+		_show(colony.views[wanted])
+		shell.open("building", wanted)
+	elif EmpireRun.away_seconds >= AWAY_S and not EmpireRun.away_told:
+		shell.open("away")
+	EmpireRun.away_told = true
+
+
+func _fit() -> void:
+	size = get_viewport_rect().size
+	colony.set_area(shell.area())
+
+
+func _process(delta: float) -> void:
+	if colony == null:
+		return
+	_redraw_in -= delta
+	if _redraw_in <= 0.0:
+		redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if colony == null or shell.covered():
+		return
+	if event is InputEventScreenTouch and event.pressed and not shell.area().has_point(event.position):
+		return
+	colony.touch(event)
+
+
+## The phone's back button: closes what's open first.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if shell != null and shell.covered():
+			shell.close()
+		else:
+			EmpireRun.save()
+			get_tree().quit()
+	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		EmpireRun.save()
+
+
+## Shows the empire's state. Runs every second, so it only sets what changed.
+func redraw() -> void:
+	_redraw_in = 1.0
+	var empire: RefCounted = EmpireRun.current()
+	var buildings: Array = empire.buildings()
+	var offers: Dictionary = {}
+	for o: Dictionary in empire.buildable():
+		offers[o["type"]] = o
+	colony.show_buildings(buildings, offers)
+	var have: Dictionary = empire.resources()
+	var full: Dictionary = {}
+	for id: String in have:
+		full[id] = float(have[id]["amount"]) / maxf(1.0, float(have[id]["cap"]))
+	var note: String = ""
+	for boost: Dictionary in empire.boosts():
+		if bool(boost["active"]):
+			note = boost["id"]
+	var status: Dictionary = empire.status()
+	var idle: bool = int(status["builders_busy"]) < int(status["builders"])
+	var now: int = EmpireRun.now()
+	for view: BuildingView in colony.views.values():
+		view.show_time(now)
+		view.show_stock(full)
+		view.show_note(note)
+		_show_bubble(view, idle)
+
+
+func _show_bubble(view: BuildingView, builder_idle: bool) -> void:
+	var b: Dictionary = view.data
+	if Plan.PRODUCES.has(view.type) and int(b["waiting"]) > 0:
+		var share: float = float(b["waiting"]) / maxf(1.0, float(b["waiting_cap"]))
+		if share > 0.04:
+			view.show_bubble(Plan.PRODUCES[view.type], share >= NEARLY_FULL)
+			return
+	if view.type == "hospital" and str(EmpireRun.current().hospital()["blocked"]).is_empty():
+		view.show_bubble("army", true)
+	elif view.type == "watchtower" and not shell.attacks().is_empty():
+		view.show_bubble("alert", true)
+	elif view.type == "rift_gate" and _rift_waiting() > 0:
+		view.show_bubble("alloy", _rift_waiting() >= NEARLY_FULL * _rift_most())
+	elif builder_idle and not view.upgrading() and str(b["blocked"]).is_empty():
+		view.show_bubble("up")
+	else:
+		view.show_bubble("")
+
+
+## What the Rift Gate has collected, all resources together.
+func _rift_waiting() -> int:
+	return _sum(EmpireRun.current().rift()["waiting"])
+
+
+func _rift_most() -> int:
+	var rift: Dictionary = EmpireRun.current().rift()
+	return maxi(1, _sum(rift["yield_per_hour"]) * int(rift["waiting_hours_max"]))
+
+
+static func _sum(amounts: Dictionary) -> int:
+	var out: int = 0
+	for id: String in amounts:
+		out += int(amounts[id])
+	return out
+
+
+func _on_bubble(view: BuildingView) -> void:
+	if view.type == "rift_gate" and _rift_waiting() > 0:
+		if shell.send("collect_rift"):
+			colony.flash(view, Palette.HIVE)
+		return
+	if Plan.PRODUCES.has(view.type) and int(view.data["waiting"]) > 0:
+		_collect(view)
+	elif view.type == "watchtower" and not shell.attacks().is_empty():
+		shell.open("alarm")
+	else:
+		_open_building(view)
+
+
+func _open_building(view: BuildingView) -> void:
+	_show(view)
+	shell.open("building", view.id)
+
+
+## One tap collects from every building of the kind.
+func _collect(view: BuildingView) -> void:
+	var resource: String = Plan.PRODUCES[view.type]
+	var before: int = int(EmpireRun.current().resources()[resource]["amount"])
+	for other: BuildingView in colony.views.values():
+		if other.type != view.type or int(other.data["waiting"]) <= 0:
+			continue
+		var refused: String = EmpireRun.command("collect", [other.id])
+		if not refused.is_empty():
+			shell.refuse(refused)
+			break
+		colony.flash(other, Look.RESOURCE_COLORS[resource])
+		_fly_up(other, resource)
+	var gained: int = int(EmpireRun.current().resources()[resource]["amount"]) - before
+	if gained > 0:
+		shell.toast("+%s %s" % [Clock.number(gained), S.t("resource." + resource)])
+	shell.changed()
+
+
+## Icons fly from the building to the bar at the top.
+func _fly_up(view: BuildingView, resource: String) -> void:
+	if Detail.low:
+		return
+	var to := Vector2(60.0 + Look.RESOURCES.find(resource) * 190.0, 44.0)
+	for i in 5:
+		var icon := Sprite2D.new()
+		icon.texture = Plan.icon(resource)
+		icon.scale = Vector2.ONE * 0.5
+		icon.position = colony.to_screen(view.position + Vector2(randf_range(-30, 30), view.top() + randf_range(-20, 20)))
+		shell.add_child(icon)
+		var tween: Tween = icon.create_tween()
+		tween.tween_interval(i * 0.05)
+		tween.tween_property(icon, "position", to, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_callback(icon.queue_free)
+
+
+func _on_news(events: Array) -> void:
+	redraw()
+	for e: Dictionary in events:
+		if str(e["kind"]) == "built":
+			for view: BuildingView in colony.views.values():
+				if view.type == str(e.get("type", "")) and view.level == int(e.get("level", 0)):
+					colony.flash(view, Palette.HEAT)
+
+
+func show_type(type: String) -> void:
+	_show(colony.view_of(type))
+
+
+## Glides to a building, high enough that its sheet doesn't cover it.
+func _show(view: BuildingView) -> void:
+	if view != null:
+		colony.look_at_place(view.position, 0.2)

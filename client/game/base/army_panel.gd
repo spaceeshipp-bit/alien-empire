@@ -1,0 +1,62 @@
+extends "res://game/base/panel.gd"
+## All your troops: at home, away, wounded, in the shelter; and every march with its recall.
+
+const BuildingPanel := preload("res://game/base/building_panel.gd")
+
+
+func title() -> String:
+	return S.t("army.title")
+
+
+func build() -> void:
+	var troops: Dictionary = empire().troops()
+	var status: Dictionary = empire().status()
+	note(S.t("army.limit", [int(status["army_supply"]), int(status["army_limit"])]))
+	var any: bool = false
+	for unit: String in troops:
+		var t: Dictionary = troops[unit]
+		if int(t["home"]) + int(t["away"]) + int(t["wounded"]) + int(t["sheltered"]) + int(t["training"]) == 0:
+			continue
+		any = true
+		var card: PanelContainer = Look.card()
+		add_child(card)
+		var row: HBoxContainer = Look.row(14)
+		card.add_child(row)
+		row.add_child(UnitPicture.make(unit, 72))
+		var box: VBoxContainer = Look.column(4)
+		row.add_child(box)
+		box.add_child(Look.label(S.t("unit." + unit), 23))
+		var parts := PackedStringArray()
+		for where: String in ["home", "away", "wounded", "sheltered", "training"]:
+			if int(t[where]) > 0:
+				parts.append(S.t("army." + where, [int(t[where])]))
+		note(" · ".join(parts), Palette.MUTED, box)
+	if not any:
+		note(S.t("army.none"))
+	var marches: Array = shell.own_marches()
+	heading(S.t("army.marches", [marches.size()]))
+	if marches.is_empty():
+		note(S.t("army.no_marches"))
+	for m: Dictionary in marches:
+		_march(m)
+	BuildingPanel.shelter_card(self, self)
+
+
+func _march(m: Dictionary) -> void:
+	var card: PanelContainer = Look.card()
+	add_child(card)
+	var row: HBoxContainer = Look.row(12)
+	card.add_child(row)
+	var box: VBoxContainer = Look.column(6)
+	row.add_child(box)
+	var where: String = shell.site_name(str(m.get("to_site", "")), m["to"])
+	box.add_child(Look.label(S.t("march.%s.%s" % [m["order"], m["phase"]], [where]), 22))
+	if not (m["army"] as Dictionary).is_empty():
+		box.add_child(BuildingPanel.units_strip(m["army"], 46))
+	if int(m["arrives"]) > EmpireRun.now():
+		progress(int(m["arrives"]), int(m["arrives"]) - int(m["departs"]), Palette.YOU, box)
+	if str(m["phase"]) != "back":
+		var id: String = str(m["id"])
+		var button: Button = Look.button(S.t("march.recall"), func() -> void: order("recall", [m["id"]], S.t("march.recalled")), Palette.RIVAL, 64)
+		button.name = "Recall_" + id
+		row.add_child(button)

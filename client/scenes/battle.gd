@@ -16,9 +16,11 @@ const BattleClock := preload("res://game/battle_clock.gd")
 const Stage := preload("res://sim/core/stage.gd")
 
 const Campaign := preload("res://game/campaign.gd")
+const EmpireRun := preload("res://game/empire_run.gd")
 const Autoplay := preload("res://game/autoplay.gd")
 const Hints := preload("res://game/hints.gd")
 const Matchups := preload("res://game/matchups.gd")
+const Look := preload("res://game/base/look.gd")
 const BossBar := preload("res://game/boss_bar.gd")
 
 
@@ -66,7 +68,14 @@ func _ready() -> void:
 	_hud.pause_pressed.connect(_on_pause)
 	_hud.resume_pressed.connect(_on_resume)
 	_hud.restart_pressed.connect(func() -> void: get_tree().reload_current_scene())
-	_hud.quit_pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/stage_select.tscn"))
+	_hud.quit_pressed.connect(func() -> void:
+		if EmpireRun.rift_run.is_empty():
+			get_tree().change_scene_to_file("res://scenes/stage_select.tscn")
+		else:  # back through the gate
+			EmpireRun.rift_run = {}
+			EmpireRun.open_panel = "rift_gate"
+			get_tree().change_scene_to_file(EmpireRun.BASE_SCENE)
+	)
 	_hud.next_pressed.connect(func() -> void:
 		Campaign.chosen = Campaign.next_after(_order, _stage_id)
 		get_tree().reload_current_scene()
@@ -517,7 +526,10 @@ func _finish() -> void:
 			best_id = id
 	if best_id >= 0 and _map.built.has(best_id):
 		lines.append(S.t("end.best", [S.t("tower." + String(_map.built[best_id][0])), _map.kills_by_tower[best_id]]))
-	var next: String = Campaign.next_after(_order, _stage_id) if won else ""
+	var next: String = Campaign.next_after(_order, _stage_id) if won and EmpireRun.rift_run.is_empty() else ""
+	if won and not EmpireRun.rift_run.is_empty():
+		var paid: Dictionary = EmpireRun.finish_rift(stars)
+		lines.append(S.t("rift.paid", [Look.words(paid["resources"]), int(paid["xp"])]))
 	_hud.show_end(won, "\n".join(lines), S.t("stage." + next) if not next.is_empty() else "")
 	print("Battle %s: %s at tick %d, lives %d, kills %d, credits %d, hash %s" % [
 		_stage["id"], result["outcome"], result["ticks"], result["lives"], result["kills"],
