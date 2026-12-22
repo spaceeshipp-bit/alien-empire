@@ -2,85 +2,85 @@
   "buildings": [
     {
       "id": "command_nexus",
-      "cost": { "alloy": 320, "energy": 160, "glass": 0 },
-      "build_s": 900,
+      "cost": { "alloy": 800, "energy": 400, "glass": 0 },
+      "build_s": 3600,
       "max_count": 1,
       "unlock_nexus": 1
     },
     {
       "id": "alloy_extractor",
-      "cost": { "alloy": 180, "energy": 60, "glass": 0 },
-      "build_s": 600,
+      "cost": { "alloy": 450, "energy": 150, "glass": 0 },
+      "build_s": 2400,
       "max_count": 3,
       "unlock_nexus": 1
     },
     {
       "id": "fusion_reactor",
-      "cost": { "alloy": 190, "energy": 50, "glass": 0 },
-      "build_s": 600,
+      "cost": { "alloy": 475, "energy": 125, "glass": 0 },
+      "build_s": 2400,
       "max_count": 3,
       "unlock_nexus": 1
     },
     {
       "id": "warehouse",
-      "cost": { "alloy": 240, "energy": 60, "glass": 0 },
-      "build_s": 600,
+      "cost": { "alloy": 600, "energy": 150, "glass": 0 },
+      "build_s": 2400,
       "max_count": 1,
       "unlock_nexus": 1
     },
     {
       "id": "barracks",
-      "cost": { "alloy": 220, "energy": 100, "glass": 0 },
-      "build_s": 700,
+      "cost": { "alloy": 550, "energy": 250, "glass": 0 },
+      "build_s": 2800,
       "max_count": 1,
       "unlock_nexus": 1
     },
     {
       "id": "watchtower",
-      "cost": { "alloy": 160, "energy": 130, "glass": 0 },
-      "build_s": 600,
+      "cost": { "alloy": 400, "energy": 325, "glass": 0 },
+      "build_s": 2400,
       "max_count": 1,
       "unlock_nexus": 1
     },
     {
       "id": "hospital",
-      "cost": { "alloy": 220, "energy": 130, "glass": 0 },
-      "build_s": 700,
+      "cost": { "alloy": 550, "energy": 325, "glass": 0 },
+      "build_s": 2800,
       "max_count": 1,
       "unlock_nexus": 2
     },
     {
       "id": "rift_gate",
-      "cost": { "alloy": 260, "energy": 190, "glass": 0 },
-      "build_s": 800,
+      "cost": { "alloy": 650, "energy": 475, "glass": 0 },
+      "build_s": 3200,
       "max_count": 1,
       "unlock_nexus": 1
     },
     {
       "id": "vehicle_factory",
-      "cost": { "alloy": 350, "energy": 190, "glass": 0 },
-      "build_s": 900,
+      "cost": { "alloy": 875, "energy": 475, "glass": 0 },
+      "build_s": 3600,
       "max_count": 1,
       "unlock_nexus": 3
     },
     {
       "id": "relay_hall",
-      "cost": { "alloy": 240, "energy": 190, "glass": 0 },
-      "build_s": 800,
+      "cost": { "alloy": 600, "energy": 475, "glass": 0 },
+      "build_s": 3200,
       "max_count": 1,
       "unlock_nexus": 3
     },
     {
       "id": "airfield",
-      "cost": { "alloy": 320, "energy": 290, "glass": 0 },
-      "build_s": 900,
+      "cost": { "alloy": 800, "energy": 725, "glass": 0 },
+      "build_s": 3600,
       "max_count": 1,
       "unlock_nexus": 4
     },
     {
       "id": "resonance_chamber",
-      "cost": { "alloy": 290, "energy": 290, "glass": 5 },
-      "build_s": 900,
+      "cost": { "alloy": 725, "energy": 725, "glass": 12 },
+      "build_s": 3600,
       "max_count": 1,
       "unlock_nexus": 4
     }
@@ -103,7 +103,8 @@
     "beds_bp": 13000,
     "load_bp": 14200,
     "nexus_multiplier_bp": 20000,
-    "early_time_bp": [ 300, 220, 900, 1800, 3000, 4500, 6500, 8500 ]
+    "early_cost_bp": [ 4000, 4000, 5000, 6500, 8000 ],
+    "early_time_bp": [ 75, 55, 250, 500, 900, 1500, 2300, 3300, 4500, 6000, 7500, 9000 ]
   },
   "economy": {
     "alloy_per_hour": 64,
@@ -301,7 +302,7 @@
     "tier_below_nexus": 5,
     "hunts_per_tier": 8,
     "nest_respawn_s": 1800,
-    "monster_respawn_s": 1200,
+    "monster_respawn_s": 900,
     "deposit_respawn_s": 1800,
     "monster_supply": 14,
     "monster_supply_per_tier": 2,
@@ -311,7 +312,7 @@
     "monster_reward": { "alloy": 260, "energy": 120 },
     "nest_reward": { "alloy": 460, "energy": 240, "glass": 1 },
     "deposit_amount": 1500,
-    "reward_growth_bp": 14200
+    "reward_growth_bp": 12500
   },
   "taper": {
     "raids_steps": [ 15, 30 ],
@@ -403,7 +404,7 @@
     "boss_every": 5,
     "stages": [ "landfall_01", "landfall_02", "landfall_03" ],
     "boss_stage": "landfall_04",
-    "first_clear": { "alloy": 160, "energy": 100, "glass": 3, "xp": 60 },
+    "first_clear": { "alloy": 120, "energy": 75, "glass": 3, "xp": 60 },
     "first_clear_growth_bp": 10800,
     "first_clear_growth_levels": 30,
     "repeat_bp": 2500,

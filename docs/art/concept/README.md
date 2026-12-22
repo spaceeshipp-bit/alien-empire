@@ -61,7 +61,9 @@ Made on 2026-12-22, after the owner saw the first sector map in the game and cal
 
 | File | What it shows |
 | --- | --- |
-| [`world_two_thrones.jpg`](world_two_thrones.jpg) | **The current world:** bigger, with six regions, six relic gates and two rival citadels. |
+| [`world_full.jpg`](world_full.jpg) | **The current world** at its full size (D-052). The model drew four relic gates; two more were copied in with code. |
+| [`world_full_3000_bases.jpg`](world_full_3000_bases.jpg) | The same, labeled, with 3,000 bases placed by code at true spacing: a world 600 tiles across, none closer than 6 tiles. |
+| [`world_two_thrones.jpg`](world_two_thrones.jpg) | An earlier, smaller world, still the best look at the two citadels: bigger than the first, with six regions, six relic gates and two rival citadels. |
 | [`world_two_thrones_labeled.jpg`](world_two_thrones_labeled.jpg) | The same, with the main points of interest named. |
 | [`world_thrones_battle.jpg`](world_thrones_battle.jpg) | The late game: the War Voice and the Ward Voice, held by rival guilds. |
 | [`world_region_wide.jpg`](world_region_wide.jpg) | **The current target for the playing view:** farther out and more spread out. |
@@ -234,3 +236,15 @@ Made in two steps with Nano Banana 3. Step 1 drew the abyss map with the Unfolde
 > RIGHT: the citadel of warding, a tall smooth fortress of pale blue-white and violet crystal organ pipes with a calm cold white-blue heart, wide soft dome-like rings of sound, frost-pale cracks around its chasm. It is held by an army with cold cyan lights, shield domes and walls.
 >
 > BETWEEN them: a huge no man's land of craters, trenches, wrecks and a violet glowing canyon with three narrow land bridges, where both armies clash, tracer fire and explosions, tiny against the citadels. Balanced symmetrical composition, both citadels fully visible, neither dominant. Heavy storm clouds, volumetric fog, deep shadow, awe and dread. No insects, no animals. No text, no letters, no logo, no interface, no watermark.
+
+### world_full.jpg
+
+> Photorealistic satellite photograph, looking straight down from orbit, of an ENORMOUS dark alien continent floating in a black starry void: the world map of a premium dark sci-fi strategy war game. The scale is staggering, like seeing all of Eurasia from space. The continent fills almost the entire square frame with a thin border of void, fully visible, ragged coastline with gulfs, peninsulas and long archipelagos of floating rock islands.
+>
+> Terrain is seen at true orbital scale: mountain chains are thin wrinkled ridgelines, canyons are hair-thin glowing violet cracks winding for enormous distances and dividing the land into about twelve provinces, forests are only dark violet texture. Large natural regions blend into each other: near-black basalt highlands, a pale frozen crystal waste in the north-west, a rust-brown canyonland in the west, dark violet crystal forests in the south-west, a volcanic region with fine magenta cracks in the south, grey ash deserts with dune patterns in the east, crater-pocked plains in the south-east, black glass flats, a belt of storm clouds with tiny lightning in the north-east. Physically believable, muted, dark, fine crisp detail everywhere.
+>
+> Two small but intensely bright landmarks, clearly the most important places, far apart on the same horizontal line, one about a third from the left, the other about a third from the right: on the left a crimson-red glowing citadel of jagged black crystal in a small round chasm with thin red cracks around it; on the right a pale blue-white glowing citadel of smooth crystal in a small round chasm with thin frost-white cracks around it. Each is only about 3 percent of the image width. Between them, wide empty scarred wasteland split by one long violet canyon.
+>
+> Six tiny gold points of light, two near each citadel and two between them. Hundreds of minuscule isolated points of warm amber and cold white light are sprinkled thinly and evenly over all the land, single lonely settlements with vast dark wilderness between them. Never clustered into cities, no visible buildings, no roads wider than a hair.
+>
+> Low light from the north-west with long soft shadows, thin atmosphere haze at the edges. No text, no labels, no icons, no interface, no frame, no watermark.
