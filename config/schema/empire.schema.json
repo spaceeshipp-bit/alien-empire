@@ -1948,6 +1948,7 @@
         "xp_growth_bp",
         "xp_per_enemy_supply",
         "rift_tower_bp_per_level",
+        "passive_step_levels",
         "abilities",
         "list"
       ],
@@ -1978,6 +1979,11 @@
         "rift_tower_bp_per_level": {
           "type": "integer",
           "minimum": 0,
+          "maximum": 1000000
+        },
+        "passive_step_levels": {
+          "type": "integer",
+          "minimum": 1,
           "maximum": 1000000
         },
         "abilities": {
@@ -2115,6 +2121,8 @@
                 "required": [
                   "class",
                   "towers",
+                  "first_bp",
+                  "step_bp",
                   "max_bp"
                 ],
                 "properties": {
@@ -2128,6 +2136,12 @@
                     "items": {
                       "$ref": "common.schema.json#/$defs/id"
                     }
+                  },
+                  "first_bp": {
+                    "$ref": "common.schema.json#/$defs/bp"
+                  },
+                  "step_bp": {
+                    "$ref": "common.schema.json#/$defs/bp"
                   },
                   "max_bp": {
                     "$ref": "common.schema.json#/$defs/bp"
