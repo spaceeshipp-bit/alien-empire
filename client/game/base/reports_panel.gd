@@ -157,10 +157,12 @@ func _toll(r: Dictionary) -> void:
 	var words: String = Look.words(r["loot"])
 	if not words.is_empty():
 		note(S.t("report.loot" if gained else "report.robbed", [words]), Palette.CLAN if gained else Palette.DANGER)
+	var lying: String = Look.words(r.get("loot_waiting", {}))
+	if not gained and not lying.is_empty():
+		note(S.t("report.uncollected", [lying]), Palette.RIVAL)
 	if r["overrun"] and not r["attacking"]:
 		note(S.t("news.overrun"), Palette.DANGER)
-	if str(r["site_kind"]) == "home" or (r["attacking"] and not r["won"]):
-		_strike_back(r)
+	_strike_back(r)
 
 
 ## The way back at whoever did it, or why there's none now.

@@ -38,7 +38,11 @@ static func look(level: int) -> int:
 
 
 static func sprite(type: String, level: int) -> Texture2D:
-	return Art.texture("res://art/buildings/%s_%d.svg" % [type, look(level)])
+	var path: String = "res://art/buildings/%s_%d" % [type, look(level)]
+	for kind: String in [".webp", ".png"]:
+		if ResourceLoader.exists(path + kind):
+			return Art.texture(path + kind)
+	return Art.texture(path + ".svg")
 
 
 static func part(id: String) -> Texture2D:

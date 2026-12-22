@@ -229,12 +229,14 @@ func _come_back() -> void:
 	await _press_node("Close")
 
 
-## The new colony's protection runs out, and sooner or later a rival comes.
+## A rival marches on the base. When they choose to is the rules' own business
+## (client/empire/empire_tests.gd), so this one is sent.
 func _under_attack() -> void:
-	var coming: Callable = func() -> bool: return not _shell.attacks().is_empty()
-	_expect(await _later(coming, 60, 12000), "a rival attacks one day")
-	if not coming.call():
-		return
+	var rivals: Array = _empire().world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")
+	_empire()._s["protected_until"] = 0
+	_empire()._depart(str(rivals[0]["id"]), "attack", _empire()._spot("home"), "home", {"trooper_squad": 60})
+	_shell.beat()
+	_expect(_shell.under_attack() and _base.colony.rampart.alarmed, "a rival is coming, and the wall wakes")
 	_expect(_shell._alarm.visible, "the alarm shows")
 	await _wait(0.4)
 	if _shell.covered():
@@ -243,15 +245,24 @@ func _under_attack() -> void:
 	await _press_node("Alarm")
 	await _wait(0.4)
 	await _shot("alarm_sheet")
-	await _press_node("Shelter")
+	await _press_node("Close")
+	await _press_node("Answer_shelter")
 	var hidden: int = 0
 	for unit: String in _empire().troops():
 		hidden += int(_empire().troops()[unit]["sheltered"])
 	_expect(hidden > 0, "troops go to the shelter")
 	_expect(await _later(func() -> bool: return _shell.attacks().is_empty(), 60, 60), "the attack lands")
 	_expect(_reports_of("battle").any(func(r: Dictionary) -> bool: return not r["attacking"]), "and there's a report of it")
-	if _shell.covered():
-		await _press_node("Close")
+	await _nav("reports")
+	await _press_node("Report_" + str(_reports_of("battle")[0]["id"]))
+	_expect(_shell.find_child("Revenge", true, false) != null, "with the way back at them")
+	await _shot("raided")
+	await _press_node("Close")
+	await _nav("ranks")
+	await _wait(0.4)
+	await _shot("ranks")
+	_expect(_shell.open_name() == "ranks", "the standings open")
+	await _press_node("Close")
 
 
 func _developer() -> void:

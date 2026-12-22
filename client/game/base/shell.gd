@@ -376,7 +376,7 @@ func _show_alarm() -> void:
 	if _answers.visible:
 		for b: Button in _answers.get_children():
 			b.disabled = not _can_answer(str(b.name).trim_prefix("Answer_"))
-			b.modulate.a = 0.55 if b.disabled else 1.0
+			b.modulate.a = 0.8 if b.disabled else 1.0
 
 
 func _owner_name(march: Dictionary) -> String:

@@ -4,7 +4,23 @@ extends RefCounted
 ## The levels at which a building's look changes.
 const LOOKS := [1, 5, 10, 15]
 
-## How far below a sprite's middle the middle of its footprint is, in units; 1 unit is 2 texture pixels.
+## How wide each sprite is, in units.
+const WIDE := {
+	"command_nexus": 360,
+	"alloy_extractor": 260,
+	"fusion_reactor": 260,
+	"warehouse": 260,
+	"barracks": 280,
+	"vehicle_factory": 260,
+	"airfield": 280,
+	"hospital": 260,
+	"watchtower": 300,
+	"relay_hall": 300,
+	"resonance_chamber": 320,
+	"rift_gate": 380,
+}
+
+## How far below a sprite's middle the middle of its footprint is, in units.
 const DROP := {
 	"command_nexus": 40,
 	"alloy_extractor": 24,

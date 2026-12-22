@@ -7,26 +7,12 @@ const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 const Info := preload("res://art/buildings/info.gd")
 const Plan := preload("res://game/base/plan.gd")
+const Dress := preload("res://game/base/dress.gd")
 const Detail := preload("res://game/detail.gd")
 const S := preload("res://game/strings.gd")
 const Clock := preload("res://game/base/clock.gd")
 
-const KZ := 0.74  # how much of a height the slant shows, as in tools/art/buildings.py
 const NOTE_COLORS := {"war_note": Color(1.0, 0.42, 0.30), "ward_note": Color(0.45, 0.95, 1.0), "": Color(0.78, 0.68, 1.0)}
-## Lights that breathe: where (from the footprint's middle), size, color, pace. Heights rise with the look.
-const LIGHTS := {
-	"command_nexus": [[Vector2(0, -62), 1.1, Palette.YOU, 1.1]],
-	"alloy_extractor": [[Vector2(-26, 10), 0.55, Palette.HEAT, 2.6]],
-	"fusion_reactor": [[Vector2(0, -36), 0.9, Palette.YOU, 3.2]],
-	"vehicle_factory": [[Vector2(0, 26), 0.6, Palette.HEAT, 4.1]],
-	"hospital": [[Vector2(0, -52), 0.6, Palette.YOU, 0.9]],
-	"relay_hall": [[Vector2(0, -101), 0.8, Palette.CLAN, 1.4]],
-	"airfield": [[Vector2(66, 26), 0.5, Palette.YOU, 2.0]],
-}
-const HALF := {"command_nexus": 128.0, "rift_gate": 134.0, "resonance_chamber": 126.0, "watchtower": 84.0}
-## How tall it stands, for what floats over it.
-const TALL := {"command_nexus": 128.0, "rift_gate": 170.0, "resonance_chamber": 130.0, "watchtower": 150.0, "relay_hall": 150.0,
-		"fusion_reactor": 92.0, "vehicle_factory": 112.0, "airfield": 110.0, "alloy_extractor": 108.0}
 
 var id: String = ""
 var type: String = ""
@@ -51,7 +37,6 @@ var _upgrade_from: int = 0
 
 
 func _init() -> void:
-	_body.scale = Vector2.ONE / Art.PX_PER_UNIT
 	add_child(_body)
 	add_child(_extras)
 	add_child(_work)
@@ -74,6 +59,7 @@ func show_building(b: Dictionary) -> void:
 	level = int(b["level"])
 	if grew:
 		_body.texture = Plan.sprite(type, level)
+		_body.scale = Vector2.ONE * Dress.scale(type, _body.texture)
 		_body.position.y = -float(Info.DROP[type])
 		_make_extras()
 	_tag.text = S.t("base.tag", [S.t("building." + type), level]) if level > 0 else S.t("building." + type)
@@ -82,11 +68,15 @@ func show_building(b: Dictionary) -> void:
 
 
 func half() -> float:
-	return HALF.get(type, 108.0)
+	return Dress.half(type)
 
 
 func top() -> float:
-	return -float(TALL.get(type, 96.0)) - 4.0 * Info.LOOKS.find(Plan.look(level))
+	return Dress.top(type, _step())
+
+
+func _step() -> int:
+	return Info.LOOKS.find(Plan.look(level))
 
 
 ## Whether a tap at this point (in the base) is on the building.
@@ -109,8 +99,10 @@ func _make_extras() -> void:
 	_stock.clear()
 	_radar = null
 	_glass = null
-	var step: int = Info.LOOKS.find(Plan.look(level))
-	for l: Array in LIGHTS.get(type, []):
+	if not Dress.MOVING:
+		return
+	var step: int = _step()
+	for l: Array in Dress.LIGHTS.get(type, []):
 		var glow: Sprite2D = Art.light_sprite(Art.GLOW)
 		glow.position = l[0]
 		glow.modulate = l[2]
@@ -122,7 +114,7 @@ func _make_extras() -> void:
 			_radar = Sprite2D.new()
 			_radar.texture = Plan.part("radar")
 			_radar.scale = Vector2.ONE / Art.PX_PER_UNIT
-			_radar.position.y = -(118 + 14 * step + 52) * KZ
+			_radar.position = Dress.radar(step)
 			_extras.add_child(_radar)
 		"resonance_chamber":
 			for i in 3:
@@ -131,7 +123,7 @@ func _make_extras() -> void:
 				_extras.add_child(ring)
 				_rings.append(ring)
 			var glow: Sprite2D = Art.light_sprite(Art.GLOW)
-			glow.position.y = -(84 + 8 * step) * KZ
+			glow.position = Dress.glass(step)
 			_extras.add_child(glow)
 			_lights.append([glow, 1.7, 0.75])
 			_glass = Sprite2D.new()
@@ -143,14 +135,14 @@ func _make_extras() -> void:
 			for i in 2:
 				var tear := Sprite2D.new()
 				tear.texture = Plan.part("rift")
-				tear.position.y = -66 - 3 * step
+				tear.position = Dress.rift(step)
 				tear.modulate.a = 1.0 if i == 0 else 0.55
 				if i == 1:
 					tear.material = Art.additive()
 				_extras.add_child(tear)
 				_rift.append(tear)
 			var halo: Sprite2D = Art.light_sprite(Art.GLOW)
-			halo.position.y = -60
+			halo.position = Dress.rift(0)
 			halo.modulate = Palette.HIVE
 			_extras.add_child(halo)
 			_lights.append([halo, 1.3, 1.9])
@@ -171,7 +163,7 @@ func _move(delta: float) -> void:
 	if _radar != null:
 		_radar.scale.x = cos(_time * 0.9) / Art.PX_PER_UNIT
 	if _glass != null:
-		_glass.position.y = -(84 + 8 * Info.LOOKS.find(Plan.look(level))) * KZ + sin(_time * 1.6) * 4.0
+		_glass.position = Dress.glass(_step()) + Vector2(0, sin(_time * 1.6) * 4.0)
 		_glass.rotation = sin(_time * 0.7) * 0.10
 		for i in _rings.size():
 			var t: float = fposmod(_time * 0.32 + i / 3.0, 1.0)
@@ -199,7 +191,7 @@ func show_note(note: String) -> void:
 
 ## Stacks containers in the Warehouse yard: kinds is {resource: 0.0 to 1.0 full}.
 func show_stock(full: Dictionary) -> void:
-	if type != "warehouse":
+	if type != "warehouse" or not Dress.MOVING:
 		return
 	var want: Array = []
 	var column: int = 0
@@ -207,7 +199,7 @@ func show_stock(full: Dictionary) -> void:
 		var share: float = clampf(float(full.get(resource, 0.0)), 0.0, 1.0)
 		var count: int = ceili(share * 8.0) if share > 0.0 else 0
 		for i in count:  # two deep, two wide, two high
-			var at := Vector2(-66.0 + column * 58.0 + (i % 2) * 28.0, 22.0 + (i / 2 % 2) * 20.0 - (i / 4) * 11.0)
+			var at: Vector2 = Dress.YARD[0] + Dress.YARD[1] * column + Dress.YARD[2] * (i % 2) + Dress.YARD[3] * (i / 2 % 2) + Dress.YARD[4] * (i / 4)
 			want.append([{"alloy": "container_alloy", "energy": "container_energy", "glass": "container_xenite"}[resource], at])
 		column += 1
 	if want == _stock:
@@ -254,6 +246,8 @@ func show_time(now: int) -> void:
 
 
 func _draw_bar() -> void:
+	if _bar == null:  # finished, and drawn once more before it goes
+		return
 	var now: int = _bar.get_meta("now", 0)
 	var ends: int = int(data.get("upgrade_ends", 0))
 	var part: float = clampf(float(now - _upgrade_from) / maxf(1.0, ends - _upgrade_from), 0.0, 1.0)
