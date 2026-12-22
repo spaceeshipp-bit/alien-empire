@@ -25,6 +25,7 @@
     "boosts",
     "boost_rules",
     "map",
+    "taper",
     "rivals",
     "commanders",
     "rift"
@@ -244,6 +245,7 @@
         "secured",
         "glass_cap",
         "hospital_beds",
+        "beds_without_hospital",
         "held_s"
       ],
       "properties": {
@@ -273,6 +275,11 @@
           "maximum": 1000000
         },
         "hospital_beds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "beds_without_hospital": {
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
@@ -756,6 +763,7 @@
         "hits_total",
         "hits_total_s",
         "ai_raids_per_day",
+        "ai_field_raids_per_day",
         "overrun_rest_s",
         "integrity_per_hour",
         "gatherer_loss_max_bp"
@@ -797,6 +805,11 @@
           "maximum": 31536000
         },
         "ai_raids_per_day": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "ai_field_raids_per_day": {
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
@@ -1036,6 +1049,7 @@
         "rifts",
         "tier_above_nexus",
         "tier_below_nexus",
+        "hunts_per_tier",
         "nest_respawn_s",
         "monster_respawn_s",
         "deposit_respawn_s",
@@ -1101,6 +1115,11 @@
           "maximum": 1000000
         },
         "tier_below_nexus": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "hunts_per_tier": {
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
@@ -1203,6 +1222,45 @@
         }
       }
     },
+    "taper": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "raids_steps",
+        "hunts_steps",
+        "pays_bp"
+      ],
+      "properties": {
+        "raids_steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "hunts_steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "pays_bp": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.schema.json#/$defs/bp"
+          }
+        }
+      }
+    },
     "rivals": {
       "type": "object",
       "additionalProperties": false,
@@ -1219,7 +1277,11 @@
         "vengeful_grudge",
         "wildcard_switch_s",
         "reckless_bp",
-        "dare_ratio_bp",
+        "dare_odds_bp",
+        "guess_left_bp",
+        "memory_s",
+        "grudge_per_hit",
+        "grudge_max",
         "help_bp",
         "guild_gift_reinforce",
         "names"
@@ -1317,8 +1379,26 @@
         "reckless_bp": {
           "$ref": "common.schema.json#/$defs/bp"
         },
-        "dare_ratio_bp": {
+        "dare_odds_bp": {
           "$ref": "common.schema.json#/$defs/bp"
+        },
+        "guess_left_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "memory_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "grudge_per_hit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "grudge_max": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
         },
         "help_bp": {
           "$ref": "common.schema.json#/$defs/bp"
@@ -1454,6 +1534,7 @@
         "first_clear_growth_bp",
         "first_clear_growth_levels",
         "repeat_bp",
+        "tired_repeat_bp",
         "repeats_per_day",
         "yield_per_level",
         "yield_levels_max",
@@ -1522,6 +1603,9 @@
           "maximum": 1000000
         },
         "repeat_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "tired_repeat_bp": {
           "$ref": "common.schema.json#/$defs/bp"
         },
         "repeats_per_day": {
