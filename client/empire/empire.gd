@@ -1475,6 +1475,9 @@ func _depart(owner: String, order: String, to: Array, to_site: String, army: Dic
 		way = Roads.way(self, from, to, [])
 	var march: Dictionary = {"id": _new_id("m"), "owner": owner, "order": order, "from": from, "to": to, "path": way["path"], "from_site": owner, "to_site": to_site,
 		"departs": now, "arrives": now + _travel_s(owner, order, from, to, army, way["length"]), "ends": 0, "starts": 0, "army": army, "wounded": {}, "load": {}, "commander": commander, "phase": "out"}
+	if owner == HOME and order == "attack":
+		var known: Dictionary = _site(to_site)["known"]
+		march["scouted"] = 1 if not known.is_empty() and now <= int(known["stale_at"]) else 0
 	_s["marches"][march["id"]] = march
 	_index.march(march["id"])
 	if owner == HOME and order != "scout":
@@ -1639,6 +1642,11 @@ func _come_home(march: Dictionary) -> void:
 	for id: String in march["army"]:
 		_s["units"][id]["home"] += int(march["army"][id])
 	var died: Dictionary = _admit(march["wounded"])
+	if not died.is_empty():
+		for report: Dictionary in _s["reports"]:
+			if report["id"] == march.get("report", ""):
+				report["no_bed"] = _plus(report["no_bed"], died)
+				report["read"] = false
 	var source: String = "gathered" if march["order"] == "gather" else "won"
 	var got: Dictionary = _gain(march["load"], source)
 	if march["order"] == "gather" and not march["load"].is_empty():
@@ -1877,6 +1885,7 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 	var share: Dictionary = fight["defender_wounded_bp"]
 	var wounded_bp: int = clampi(int(share["even"]) + int(share["slope"]) * (mini(strength_a * FULL / strength_d, 100000) - FULL) / FULL, share["min"], share["max"])
 	var their_fallen: Dictionary = {}
+	var no_bed: Dictionary = {}  # wounded of yours who died for want of a bed: here at home, and later as armies come back
 	for group: Dictionary in groups:
 		var lost: Dictionary = {}
 		for stack: Dictionary in group["stacks"]:
@@ -1893,7 +1902,8 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 		elif id == HOME:
 			for unit: String in lost:
 				_s["units"][unit]["home"] -= int(lost[unit])
-			group["saved"] = _minus(saved, _admit(saved))
+			no_bed = _admit(saved)
+			group["saved"] = _minus(saved, no_bed)
 		else:
 			site["units"] = _minus(site["units"], lost)
 			site["wounded"] = _plus(site["wounded"], saved)
@@ -1903,7 +1913,8 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 	_scooped = {}
 	var overrun: bool = false
 	var taken_over: bool = false
-	var hit: bool = bool(result["won"]) or _supply_of(sent) * 2 >= supply_limit(level)
+	# A lost attack counts as a hit only if it did real harm, or friends could close a colony to its enemies with cheap ones.
+	var hit: bool = bool(result["won"]) or int(result["base_damage_bp"]) >= int(fight["breach"]["partial"]["damage_bp"]) or FULL - _hp_left(defenders) >= int(_c["fairness"]["hit_garrison_bp"])
 	if is_base:
 		if result["won"]:
 			loot = _loot(march, id, result["breach"], revenge, now)
@@ -1985,10 +1996,25 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 		"attacking": attacking, "won": bool(result["won"]) == attacking, "them": {"site": them_id, "name": them_name, "level": their_level if attacking else level},
 		"commander": march["commander"], "sides": {"you": _side(ours, hurt if attacking else their_wounded), "them": _side(theirs, their_wounded if attacking else hurt)},
 		"strength": {"you": strength_a if attacking else strength_d, "them": strength_d if attacking else strength_a}, "towers": towers_home,
-		"breach": result["breach"], "base_damage_bp": result["base_damage_bp"], "loot": loot, "loot_waiting": _scooped, "speedup_s": speedup, "overrun": overrun, "revenge": revenge,
+		"breach": result["breach"], "base_damage_bp": result["base_damage_bp"], "loot": loot, "loot_waiting": _scooped, "speedup_s": speedup, "no_bed": no_bed, "scouted": int(march.get("scouted", 0)) == 1, "overrun": overrun, "revenge": revenge,
 		"why": _why(result["reasons"], attacking),
 	}
-	_emit("battle", {"site": id, "won": report["won"], "attacking": attacking, "report": _file(report)})
+	if id == HOME:
+		report["integrity"] = 0 if overrun else _integrity(_s, now)
+	if attacking and not hit:  # a handful of soldiers sent to die is no scout: it tells of those it killed, no more
+		var fought: Dictionary = {}
+		for unit: String in report["sides"]["them"]:
+			var row: Dictionary = report["sides"]["them"][unit]
+			if int(row["lost"]) > 0:
+				row["sent"] = row["lost"]
+				fought[unit] = row
+		report["sides"]["them"] = fought
+		report["towers"] = {}
+	var filed: String = _file(report)
+	for gone: Dictionary in [march] + groups.map(func(group: Dictionary) -> Dictionary: return group["march"] if group["march"] != null else {}):
+		if gone.get("owner", "") == HOME:
+			gone["report"] = filed
+	_emit("battle", {"site": id, "won": report["won"], "attacking": attacking, "report": filed})
 
 
 ## {id: {"sent", "lost", "wounded", "damage"}} for units and towers.
@@ -2091,6 +2117,7 @@ func _loot(march: Dictionary, id: String, breach: String, revenge: bool, now: in
 	var share: int = FULL + clampi(gap * int(mods["loot_up_per_level_bp"]), 0, mods["loot_up_max_bp"])
 	if -gap > int(mods["loot_down_free_levels"]):
 		share = maxi(FULL - (-gap - int(mods["loot_down_free_levels"])) * int(mods["loot_down_per_level_bp"]), mods["loot_min_bp"])
+	var cut: int = mini(share, FULL)  # hitting down and hitting again shrink the carry too: carry is what limits most raids
 	if revenge:
 		share = share * (FULL + int(mods["loot_revenge_bp"])) / FULL
 	if -gap >= int(_c["fairness"]["stronger_by_levels"]):
@@ -2099,6 +2126,7 @@ func _loot(march: Dictionary, id: String, breach: String, revenge: bool, now: in
 			before += 1 if hit["by"] == owner and now - int(hit["at"]) < int(_c["fairness"]["hits_per_attacker_s"]) else 0
 		var repeat: Array = mods["repeat_loot_bp"]
 		share = share * int(repeat[mini(before, repeat.size() - 1)]) / FULL
+		cut = cut * int(repeat[mini(before, repeat.size() - 1)]) / FULL
 	share = mini(share, FULL + int(mods["loot_bonus_max_bp"]))
 	if owner == HOME:
 		share = share * _taper("raids") / FULL
@@ -2112,7 +2140,7 @@ func _loot(march: Dictionary, id: String, breach: String, revenge: bool, now: in
 		var free: int = maxi(int(stock[resource]) / HOUR - _secured(resource, warehouse), 0)
 		free += _held(resource) if id == HOME else 0  # nothing waiting in a producer is secured
 		open[resource] = mini(free * share / FULL, free)
-	var taken: Dictionary = _fit(open, _carry_of(march["army"], _owner_level(owner)))
+	var taken: Dictionary = _fit(open, _carry_of(march["army"], _owner_level(owner)) * cut / FULL)
 	for resource: String in taken:
 		var left: int = int(taken[resource]) * HOUR
 		if id == HOME:
