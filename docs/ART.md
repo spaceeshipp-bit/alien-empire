@@ -46,7 +46,7 @@ A Titan is 2.3 tiles across, so `client/game/titan_view.gd` gives it more than t
 | Flak Battery | A burst with puffs across its real splash radius, and a ring at the edge |
 | Sensor Beacon | A cyan fan turning over its real range, with a thin rim. The fan is only for looks: the whole circle reveals and marks all the time |
 
-Slows, reveals and marks come from `battle.aliens`, which builds a Dictionary for each alien. The map reads it every third tick (every tenth in a crowd), and only while an Ion Disruptor or Sensor Beacon stands (or for four seconds after).
+Slows, reveals and marks come from `battle.status_view()`, four integers an alien. The map reads it every tick, and only while an Ion Disruptor or Sensor Beacon stands, or for as long after as the config lets an effect last.
 
 ### The ground
 
@@ -95,7 +95,7 @@ The raid screen (`client/scenes/raid.gd`, D-046) and the scouting screen show al
 - Set an alien's color in what it draws, not with `modulate`: each different `modulate` splits the batch.
 - **Low detail** (`client/game/detail.gd`) drops what only decorates: about 60% of the sparks and splinters, plain glows, sound rings, cast shadows, most of a Cathedral's splinters and its shafts of light, the drifting mist and the lane sparks. It comes on by itself once at least half the frames take over 21 ms for four seconds in a row, and stays on until the app restarts. `Detail.set_mode(AUTO, HIGH or LOW)` is the player's switch, saved on the phone.
 - **The performance screen** (`client/scenes/perf.gd`) measures a crowded real battle (300 entities) and a raid (60 units a side), each at full and low detail, and ends with one RESULT line. Its draw calls were about 1,330 before the Chorus art; the crowded battle now takes about 120.
-- **Its worst moment is reading statuses:** `battle.aliens` builds a Dictionary for every alien, 2 to 3 ms for 280 on a desktop. The map does it at most twice a second in a crowd. A packed list from the sim would remove it.
+- **Reading statuses** used to be its worst moment, a Dictionary for every alien. `battle.status_view()` packs them, so the map reads them every tick for about the same script time as before.
 
 ## Colors
 
