@@ -773,6 +773,7 @@
         "protected_until_nexus",
         "protected_s",
         "stronger_by_levels",
+        "hit_garrison_bp",
         "hits_per_attacker",
         "hits_per_attacker_s",
         "hits_total",
@@ -798,6 +799,9 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
+        },
+        "hit_garrison_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
         },
         "hits_per_attacker": {
           "type": "integer",
@@ -1604,8 +1608,9 @@
         "vengeful_grudge",
         "wildcard_switch_s",
         "reckless_bp",
+        "musters",
         "dare_odds_bp",
-        "guess_left_bp",
+        "guess_out_bp",
         "memory_s",
         "raid_tiles",
         "grudge_per_hit",
@@ -1707,10 +1712,15 @@
         "reckless_bp": {
           "$ref": "common.schema.json#/$defs/bp"
         },
+        "musters": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
         "dare_odds_bp": {
           "$ref": "common.schema.json#/$defs/bp"
         },
-        "guess_left_bp": {
+        "guess_out_bp": {
           "$ref": "common.schema.json#/$defs/bp"
         },
         "memory_s": {

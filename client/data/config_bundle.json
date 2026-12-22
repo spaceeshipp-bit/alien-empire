@@ -1,5 +1,5 @@
 {
- "config_hash": "65598797b2f0df3ccbb5f20685d5e7f1f652e5b78f81445f2a35489984a48fb7",
+ "config_hash": "6bf5a2ce3dd7067dddcea2c6e0f1f02fe4a61e149897624ae593f08ee0662c9b",
  "data": {
   "counters": {
    "counters": {
@@ -135,8 +135,8 @@
    "army": {
     "cost_growth_bp": 12500,
     "limit_supply": 40,
-    "limit_supply_per_barracks_level": 2,
-    "limit_supply_per_nexus_level": 3,
+    "limit_supply_per_barracks_level": 3,
+    "limit_supply_per_nexus_level": 4,
     "max_batch_supply": 40,
     "max_batch_supply_per_level": 10,
     "shelter_supply": 30,
@@ -377,6 +377,7 @@
     "ai_field_raids_per_day": 6,
     "ai_raids_per_day": 2,
     "gatherer_loss_max_bp": 3000,
+    "hit_garrison_bp": 2500,
     "hits_per_attacker": 3,
     "hits_per_attacker_s": 43200,
     "hits_total": 6,
@@ -647,7 +648,7 @@
     "notice_army_level": 4,
     "per_far_tile_s": 12,
     "per_tile_s": 22,
-    "reinforce_s": 43200,
+    "reinforce_s": 14400,
     "report_stale_s": 1800,
     "scout_energy": 15,
     "scout_slots": 1,
@@ -681,8 +682,8 @@
     "underdog_per_level_bp": 500
    },
    "relay": {
-    "supply": 40,
-    "supply_per_level": 20
+    "supply": 15,
+    "supply_per_level": 4
    },
    "rift": {
     "boss_every": 5,
@@ -712,18 +713,19 @@
     }
    },
    "rivals": {
-    "dare_odds_bp": 9500,
+    "dare_odds_bp": 10300,
     "garrison_supply": 34,
     "garrison_supply_per_level": 1,
     "grudge_max": 30,
     "grudge_per_hit": 10,
-    "guess_left_bp": 6000,
-    "guild_gift_reinforce": 25,
-    "help_bp": 3000,
+    "guess_out_bp": 8000,
+    "guild_gift_reinforce": 3,
+    "help_bp": 2000,
     "level_up_growth_bp": 12500,
     "level_up_s": 43200,
     "memory_s": 21600,
     "muster_bp": 20000,
+    "musters": 3,
     "names": {
      "guild": [
       "Lowlight",
@@ -779,7 +781,7 @@
      ]
     },
     "raid_tiles": 40,
-    "reckless_bp": 2500,
+    "reckless_bp": 800,
     "regrow_bp": 2500,
     "temperaments": [
      {
@@ -878,8 +880,8 @@
      "building": "barracks",
      "building_level": 1,
      "cost": {
-      "alloy": 32,
-      "energy": 12
+      "alloy": 52,
+      "energy": 20
      },
      "hp_x100": 10000,
      "id": "trooper_squad",
@@ -893,8 +895,8 @@
      "building": "barracks",
      "building_level": 3,
      "cost": {
-      "alloy": 65,
-      "energy": 47
+      "alloy": 104,
+      "energy": 76
      },
      "hp_x100": 17000,
      "id": "ghost_infiltrator",
@@ -908,8 +910,8 @@
      "building": "vehicle_factory",
      "building_level": 1,
      "cost": {
-      "alloy": 70,
-      "energy": 42
+      "alloy": 112,
+      "energy": 68
      },
      "hp_x100": 35000,
      "id": "aegis_walker",
@@ -923,8 +925,8 @@
      "building": "vehicle_factory",
      "building_level": 2,
      "cost": {
-      "alloy": 100,
-      "energy": 35
+      "alloy": 160,
+      "energy": 56
      },
      "hp_x100": 44000,
      "id": "bulwark_mech",
@@ -934,12 +936,12 @@
      "train_s": 26
     },
     {
-     "attack_x100": 3800,
+     "attack_x100": 3500,
      "building": "airfield",
      "building_level": 1,
      "cost": {
-      "alloy": 45,
-      "energy": 45
+      "alloy": 72,
+      "energy": 72
      },
      "hp_x100": 14000,
      "id": "hornet_gunship",
@@ -953,8 +955,8 @@
      "building": "vehicle_factory",
      "building_level": 5,
      "cost": {
-      "alloy": 275,
-      "energy": 150
+      "alloy": 440,
+      "energy": 240
      },
      "hp_x100": 90000,
      "id": "breacher_titan",

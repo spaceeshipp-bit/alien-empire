@@ -287,10 +287,22 @@ static func _guild_act(e: RefCounted, site: Dictionary, id: String) -> void:
 static func _rival_act(e: RefCounted, site: Dictionary, id: String, now: int) -> void:
 	if site["plan"] == "attack":
 		site["plan"] = ""
-		if _may_raid_player(e, site, id, now) and _dares(e, site):
-			_count_raid(e, id, HOME, now)
-			_send(e, site, "attack", HOME, _army(e, site, 100, _counters(e, site, site["saw"]["army"])))
-			return
+		if _may_raid_player(e, site, id, now):
+			var full: bool = e._supply_of(site["units"]) * 100 >= e.supply_limit(site["level"]) * 90 or int(site.get("musters", 0)) >= int(e._c["rivals"]["musters"])
+			if full and _dares(e, site):
+				_count_raid(e, id, HOME, now)
+				if (String(site["note"]) == "" or int(site["plays_until"]) <= now) and e._roll(2) == 0:
+					site["note"] = "war_note"
+					site["plays_until"] = now + int(e._c["boost_rules"]["plays_s"])
+				_send(e, site, "attack", HOME, _army(e, site, 100, _counters(e, site, site["saw"]["army"])))
+				return
+			if int(site.get("musters", 0)) < int(e._c["rivals"]["musters"]):  # not yet: another batch first
+				var takes: int = _prepare(e, site)
+				if takes > 0:
+					site["musters"] = int(site.get("musters", 0)) + 1
+					site["plan"] = "attack"
+					site["next_act"] = now + takes
+					return
 	var row: Dictionary = _temper_row(e, site)
 	if site["temper"] == "wildcard" and site.has("mood"):
 		for other: Dictionary in e._c["rivals"]["temperaments"]:
@@ -400,6 +412,7 @@ static func welcome(e: RefCounted, march: Dictionary) -> void:
 		site["res"][id] = int(site["res"][id]) + int(march["load"].get(id, 0)) * HOUR
 	if march["order"] == "scout" and site["plan"] == "scout":
 		site["plan"] = "attack"
+		site["musters"] = 0
 		site["next_act"] = int(e._s["clock"]) + 30 + _prepare(e, site)
 		e._index.site(march["owner"])
 
@@ -423,10 +436,22 @@ static func _dares(e: RefCounted, site: Dictionary) -> bool:
 	if e._roll(FULL) < int(rules["reckless_bp"]):
 		return true
 	var saw: Dictionary = site["saw"].duplicate(true)
+	# It can't tell who left, only how many marches did, how large one can be, and which will be home before it gets there.
+	var there: int = maxi(e._supply_of(saw["army"]), 1)
+	var left: int = there
+	var arrive: int = int(e._s["clock"]) + e._travel_s(site["owner"], "attack", e._spot(site["owner"]), e._spot(HOME), site["units"])
 	for march: Dictionary in e._index.marches_by(HOME):
-		if march["order"] != "scout" and int(march["departs"]) > int(saw["at"]) and march["phase"] != "back":
-			for unit: String in saw["army"]:  # it can't tell who left, only that many did
-				saw["army"][unit] = int(saw["army"][unit]) * int(rules["guess_left_bp"]) / FULL
+		if march["order"] == "scout":
+			continue
+		var back: int = arrive + 1 if march["phase"] == "busy" else int(march["arrives"]) + (int(march["arrives"]) - int(march["departs"]) if march["phase"] == "out" else 0)
+		var seen: bool = int(march["departs"]) > int(saw["at"])  # it was still home when the scout came
+		if seen and back > arrive:
+			left -= e.supply_limit(e.nexus()) * int(rules["guess_out_bp"]) / FULL
+		elif not seen and back <= arrive:
+			left += e.supply_limit(e.nexus()) * int(rules["guess_out_bp"]) / FULL
+	for unit: String in saw["army"]:
+		saw["army"][unit] = int(saw["army"][unit]) * maxi(left, 0) / there
+	saw["army"] = e._clean(saw["army"])
 	var army: Dictionary = _army(e, site, 100, _counters(e, site, saw["army"]))
 	return e._odds(e._attack_stacks(site["owner"], army, "", e.nexus(), false), e._seen_stacks(saw, e.nexus(), true, FULL)) >= int(rules["dare_odds_bp"])
 
