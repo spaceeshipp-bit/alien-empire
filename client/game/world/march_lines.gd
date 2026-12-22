@@ -34,6 +34,12 @@ func _draw() -> void:
 		_draw_line(march, part)
 
 
+## A line about to end may have no room for a single dash, which the engine calls an error.
+func _strokes(points: PackedVector2Array, color: Color, wide: float) -> void:
+	if not points.is_empty():
+		draw_multiline(points, color, wide)
+
+
 func _draw_line(march: Dictionary, part: PackedVector2Array) -> void:
 	var a: Vector2 = part[0]
 	var b: Vector2 = part[1]
@@ -46,7 +52,7 @@ func _draw_line(march: Dictionary, part: PackedVector2Array) -> void:
 		var beat: float = 0.5 + 0.5 * sin(_time * 5.0)
 		draw_line(a, b, Color(Palette.DANGER, 0.16 + 0.14 * beat), (22.0 + 8.0 * beat) * px)
 		draw_line(a, b, Color(Palette.DANGER, 0.95), 6.0 * px)
-		draw_multiline(_chevrons(a, b, along, side, 46.0, 11.0, from), Color(1.0, 0.92, 0.88), 4.0 * px)
+		_strokes(_chevrons(a, b, along, side, 46.0, 11.0, from), Color(1.0, 0.92, 0.88), 4.0 * px)
 		return
 	var order: String = "back" if march["back"] else march["order"]
 	var strength: float = 1.0 if march["chosen"] else 0.5 if march["back"] else 0.85
@@ -56,16 +62,16 @@ func _draw_line(march: Dictionary, part: PackedVector2Array) -> void:
 	match order:
 		"attack":
 			draw_line(a, b, color, 4.0 * px)
-			draw_multiline(_chevrons(a, b, along, side, 40.0, 8.0, from), color.lightened(0.35), 3.0 * px)
+			_strokes(_chevrons(a, b, along, side, 40.0, 8.0, from), color.lightened(0.35), 3.0 * px)
 		"reinforce":
 			draw_line(a + side * 4.5, b + side * 4.5, color, 3.0 * px)
 			draw_line(a - side * 4.5, b - side * 4.5, color, 3.0 * px)
 		_:
 			var dash: Array = DASHES.get(order, DASHES["gather"])
 			var wide: float = 6.0 if order == "scout" else 3.0 if march["back"] else 4.0
-			draw_multiline(_dashes(a, b, along, (dash[0] if order != "scout" else 5.0) * px, dash[1] * px, 0.0, from), color, wide * px)
+			_strokes(_dashes(a, b, along, (dash[0] if order != "scout" else 5.0) * px, dash[1] * px, 0.0, from), color, wide * px)
 			if order == "camp":
-				draw_multiline(_dashes(a, b, along, 5.0 * px, (dash[0] + dash[1] - 5.0) * px, (dash[0] + 6.0) * px, from), color, wide * px)
+				_strokes(_dashes(a, b, along, 5.0 * px, (dash[0] + dash[1] - 5.0) * px, (dash[0] + 6.0) * px, from), color, wide * px)
 
 
 func _dashes(a: Vector2, b: Vector2, along: Vector2, dash: float, gap: float, shift: float, from: float) -> PackedVector2Array:

@@ -1,0 +1,218 @@
+extends Node2D
+## A fight, played where it happened: the two armies fire for a few seconds, units
+## fall and the counts run down, then a mark says who won. It's a replay. The rules
+## settled the fight before this starts, and everything that counts here is read from the
+## report: who was there, who fell and who won. Only the shots in between are for show.
+## It keeps its size on the screen, and lives only as long as it plays.
+## The look is a first pass; the timing and the counting are what's meant to last.
+
+signal finished
+
+const Art := preload("res://game/art.gd")
+const Palette := preload("res://art/palette.gd")
+const Detail := preload("res://game/detail.gd")
+const S := preload("res://game/strings.gd")
+const WorldArt := preload("res://game/world/world_art.gd")
+
+const FIGHT_S := 4.2
+const MARK_S := 3.0  # how long the result stays
+const FADE_S := 0.4
+const MOST := 7  # pictures a side, however big the army
+const PICTURE := 42.0
+const APART := 104.0  # between the two armies, in pixels
+const SHOT_S := 0.16
+## Where the losses fall in the fight: none at first, the last just before the end.
+const LOSSES := Vector2(0.14, 0.94)
+
+var report: Dictionary = {}
+var _time: float = 0.0
+var _sides: Array = []  # [yours, theirs]: {"color", "whose", "sent", "lost", "at", "pictures"}
+var _layers: Array = []  # a layer for each side's pictures, as each has its own livery
+var _over := Node2D.new()
+var _shots: Array = []  # [from, to, color, born]
+var _bursts: Array = []  # [at, color, born, on a shield]
+var _rng := RandomNumberGenerator.new()
+var _next_shot: float = 0.25
+var _done: bool = false
+
+
+## heading: the way the attacker came. them: whose the other side is. unit_ids: what counts as a unit
+## of yours or a rival's; anything else in the report is a tower or an alien.
+func play(new_report: Dictionary, heading: Vector2, them: String, unit_ids: PackedStringArray) -> void:
+	report = new_report
+	_rng.seed = hash(String(report["id"]))
+	var way: Vector2 = heading.normalized() if heading.length() > 0.01 else Vector2.RIGHT
+	for key: String in ["you", "them"]:
+		var attacks: bool = (key == "you") == bool(report["attacking"])
+		var whose: String = WorldArt.YOURS if key == "you" else them
+		var side: Dictionary = _side(report["sides"][key], whose, -way * (APART if attacks else 8.0), way.orthogonal(), unit_ids)
+		_sides.append(side)
+		var layer := Node2D.new()
+		layer.material = WorldArt.material(whose)
+		layer.draw.connect(_draw_army.bind(layer, side))
+		add_child(layer)
+		_layers.append(layer)
+	_over.draw.connect(_draw_over)
+	add_child(_over)
+
+
+func fighting() -> bool:
+	return _time < FIGHT_S
+
+
+## How many a side ("you" or "them") still has at this point. It ends on the report's numbers.
+func left(key: String) -> int:
+	var side: Dictionary = _sides[0 if key == "you" else 1]
+	return int(side["sent"]) - int(floor(float(side["lost"]) * _toll() + 0.0001))
+
+
+## How much of the losses has happened yet, 0 to 1.
+func _toll() -> float:
+	return clampf((_time / FIGHT_S - LOSSES.x) / (LOSSES.y - LOSSES.x), 0.0, 1.0)
+
+
+func _side(rows: Dictionary, whose: String, middle: Vector2, across: Vector2, unit_ids: PackedStringArray) -> Dictionary:
+	var out: Dictionary = {"whose": whose, "color": WorldArt.color(whose), "sent": 0, "lost": 0, "at": middle, "pictures": []}
+	var shares: Dictionary = pictures_of(rows)
+	for id: String in rows:
+		out["sent"] += int(rows[id]["sent"])
+		out["lost"] += int(rows[id]["lost"])
+	var total: int = 0
+	for id: String in shares:
+		total += shares[id]
+	var ahead: Vector2 = across.orthogonal()
+	var n: int = 0
+	for id: String in shares:
+		var texture: Texture2D = Art.unit(id) if unit_ids.has(id) else Art.tower_head(id) if ResourceLoader.exists("res://art/towers/%s.svg" % id) else Art.alien(id)
+		# As many pictures fall as the share that fell, but the last stands while anyone does.
+		var lost: int = int(rows[id]["lost"])
+		var sent: int = int(rows[id]["sent"])
+		var fall: int = shares[id] if lost >= sent else mini(shares[id] - 1, roundi(float(shares[id]) * lost / sent))
+		for i: int in shares[id]:
+			var row: int = n % 2
+			out["pictures"].append({"texture": texture, "fell": false, "falls_at": (i + _rng.randf_range(0.4, 1.0)) / fall if i < fall else INF,
+				"at": middle + across * ((n / 2) - (total - 1) / 4.0) * 36.0 + across * row * 16.0 + ahead * (row - 0.5) * 30.0})
+			n += 1
+	return out
+
+
+## How many pictures stand for each kind: one each, and the rest by numbers, MOST in all.
+static func pictures_of(rows: Dictionary) -> Dictionary:
+	var ids: Array = rows.keys().filter(func(id: String) -> bool: return int(rows[id]["sent"]) > 0)
+	ids.sort_custom(func(a: String, b: String) -> bool: return int(rows[a]["sent"]) > int(rows[b]["sent"]))
+	var out: Dictionary = {}
+	for id: String in ids.slice(0, MOST):
+		out[id] = 1
+	for i in MOST - out.size():
+		var most: String = ""
+		for id: String in out:  # whoever has the most units behind each picture gets the next
+			if out[id] < int(rows[id]["sent"]) and (most.is_empty() or int(rows[id]["sent"]) * out[most] > int(rows[most]["sent"]) * out[id]):
+				most = id
+		if most.is_empty():
+			break
+		out[most] += 1
+	return out
+
+
+func _process(delta: float) -> void:
+	advance(delta)
+
+
+func advance(delta: float) -> void:
+	_time += delta
+	_fight()
+	if not fighting() and not _done:
+		_done = true
+		finished.emit()
+	if _time > FIGHT_S + MARK_S:
+		queue_free()
+		return
+	modulate.a = clampf((FIGHT_S + MARK_S - _time) / FADE_S, 0.0, 1.0)
+	for layer: Node2D in _layers:
+		layer.queue_redraw()
+	_over.queue_redraw()
+
+
+func _fight() -> void:
+	_shots = _shots.filter(func(shot: Array) -> bool: return _time - shot[3] < SHOT_S)
+	_bursts = _bursts.filter(func(burst: Array) -> bool: return _time - burst[2] < 0.4)
+	for side: Dictionary in _sides:
+		for one: Dictionary in side["pictures"]:
+			if not one["fell"] and _toll() >= one["falls_at"]:
+				one["fell"] = true
+				_bursts.append([one["at"], side["color"], _time, false])
+	while fighting() and _next_shot < _time:
+		_next_shot += _rng.randf_range(0.05, 0.13) * (2.0 if Detail.low else 1.0)
+		var from: int = _rng.randi() % 2
+		var shooters: Array = _standing(_sides[from])
+		if shooters.is_empty():
+			continue
+		var targets: Array = _standing(_sides[1 - from])
+		var a: Vector2 = shooters[_rng.randi() % shooters.size()]["at"]
+		var b: Vector2 = targets[_rng.randi() % targets.size()]["at"] if not targets.is_empty() else _sides[1 - from]["at"]
+		b += Vector2(_rng.randf_range(-9, 9), _rng.randf_range(-9, 9))
+		_shots.append([a, b, _sides[from]["color"], _time])
+		_bursts.append([b, _sides[1 - from]["color"], _time + SHOT_S * 0.7, _rng.randf() < 0.45])
+
+
+static func _standing(side: Dictionary) -> Array:
+	return side["pictures"].filter(func(one: Dictionary) -> bool: return not one["fell"])
+
+
+func _draw_army(layer: Node2D, side: Dictionary) -> void:
+	var come: float = 1.0 - pow(1.0 - clampf(_time / 0.35, 0.0, 1.0), 3.0)
+	for one: Dictionary in _standing(side):
+		var at: Vector2 = side["at"].lerp(one["at"], come)
+		layer.draw_circle(at + Vector2(2, 5), PICTURE * 0.4, Color(0, 0, 0, 0.35))
+		layer.draw_texture_rect(one["texture"], Rect2(at - Vector2.ONE * PICTURE / 2.0, Vector2.ONE * PICTURE), false, Color(1, 1, 1, come))
+
+
+func _draw_over() -> void:
+	for shot: Array in _shots:
+		var age: float = (_time - shot[3]) / SHOT_S * 1.4
+		var tip: Vector2 = (shot[0] as Vector2).lerp(shot[1], minf(1.0, age))
+		var tail: Vector2 = (shot[0] as Vector2).lerp(shot[1], clampf(age - 0.45, 0.0, 1.0))
+		_over.draw_line(tail, tip, Color(shot[2], 0.35), 7.0)
+		_over.draw_line(tail, tip, (shot[2] as Color).lightened(0.6), 2.4)
+	for burst: Array in _bursts:
+		var age: float = (_time - burst[2]) / 0.4
+		if age < 0.0:
+			continue
+		if burst[3]:  # a shield takes it
+			_over.draw_arc(burst[0], 25.0, -2.4, 0.6, 14, Color(burst[1], 0.85 * (1.0 - age)), 3.0)
+		else:
+			_over.draw_circle(burst[0], 4.0 + 12.0 * age, Color(1.0, 0.75, 0.45, 0.55 * (1.0 - age)))
+	if fighting():
+		_draw_counts()
+	else:
+		_draw_result()
+
+
+## A dark plate over the higher of the two armies.
+func _plate(wide: float, tall: float, edge: Color) -> Rect2:
+	var top: float = minf(minf(_sides[0]["at"].y, _sides[1]["at"].y), -40.0) - 48.0
+	var frame := Rect2(-wide / 2.0, top - tall, wide, tall)
+	_over.draw_rect(frame, Color(0.03, 0.05, 0.1, 0.94))
+	_over.draw_rect(frame, edge, false, 2.0)
+	return frame
+
+
+func _draw_counts() -> void:
+	var font: Font = ThemeDB.fallback_font
+	var frame: Rect2 = _plate(210.0, 40.0, Palette.DANGER)
+	var middle: float = frame.get_center().y
+	_over.draw_texture_rect(WorldArt.icon("attack"), Rect2(-13, middle - 13, 26, 26), false, Palette.DANGER)
+	for i in 2:
+		var side: Dictionary = _sides[i]
+		var way: float = -1.0 if i == 0 else 1.0
+		_over.draw_texture_rect(WorldArt.icon(side["whose"]), Rect2(way * 86.0 - 11.0, middle - 11, 22, 22), false, side["color"])
+		_over.draw_string(font, Vector2(way * 45.0 - 30.0, middle + 9.0), str(left("you" if i == 0 else "them")), HORIZONTAL_ALIGNMENT_CENTER, 60, 25, side["color"].lightened(0.3))
+
+
+func _draw_result() -> void:
+	var font: Font = ThemeDB.fallback_font
+	var won: bool = report["won"]
+	var color: Color = Palette.YOU if won else Palette.DANGER
+	var frame: Rect2 = _plate(250.0, 74.0, color)
+	_over.draw_string(font, frame.position + Vector2(0, 36), S.t("world.won" if won else "world.lost"), HORIZONTAL_ALIGNMENT_CENTER, frame.size.x, 30, color.lightened(0.35))
+	_over.draw_string(font, frame.position + Vector2(0, 62), S.t("world.fight_lost", [int(_sides[0]["lost"]), int(_sides[1]["lost"])]), HORIZONTAL_ALIGNMENT_CENTER, frame.size.x, 18, Palette.TEXT)

@@ -105,6 +105,7 @@ The map (`client/scenes/world.gd`, `client/game/world/`, D-048) uses the same st
 | Coming home | faint dashes |
 
 - **An attack on you** is never drawn like anything else: a wide red pulsing line, a red frame, rings closing in on your base, and a red arrow at the screen's edge when it's out of sight. Its frame has spikes, and the edges of the screen swell red, faster in the last 30 seconds. They never flash. An army you know nothing about shows a question mark.
+- **Fights play where they happen** (`battle_show.gd`): about four seconds of fire while the counts run down, then the result. It is a replay of the report and decides nothing. A tap opens the report. The look is a first pass.
 - **Contested ground:** a deposit someone works takes the color and badge of who holds it, with a bar on its plaque. Labels and cards have cut corners, not round ones.
 - **Risk is said out loud:** the army picker warns when a target is unscouted or its report is old, and says what is left to defend home. Warnings carry a sign as well as a color.
 - **Text thins out as you zoom out:** first names go, then levels; the badges stay.

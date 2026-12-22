@@ -14,6 +14,7 @@ const LEVELS_FROM := 0.36
 const FONT_PX := 19
 
 var site: Dictionary = {}
+var fighting: bool = false  # a fight is still playing here, so what it left isn't shown yet
 var whose: String = ""
 var _name: String = ""
 var _picture := Sprite2D.new()
@@ -31,7 +32,7 @@ func _init() -> void:
 func show_site(new_site: Dictionary, side: String, shown_name: String) -> void:
 	var same: bool = not site.is_empty() and site["level"] == new_site["level"] and whose == side and _name == shown_name and site.get("resource") == new_site.get("resource") and site.get("alien") == new_site.get("alien")
 	site = new_site
-	_picture.modulate = Color(0.6, 0.55, 0.75, 0.35) if gone() else Color.WHITE
+	_picture.modulate = Color(0.6, 0.55, 0.75, 0.35) if gone() and not fighting else Color.WHITE
 	if same:
 		return
 	whose = side
