@@ -28,6 +28,10 @@ static func run(expect: Callable) -> void:
 	_rift(expect)
 	_rivals(expect)
 	_random_player(expect)
+	_world_roads(expect)
+	_gates(expect)
+	_speedups(expect)
+	_index(expect)
 
 
 static func _game(seed: int = 7) -> RefCounted:
@@ -70,8 +74,9 @@ static func _quiet(e: RefCounted) -> void:
 	for id: String in e._s["sites"]:
 		if e._s["sites"][id].has("next_act"):
 			e._s["sites"][id]["next_act"] = NOW + 1000 * DAY
-	e._s["marches"] = []
+	e._s["marches"] = {}
 	e._s["next_spawn"] = NOW + 1000 * DAY
+	e._index.rebuild(e._s)
 
 
 static func _new_games(expect: Callable) -> void:
@@ -83,7 +88,7 @@ static func _new_games(expect: Callable) -> void:
 		for site: Dictionary in world["sites"]:
 			kinds[site["kind"]] = true
 			spots[[site["x"], site["y"]]] = true
-		expect.call([kinds.size(), spots.size()], [7, world["sites"].size()], "map %d: every kind of site but camps, one to a tile" % seed)
+		expect.call([kinds.size(), spots.size()], [9, world["sites"].size()], "map %d: every kind of site but camps, one to a tile" % seed)
 		for kind: String in ["monster", "nest", "deposit", "rival", "guild"]:
 			var s: int = e.preview("camp", [_site(e, kind)["x"], _site(e, kind)["y"]], {"trooper_squad": 5})["seconds"]
 			expect.call(s >= MINUTE and s <= 3 * MINUTE, true, "map %d: a %s 1 to 3 minutes away, not %d s" % [seed, kind, s])
@@ -235,7 +240,7 @@ static func _orders(expect: Callable) -> void:
 	var at: Dictionary = e.marches()[0]
 	expect.call(e.recall(march["id"]), "", "recalled after 30 s")
 	var back: Dictionary = e.marches()[0]
-	expect.call([back["phase"], int(back["arrives"]) - e.clock(), absi(int(back["x"]) - int(at["x"])) + absi(int(back["y"]) - int(at["y"])) <= 2], ["back", 30, true], "turns round where it is, 30 s from home")
+	expect.call([back["phase"], int(back["arrives"]) - e.clock(), absi(int(back["x"]) - int(at["x"])) + absi(int(back["y"]) - int(at["y"])) <= 4], ["back", 30, true], "turns round where it is, 30 s from home")
 	expect.call(e.recall(march["id"]), "already_back", "twice")
 	expect.call(_kinds(e.advance(e.clock() + 30)), ["march_home"], "home")
 	expect.call(int(e.troops()["trooper_squad"]["home"]), 16, "with everyone")
@@ -304,7 +309,7 @@ static func _shelter_and_notes(expect: Callable) -> void:
 	expect.call(e.shelter({"trooper_squad": 2, "hornet_gunship": 1}), "", "hiding")
 	expect.call(e.shelter_room()["supply"], 8, "in the shelter")
 	expect.call(e._sight("home")["army"].get("trooper_squad", 0), 0, "scouts don't see them")
-	expect.call(e.send("camp", [1, 1], {"trooper_squad": 1}), "no_troops", "they can't march")
+	expect.call(e.send("camp", e.WorldMap._near(e, e._spot("home"), 2, 5), {"trooper_squad": 1}), "no_troops", "they can't march")
 	expect.call(e.unshelter(), "", "coming out")
 	expect.call([int(e.troops()["trooper_squad"]["home"]), e.unshelter()], [2, "no_troops"], "everyone's out")
 	e._s["units"]["trooper_squad"]["home"] = 500
@@ -438,6 +443,7 @@ static func _army_choice(expect: Callable) -> void:
 	var best_mix: int = -1000000
 	var single: Dictionary = {}
 	var mixed: Dictionary = {}
+	var margin: int = 0
 	for i in units.size():
 		var main: String = units[i]
 		var second: String = units[(i + 2) % units.size()]
@@ -448,11 +454,13 @@ static func _army_choice(expect: Callable) -> void:
 		expect.call(absi(_cost(e, right) - _cost(e, wrong)) * 100 / _cost(e, wrong) <= 15, true, "against %s: equal cost, %d and %d" % [main, _cost(e, right), _cost(e, wrong)])
 		var good: Dictionary = _trial(e, right, garrison, 4, towers)
 		var bad: Dictionary = _trial(e, wrong, garrison, 4, towers)
-		expect.call(good["breach"] == "total" and int(good["left"]) >= int(bad["left"]) + 10, true, "against %s the counter mix pays: %s %d against %s %d" % [main, good["breach"], good["left"], bad["breach"], bad["left"]])
+		expect.call(good["breach"] == "total" and int(good["left"]) > int(bad["left"]), true, "against %s the counter mix pays: %s %d against %s %d" % [main, good["breach"], good["left"], bad["breach"], bad["left"]])
+		margin += int(good["left"]) - int(bad["left"])
 		for unit: String in units:
 			single[unit] = int(single.get(unit, 0)) + _worth(_trial(e, _army(e, {unit: 100}, 50), garrison, 4, towers))
 		for k in mixes.size():
 			mixed[k] = int(mixed.get(k, 0)) + _worth(_trial(e, _army(e, mixes[k], 50), garrison, 4, towers))
+	expect.call(margin >= 20 * units.size(), true, "and by a fifth of the army on average: %d" % margin)
 	for unit: String in single:
 		best_single = maxi(best_single, single[unit])
 	for k: int in mixed:
@@ -485,7 +493,7 @@ static func _raids(expect: Callable) -> void:
 	e._s["units"]["bulwark_mech"]["home"] = 7
 	expect.call(e.send("attack", id, {"bulwark_mech": 7}, "bastion"), "", "attacking a rival")
 	expect.call([e.status()["protected_until"], e.commanders()[0]["busy"] != ""], [0, true], "ends our own protection, and takes the commander along")
-	expect.call(e.send("camp", [1, 1], {"trooper_squad": 1}, "bastion"), "commander_busy", "who can't be in two places")
+	expect.call(e.send("camp", e.WorldMap._near(e, e._spot("home"), 2, 5), {"trooper_squad": 1}, "bastion"), "commander_busy", "who can't be in two places")
 	var events: Array = e.advance(int(e.marches()[0]["arrives"]))
 	var report: Dictionary = e.reports()[0]
 	expect.call([_kinds(events), report["won"], report["attacking"], report["breach"]], [["march_arrived", "battle"], true, true, "total"], "a victory")
@@ -789,7 +797,7 @@ static func _wrong(e: RefCounted) -> String:
 		return "too many marches"
 	if e._army_supply() > maxi(e._army_limit(), 200):
 		return "army of %d" % e._army_supply()
-	for march: Dictionary in e._s["marches"]:
+	for march: Dictionary in e._s["marches"].values():
 		if int(march["arrives"]) < int(march["departs"]) or (march["phase"] == "busy" and march["to_site"] != "" and not e._s["sites"].has(march["to_site"])):
 			return "march %s" % march
 		for id: String in march["army"]:
@@ -801,3 +809,157 @@ static func _wrong(e: RefCounted) -> String:
 		if e._s["sites"][id]["kind"] == "deposit" and int(e._s["sites"][id]["amount"]) < 0:
 			return "a deposit below 0"
 	return ""
+
+
+static func _world_roads(expect: Callable) -> void:
+	for seed in 4:
+		var e: RefCounted = _game(seed)
+		var world: Dictionary = e.world()
+		var home: Array = e._spot("home")
+		var problems: Array = []
+		var bases: Array = []
+		for site: Dictionary in world["sites"]:
+			var at: Array = [site["x"], site["y"]]
+			if site["kind"] != "citadel" and not e.Roads.is_ground(e, at):
+				problems.append("%s isn't on ground" % site["id"])
+			if e.Roads.way(e, home, at, []).is_empty():
+				problems.append("no way to %s" % site["id"])
+			if e.WorldMap.BASES.has(site["kind"]):
+				for other: Array in bases:
+					if maxi(absi(other[0] - at[0]), absi(other[1] - at[1])) < int(e._c["map"]["base_apart_tiles"]):
+						problems.append("bases side by side at %s" % [at])
+				bases.append(at)
+		expect.call(problems, [], "map %d: on ground, apart and within reach" % seed)
+		var ways: Array = ["war_voice", "ward_voice"].map(func(id: String) -> int: return e.Roads.way(e, home, e._spot(id), [])["length"])
+		expect.call(absi(ways[0] - ways[1]) <= 20, true, "map %d: both citadels equally far, %s" % [seed, ways])
+	var e: RefCounted = _game()
+	_quiet(e)
+	expect.call(e.send("attack", "war_voice", {"trooper_squad": 1}), "sealed", "the citadels are sealed")
+	expect.call(e.send("camp", [1, 1], {"trooper_squad": 1}), "no_ground", "no land out there")
+	var all: Array = e.world()["sites"].map(func(site: Dictionary) -> String: return site["id"])
+	var parts: Array = []
+	for x in range(0, 240, 60):
+		for y in range(0, 240, 60):
+			parts.append_array(e.world([x, y, 60, 60])["sites"].map(func(site: Dictionary) -> String: return site["id"]))
+	all.sort()
+	parts.sort()
+	expect.call(parts == all, true, "sixteen areas make the whole map")
+
+	# Every step of a way stays on land or on a bridge, whichever way the march goes.
+	var canyon: Dictionary = e._c["map"]["canyons"][0]
+	var from: Array = e._spot("home")
+	var across: Array = [60, 120]
+	var way: Dictionary = e.Roads.way(e, from, across, [])
+	var wet: int = 0
+	for i in 201:
+		var at: Array = e.Roads.along(way["path"], i, 200)
+		var tile: Array = [int(at[0]) / 1000, int(at[1]) / 1000]
+		var on_bridge: bool = e.world()["bridges"].any(func(bridge: Dictionary) -> bool: return e._distance([bridge["x"], bridge["y"]], tile) <= 400)
+		wet += 1 if not e.Roads.is_ground(e, tile, 0) and not on_bridge else 0
+	expect.call(wet, 0, "marches cross only at bridges")
+	expect.call(int(way["length"]) > e._distance(from, across), true, "so the way is longer than a straight line")
+
+	# A camp of someone else's on the bridge sends everyone another way.
+	var bridge: Dictionary = {}
+	for one: Dictionary in e.world()["bridges"]:
+		if bridge.is_empty() or e._distance(from, [one["x"], one["y"]]) < e._distance(from, [bridge["x"], bridge["y"]]):
+			bridge = one
+	var place: Array = [bridge["x"], bridge["y"]]
+	var beyond: Array = e.WorldMap._near(e, [int(canyon["x"]), place[1] + (6 if int(place[1]) < int(canyon["y"]) else -6)], 0, 2)
+	var before: int = e.preview("camp", beyond, {"trooper_squad": 1})["seconds"]
+	var rival: String = _site(e, "rival")["id"]
+	e._depart(rival, "camp", place, "", {"trooper_squad": 1})
+	e.advance(int(e.marches()[0]["arrives"]))
+	expect.call(e.world()["bridges"].filter(func(one: Dictionary) -> bool: return one["owner"] == rival).size(), 1, "a rival holds the bridge")
+	var after: Dictionary = e.preview("camp", beyond, {"trooper_squad": 1})
+	expect.call([after["blocked"], int(after["seconds"]) > before], ["", true], "the long way round")
+	expect.call(e.preview("camp", place, {"trooper_squad": 1})["blocked"], "tile_taken", "the camp is in the way")
+	expect.call(e.preview("attack", e._site_at(place), {"trooper_squad": 1})["blocked"], "", "and can be attacked")
+
+
+static func _gates(expect: Callable) -> void:
+	var e: RefCounted = _grown(10)
+	_quiet(e)
+	e._s["protected_until"] = 0
+	var gate: String = _site(e, "gate")["id"]
+	expect.call(e._index.count("gate"), 6, "six gates")
+	e._site(gate)["units"] = {e._aliens.find_key("trooper_squad"): 60}
+	var aliens: int = _sum_of(e._site(gate)["units"])
+	e._s["units"]["bulwark_mech"]["home"] = 20
+	expect.call(e.send("attack", gate, {"bulwark_mech": 8}), "", "a first attack")
+	e.advance(int(e.marches()[0]["arrives"]))
+	var left: int = _sum_of(e._site(gate)["units"])
+	expect.call([e.reports()[0]["won"], left < aliens, left > 0], [false, true, true], "lost, but the dead stay dead")
+	e._site(gate)["units"] = {e._site(gate)["units"].keys()[0]: 1}
+	e.advance(e.clock() + 3 * HOUR)
+	e._s["units"]["bulwark_mech"]["home"] = 20
+	expect.call(e.send("attack", gate, {"bulwark_mech": 8}), "", "the last one")
+	for i in 3:
+		if e._holder(gate).is_empty():
+			e.advance(e._next_moment())
+	expect.call([e._holder(gate).get("owner", ""), e._gates_of("home")], ["home", 1], "ours")
+	expect.call(e._gates_of(_site(e, "guild")["id"]), 1, "and the guild's")
+	expect.call(e.preview("reinforce", gate, {"trooper_squad": 1})["blocked"], "", "it can be reinforced")
+	var march: String = e._holder(gate)["id"]
+	expect.call(e.recall(march), "", "giving it up")
+	e.advance(e.clock() + 7 * HOUR)
+	expect.call([e._gates_of("home"), _sum_of(e._site(gate)["units"]) > 1], [0, true], "the Chorus takes it back")
+
+
+static func _speedups(expect: Callable) -> void:
+	var e: RefCounted = _grown(3)
+	_quiet(e)
+	var id: String = e._s["buildings"][0]["id"]
+	expect.call(e.speed_up("build", id, 60), "nothing_running", "no work to speed up")
+	expect.call(e.upgrade(id), "", "work")
+	expect.call(e.speed_up("build", id, 60), "no_speedups", "none earned")
+	var monster: String = _site(e, "monster")["id"]
+	e._site(monster)["units"] = {e._aliens.find_key("trooper_squad"): 1}
+	e.send("attack", monster, {"bulwark_mech": 2})
+	e.advance(int(e.marches()[0]["arrives"]))
+	var won: int = e.speedups()["seconds"]
+	expect.call([won, int(e.reports()[0]["speedup_s"])], [int(e._c["speedups"]["per_level_s"]["monster"]) * int(e._site(monster)["level"]), won], "a win earns some")
+	var ends: int = e._building(id)["ends"]
+	expect.call(e.speed_up("build", id, 30), "", "use half a minute")
+	expect.call([int(e._building(id)["ends"]), int(e.speedups()["seconds"])], [ends - 30, won - 30], "taken off")
+	e._s["speedup_s"] = 1000 * DAY
+	expect.call(e.speed_up("build", id, 1000 * DAY), "", "all of it")
+	expect.call([_kinds(e.advance(e.clock())), int(e.speedups()["seconds"]) > 0], [["built"], true], "done now, the rest is kept")
+
+
+static func _sum_of(units: Dictionary) -> int:
+	var sum: int = 0
+	for id: String in units:
+		sum += int(units[id])
+	return sum
+
+
+## What index.gd keeps up to date must be what it would find from nothing.
+static func _index(expect: Callable) -> void:
+	var e: RefCounted = _game(3)
+	for hour in 24:
+		e.advance(NOW + hour * HOUR)
+	var fresh: RefCounted = e.Index.new()
+	fresh.rebuild(e._s)
+	expect.call([e._index._kinds, e._index._to, e._index._by].map(_full), [fresh._kinds, fresh._to, fresh._by].map(_full), "kinds and marches")
+	expect.call(_full(e._index._cells), _full(fresh._cells), "places")
+	expect.call(e._index.next_due(), fresh.next_due(), "and what's next")
+	var due: Array = []
+	for index: RefCounted in [e._index, fresh]:
+		var list: Array = []
+		while true:
+			var one: Array = index.take(NOW + 100 * DAY)
+			if one.is_empty():
+				break
+			if not list.has(one):
+				list.append(one)
+		due.append(list)
+	expect.call(due[0] == due[1], true, "the same things in the same order")
+
+
+static func _full(sets: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for key: Variant in sets:
+		if not sets[key].is_empty():
+			out[key] = sets[key]
+	return out

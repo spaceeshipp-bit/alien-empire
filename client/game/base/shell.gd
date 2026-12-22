@@ -29,6 +29,7 @@ const PANELS := {
 	"building": "res://game/base/building_panel.gd",
 	"plot": "res://game/base/plot_panel.gd",
 	"ranks": "res://game/base/ranks_panel.gd",
+	"lost": "res://game/base/lost_panel.gd",
 	"alarm": "res://game/base/alarm_panel.gd",
 	"more": "res://game/base/more_panel.gd",
 }
@@ -51,6 +52,7 @@ var quiet: bool = false:
 			if is_node_ready():
 				_guide.refresh()
 				_show_alarm()
+				_place_toast()
 
 var _chips: Dictionary = {}  # resource -> [label, bar]
 var _builders: Label
@@ -248,7 +250,7 @@ func _make_top() -> void:
 	var more: Button = Look.button("", func() -> void: open("more"), Palette.MUTED, 60)
 	more.name = "More"
 	more.icon = Plan.icon("gear")
-	more.custom_minimum_size.x = 62
+	more.custom_minimum_size = Vector2(84, 78)  # all the bar's height
 	row.add_child(more)
 
 
@@ -464,9 +466,12 @@ func _show_toast(text: String) -> void:
 	_toast_left = TOAST_SECONDS
 
 
+## Above the navigation while the base or the map is clear; at the top, on the dimmed
+## part, while a sheet or the map's own card is open: never over a panel's words.
 func _place_toast() -> void:
 	_toast.reset_size()
-	_toast.position = Vector2((size.x - _toast.size.x) / 2.0, size.y - low() - 16.0 - _toast.size.y).round()
+	var y: float = TOP + 14.0 if covered() or quiet else size.y - low() - 16.0 - _toast.size.y
+	_toast.position = Vector2((size.x - _toast.size.x) / 2.0, y).round()
 
 
 ## Says why a command was refused.
@@ -583,6 +588,7 @@ func open(what: String, arg: String = "") -> void:
 	_sheet.visible = true
 	_opened_ms = Time.get_ticks_msec()
 	refresh()
+	_place_toast()
 
 
 ## Builds the open sheet again from its top, for a panel that turned to something else.
@@ -600,6 +606,7 @@ func close() -> void:
 	_shade.visible = false
 	_sheet.visible = false
 	refresh()
+	_place_toast()
 
 
 func covered() -> bool:

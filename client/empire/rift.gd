@@ -48,8 +48,8 @@ static func commanders(e: RefCounted) -> Array:
 
 ## The march this commander leads, or "".
 static func _march_of(e: RefCounted, id: String) -> String:
-	for march: Dictionary in e._s["marches"]:
-		if march["owner"] == HOME and march["commander"] == id:
+	for march: Dictionary in e._index.marches_by(HOME):
+		if march["commander"] == id:
 			return march["id"]
 	return ""
 

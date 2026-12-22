@@ -10,6 +10,7 @@ extends "tap_player.gd"
 
 const EmpireRun := preload("res://game/empire_run.gd")
 const SaveFile := preload("res://game/save_file.gd")
+const Look := preload("res://game/base/look.gd")
 const S := preload("res://game/strings.gd")
 
 var _base: Node
@@ -207,7 +208,55 @@ func _rift() -> void:
 	await _tap_button(S.t("hud.quit"))
 	await _open("Base")
 	_expect(_shell.open_name() == "building" and EmpireRun.rift_run.is_empty(), "leaving it leads back to the gate")
+	await _win_the_rift()
 	await _press_node("Close")
+
+
+## The level played to its end and won: what the end screen promises is in the
+## stores, the commander learned from it, and the gate pays by the hour.
+func _win_the_rift() -> void:
+	var before: Dictionary = _empire().rift()
+	var had: Dictionary = {}
+	for id: String in _empire().resources():
+		had[id] = _amount(id)
+	var learned: int = int(_commander("harrier")["xp"])
+	await _press_node("Commander_harrier")
+	await _press_node("EnterRift")
+	await _until(func() -> bool: return current_scene != null and current_scene.name == "Battle")
+	await _wait(0.8)
+	var battle: Node = current_scene
+	_ui = battle._hud
+	await _tap_button("Start wave 1")
+	battle._autoplay = true  # the autoplay builder plays it, faster than anyone could
+	while not battle._ended:
+		battle._step()
+	await _wait(1.0)
+	_expect(battle._battle.outcome == 1, "the level is won")
+	await _shot("rift_won")
+	var paid: String = S.t("rift.paid", [Look.words(before["first_clear"]), int(before["first_clear"]["xp"])])
+	_expect(_ui.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains(paid)), "the end screen says what it paid: " + paid)
+	await _tap_button(S.t("dev.back"))
+	await _open("Base")
+	for id: String in had:
+		_expect(_amount(id) == int(had[id]) + int(before["first_clear"].get(id, 0)), "the %s is in the stores" % id)
+	_expect(int(_commander("harrier")["xp"]) - learned == int(before["first_clear"]["xp"]), "Harrier learned from it")
+	_expect(int(_empire().rift()["level"]) == int(before["level"]) + 1, "the next level opens")
+	_expect(_shell.open_name() == "building", "back at the gate")
+	EmpireRun.skip(3 * 3600)
+	_shell.beat()
+	_shell.reopen()
+	await _wait(0.5)
+	var waits: Dictionary = _empire().rift()["waiting"]
+	_expect(int(waits["alloy"]) > 0, "three hours later the gate has a yield: %s" % waits)
+	var alloy: int = _amount("alloy")
+	var room: int = int(_empire().resources()["alloy"]["cap"]) - alloy
+	await _shot("rift_yield")
+	await _press_node("CollectRift")
+	_expect(_amount("alloy") == alloy + mini(room, int(waits["alloy"])), "a tap brings it in")
+
+
+func _commander(id: String) -> Dictionary:
+	return _empire().commanders().filter(func(c: Dictionary) -> bool: return str(c["id"]) == id)[0]
 
 
 ## The app closed for three hours.

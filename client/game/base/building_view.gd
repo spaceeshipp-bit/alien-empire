@@ -14,6 +14,8 @@ const Clock := preload("res://game/base/clock.gd")
 
 const NOTE_COLORS := {"war_note": Color(1.0, 0.42, 0.30), "ward_note": Color(0.45, 0.95, 1.0), "": Color(0.78, 0.68, 1.0)}
 
+const NAME_TEXT := 24  # on the screen: 12 sp
+
 var id: String = ""
 var type: String = ""
 var level: int = 0
@@ -40,12 +42,13 @@ func _init() -> void:
 	add_child(_body)
 	add_child(_extras)
 	add_child(_work)
-	_tag.add_theme_font_size_override("font_size", 19)
+	_tag.add_theme_font_size_override("font_size", NAME_TEXT)
 	_tag.add_theme_color_override("font_color", Palette.TEXT)
 	_tag.add_theme_color_override("font_outline_color", Color(0.02, 0.05, 0.1, 0.95))
 	_tag.add_theme_constant_override("outline_size", 8)
 	_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_tag.size = Vector2(240, 26)
+	_tag.size = Vector2(300, 32)
+	_tag.pivot_offset = Vector2(150, 0)
 	add_child(_tag)
 	_time = randf() * 10.0
 
@@ -63,8 +66,13 @@ func show_building(b: Dictionary) -> void:
 		_body.position.y = -float(Info.DROP[type])
 		_make_extras()
 	_tag.text = S.t("base.tag", [S.t("building." + type), level]) if level > 0 else S.t("building." + type)
-	_tag.position = Vector2(-120, half() * 0.8 - 8.0)
+	_tag.position = Vector2(-150, half() * 0.8 - 8.0)
 	_show_work(int(b.get("upgrade_ends", 0)))
+
+
+## Names keep their size on the screen, however far out the player zooms.
+func show_zoom(zoom: float) -> void:
+	_tag.scale = Vector2.ONE / zoom
 
 
 func half() -> float:

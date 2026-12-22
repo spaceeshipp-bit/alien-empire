@@ -381,12 +381,12 @@ func show_wave_info(config: RefCounted, wave: int, aliens: Array, tower_ids: Arr
 	_open_info().show_wave(config, wave, aliens, tower_ids)
 
 
-## next_stage names the stage a win leads to, or "" for none.
-func show_end(won: bool, stats: String, next_stage: String = "") -> void:
+## next_stage names the stage a win leads to, or "" for none; way_out is the last button, if not the stage list.
+func show_end(won: bool, stats: String, next_stage: String = "", way_out: String = "") -> void:
 	var actions: Array = []
 	if not next_stage.is_empty():
 		actions.append([S.t("end.next", [next_stage]), func() -> void: next_pressed.emit()])
 	actions.append([S.t("end.again"), func() -> void: restart_pressed.emit()])
-	actions.append([S.t("end.stages"), func() -> void: quit_pressed.emit()])
+	actions.append([way_out if not way_out.is_empty() else S.t("end.stages"), func() -> void: quit_pressed.emit()])
 	_show_overlay(S.t("end.won") if won else S.t("end.lost"), stats, actions,
 			Palette.YOU if won else Palette.DANGER, END_LOCK_MS)

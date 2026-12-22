@@ -71,6 +71,7 @@ def test_the_base_has_words_for_everything():
     wanted += [f"news.{n}" for n in ("built", "trained", "battle.won", "battle.lost", "scouted", "scouted_by", "guild_attacked", "overrun")]
     wanted += [f"guide.{step}" for step in ("collect", "upgrade", "train", "send_scout", "send_attack")]
     wanted += [f"answer.{a}" for a in ("help", "shelter", "ward", "recall")]
+    wanted += [f"region.{r["id"]}" for r in empire["map"]["regions"]] + ["lost.save_version", "lost.save_damaged"]
     wanted += [f"ranks.{b}{part}" for b in ("power", "raids", "rift") for part in ("", ".about")]
     assert [key for key in wanted if key not in table] == []
 

@@ -69,6 +69,18 @@ func note(text: String, color: Color = Palette.MUTED, into: Control = null) -> L
 	return out
 
 
+## Speed-ups won in fights, spent on work that is running. Shown only when there are any.
+func hurry(what: String, id: String, ends: int, into: Control) -> void:
+	var held: int = int(empire().speedups()["seconds"])
+	if held <= 0:
+		return
+	var use: int = clampi(ends - EmpireRun.now(), 1, held)
+	var button: Button = Look.button(S.t("speed.button", [Clock.short(use), Clock.short(held)]), func() -> void:
+		order("speed_up", [what, id, maxi(1, ends - EmpireRun.now())], S.t("speed.done")), Palette.EYE)
+	button.name = "SpeedUp"
+	into.add_child(button)
+
+
 ## A line with a progress bar: "3m 20s left, done at 14:05".
 func progress(ends: int, whole: int, color: Color = Palette.HEAT, into: Control = null) -> void:
 	var box: VBoxContainer = Look.column(6)

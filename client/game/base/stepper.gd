@@ -28,7 +28,7 @@ func setup(start: int, from: int, to: int) -> void:
 	add_child(_key("+", 1))
 	var top: Button = Look.button(S.t("stepper.max"), func() -> void: set_value(most))
 	top.name = "Max"
-	top.custom_minimum_size.x = 76
+	top.custom_minimum_size.x = 84
 	add_child(top)
 
 
@@ -44,7 +44,7 @@ func set_value(to: int) -> void:
 func _key(text: String, step: int) -> Button:
 	var out: Button = Look.button(text, func() -> void: pass)
 	out.name = "Less" if step < 0 else "More"
-	out.custom_minimum_size.x = 64
+	out.custom_minimum_size.x = 84
 	out.button_down.connect(func() -> void:
 		set_value(value + step)
 		_held = step
