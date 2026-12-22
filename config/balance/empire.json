@@ -222,7 +222,7 @@
     "nexus_levels_per_slot": 3,
     "towers_at_level_1": 1,
     "levels_per_tower": 3,
-    "level_growth_bp": 10300,
+    "level_growth_bp": 10600,
     "tower_hp_x100": 26000,
     "tower_attack_x100": { "pulse_turret": 1500, "plasma_torch": 1700, "railgun": 2000, "ion_disruptor": 1500, "flak_battery": 2600 },
     "wall_hp_x100": 40000,
@@ -265,9 +265,11 @@
   },
   "march": {
     "base_s": 20,
-    "per_tile_s": 24,
+    "per_tile_s": 22,
+    "far_from_tiles": 10,
+    "per_far_tile_s": 12,
     "min_s": 60,
-    "max_s": 1200,
+    "max_s": 7200,
     "slots": 2,
     "extra_slot_nexus": 15,
     "scout_speed_bp": 20000,
@@ -283,21 +285,81 @@
   },
   "relay": { "supply": 40, "supply_per_level": 20 },
   "gather": { "min_s": 900, "max_s": 14400, "per_hour": 400 },
+  "gates": {
+    "tier": 8,
+    "supply": 110,
+    "places": [
+      { "x": 80, "y": 90 },
+      { "x": 80, "y": 150 },
+      { "x": 160, "y": 90 },
+      { "x": 160, "y": 150 },
+      { "x": 120, "y": 84 },
+      { "x": 120, "y": 156 }
+    ],
+    "hold_s": 86400,
+    "regrow_s": 21600,
+    "most_per_side": 3,
+    "attack_bp_each": 150,
+    "defense_bp_each": 150
+  },
+  "speedups": {
+    "per_level_s": { "monster": 90, "nest": 120, "rival": 240, "gate": 450 }
+  },
   "boosts": [
     { "id": "war_note", "attack_bp": 1500, "defense_bp": 0, "glass": 4 },
-    { "id": "ward_note", "attack_bp": 0, "defense_bp": 1500, "glass": 4 }
+    { "id": "ward_note", "attack_bp": 0, "defense_bp": 2000, "glass": 4 }
   ],
   "boost_rules": { "switch_s": 300, "plays_s": 14400, "per_level_bp": 100 },
   "map": {
-    "width": 40,
-    "height": 40,
-    "near_tiles": 6,
-    "rivals": 10,
-    "guildmates": 4,
-    "nests": 12,
-    "monsters": 12,
-    "deposits": 10,
-    "rifts": 2,
+    "width": 240,
+    "height": 240,
+    "land_radius": 116,
+    "canyons": [
+      {
+        "x": 120,
+        "y": 120,
+        "radius": 80,
+        "bridges": [ 1, 3, 5, 7, 9, 11 ]
+      },
+      {
+        "x": 80,
+        "y": 120,
+        "radius": 22,
+        "bridges": [ 0, 4, 8 ]
+      },
+      {
+        "x": 160,
+        "y": 120,
+        "radius": 22,
+        "bridges": [ 6, 2, 10 ]
+      }
+    ],
+    "citadels": [
+      { "id": "war_voice", "x": 80, "y": 120 },
+      { "id": "ward_voice", "x": 160, "y": 120 }
+    ],
+    "regions": [
+      { "id": "pale_waste", "x": 48, "y": 44 },
+      { "id": "maze", "x": 34, "y": 112 },
+      { "id": "glasswood", "x": 48, "y": 160 },
+      { "id": "wound", "x": 86, "y": 196 },
+      { "id": "ash_plains", "x": 206, "y": 100 },
+      { "id": "crater_fields", "x": 184, "y": 184 },
+      { "id": "no_mans_land", "x": 120, "y": 120 }
+    ],
+    "home_from_edge": 20,
+    "near_tiles": 7,
+    "base_apart_tiles": 6,
+    "clusters": 25,
+    "cluster_tiles": 8,
+    "cluster_apart": 22,
+    "guild_tiles": 16,
+    "rivals": 42,
+    "guildmates": 6,
+    "nests": 40,
+    "monsters": 45,
+    "deposits": 42,
+    "rifts": 6,
     "tier_above_nexus": 2,
     "tier_below_nexus": 5,
     "hunts_per_tier": 8,
@@ -341,6 +403,7 @@
     "dare_odds_bp": 9500,
     "guess_left_bp": 6000,
     "memory_s": 21600,
+    "raid_tiles": 40,
     "grudge_per_hit": 10,
     "grudge_max": 30,
     "help_bp": 3000,
@@ -358,7 +421,37 @@
         "Saltgrave",
         "Cinder Hold",
         "Farrow",
-        "Nightglass"
+        "Nightglass",
+        "Gravemark",
+        "Thornwall",
+        "Coldforge",
+        "Sable Rock",
+        "Harrowgate",
+        "Bleakwater",
+        "Emberline",
+        "Widow's Reach",
+        "Stonejaw",
+        "Ravenholt",
+        "Dreadmoor",
+        "Pyre",
+        "Shardfall",
+        "Old Bastion",
+        "Grimhollow",
+        "Wolfsend",
+        "Rust Haven",
+        "Kestrel Keep",
+        "Nine Pillars",
+        "Scour",
+        "Mournhold",
+        "Tarn",
+        "Ashen Gate",
+        "Last Lantern",
+        "Brackwell",
+        "Skarn",
+        "Duskfall",
+        "Vulture Rock",
+        "Hexmoor",
+        "Iron Tide"
       ],
       "guild": [ "Lowlight", "Emberfield", "Stillwater", "Highmark", "Oakrend", "Palehaven" ]
     }

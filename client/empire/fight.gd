@@ -46,7 +46,9 @@ static func resolve(rules: Dictionary, attackers: Array, defenders: Array) -> Di
 			stack["left"] = (int(stack["hp"]) + int(stack["hp_x100"]) - 1) / int(stack["hp_x100"])
 	var damage_bp: int = 0
 	var breach: String = "none"
-	if has_base:
+	if has_base and not _any_left(attackers):
+		damage_bp = (structure_hp - _structure_hp(defenders)) * FULL / structure_hp  # nobody left to breach anything
+	elif has_base:
 		damage_bp = (structure_hp - _structure_hp(defenders)) * FULL / structure_hp
 		if _core_down(defenders):
 			breach = "total"
