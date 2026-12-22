@@ -43,10 +43,9 @@ func _init() -> void:
 		elif parts.size() == 3 and parts[0] == "set":
 			_changes.append([parts[1], int(parts[2])])
 	_play(args["seed"], args["days"], int(args["hours"]) * HOUR)
-	var build_s: int = 0
-	for built: Array in _built:
-		build_s += _e._seconds_of(built[1], built[2])
-	_log.append({"summary": true, "sped_s": _sped, "build_s": build_s})
+	var totals: Dictionary = _e.save()["totals"]
+	_log.append({"summary": true, "sped_s": int(totals.get("speedup_build_s", 0)), "build_s": int(totals.get("speedup_build_s", 0)) + int(totals.get("built_s", 0)),
+		"won_s": int(totals.get("speedup_won_s", 0))})
 	print("BALANCE " + JSON.stringify(_log))
 	quit()
 
@@ -126,7 +125,7 @@ def measure(run: dict[str, Any], days: int, hours: int) -> dict[str, Any]:
             "raids_on_home": len(home), "raids_on_home_fell": sum(1 for b in home if not b["won"]),
             "raids_on_home_asleep": sum(1 for b in home if asleep(b["at"], hours)), "raids_on_home_asleep_fell": sum(1 for b in home if asleep(b["at"], hours) and not b["won"]),
             "raiders_strength_percent_of_ours_median": round(statistics.median([b["strength"]["them"] * 100 / max(b["strength"]["you"], 1) for b in home]), 0) if home else None,
-            "raid_days": len({b["at"] // DAY for b in home}), "speed_ups_share_of_build_time": round(summary["sped_s"] / max(summary["build_s"], 1), 2), "invasions": len(swarms), "invasions_lost": sum(1 for b in swarms if not b["won"]),
+            "raid_days": len({b["at"] // DAY for b in home}), "speed_ups_share_of_build_time": round(summary["sped_s"] / max(summary["build_s"], 1), 2), "speed_ups_won_hours": round(summary.get("won_s", 0) / HOUR, 1), "invasions": len(swarms), "invasions_lost": sum(1 for b in swarms if not b["won"]),
             "invasions_loot_hours_of_production": round(sum(b["loot"] / max(b["made"], 1) for b in swarms if b["won"]), 1),
             "our_attacks_loot_hours_of_production": round(sum(b["loot"] / max(b["made"], 1) for b in ours), 1),
             "our_attacks_dead_hours_of_production": round(sum(b["dead_cost"] / max(b["made"], 1) for b in ours), 1),
