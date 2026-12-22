@@ -26,8 +26,14 @@ func build() -> void:
 		else:
 			box.add_child(BuildingPanel.units_strip(m["army"], 50))
 	heading(S.t("alarm.do"))
+	var help: Dictionary = empire().help()
+	var call: Button = Look.button(S.t("answer.help_long"), func() -> void: order("call_help", [], S.t("help.called")), Palette.CLAN)
+	call.disabled = not str(help["blocked"]).is_empty()
+	add_child(call)
+	if call.disabled:
+		note(S.t("reason." + str(help["blocked"])), Palette.RIVAL)
 	_ward()
-	var away: Array = shell.own_marches().filter(func(m: Dictionary) -> bool: return str(m["phase"]) != "back" and str(m["order"]) != "scout")
+	var away: Array = shell.armies_out()
 	if not away.is_empty():
 		add_child(Look.button(S.t("alarm.recall", [away.size()]), func() -> void:
 			for m: Dictionary in away:

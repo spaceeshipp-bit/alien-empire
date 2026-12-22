@@ -114,15 +114,17 @@ func redraw() -> void:
 	for o: Dictionary in empire.buildable():
 		offers[o["type"]] = o
 	colony.show_buildings(buildings, offers)
+	var status: Dictionary = empire.status()
 	var have: Dictionary = empire.resources()
 	var full: Dictionary = {}
 	for id: String in have:
 		full[id] = float(have[id]["amount"]) / maxf(1.0, float(have[id]["cap"]))
+	colony.rampart.show_towers(status["towers"])
+	colony.rampart.alarm(shell.under_attack())
 	var note: String = ""
 	for boost: Dictionary in empire.boosts():
 		if bool(boost["active"]):
 			note = boost["id"]
-	var status: Dictionary = empire.status()
 	var idle: bool = int(status["builders_busy"]) < int(status["builders"])
 	var now: int = EmpireRun.now()
 	for view: BuildingView in colony.views.values():

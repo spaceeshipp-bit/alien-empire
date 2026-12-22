@@ -112,6 +112,7 @@ func _open(r: Dictionary) -> void:
 
 
 func _battle(r: Dictionary) -> void:
+	_toll(r)
 	# The reasons first: they are what a player can do better next time.
 	if not (r["why"] as Array).is_empty():
 		var card: PanelContainer = Look.card(Color(color_of(r), 0.10), Color(color_of(r), 0.45))
@@ -121,12 +122,60 @@ func _battle(r: Dictionary) -> void:
 		box.add_child(Look.label(S.t("report.why_won" if r["won"] else "report.why_lost"), 23, color_of(r)))
 		for w: Dictionary in r["why"]:
 			note("•  " + reason_text(w), Palette.TEXT, box)
-	var loot: String = Look.words(r["loot"])
-	if not loot.is_empty():
-		note(S.t("report.loot" if r["attacking"] == r["won"] else "report.robbed", [loot]), Palette.CLAN if r["attacking"] == r["won"] else Palette.RIVAL)
 	for side: String in ["you", "them"]:
 		_side(S.t("report.side." + side), r["sides"].get(side, {}), side == "them")
 	_act(r)
+
+
+## What it cost, in numbers, before anything else.
+func _toll(r: Dictionary) -> void:
+	var dead: int = 0
+	var hurt: int = 0
+	for id: String in r["sides"]["you"]:
+		if S.has("unit." + id):  # towers rebuild themselves
+			var stack: Dictionary = r["sides"]["you"][id]
+			hurt += int(stack["wounded"])
+			dead += maxi(0, int(stack["lost"]) - int(stack["wounded"]))
+	var row: HBoxContainer = Look.row(10)
+	add_child(row)
+	var taken: int = 0
+	for id: String in r["loot"]:
+		taken += int(r["loot"][id])
+	var gained: bool = r["attacking"]
+	for cell: Array in [["report.dead", dead, Palette.DANGER], ["report.hurt", hurt, Palette.RIVAL], ["report.looted" if gained else "report.taken", taken, Palette.CLAN if gained else Palette.DANGER]]:
+		var card: PanelContainer = Look.card()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(card)
+		var box: VBoxContainer = Look.column(0)
+		card.add_child(box)
+		var number: Label = Look.label(Clock.number(cell[1]), 34, cell[2] if int(cell[1]) > 0 else Palette.MUTED)
+		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(number)
+		var what: Label = Look.label(S.t(cell[0]), 18, Palette.MUTED)
+		what.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(what)
+	var words: String = Look.words(r["loot"])
+	if not words.is_empty():
+		note(S.t("report.loot" if gained else "report.robbed", [words]), Palette.CLAN if gained else Palette.DANGER)
+	if r["overrun"] and not r["attacking"]:
+		note(S.t("news.overrun"), Palette.DANGER)
+	if str(r["site_kind"]) == "home" or (r["attacking"] and not r["won"]):
+		_strike_back(r)
+
+
+## The way back at whoever did it, or why there's none now.
+func _strike_back(r: Dictionary) -> void:
+	var site: String = str(r["them"]["site"])
+	if r["attacking"] or site.is_empty() or site == "home":
+		return
+	var button: Button = Look.button(S.t("report.revenge", [str(r["them"]["name"])]), func() -> void: shell.show_site(site), Palette.DANGER)
+	button.name = "Revenge"
+	button.icon = Plan.icon("strike")
+	add_child(button)
+	var why: String = str(empire().preview("attack", site, {})["blocked"])
+	if not why.is_empty() and why != "empty_army":
+		button.disabled = true
+		note(S.t("reason." + why), Palette.RIVAL)
 
 
 ## A reason with its unit, tower and resource ids turned into names.

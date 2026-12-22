@@ -105,7 +105,9 @@ func _card(stages: Array, index: int, order: PackedStringArray, stars: Dictionar
 	box.add_child(row)
 	# A Button isn't a container: it takes its height from the content here, again
 	# whenever the text wraps differently.
-	var fit := func() -> void: card.custom_minimum_size.y = margin.get_combined_minimum_size().y
+	var fit := func() -> void:
+		if is_instance_valid(card) and is_instance_valid(margin):
+			card.custom_minimum_size.y = margin.get_combined_minimum_size().y
 	margin.minimum_size_changed.connect(fit)
 	fit.call_deferred()
 	_ignore_mouse(margin)
