@@ -24,6 +24,7 @@ Status: draft, 2026-12-22. The first section is what the owner said. Everything 
 - **Standing.** Rankings by power, raids and Rift depth, for players and guilds, with seasons later.
 - **Skill decides.** Scouting, timing and the right army beat a bigger careless one. Tense never means unfair: the build prompt's pillars and fairness targets, new-player protection and secured resources stay.
 - The world map must look far better than the first version, which looked "cheap and cheesy". Zoomed out, it shows the whole world, its main points of interest, and a center that is fought over in the late game, months in. The realistic renders are the look to aim for, on a bigger and more spread-out map (D-050).
+- The map must fit thousands of players without everyone crowded side by side (D-052).
 
 ## Proposed: the world
 
