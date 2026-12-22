@@ -74,7 +74,8 @@ var _call_state: Array = [-1, 0, false]  # wave number, bonus, enabled
 ## those, or on Call itself, must not call a wave.
 var _call_locked_until: int = 0
 ## Toasts wait their turn instead of replacing one another.
-var _toast_queue: PackedStringArray = PackedStringArray()
+var _toast_queue: Array = []  # [text, topic]
+var _toast_topic: String = ""
 
 
 func _ready() -> void:
@@ -283,7 +284,7 @@ func set_next_wave(classes: Array, uncovered: Array) -> void:
 		var names: PackedStringArray = PackedStringArray()
 		for klass: String in uncovered:
 			names.append(S.t("class." + klass))
-		toast(S.t("hud.uncovered", [", ".join(names)]))
+		toast(S.t("hud.uncovered", [", ".join(names)]), "uncovered")
 
 
 ## The idle sheet: how to build, and the button that calls the next wave early.
@@ -497,13 +498,23 @@ func set_status(wave: int, waves: int, next_wave_seconds: int, lives: int, credi
 
 
 ## Shows a short message. One already showing finishes first; a repeat of a
-## message that's showing or waiting is dropped, and at most three wait.
-func toast(text: String) -> void:
-	if _toast_t <= 0.0:
+## message that's showing or waiting is dropped, and at most three wait. Messages
+## with the same topic are news about one thing: a newer one takes the older
+## one's place, so when the battle runs ahead the player reads what's true now.
+func toast(text: String, topic: String = "") -> void:
+	if _toast_t <= 0.0 or (not topic.is_empty() and topic == _toast_topic):
 		_toast.text = text
+		_toast_topic = topic
 		_toast_t = TOAST_SECONDS
-	elif text != _toast.text and not _toast_queue.has(text) and _toast_queue.size() < 3:
-		_toast_queue.append(text)
+		return
+	if text == _toast.text:
+		return
+	for waiting: Array in _toast_queue:
+		if waiting[0] == text or (not topic.is_empty() and waiting[1] == topic):
+			waiting[0] = text
+			return
+	if _toast_queue.size() < 3:
+		_toast_queue.append([text, topic])
 
 
 func _process(delta: float) -> void:
@@ -511,8 +522,9 @@ func _process(delta: float) -> void:
 		_toast_t -= delta
 		_toast.modulate.a = clampf(_toast_t / 0.3, 0.0, 1.0)
 	elif not _toast_queue.is_empty():
-		_toast.text = _toast_queue[0]
-		_toast_queue.remove_at(0)
+		var next: Array = _toast_queue.pop_front()
+		_toast.text = next[0]
+		_toast_topic = next[1]
 		_toast_t = TOAST_SECONDS
 	if _call_locked_until > 0 and not call_locked():
 		_call_locked_until = 0
