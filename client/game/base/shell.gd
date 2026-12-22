@@ -21,6 +21,7 @@ const S := preload("res://game/strings.gd")
 const Panel_ := preload("res://game/base/panel.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
 const Art := preload("res://game/art.gd")
+const Threats := preload("res://game/base/threats.gd")
 const Swarm := preload("res://game/base/swarm.gd")
 const Advice := preload("res://game/base/advice.gd")
 const Guide := preload("res://game/base/guide.gd")
@@ -43,6 +44,8 @@ const NAV := ["base", "army", "map", "reports", "guild", "ranks"]
 ## A sheet ignores taps for a moment after it opens: a double tap must not also press what appeared.
 const LOCK_MS := 350
 const TOAST_SECONDS := 2.2
+## The alarm shows this many threats besides the first; its sheet has them all.
+const SLIM := 2
 
 var current: String = "base"
 ## True while the map plays battles where they happen and says how they went itself.
@@ -60,7 +63,13 @@ var quiet: bool = false:
 var _chips: Dictionary = {}  # resource -> [label, bar]
 var _builders: Label
 var _badge: Label
-var _chorus: bool = false  # the alarm is about the Chorus
+## What's coming, most pressing first (threats.gd), without what the player let go.
+var threats: Array = []
+var _alarm_key: Array = []  # the ids the bar shows, and how many there are
+var _alarm_ms: int = 0  # when it last changed: a tap meant for the one before doesn't count
+var _alarm_stake: HBoxContainer
+var _alarm_more: Label
+var _others: VBoxContainer  # the next ones, a slim row each
 var _alarm: Button
 var _alarm_text: Label
 var _alarm_icon: TextureRect
@@ -169,6 +178,8 @@ func _process(delta: float) -> void:
 func beat() -> void:
 	var events: Array = EmpireRun.tick()
 	refresh()
+	if _panel != null and _panel_name == "alarm" and _panel.outdated():
+		_stale = true  # built again as soon as no finger is on it
 	if not events.is_empty():
 		_tell(events)
 		news.emit(events)
@@ -328,7 +339,7 @@ func _make_nav() -> void:
 			b.add_child(_badge)
 
 
-## An attack on its way: who and when, and under it what can be done about it, one tap each.
+## What's coming, over everything: the most pressing threat with its answers one tap each, and the next ones under it.
 func _make_alarm() -> void:
 	var stack: VBoxContainer = Look.column(8)
 	stack.name = "AlarmStack"
@@ -338,42 +349,48 @@ func _make_alarm() -> void:
 	stack.offset_top = TOP + 10
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stack)
-	_alarm = Look.button("", func() -> void: open("alarm"), Palette.DANGER, 78)
+	_alarm = Look.button("", func() -> void: open("alarm"), Palette.DANGER, 82)
 	_alarm.name = "Alarm"
-	_alarm.add_theme_stylebox_override("normal", Look.box(Color(0.32, 0.05, 0.09, 0.97), 14, Palette.DANGER, 3))
 	stack.add_child(_alarm)
-	var row: HBoxContainer = Look.row(12)
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_alarm.add_child(row)
-	_alarm_icon = Look.picture(Plan.icon("alert"), 42)
+	var row: HBoxContainer = _inside(_alarm, 12)
+	_alarm_icon = Look.picture(Plan.icon("alert"), 50)
 	row.add_child(_alarm_icon)
-	_alarm_text = Look.label("", 23)
-	_alarm_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_alarm_text.clip_text = true
-	_alarm_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	row.add_child(_alarm_text)
+	var words: VBoxContainer = Look.column(2)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(words)
+	_alarm_text = _one_line("", 23)
+	words.add_child(_alarm_text)
+	_alarm_stake = Look.row(0)
+	_alarm_stake.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_child(_alarm_stake)
+	_alarm_more = Look.label("", 24, Palette.EYE)
+	row.add_child(_alarm_more)
 	_alarm_clock = Look.label("", 34, Color.WHITE)
 	row.add_child(_alarm_clock)
 	_answers = Look.row(8)
 	stack.add_child(_answers)
-	for answer: Array in [["help", "guild"], ["shelter", "shelter"], ["ward", "glass"], ["recall", "recall"]]:
-		var b: Button = Look.button("", _answer.bind(answer[0]), Palette.DANGER, 92)
-		b.name = "Answer_" + str(answer[0])
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_stylebox_override("normal", Look.box(Color(0.07, 0.10, 0.19, 0.97), 14, Color(Palette.DANGER, 0.8), 2))
-		b.add_theme_stylebox_override("disabled", Look.box(Color(0.05, 0.08, 0.14, 0.97), 14, Color(Palette.MUTED, 0.25), 2))
-		_answers.add_child(b)
-		var column: VBoxContainer = Look.column(0)
-		column.set_anchors_preset(Control.PRESET_FULL_RECT)
-		column.alignment = BoxContainer.ALIGNMENT_CENTER
-		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(column)
-		column.add_child(Look.picture(Plan.icon(answer[1]), 38))
-		var text: Label = Look.label(S.t("answer." + str(answer[0])), 18)
-		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(text)
+	_others = Look.column(6)
+	_others.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(_others)
 	stack.visible = false
+
+
+static func _inside(button: Button, pad: int) -> HBoxContainer:
+	var row: HBoxContainer = Look.row(12)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, pad)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(row)
+	return row
+
+
+static func _one_line(text: String, size: int) -> Label:
+	var out: Label = Look.label(text, size)
+	out.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	out.clip_text = true
+	out.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return out
 
 
 ## The edges of the screen redden while the base itself is the target.
@@ -400,53 +417,83 @@ func _make_vignette() -> void:
 
 
 func _show_alarm() -> void:
-	var coming: Array = attacks()
-	var stack: Control = _alarm.get_parent()
-	var swarm: Dictionary = Swarm.coming()
-	var chorus: bool = not swarm.is_empty() and (coming.is_empty() or int(swarm["arrives"]) < int(coming[0]["arrives"]))
-	stack.visible = (chorus or not coming.is_empty()) and not (quiet or covered())
+	threats = Threats.open()
 	_vignette.visible = under_attack() and current == "base"
-	if chorus != _chorus:
-		_chorus = chorus
+	(_alarm.get_parent() as Control).visible = not threats.is_empty() and not (quiet or covered())
+	if threats.is_empty():
+		_alarm_key = []
+		return
+	var key: Array = threats.slice(0, SLIM + 1).map(func(t: Dictionary) -> String: return str(t["id"]))
+	key.append(threats.size())
+	if key != _alarm_key and not _finger:  # never swapped under a finger
+		_alarm_key = key
+		_alarm_ms = Time.get_ticks_msec()
 		_dress_alarm()
-	if chorus:
-		_alarm_text.text = S.t("swarm.bar" if coming.is_empty() else "swarm.bar_more", [coming.size()])
-		_alarm_clock.text = Clock.short(int(swarm["arrives"]) - EmpireRun.now())
-		_show_answers(current == "base")
-		return
-	if coming.is_empty():
-		return
-	var first: Dictionary = coming[0]
-	var at_home: bool = str(first["to_site"]) == EmpireRun.HOME
-	var key: String = "alarm.bar_more" if coming.size() > 1 else ("alarm.bar" if at_home else "alarm.bar_away")
-	_alarm_text.text = S.t(key, [_owner_name(first), coming.size()])
-	_alarm_clock.text = Clock.short(int(first["arrives"]) - EmpireRun.now())
-	_show_answers(under_attack() and current == "base")
+	var now: int = EmpireRun.now()
+	for t: Dictionary in threats:
+		if str(t["id"]) == str(_alarm_key[0]):
+			_alarm_clock.text = Clock.short(int(t["arrives"]) - now)
+			_show_stake(t)
+			Threats.freshen(_answers, t)
+		for slim: Node in _others.get_children():
+			if slim.has_meta("threat") and str(slim.get_meta("threat")) == str(t["id"]):
+				(slim.get_meta("clock") as Label).text = Clock.short(int(t["arrives"]) - now)
 
 
-## The Chorus is violet and shown as itself; a rival is red.
+func _show_stake(t: Dictionary) -> void:
+	_clear(_alarm_stake)
+	_alarm_stake.add_child(Threats.stake_row(t))
+
+
+static func _clear(box: Node) -> void:
+	for old: Node in box.get_children():
+		box.remove_child(old)
+		old.queue_free()
+
+
+## The first in full, the next ones slim. The Chorus is violet and shown as itself; a rival is red.
+## The map marks the marches themselves, so there the bar only says how many more there are.
 func _dress_alarm() -> void:
-	var color: Color = Palette.HIVE if _chorus else Palette.DANGER
+	var first: Dictionary = threats[0]
+	var color: Color = Threats.color(first)
+	var on_base: bool = current == "base"
 	_alarm.add_theme_stylebox_override("normal", Look.box(Color(color.darkened(0.78), 0.97), 14, color, 3))
-	_alarm_icon.texture = Art.alien("swarmer") if _chorus else Plan.icon("alert")
-	for b: Button in _answers.get_children():
-		b.add_theme_stylebox_override("normal", Look.box(Color(0.07, 0.10, 0.19, 0.97), 14, Color(color, 0.8), 2))
-	(_answers.get_node("Answer_shelter") as Button).visible = not _chorus  # nobody dies to a swarm, and the hidden don't fight
+	_alarm_icon.texture = Threats.picture(first)
+	_alarm_text.text = Threats.title(first)
+	_alarm_more.text = "" if on_base or threats.size() == 1 else "+%d" % (threats.size() - 1)
+	_answers.visible = on_base
+	_others.visible = on_base
+	_clear(_answers)
+	_clear(_others)
+	if not on_base:
+		return
+	var id: String = first["id"]
+	Threats.add_answers(_answers, first, func(what: String) -> void: answer(what, id))
+	for t: Dictionary in threats.slice(1, SLIM + 1):
+		_others.add_child(_slim(t))
+	if threats.size() > SLIM + 1:
+		var more: Button = Look.button(S.t("threat.more", [threats.size() - SLIM - 1]), func() -> void: open("alarm"), Palette.MUTED)
+		more.name = "MoreThreats"
+		more.add_theme_stylebox_override("normal", Look.box(Color(0.05, 0.08, 0.15, 0.97), 12, Color(Palette.MUTED, 0.5), 2))
+		_others.add_child(more)
 
 
-func _show_answers(on: bool) -> void:
-	_answers.visible = on
-	if on:
-		for b: Button in _answers.get_children():
-			b.disabled = not _can_answer(str(b.name).trim_prefix("Answer_"))
-			b.modulate = Color(0.75, 0.75, 0.8) if b.disabled else Color.WHITE
-
-
-func _owner_name(march: Dictionary) -> String:
-	for site: Dictionary in EmpireRun.current().world()["sites"]:
-		if str(site["id"]) == str(march["owner"]):
-			return site_title(site)
-	return S.t("site.unknown")
+func _slim(t: Dictionary) -> Button:
+	var color: Color = Threats.color(t)
+	var out: Button = Look.button("", func() -> void: open("alarm", str(t["id"])), color)
+	out.name = "Threat_" + str(t["id"])
+	out.add_theme_stylebox_override("normal", Look.box(Color(color.darkened(0.84), 0.97), 12, Color(color, 0.7), 2))
+	var row: HBoxContainer = _inside(out, 10)
+	row.add_child(Look.picture(Threats.picture(t), 38))
+	row.add_child(_one_line(S.t("threat.%s.short" % t["kind"]), 21))
+	row.add_child(Threats.stake_row(t, 18, 2))
+	var left: Label = Look.label("", 24, Color.WHITE)
+	left.custom_minimum_size.x = 100
+	left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(left)
+	out.set_meta("threat", str(t["id"]))
+	out.set_meta("clock", left)
+	return out
 
 
 ## Whether the base itself is what they're coming for.
@@ -456,42 +503,23 @@ func under_attack() -> bool:
 
 ## Marches of yours that could still turn round to defend.
 func armies_out() -> Array:
-	return own_marches().filter(func(m: Dictionary) -> bool: return str(m["phase"]) != "back" and str(m["order"]) != "scout")
+	return Threats.armies_out()
 
 
-func _can_answer(what: String) -> bool:
-	var empire: RefCounted = EmpireRun.current()
-	match what:
-		"help":
-			return str(empire.help()["blocked"]).is_empty()
-		"shelter":
-			return not BuildingPanel.fitting(empire, _at_home()).is_empty()
-		"ward":
-			return empire.boosts().any(func(b: Dictionary) -> bool: return str(b["id"]) == "ward_note" and str(b["blocked"]).is_empty())
-	return not armies_out().is_empty()
-
-
-func _answer(what: String) -> void:
-	match what:
-		"help":
-			send("call_help", [], S.t("help.called"))
-		"shelter":
-			send("shelter", [BuildingPanel.fitting(EmpireRun.current(), _at_home())], S.t("shelter.went_in"))
-		"ward":
-			send("set_boost", ["ward_note"], S.t("boost.started"))
-		"recall":
-			for m: Dictionary in armies_out():
-				EmpireRun.command("recall", [m["id"]])
-			toast(S.t("march.recalled"))
-			changed()
-
-
-func _at_home() -> Dictionary:
-	var out: Dictionary = {}
-	var troops: Dictionary = EmpireRun.current().troops()
-	for unit: String in troops:
-		out[unit] = int(troops[unit]["home"])
-	return out
+## One tap against the threat with this id. A tap just after the bar turned to another threat doesn't count.
+func answer(what: String, id: String) -> void:
+	if _panel == null and Time.get_ticks_msec() - _alarm_ms < LOCK_MS:
+		return
+	for t: Dictionary in Threats.all():
+		if str(t["id"]) != id:
+			continue
+		var went: Array = Threats.answer(what, t)
+		if not str(went[0]).is_empty():
+			refuse(went[0])
+			return
+		toast(went[1])
+		changed()
+		return
 
 
 func _make_toast() -> void:

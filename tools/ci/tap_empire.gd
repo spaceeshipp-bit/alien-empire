@@ -172,7 +172,7 @@ func _first_swarm() -> void:
 	_shell.beat()
 	await _until(func() -> bool: return not _shell.covered() and _shell._alarm.is_visible_in_tree())
 	_expect(bool(_empire().invasion()["first"]) and not _shell.under_attack(), "it's the first, and no rival")
-	_expect(_shell._alarm_text.text == S.t("swarm.bar"), "the alarm says it's the Chorus")
+	_expect(_shell._alarm_text.text == S.t("threat.swarm"), "the alarm says it's the Chorus")
 	_expect(_says(_shell, S.t("guide.swarm")), "a hint says to get ready")
 	await _shot("swarm_alarm")
 	await _press_node("ShowMe")
@@ -369,6 +369,9 @@ func _rift_worth() -> Dictionary:
 ## Through the gate with this commander, to the battle.
 func _enter_the_rift(leader: String) -> Node:
 	await _press_node("Commander_" + leader)
+	await _shot("gate_%s" % leader)
+	if not _shell._panel._spelled_out:
+		await _press_node("RiftDetails")
 	var rift: Dictionary = _empire().rift()
 	var spec: Dictionary = _empire().rift_battle(int(rift["level"]), leader)["rift"]
 	_expect(_says(_shell, AbilityText.does(spec["ability"])), "the gate says what %s's ability does" % leader)

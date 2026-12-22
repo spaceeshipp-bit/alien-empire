@@ -9,6 +9,7 @@ const Stepper := preload("res://game/base/stepper.gd")
 const Campaign := preload("res://game/campaign.gd")
 
 var _picked: String = ""  # the commander for the Rift
+var _spelled_out: bool = false  # the Rift's numbers, in words too
 var _counts: Dictionary = {}  # unit id -> how many the player set
 
 
@@ -152,6 +153,8 @@ func _stock() -> void:
 		box.add_child(text)
 		box.add_child(bar)
 		box.add_child(Look.label(S.t("stock.safe", [Clock.number(int(r["safe"])), Clock.number(int(r["per_hour"]))]), 19, Palette.MUTED))
+		if int(r["upkeep"]) > 0:
+			box.add_child(Look.label(S.t("stock.upkeep", [Clock.number(int(r["upkeep"]))]), 19, Palette.RIVAL))
 		live(func() -> void:
 			var now: Dictionary = empire().resources()[id]
 			text.text = S.t("stock.line", [S.t("resource." + id), Clock.number(int(now["amount"])), Clock.number(int(now["cap"]))])
@@ -357,7 +360,6 @@ func _rift() -> void:
 	reward.add_child(Look.label(S.t("rift.first"), 21, Palette.MUTED))
 	reward.add_child(Look.price(rift["first_clear"]))
 	reward.add_child(Look.label(S.t("rift.xp", [int(rift["first_clear"]["xp"])]), 21))
-	note(S.t("rift.commander"), Palette.MUTED, box)
 	var row: HBoxContainer = Look.row(8)
 	box.add_child(row)
 	for c: Dictionary in empire().commanders():
@@ -369,7 +371,6 @@ func _rift() -> void:
 		get_tree().change_scene_to_file("res://scenes/battle.tscn"), Palette.HIVE)
 	enter.name = "EnterRift"
 	box.add_child(enter)
-	_grown(box)
 	var waiting: Dictionary = rift["waiting"]
 	if int(rift["best"]) > 0:
 		var yields: PanelContainer = Look.card()
@@ -384,12 +385,52 @@ func _rift() -> void:
 	add_child(Look.button(S.t("more.stages"), func() -> void: get_tree().change_scene_to_file("res://scenes/stage_select.tscn"), Palette.MUTED, 66))
 
 
-## Before going in: how hard the level is, and what the one who leads adds.
+## Before going in, at a glance: how much tougher the aliens are, and what the one who leads adds. A tap spells it out.
 func _what_to_expect(rift: Dictionary, box: Control) -> void:
 	var id: String = _leader()
 	var spec: Dictionary = empire().rift_battle(int(rift["level"]), id)["rift"]
+	var strip: Button = Look.button("", func() -> void:
+		_spelled_out = not _spelled_out
+		rebuild(), Palette.HIVE, 118)
+	strip.name = "RiftDetails"
+	strip.add_theme_stylebox_override("normal", Look.box(Color(0.03, 0.05, 0.11, 0.7), 14, Color(Palette.HIVE, 0.45), 2))
+	box.add_child(strip)
+	var row: HBoxContainer = Look.row(4)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.add_child(row)
+	row.add_child(_fact(Look.picture(Art.alien("shield_drone"), 46), "+%s%%" % AbilityText.percent(int(spec["difficulty_bp"]) - 10000), S.t("rift.fact.aliens"), Palette.RIVAL))
+	if int(spec["all_towers_bp"]) > 0:
+		row.add_child(_fact(Look.picture(Art.tower_base(), 46), "+%s%%" % AbilityText.percent(int(spec["all_towers_bp"])), S.t("rift.fact.towers"), Palette.CLAN))
+	for tower: String in spec["tower_bonus_bp"]:
+		row.add_child(_fact(Look.picture(Art.tower_head(tower), 46), "+%s%%" % AbilityText.percent(int(spec["tower_bonus_bp"][tower]) + int(spec["all_towers_bp"])), S.t("rift.fact." + tower), Palette.CLAN))
+	if spec.has("ability"):
+		var ability: Dictionary = spec["ability"]
+		row.add_child(_fact(AbilityButton.sign_picture(ability["type"], 46), AbilityText.short(ability), S.t("rift.fact.every", [int(ability["cooldown_ms"]) / 1000]), AbilityButton.COLORS[str(ability["type"])]))
+	if _spelled_out:
+		_spell_out(rift, spec, box)
+
+
+func _fact(picture: Control, number: String, about: String, color: Color) -> Control:
+	var out: VBoxContainer = Look.column(0)
+	out.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	out.alignment = BoxContainer.ALIGNMENT_CENTER
+	out.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	out.add_child(picture)
+	for line: Array in [[number, 25, color], [about, 17, Palette.MUTED]]:
+		var text: Label = Look.label(line[0], line[1], line[2])
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		out.add_child(text)
+	return out
+
+
+## The same in words, and what the same commander would add at higher levels.
+func _spell_out(rift: Dictionary, spec: Dictionary, box: Control) -> void:
 	var harder: int = int(spec["difficulty_bp"]) - 10000
 	note(S.t("rift.harder", [AbilityText.percent(harder)]) if harder > 0 else S.t("rift.plain"), Palette.RIVAL, box)
+	var id: String = _leader()
+	var most: int = int(EmpireRun.rules()["commanders"]["max_level"])
 	for c: Dictionary in empire().commanders():
 		if str(c["id"]) != id:
 			continue
@@ -400,17 +441,6 @@ func _what_to_expect(rift: Dictionary, box: Control) -> void:
 			if str(stage["id"]) == str(rift["stage"]) and not towers.any(func(t: Variant) -> bool: return stage["towers"].has(t)):
 				note(S.t("rift.no_tower", [AbilityText.names(towers)]), Palette.MUTED, box)
 		note(AbilityText.does(spec["ability"]), AbilityButton.COLORS[str(spec["ability"]["type"])], box)
-
-
-## What the same commander would add at higher levels.
-func _grown(box: Control) -> void:
-	var id: String = _leader()
-	var most: int = int(EmpireRun.rules()["commanders"]["max_level"])
-	for c: Dictionary in empire().commanders():
-		if str(c["id"]) != id:
-			continue
-		var level: int = int(c["level"])
-		var towers: Array = c["passive"]["towers"]
 		for higher: int in ([level + 1, most] if level + 1 < most else ([most] if level < most else [])):
 			var there: Dictionary = AbilityText.at_level(id, higher)
 			var text: String = S.t("rift.stronger", [higher, AbilityText.bonus(there, towers)])
@@ -450,6 +480,8 @@ func _commander(c: Dictionary) -> Control:
 
 
 func _next_nexus(b: Dictionary) -> void:
+	if str(b["blocked"]) == "others_first":
+		_behind(int(b["level"]))
 	var opens := PackedStringArray()
 	var at: int = 0
 	for rule: Dictionary in EmpireRun.rules()["buildings"]:
@@ -461,6 +493,20 @@ func _next_nexus(b: Dictionary) -> void:
 			opens.append(S.t("building." + str(rule["id"])))
 	if at > 0:
 		note(S.t("nexus.opens", [at, ", ".join(opens)]), Palette.EYE)
+
+
+## The buildings the Nexus waits for, each with the way there.
+func _behind(level: int) -> void:
+	heading(S.t("nexus.behind", [level]))
+	for other: Dictionary in empire().buildings():
+		if int(other["level"]) >= level or int(EmpireRun.rule_of(str(other["type"]))["cost"].get("glass", 0)) > 0:
+			continue
+		var id: String = other["id"]
+		var go: Button = Look.button("%s · %s" % [S.t("building." + str(other["type"])), S.t("commander.level", [int(other["level"])])], func() -> void: shell.open("building", id), Palette.YOU, 60)
+		go.name = "Behind_" + id
+		if int(other["upgrade_ends"]) > 0:
+			go.icon = Plan.icon("builder")
+		add_child(go)
 
 
 # --- Shared with the army sheet --------------------------------------------------------------

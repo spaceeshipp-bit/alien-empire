@@ -737,12 +737,14 @@ static func _the_base_at_war(host: Node, expect: Callable) -> void:
 	expect.call(shell.under_attack(), true, "a rival is on its way")
 	shell.refresh()
 	expect.call(shell._answers.visible, true, "the answers show with the alarm")
-	for button: Button in shell._answers.get_children():
-		var what: String = str(button.name).trim_prefix("Answer_")
-		expect.call(button.disabled, not shell._can_answer(what), "%s is offered only when it works" % what)
-	if shell._can_answer("shelter"):
-		shell._answer("shelter")
-		expect.call(shell._can_answer("shelter"), not (Shell.BuildingPanel.fitting(empire, shell._at_home()) as Dictionary).is_empty(), "sheltering takes everyone who fits")
+	var threat: Dictionary = shell.threats[0]
+	for a: Dictionary in Shell.Threats.answers(threat):
+		var button: Button = shell._answers.get_node("Answer_" + str(a["id"]))
+		expect.call(button.disabled, not str(a["blocked"]).is_empty(), "%s is offered only when it works" % a["id"])
+	if not (shell._answers.get_node("Answer_shelter") as Button).disabled:
+		shell._alarm_ms = -1000
+		shell.answer("shelter", threat["id"])
+		expect.call(Shell.Threats._to_shelter(empire).is_empty(), true, "sheltering takes everyone who fits")
 	for i in 400:
 		if not shell.under_attack():
 			break

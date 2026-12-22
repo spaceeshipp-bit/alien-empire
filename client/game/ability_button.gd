@@ -104,7 +104,7 @@ func _draw() -> void:
 		for way: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
 			draw_line(c - way * 18.0, c + way * 18.0, Color.WHITE, 7.0, true)
 	else:
-		_draw_sign(c, Color.WHITE if on else Color(1, 1, 1, 0.28))
+		draw_sign(self, kind, c, Color.WHITE if on else Color(1, 1, 1, 0.28))
 	if _wait > 0.0:
 		if _wait > 0.004:
 			var wedge := PackedVector2Array([c])
@@ -123,21 +123,33 @@ func _draw() -> void:
 
 
 ## A beam from above; rings of a pulse; arrows going up.
-func _draw_sign(c: Vector2, color: Color) -> void:
-	match kind:
+static func draw_sign(on: CanvasItem, kind_: String, c: Vector2, color: Color) -> void:
+	match kind_:
 		"orbital_strike":
-			draw_colored_polygon(PackedVector2Array([c + Vector2(-5, -34), c + Vector2(5, -34), c + Vector2(9, 12), c + Vector2(-9, 12)]), color)
+			on.draw_colored_polygon(PackedVector2Array([c + Vector2(-5, -34), c + Vector2(5, -34), c + Vector2(9, 12), c + Vector2(-9, 12)]), color)
 			for i in 7:
 				var way: Vector2 = Vector2.from_angle(PI * (i + 0.5) / 7.0 + PI)
 				if i != 3:
-					draw_line(c + Vector2(0, 16) + way * 14.0, c + Vector2(0, 16) + way * 26.0, color, 4.0, true)
-			draw_arc(c + Vector2(0, 14), 28.0, 0.15 * PI, 0.85 * PI, 24, color, 5.0, true)
+					on.draw_line(c + Vector2(0, 16) + way * 14.0, c + Vector2(0, 16) + way * 26.0, color, 4.0, true)
+			on.draw_arc(c + Vector2(0, 14), 28.0, 0.15 * PI, 0.85 * PI, 24, color, 5.0, true)
 		"emp_pulse":
-			draw_circle(c, 7.0, color)
+			on.draw_circle(c, 7.0, color)
 			for ring: float in [17.0, 29.0]:
 				for i in 3:
-					draw_arc(c, ring, TAU * i / 3.0 + 0.2 - PI / 2.0, TAU * (i + 1) / 3.0 - 0.2 - PI / 2.0, 16, color, 5.0, true)
+					on.draw_arc(c, ring, TAU * i / 3.0 + 0.2 - PI / 2.0, TAU * (i + 1) / 3.0 - 0.2 - PI / 2.0, 16, color, 5.0, true)
 		"rally":
 			for i in 3:
 				var y: float = 24.0 - 17.0 * i
-				draw_polyline(PackedVector2Array([c + Vector2(-23, y), c + Vector2(0, y - 17), c + Vector2(23, y)]), Color(color, color.a * (0.5 + 0.25 * i)), 7.0, true)
+				on.draw_polyline(PackedVector2Array([c + Vector2(-23, y), c + Vector2(0, y - 17), c + Vector2(23, y)]), Color(color, color.a * (0.5 + 0.25 * i)), 7.0, true)
+
+
+## The sign alone, as a picture.
+static func sign_picture(ability: String, side: float) -> Control:
+	var out := Control.new()
+	out.custom_minimum_size = Vector2(side, side)
+	out.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	out.draw.connect(func() -> void:
+		var k: float = side / 72.0
+		out.draw_set_transform(out.size / 2.0, 0.0, Vector2(k, k))
+		draw_sign(out, ability, Vector2.ZERO, COLORS[ability]))
+	return out

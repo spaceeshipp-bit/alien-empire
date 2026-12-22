@@ -17,6 +17,16 @@ static func at_level(id: String, level: int) -> Dictionary:
 	return {}
 
 
+## The ability's one number that matters most.
+static func short(ability: Dictionary) -> String:
+	match str(ability["type"]):
+		"orbital_strike":
+			return _number(float(ability["damage_x100"]) / 100.0)
+		"emp_pulse":
+			return S.t("rift.fact.holds", [_number(float(ability["duration_ms"]) / 1000.0)])
+	return "+%s%%" % percent(int(ability["rate_bp"]))
+
+
 static func bonus(at: Dictionary, towers: Array) -> String:
 	var own: String = S.t("rift.adds_own", [names(towers), percent(int(at["own_bp"]))])
 	return own if int(at["all_bp"]) == 0 else S.t("rift.adds_all", [percent(int(at["all_bp"])), own])
