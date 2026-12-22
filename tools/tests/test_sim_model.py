@@ -327,6 +327,19 @@ def test_a_reveal_lingers_after_the_beacon_is_gone():
     assert kills(10 + 61, *lit) == 0
 
 
+def test_a_tower_drops_its_target_when_the_reveal_lapses():
+    # A gun that hits for 1 point every tick and re-picks once in 1000 ticks. The beacon's last tick
+    # is 10 and its reveal lasts 3 more, so the gun hits on ticks 0 to 13, 14 times, and no more.
+    beacon = dataclasses.replace(ONCE, damage_x100=0, rating_bp=(0,) * 6, reveals=True)
+    gun = dataclasses.replace(ONCE, damage_x100=100, shots_per_s_x100=2000)
+    sold = sim_cases.Command(11, 3, -1, 0, 0)
+    for points, kills in ((14, 1), (15, 0)):
+        phaser = sim_cases.Enemy(points * 100, 0, 0, 10, False, 1, class_index=sim_model.CLOAKED)
+        case = _effects_case([beacon, gun], [_place(0, 0, 0), _place(0, 1, 1), sold], enemies=[phaser], max_ticks=60,
+                             rules=sim_cases.Rules(retarget_ticks=1000, reveal_ticks=3))
+        assert sim_model.run(case).kills == kills
+
+
 def test_a_revealed_alien_takes_full_damage():
     # The Plasma Torch on a Phaser: 2.5 unrevealed, 5 revealed, each less armor 30's 23.07%.
     assert sim_model.hit_result(500, 10000, False, 5000, 0, 5000, 30, 0, RULES) == (0, 384)

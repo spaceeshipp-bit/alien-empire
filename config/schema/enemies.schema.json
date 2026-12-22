@@ -35,11 +35,13 @@
         "hp_x100": {
           "type": "integer",
           "minimum": 1,
+          "maximum": 1000000000,
           "description": "Hull HP times 100."
         },
         "armor": {
           "type": "integer",
           "minimum": 0,
+          "maximum": 1000000000,
           "description": "Armor rating. Hull damage is reduced by armor / (armor + damage.armor_constant), within damage.max_reduction_bp."
         },
         "shield_x100": {
@@ -49,6 +51,7 @@
         "speed_mtps": {
           "type": "integer",
           "minimum": 1,
+          "maximum": 1000000000,
           "description": "Movement speed in thousandths of a tile per second: 0.7 tiles per second is 700."
         },
         "movement": {
@@ -58,6 +61,7 @@
         "leak_lives": {
           "type": "integer",
           "minimum": 1,
+          "maximum": 1000000000,
           "description": "Lives lost when it reaches the Core."
         },
         "kill_credits_x100": {
@@ -82,7 +86,7 @@
               "description": "Releases other aliens where it dies."
             },
             "enemy": { "$ref": "common.schema.json#/$defs/id" },
-            "count": { "type": "integer", "minimum": 1 }
+            "count": { "type": "integer", "minimum": 1, "maximum": 100 }
           }
         }
       ]

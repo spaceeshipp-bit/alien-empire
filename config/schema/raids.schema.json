@@ -542,10 +542,12 @@
       "type": "array",
       "prefixItems": [
         {
-          "$ref": "common.schema.json#/$defs/mt"
+          "$ref": "common.schema.json#/$defs/mt",
+          "maximum": 1000000
         },
         {
-          "$ref": "common.schema.json#/$defs/mt"
+          "$ref": "common.schema.json#/$defs/mt",
+          "maximum": 1000000
         }
       ],
       "items": false,

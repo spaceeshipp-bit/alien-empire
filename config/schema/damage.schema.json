@@ -20,10 +20,10 @@
       "description": "Step 3: damage multiplier for each counter rating.",
       "required": ["strong", "neutral", "weak", "cant_hit"],
       "properties": {
-        "strong": { "$ref": "common.schema.json#/$defs/bp" },
-        "neutral": { "$ref": "common.schema.json#/$defs/bp" },
-        "weak": { "$ref": "common.schema.json#/$defs/bp" },
-        "cant_hit": { "$ref": "common.schema.json#/$defs/bp" }
+        "strong": { "$ref": "common.schema.json#/$defs/bp", "maximum": 100000 },
+        "neutral": { "$ref": "common.schema.json#/$defs/bp", "maximum": 100000 },
+        "weak": { "$ref": "common.schema.json#/$defs/bp", "maximum": 100000 },
+        "cant_hit": { "$ref": "common.schema.json#/$defs/bp", "maximum": 100000 }
       }
     },
     "shield_multipliers_bp": {
@@ -32,14 +32,15 @@
       "description": "Step 5: multiplier on damage dealt to shields, by the tower's damage type.",
       "required": ["standard", "emp", "thermal"],
       "properties": {
-        "standard": { "$ref": "common.schema.json#/$defs/bp" },
-        "emp": { "$ref": "common.schema.json#/$defs/bp" },
-        "thermal": { "$ref": "common.schema.json#/$defs/bp" }
+        "standard": { "$ref": "common.schema.json#/$defs/bp", "minimum": 1, "maximum": 100000 },
+        "emp": { "$ref": "common.schema.json#/$defs/bp", "minimum": 1, "maximum": 100000 },
+        "thermal": { "$ref": "common.schema.json#/$defs/bp", "minimum": 1, "maximum": 100000 }
       }
     },
     "armor_constant": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 1000000000,
       "description": "Step 6: armor reduction = armor / (armor + armor_constant)."
     },
     "max_reduction_bp": {
@@ -49,6 +50,7 @@
     "min_damage_x100": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 1000000000,
       "description": "Step 7: every hit deals at least this much, times 100."
     },
     "bonus_pool": {

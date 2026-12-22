@@ -211,7 +211,9 @@ func test_a_fallen_tower_stays_in_the_list() -> bool:
 	var battle: Battle = _battle(_spec({"breacher_titan": 1}, {"towers": [_tower("sensor_beacon", [2, 6])]}))
 	battle.deploy("breacher_titan", "a")
 	var fell: Array = []
-	while battle.outcome == Battle.Outcome.RUNNING and fell.is_empty():
+	for i in 3600:
+		if not fell.is_empty():
+			break
 		battle.advance()
 		fell = _events_of(battle, Battle.Event.TOWER_DOWN)
 	expect_eq(fell, [[1, 1]], "tower 1, brought down by unit 1")

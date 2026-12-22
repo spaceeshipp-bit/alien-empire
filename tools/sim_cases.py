@@ -456,7 +456,7 @@ def driver_lines(case: Case) -> list[str]:
 # Profiles in a fixed cycle, so even a short run covers each kind.
 PROFILE_CYCLE = (
     "combat", "typical", "random_config", "edges", "combat",
-    "invalid", "random_config", "combat", "edges", "long", "raid", "raid_config",
+    "invalid", "random_config", "random_config", "edges", "long", "raid", "raid_config",
 )
 SPECIAL_SEEDS = (0, 1, 2**31 - 1, 2**32 - 1, 2**32, 2**52, MAX_SEED)
 SPECIAL_SPEEDS = (1, 2, 3, 7, 19, 20, 21, 39, 40, 41, 333, 999, 1000, 1001, 12_345, 1_000_000, MAX_STAT)
@@ -521,6 +521,42 @@ def _even_out(rnd: random.Random, enemies: list[dict], towers: list[dict], damag
                  range_mt=rnd.randint(1500, 7000), splash_mt=rnd.choice((0, 0, rnd.randint(1, 1500))))
     damage["counter_ratings_bp"].update(strong=rnd.randint(10_000, 20_000), neutral=10_000, weak=rnd.randint(1, 10_000))
     damage["min_damage_x100"] = rnd.choice((0, 1, 100))
+
+
+def _hide_and_seek(rnd: random.Random, data: dict) -> None:
+    """Turns an evenly matched config into one about cloaks: most aliens cloaked or
+    titans, reveals that lapse within a few ticks, towers that hold a target long
+    enough to lose sight of it, short-sighted beacons, odd unrevealed shares and
+    marks, and a tower that hits only titans. Ordinary configs almost never put
+    these together, and the rules between them then go untested."""
+    for e in data["enemies"]["enemies"]:
+        if e["movement"] == "ground" and rnd.random() < 0.7:
+            e["class"] = rnd.choice(("cloaked", "cloaked", "titan"))
+    data["status_effects"]["reveal"]["linger_ms"] = rnd.choice((0, 50, 150, 500))
+    data["status_effects"]["mark"]["damage_taken_bp"] = rnd.choice((777, 1000, 3333, 99_999))
+    data["towers"]["retarget_ms"] = rnd.choice((1000, 2000, 5000))
+    towers, counters = data["towers"]["towers"], data["counters"]["counters"]
+    while len(towers) < 4:
+        tid = f"t{len(towers)}"
+        towers.append({**towers[0], "id": tid} if towers else {
+            "id": tid, "cost_credits": 50, "damage_x100": 1000, "shots_per_s_x100": 200, "range_mt": 3000, "splash_mt": 0,
+            "damage_type": "standard", "armor_pierce_bp": 0, "abilities": [], "targeting": "first"})
+    roles = ["beacon", "gun", "splash", "titan_only"] + [rnd.choice(("beacon", "gun", "splash")) for _ in towers[4:]]
+    for t, role in zip(towers, roles):
+        row = counters[t["id"]] = {c: {"rating": "neutral"} for c in CLASSES}
+        row["cloaked"]["unrevealed_damage_bp"] = 0
+        t.update(damage_x100=rnd.randint(100, 3000), shots_per_s_x100=rnd.choice((400, 1000, 2000)), range_mt=rnd.randint(3000, 8000),
+                 splash_mt=0, abilities=[])
+        if role == "beacon":
+            t["range_mt"] = rnd.randint(800, 2500)
+            t["abilities"] = [{"type": "reveal"}] + ([{"type": "mark"}] if rnd.random() < 0.7 else [])
+            row["cloaked"]["unrevealed_damage_bp"] = rnd.choice((0, 3333))
+        elif role == "splash":
+            t.update(splash_mt=rnd.randint(500, 3000))
+            row["cloaked"]["unrevealed_damage_bp"] = rnd.choice((0, 0, 3333, 7777))
+        elif role == "titan_only":
+            for c in CLASSES:
+                row[c]["rating"] = "neutral" if c == "titan" else "cant_hit"
 
 
 def _random_raids(rnd: random.Random, enemies: list[dict], towers: list[dict]) -> dict:
@@ -639,6 +675,8 @@ def _random_bundle(rnd: random.Random) -> dict:
     }
     if rnd.random() < 0.6:
         _even_out(rnd, enemies, towers, bundle["data"]["damage"])
+        if rnd.random() < 0.6:
+            _hide_and_seek(rnd, bundle["data"])
     return bundle
 
 

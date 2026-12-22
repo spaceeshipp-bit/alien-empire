@@ -129,7 +129,7 @@
           "tick": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 72000,
+            "maximum": 71999,
             "description": "The tick it applies at, before anything else in that tick."
           },
           "type": {
@@ -163,10 +163,12 @@
       "type": "array",
       "prefixItems": [
         {
-          "$ref": "common.schema.json#/$defs/mt"
+          "$ref": "common.schema.json#/$defs/mt",
+          "maximum": 1000000
         },
         {
-          "$ref": "common.schema.json#/$defs/mt"
+          "$ref": "common.schema.json#/$defs/mt",
+          "maximum": 1000000
         }
       ],
       "items": false,
