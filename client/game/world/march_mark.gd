@@ -59,6 +59,10 @@ func _draw() -> void:
 	draw_circle(Vector2(0, 3), RADIUS + 3.0, Color(0, 0, 0, 0.4))
 	draw_circle(Vector2.ZERO, RADIUS, Color(0.16, 0.05, 0.08, 0.96) if danger else Color(0.05, 0.09, 0.16, 0.94))
 	draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 40, color, 3.5, true)
+	if danger:  # spikes: an attack on you has a shape of its own
+		for i in 8:
+			var out: Vector2 = Vector2.from_angle(TAU * i / 8.0)
+			draw_colored_polygon(PackedVector2Array([out * (RADIUS + 11.0), out.rotated(0.17) * (RADIUS + 1.0), out.rotated(-0.17) * (RADIUS + 1.0)]), color)
 
 
 func _draw_over() -> void:
@@ -76,6 +80,7 @@ func _draw_over() -> void:
 	var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(Palette.DANGER.darkened(0.45), 0.95) if danger else Color(0.03, 0.05, 0.1, 0.85)
-	box.set_corner_radius_all(9)
+	box.set_corner_radius_all(6)
+	box.corner_detail = 1
 	_over.draw_style_box(box, Rect2(-wide / 2.0 - 8.0, RADIUS + 3.0, wide + 16.0, 24.0))
 	_over.draw_string(font, Vector2(-wide / 2.0, RADIUS + 21.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Palette.TEXT)

@@ -24,7 +24,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
-GodotPlayGameServices="*uid://bfs6pnv2sjbhx"
+GodotPlayGameServices="*res://addons/GodotPlayGameServices/scripts/autoloads/godot_play_game_services.gd"
 
 [debug]
 

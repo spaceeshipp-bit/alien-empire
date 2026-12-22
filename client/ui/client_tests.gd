@@ -529,6 +529,9 @@ static func _the_sector_map(host: Node, bundle: Dictionary, expect: Callable) ->
 	for spot: Vector2 in [Vector2(2250, 2050), Vector2(2150, 2050), Vector2(1850, 2250)]:
 		view.pick_at(view.to_screen(spot))
 	expect.call(taps, ["r", "out", Vector2i(18, 22)], "a site, an army on its way and bare ground")
+	var ore: Dictionary = site.call("d", "deposit", 21, 25)
+	expect.call([WorldArt.whose_site(ore.merged({"owner": ""}, true), view.owners), WorldArt.whose_site(ore.merged({"owner": "r"}, true), view.owners)],
+			[WorldArt.NOBODY, WorldArt.RIVAL], "a deposit is free until someone digs there")
 	var around := Vector2(100, 300)
 	var fixed: Vector2 = view.to_map(around)
 	view.set_zoom(0.01, around)
@@ -593,6 +596,8 @@ static func _orders_on_the_map(host: Node, expect: Callable) -> void:
 	scene.choose_army("camp")
 	(scene.find_child("trooper_squad_more", true, false) as Button).button_down.emit()
 	(scene.find_child("trooper_squad_more", true, false) as Button).button_up.emit()
+	var alone: Array = scene._risks({})
+	expect.call(alone.any(func(risk: Array) -> bool: return risk[0].contains("base")), true, "what stays at home is said before they leave")
 	(scene.find_child("Send", true, false) as Button).pressed.emit()
 	expect.call(mine.call().size(), 1, "the army left")
 	expect.call(scene._hud.card_open(), false, "and the card with it")
