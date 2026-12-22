@@ -71,6 +71,15 @@ def with_changes(changes: list[str]) -> Rules:
     return Rules(empire=empire)
 
 
+def units_grown(rules: Rules, level: int) -> Rules:
+    """A proposal, not a rule: units gain HP and attack with level as towers do (base_defense.level_growth_bp), for fights at one level."""
+    empire = copy.deepcopy(rules.c)
+    for unit in empire["units"]:
+        for key in ("hp_x100", "attack_x100"):
+            unit[key] = grow(unit[key], empire["base_defense"]["level_growth_bp"], level - 1)
+    return Rules(empire=empire)
+
+
 def scaled(rules: Rules, build_time: float = 1.0, cost: float = 1.0) -> Rules:
     """The same rules with every building's base time and cost multiplied: what a proposal would do."""
     empire = copy.deepcopy(rules.c)
@@ -226,8 +235,7 @@ def thresholds(rules: Rules) -> dict[tuple[int, bool, bool], int]:
     return out
 
 
-def _alive(result: dict[str, Any]) -> bool:
-    return bool(result["won"]) and bool(result["survivors"])
+_alive = fights.alive
 
 
 def _near(level: int) -> int:

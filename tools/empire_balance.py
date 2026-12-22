@@ -445,8 +445,57 @@ def snowball(rules: Rules, level: int = 9) -> dict[str, Any]:
     return {"level": level, "hits": rows}
 
 
-def report(steps: int, quick: bool = False) -> dict[str, Any]:
-    rules = Rules()
+def alive(result: dict[str, Any]) -> bool:
+    """A breach somebody walks away from."""
+    return bool(result["won"]) and bool(result["survivors"])
+
+
+def contest(rules: Rules, steps: int = 3) -> list[dict[str, Any]]:
+    """Where the choice of army decides the result: against an even-mix garrison of a given size (percent of a march),
+    the share of all tried armies that breach with survivors, and the share that would have breached with nobody left."""
+    out = []
+    for level in (5, 9, 13):
+        march = rules.supply_limit(level)
+        pool = armies(rules, march, rules.unlocked_units(level), steps)
+        for percent in (40, 60, 80, 100, 120):
+            results = [rules.battle(a, level, mixed(rules, level, march * percent // 100), level) for a in pool]
+            out.append({"level": level, "garrison_percent_of_march": percent, "armies": len(pool),
+                        "armies_that_breach_and_survive": round(sum(1 for r in results if alive(r)) / len(pool), 2),
+                        "armies_wiped_out_after_partial_damage": round(sum(1 for r in results if not r["survivors"] and r["base_damage_bp"] >= rules.fight["breach"]["partial"]["damage_bp"]) / len(pool), 2)})
+    return out
+
+
+def rivals(rules: Rules, steps: int = 3, sample: int = 60, seed: int = 1) -> list[dict[str, Any]]:
+    """Raiding computer rivals of one's own level, counting only breaches with survivors: the one best army picked blind,
+    the best army for each base after a scout, the even mix a careless player sends, and the median of all armies."""
+    out = []
+    for level in (5, 9, 13):
+        march = rules.supply_limit(level)
+        pool = armies(rules, march, rules.unlocked_units(level), steps)
+        bases = rival_bases(rules, level)
+        bases = random.Random(seed).sample(bases, min(sample, len(bases)))
+        stock = typical_open_stock(rules, level)
+        results = [[rules.battle(a, level, g, level, towers=t) for g, t in bases] for a in pool]
+
+        def net(r: dict[str, Any]) -> int:
+            return raid_value(rules, r, level, level, stock)[2] if alive(r) else -rules.loss_cost(r["fallen"], r["wounded"])
+        blind = max(range(len(pool)), key=lambda i: sum(net(r) for r in results[i]))
+        best = [max(range(len(pool)), key=lambda i: net(results[i][j])) for j in range(len(bases))]
+        even = [rules.battle(mixed(rules, level, march), level, g, level, towers=t) for g, t in bases]
+        shares = sorted(sum(1 for r in row if alive(r)) / len(bases) for row in results)
+        lost = lambda rs: round(sum(rules.supply_of(r["fallen"]) for r in rs) / (march * len(rs)), 2)  # noqa: E731
+        scouted = [results[best[j]][j] for j in range(len(bases))]
+        out.append({"level": level, "garrison": rules.rival_garrison_supply(level), "march": march, "bases": len(bases), "fights": len(pool) * len(bases),
+                    "blind_army": name(pool[blind]), "blind_wins": round(sum(1 for r in results[blind] if alive(r)) / len(bases), 2),
+                    "scouted_wins": round(sum(1 for r in scouted if alive(r)) / len(bases), 2), "even_mix_wins": round(sum(1 for r in even if alive(r)) / len(bases), 2),
+                    "median_army_wins": round(shares[len(shares) // 2], 2), "blind_lost_share": lost(results[blind]), "scouted_lost_share": lost(scouted),
+                    "blind_net": round(sum(net(r) for r in results[blind]) / len(bases)), "scouted_net": round(sum(max(net(r), 0) for r in scouted) / len(bases)),
+                    "even_mix_net": round(sum(net(r) for r in even) / len(bases))})
+    return out
+
+
+def report(steps: int, quick: bool = False, rules: Rules | None = None) -> dict[str, Any]:
+    rules = rules or Rules()
     levels = [level for level in ((5, 9) if quick else LEVELS) if len(rules.unlocked_units(level)) > 1]
     return {"units": unit_table(rules),
             "field_game": [field_game(rules, level, steps) for level in levels],
@@ -454,6 +503,7 @@ def report(steps: int, quick: bool = False) -> dict[str, Any]:
             "scouting": [scouting(rules, level, steps, gap) for level in levels for gap in ((0,) if quick else (0, 2)) if level + gap <= rules.c["max_level"]],
             "numbers": {level: numbers_curve(rules, level) for level in levels},
             "strength_gap": strength_gap(rules), "underdog": [] if quick else underdog(rules, steps),
+            "contest": contest(rules, 2 if quick else 3), "rivals": rivals(rules, 2 if quick else 3, 20 if quick else 60),
             "exploits": exploits(rules), "snowball": snowball(rules)}
 
 
