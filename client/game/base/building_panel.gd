@@ -391,7 +391,7 @@ func _what_to_expect(rift: Dictionary, box: Control) -> void:
 	var spec: Dictionary = empire().rift_battle(int(rift["level"]), id)["rift"]
 	var strip: Button = Look.button("", func() -> void:
 		_spelled_out = not _spelled_out
-		rebuild(), Palette.HIVE, 118)
+		rebuild(), Palette.HIVE, 134)
 	strip.name = "RiftDetails"
 	strip.add_theme_stylebox_override("normal", Look.box(Color(0.03, 0.05, 0.11, 0.7), 14, Color(Palette.HIVE, 0.45), 2))
 	box.add_child(strip)
@@ -403,10 +403,13 @@ func _what_to_expect(rift: Dictionary, box: Control) -> void:
 	if int(spec["all_towers_bp"]) > 0:
 		row.add_child(_fact(Look.picture(Art.tower_base(), 46), "+%s%%" % AbilityText.percent(int(spec["all_towers_bp"])), S.t("rift.fact.towers"), Palette.CLAN))
 	for tower: String in spec["tower_bonus_bp"]:
-		row.add_child(_fact(Look.picture(Art.tower_head(tower), 46), "+%s%%" % AbilityText.percent(int(spec["tower_bonus_bp"][tower]) + int(spec["all_towers_bp"])), S.t("rift.fact." + tower), Palette.CLAN))
+		row.add_child(_fact(Look.picture(Art.tower_head(tower), 58), "+%s%%" % AbilityText.percent(int(spec["tower_bonus_bp"][tower]) + int(spec["all_towers_bp"])), S.t("rift.fact." + tower), Palette.CLAN))
 	if spec.has("ability"):
 		var ability: Dictionary = spec["ability"]
 		row.add_child(_fact(AbilityButton.sign_picture(ability["type"], 46), AbilityText.short(ability), S.t("rift.fact.every", [int(ability["cooldown_ms"]) / 1000]), AbilityButton.COLORS[str(ability["type"])]))
+	var more: TextureRect = Look.picture(Plan.icon("up"), 26)
+	more.flip_v = not _spelled_out
+	row.add_child(more)
 	if _spelled_out:
 		_spell_out(rift, spec, box)
 
@@ -417,7 +420,12 @@ func _fact(picture: Control, number: String, about: String, color: Color) -> Con
 	out.alignment = BoxContainer.ALIGNMENT_CENTER
 	out.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	out.add_child(picture)
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var frame := CenterContainer.new()  # all numbers on one line, whatever the picture's size
+	frame.custom_minimum_size.y = 58
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(picture)
+	out.add_child(frame)
 	for line: Array in [[number, 25, color], [about, 17, Palette.MUTED]]:
 		var text: Label = Look.label(line[0], line[1], line[2])
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

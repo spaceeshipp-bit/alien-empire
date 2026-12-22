@@ -11,6 +11,7 @@ extends "tap_player.gd"
 const EmpireRun := preload("res://game/empire_run.gd")
 const SaveFile := preload("res://game/save_file.gd")
 const AbilityText := preload("res://game/ability_text.gd")
+const Threats := preload("res://game/base/threats.gd")
 const Look := preload("res://game/base/look.gd")
 const S := preload("res://game/strings.gd")
 
@@ -23,7 +24,7 @@ func _run() -> void:
 	_shots = _arg("--shots")
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await _open("Base")
-	for section: String in ["_at_home", "_on_the_map", "_reports", "_rift", "_come_back", "_under_attack", "_lose_to_a_swarm", "_lose_a_raid", "_breached", "_bad_night", "_developer"]:
+	for section: String in ["_at_home", "_on_the_map", "_reports", "_rift", "_come_back", "_under_attack", "_many_threats", "_lose_to_a_swarm", "_lose_a_raid", "_breached", "_bad_night", "_developer"]:
 		await call(section)
 		_expect(_ended.has(section), "%s ran to its end" % section.trim_prefix("_"))
 	_done()
@@ -213,6 +214,8 @@ func _lose_to_a_swarm() -> void:
 		_empire()._s["units"][unit]["home"] = 0
 	_empire()._s["units"]["trooper_squad"]["home"] = 1
 	if not bool(_empire().invasion()["coming"]):
+		_base.colony.look_at_place(_base.colony.view_of("watchtower").position, 0.5, true)  # the last fight left the view at the wall
+		await _wait(0.2)
 		await _touch(_base.colony.to_screen(_base.colony.view_of("watchtower").position))
 		await _wait(0.4)
 		await _shot("swarm_call")
@@ -470,16 +473,18 @@ func _says(where: Node, text: String) -> bool:
 ## stores, the commander learned from it, and the gate pays by the hour.
 func _win_the_rift(leader: String) -> void:
 	var before: Dictionary = _empire().rift()
-	var had: Dictionary = {}
-	for id: String in _empire().resources():
-		had[id] = [_amount(id), int(_empire().resources()[id]["cap"])]
 	var knew: Dictionary = _commander(leader)
 	var battle: Node = await _enter_the_rift(leader)
 	await _tap_button("Start wave 1")
 	battle._autoplay = true  # the autoplay builder builds, faster than anyone could
 	await _use_the_ability(battle, leader, "win_" + leader)
+	var had: Dictionary = {}
+	for id: String in _empire().resources():
+		had[id] = [_amount(id), int(_empire().resources()[id]["cap"])]
 	while not battle._ended:
 		battle._step()
+	for id: String in had:
+		_expect(_amount(id) == maxi(had[id][0], mini(had[id][1], had[id][0] + int(before["first_clear"].get(id, 0)))), "the %s is in the stores: %d, was %d of %d" % [id, _amount(id), had[id][0], had[id][1]])
 	await _wait(1.0)
 	_expect(battle._battle.outcome == 1, "level %d is won" % int(before["level"]))
 	await _shot("rift_won_" + leader)
@@ -487,8 +492,6 @@ func _win_the_rift(leader: String) -> void:
 	_expect(_says(_ui, paid), "the end screen says what it paid: " + paid)
 	await _tap_button(S.t("dev.back"))
 	await _open("Base")
-	for id: String in had:
-		_expect(_amount(id) == maxi(had[id][0], mini(had[id][1], had[id][0] + int(before["first_clear"].get(id, 0)))), "the %s is in the stores" % id)
 	var knows: Dictionary = _commander(leader)
 	_expect(int(knows["level"]) > int(knew["level"]) or int(knows["xp"]) > int(knew["xp"]), "%s learned from it" % leader)
 	_expect(int(_empire().rift()["level"]) == int(before["level"]) + 1, "the next level opens")
@@ -568,6 +571,68 @@ func _under_attack() -> void:
 	_expect(_shell.open_name() == "ranks", "the standings open")
 	await _press_node("Close")
 	_ended["_under_attack"] = true
+
+
+## The bar is about this kind of threat, and takes taps.
+func _alarm_is(kind: String) -> bool:
+	return await _until(func() -> bool: return not _shell.threats.is_empty() and str(_shell.threats[0]["kind"]) == kind and not _shell.alarm_locked())
+
+
+## A camp out, and at once: a raid on it, one on the base, and the Chorus. The bar shows the
+## most pressing with its own answers, the others under it, and the sheet has them all.
+func _many_threats() -> void:
+	_only_our_raids()
+	var e: RefCounted = _empire()
+	_expect(await _later(func() -> bool: return _shell.own_marches().is_empty(), 60, 200), "nobody is out")
+	e._s["units"]["trooper_squad"]["home"] = 60
+	e._s["units"]["trooper_squad"]["sheltered"] = 0
+	var spot: Array = e.WorldMap._near(e, e._spot("home"), 3, 7)
+	_expect(EmpireRun.command("send", ["camp", spot, {"trooper_squad": 14}]) == "", "an army sets out to camp")
+	var camps: Callable = func() -> Array: return _shell.own_marches().filter(func(m: Dictionary) -> bool: return str(m["order"]) == "camp" and str(m["phase"]) == "busy")
+	_expect(await _later(func() -> bool: return not camps.call().is_empty(), 20, 60), "the camp stands")
+	var camp: String = camps.call()[0]["to_site"]
+	_expect(int(e.resources()["alloy"]["upkeep"]) > 0, "it costs upkeep")
+	var rivals: Array = e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")
+	_only_our_raids()
+	var base_raid: Dictionary = e._depart(str(rivals[0]["id"]), "attack", e._spot("home"), "home", {"trooper_squad": 20})
+	var camp_raid: Dictionary = e._depart(str(rivals[1]["id"]), "attack", e._spot(camp), camp, {"trooper_squad": 10})
+	base_raid["arrives"] = e.clock() + 900
+	camp_raid["arrives"] = e.clock() + 1500
+	for m: Dictionary in [base_raid, camp_raid]:
+		e._index.march(m["id"])
+	var chorus: Dictionary = e._s["invasion"].duplicate(true)
+	if not bool(e.invasion()["coming"]):
+		e.Invasion._set_out(e, e.clock())
+	_shell.beat()
+	await _alarm_is("home")
+	if _shell.covered():
+		await _press_node("Close")
+	var on: Array = _shell.threats.map(func(t: Dictionary) -> String: return str(t["kind"]))
+	_expect(on.has("home") and on.has("camp") and on.has("swarm") and on[0] == "home", "all of them are in the alarm, the base first: %s" % [on])
+	await _shot("many_threats")
+	var id: String = str(camp_raid["id"])
+	await _press_node("Threat_" + id)
+	_expect(await _until(func() -> bool: return _shell.open_name() == "alarm" and _says(_shell, S.t("alarm.title_more", [Threats.all().size()]))), "a tap on one opens the list, with it on top")
+	await _shot("many_threats_sheet")
+	var card: Node = _shell._panel.find_child("Threat_" + id, true, false)
+	await _press_node("Answer_let_go", card)
+	_expect(not _shell.threats.any(func(t: Dictionary) -> bool: return str(t["id"]) == id), "let go, it leaves the bar")
+	_expect(await _until(func() -> bool: return _says(_shell, S.t("threat.gone"))), "but not the list")
+	await _press_node("Close")
+	base_raid["arrives"] = e.clock() + 1500
+	Threats.let_go.clear()
+	camp_raid["arrives"] = e.clock() + 100
+	for m: Dictionary in [base_raid, camp_raid]:
+		e._index.march(m["id"])
+	_shell.beat()
+	_expect(await _alarm_is("camp"), "what lands next comes first")
+	await _shot("camp_first")
+	await _press_node("Answer_recall")
+	_expect(not _shell.own_marches().any(func(m: Dictionary) -> bool: return str(m["to_site"]) == camp), "the camp pulls out")
+	_expect(await _later(func() -> bool: return _shell.threats.is_empty(), 60, 60), "it all lands")
+	e._s["invasion"] = chorus  # the Chorus can be called again, as before
+	_expect(await _until(func() -> bool: return _base._fight == null), "and the fights are over")
+	_ended["_many_threats"] = true
 
 
 ## A raid on a far stronger colony, unscouted, with the Hospital already full.

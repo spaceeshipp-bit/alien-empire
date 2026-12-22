@@ -65,8 +65,8 @@ var _builders: Label
 var _badge: Label
 ## What's coming, most pressing first (threats.gd), without what the player let go.
 var threats: Array = []
-var _alarm_key: Array = []  # the ids the bar shows, and how many there are
-var _alarm_ms: int = 0  # when it last changed: a tap meant for the one before doesn't count
+var _alarm_key: Array = []  # the ids the bar shows, how many there are, and how many march in the first
+var _alarm_ms: int = 0  # when it last turned to another threat: a tap meant for the one before doesn't count
 var _alarm_stake: HBoxContainer
 var _alarm_more: Label
 var _others: VBoxContainer  # the next ones, a slim row each
@@ -232,7 +232,7 @@ func _tell(events: Array) -> void:
 			"scouted", "scouted_by":
 				toast(S.t(key, [e.get("from_name", "")]))
 			"gate_taken":
-				toast(S.t(key, [_owner_name({"owner": e["by"]}), e["name"]]))
+				toast(S.t(key, [Threats.owner_name(str(e["by"])), e["name"]]))
 			"guild_attacked":
 				toast(S.t(key, [e["name"]]))
 			"march_home":
@@ -424,10 +424,11 @@ func _show_alarm() -> void:
 		_alarm_key = []
 		return
 	var key: Array = threats.slice(0, SLIM + 1).map(func(t: Dictionary) -> String: return str(t["id"]))
-	key.append(threats.size())
+	key.append_array([threats.size(), threats[0]["by"].size()])
 	if key != _alarm_key and not _finger:  # never swapped under a finger
+		if _alarm_key.is_empty() or _alarm_key[0] != key[0]:
+			_alarm_ms = Time.get_ticks_msec()
 		_alarm_key = key
-		_alarm_ms = Time.get_ticks_msec()
 		_dress_alarm()
 	var now: int = EmpireRun.now()
 	for t: Dictionary in threats:
@@ -506,9 +507,14 @@ func armies_out() -> Array:
 	return Threats.armies_out()
 
 
+## The bar has only just turned to another threat.
+func alarm_locked() -> bool:
+	return Time.get_ticks_msec() - _alarm_ms < LOCK_MS
+
+
 ## One tap against the threat with this id. A tap just after the bar turned to another threat doesn't count.
 func answer(what: String, id: String) -> void:
-	if _panel == null and Time.get_ticks_msec() - _alarm_ms < LOCK_MS:
+	if _panel == null and alarm_locked():
 		return
 	for t: Dictionary in Threats.all():
 		if str(t["id"]) != id:

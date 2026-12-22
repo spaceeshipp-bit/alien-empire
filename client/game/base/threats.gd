@@ -22,7 +22,7 @@ const BEST_FIRST := ["breacher_titan", "bulwark_mech", "aegis_walker", "ghost_in
 
 ## Threats the player chose to let go, by id: still on the list, no longer in the bar.
 static var let_go: Dictionary = {}
-static var _names: Dictionary = {}  # rival id -> name, which never changes in one empire
+static var _names: Dictionary = {}  # site id -> name, which never changes in one empire
 static var _names_of: int = 0
 
 
@@ -30,8 +30,11 @@ static var _names_of: int = 0
 ## "marches" (theirs: two that march together are one threat), "stake" {"loot" {resource: n}, "troops": n, "wins" {resource: n}}, "worth"}]:
 ## what lands within SOON_S first, then by worth.
 static func all() -> Array:
+	return of(EmpireRun.current().marches())
+
+
+static func of(marches: Array) -> Array:
 	var e: RefCounted = EmpireRun.current()
-	var marches: Array = e.marches()
 	var coming: Array = marches.filter(func(m: Dictionary) -> bool: return bool(m.get("hostile", false)))
 	coming.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["arrives"]) < int(b["arrives"]))
 	var out: Array = []
@@ -148,7 +151,7 @@ static func owner_name(id: String) -> String:
 		_names_of = e.get_instance_id()
 		_names = {}
 		for site: Dictionary in e.world()["sites"]:
-			if str(site["kind"]) == "rival":
+			if not str(site["name"]).is_empty():
 				_names[str(site["id"])] = str(site["name"])
 	return str(_names.get(id, S.t("site.unknown")))
 
@@ -277,7 +280,8 @@ static func answer(what: String, t: Dictionary) -> Array:
 				refused = why if refused.is_empty() else refused
 			return [refused, S.t("march.recalled")]
 		"let_go":
-			let_go[t["id"]] = true
+			for m: Dictionary in t["marches"]:  # the second of two would come back as a threat of its own
+				let_go[str(m["id"])] = true
 			return ["", S.t("threat.let_go")]
 	var to: String = str(t["site"]) if what == "reinforce" else str(t["id"])
 	var sent: Dictionary = relief(what, to)

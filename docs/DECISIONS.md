@@ -738,6 +738,16 @@ Every design or technical decision, with its date, the options considered and th
 - **An open sheet** is never built again between a finger going down and up: the tap would be lost.
 - **Touch runs** (`tools/ci/tap_*.gd`) count every script error as a failure, the empire's also checks that each section ran to its end, and `battle_check.sh` fails on "SCRIPT ERROR" in the output whatever the script says. The empire run's last Rift battle is replayed by the worker.
 
+### D-057 · 2026-12-22 · The alarm holds several threats at once
+
+- **Order:** what lands within two minutes comes first, then what costs most: troops by their price, alloy and energy at 1, glass at 100, and a gate 1,500 on top. Two marches that go together are one threat.
+- **The bar** shows the first threat with its place, what is at stake, the clock and its own answers; the next two get a slim row each. The sheet has them all in the same order. On the map there is only the bar.
+- **Answers** come from the rules: Reinforce and Ambush show only where the rules allow that order, and Reinforce or Ambush is off when nobody at home gets there in time. The strongest army that fits is sent.
+- **Let go** only takes a threat out of the bar. It stays on the list, marked.
+- **Under a finger** the bar never changes, and a tap within 0.35 s of a change doesn't count.
+- **The Rift Gate** shows picture and number for the aliens, the towers and the ability; a tap spells them out.
+- **Client tests** fail on any script error too.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

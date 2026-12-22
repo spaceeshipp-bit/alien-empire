@@ -807,6 +807,34 @@ static func _the_base(host: Node, expect: Callable) -> void:
 
 ## A rival comes: the alarm offers only answers that work, and
 ## the report counts what it cost.
+## Marches as the alarm lists them: two who go together are one threat, what lands soon is first,
+## the rest by what's at stake, and letting two go lets both go.
+static func _threats(expect: Callable, Threats: GDScript) -> void:
+	var now: int = EmpireRun.now()
+	var row: Callable = func(id: String, more: Dictionary) -> Dictionary:
+		var out: Dictionary = {"id": id, "owner": "r1", "order": "attack", "phase": "out", "hostile": true, "to_site": "", "departs": now, "arrives": now + 900, "army": {}, "army_known": false, "load": {}}
+		out.merge(more, true)
+		return out
+	var mine: Dictionary = {"owner": EmpireRun.HOME, "hostile": false, "phase": "busy", "army": {"trooper_squad": 1}}
+	var rows: Array = [
+		row.call("own_camp", mine.merged({"order": "camp", "to_site": "c1"})),
+		row.call("own_team", mine.merged({"order": "gather", "to_site": "d1", "load": {"alloy": 9000000}})),
+		row.call("own_way", mine.merged({"order": "attack", "phase": "back"}, true)),
+		row.call("a1", {"to_site": "c1", "arrives": now + 60}),
+		row.call("b2", {"to_site": "d1", "with": "b1", "owner": "r2", "arrives": now + 930}),
+		row.call("b1", {"to_site": "d1", "with": "b2"}),
+		row.call("m1", {"order": "ambush", "to_march": "own_way"})]
+	var all: Array = Threats.of(rows).filter(func(t: Dictionary) -> bool: return t["kind"] != "swarm")
+	expect.call(all.map(func(t: Dictionary) -> Array: return [t["id"], t["kind"], t["by"].size(), t["mine"]["id"]]),
+			[["a1", "camp", 1, "own_camp"], ["b1", "deposit", 2, "own_team"], ["m1", "march", 1, "own_way"]], "threats, joined and in order")
+	if all.size() == 3:
+		var offered: Array = Threats.answers(all[2]).map(func(a: Dictionary) -> String: return a["id"])
+		expect.call([offered.has("recall"), offered.has("reinforce"), offered.has("let_go")], [false, false, true], "a march on its way home can't be recalled or reinforced")
+		Threats.answer("let_go", all[1])
+		expect.call([Threats.let_go.has("b1"), Threats.let_go.has("b2")], [true, true], "letting two go lets both go")
+	Threats.let_go.clear()
+
+
 static func _the_base_at_war(host: Node, expect: Callable) -> void:
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.reset()
@@ -820,6 +848,7 @@ static func _the_base_at_war(host: Node, expect: Callable) -> void:
 	expect.call(shell.under_attack(), true, "a rival is on its way")
 	shell.refresh()
 	expect.call(shell._answers.visible, true, "the answers show with the alarm")
+	_threats(expect, Shell.Threats)
 	var threat: Dictionary = shell.threats[0]
 	for a: Dictionary in Shell.Threats.answers(threat):
 		var button: Button = shell._answers.get_node("Answer_" + str(a["id"]))
