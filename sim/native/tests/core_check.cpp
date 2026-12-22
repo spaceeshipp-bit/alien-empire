@@ -172,6 +172,13 @@ int main() {
 			RaidSpec r;
 			in >> r.core_col >> r.core_row >> r.core_hp_x100 >> r.supply_limit;
 			spec.raid = r;
+		} else if (cmd == "rift") {
+			RiftSpec r;
+			AbilitySpec &a = r.ability;
+			int64_t n;
+			in >> r.difficulty_bp >> a.kind >> a.cooldown_ticks >> a.radius_mt >> a.damage_x100 >> a.duration_ticks >> a.rate_bp >> n;
+			r.tower_bp = read_ints(in, n);
+			spec.rift = r;
 		} else if (cmd == "basetower") {
 			BaseTower t;
 			in >> t.tower_index >> t.col >> t.row >> t.level >> t.targeting;

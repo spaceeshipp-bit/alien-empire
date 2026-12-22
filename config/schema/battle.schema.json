@@ -60,6 +60,7 @@
       "description": "Paid when every alien of a wave has died with none leaking (D-036)."
     },
     "map": { "$ref": "#/$defs/map" },
+    "rift": { "$ref": "#/$defs/rift" },
     "waves": {
       "type": "array",
       "items": { "$ref": "#/$defs/wave" }
@@ -130,6 +131,44 @@
         }
       }
     },
+    "rift": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["difficulty_bp", "all_towers_bp", "tower_bonus_bp"],
+      "description": "A Rift level: how strong its aliens are and what the commander brings (D-054).",
+      "properties": {
+        "difficulty_bp": {
+          "type": "integer", "minimum": 1, "maximum": 1000000,
+          "description": "Scales every alien's HP and shield, after its wave's hp_bp."
+        },
+        "all_towers_bp": {
+          "type": "integer", "minimum": 0, "maximum": 45000,
+          "description": "Added to every tower's damage: the commander's level."
+        },
+        "tower_bonus_bp": {
+          "type": "object",
+          "propertyNames": { "$ref": "common.schema.json#/$defs/id" },
+          "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 45000 },
+          "description": "Added to one tower type's damage: the commander's passive."
+        },
+        "ability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "cooldown_ms", "radius_mt", "damage_x100", "duration_ms", "rate_bp"],
+          "properties": {
+            "type": {
+              "enum": ["orbital_strike", "emp_pulse", "rally"],
+              "description": "A strike hits every alien in its radius once. A pulse removes their shields and holds them still. A rally makes every tower fire faster."
+            },
+            "cooldown_ms": { "$ref": "common.schema.json#/$defs/ms", "minimum": 50, "description": "From one use to the next. It's ready at the start." },
+            "radius_mt": { "type": "integer", "minimum": 0, "maximum": 1000000000 },
+            "damage_x100": { "type": "integer", "minimum": 0, "maximum": 1000000000 },
+            "duration_ms": { "$ref": "common.schema.json#/$defs/ms" },
+            "rate_bp": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "How much faster towers fire in a rally." }
+          }
+        }
+      }
+    },
     "group": {
       "type": "object",
       "additionalProperties": false,
@@ -191,7 +230,7 @@
           "maximum": 71999,
           "description": "The tick it applies at, before anything else in that tick. Below the battle's last tick."
         },
-        "type": { "enum": ["place", "upgrade", "sell", "call_wave", "retarget"] },
+        "type": { "enum": ["place", "upgrade", "sell", "call_wave", "retarget", "ability"] },
         "args": { "type": "object" }
       },
       "allOf": [
@@ -225,6 +264,17 @@
         {
           "if": { "properties": { "type": { "const": "call_wave" } } },
           "then": { "properties": { "args": { "additionalProperties": false } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "ability" } } },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": { "tile": { "$ref": "#/$defs/tile", "description": "The center, any tile. A rally takes none." } }
+              }
+            }
+          }
         },
         {
           "if": { "properties": { "type": { "const": "retarget" } } },

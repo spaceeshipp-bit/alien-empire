@@ -1,5 +1,5 @@
 {
- "config_hash": "7ff8764815d754eab541ccfa13c9632e1f8c6e682fe8ff25eff6ebb217eb4cc1",
+ "config_hash": "28597f01b330d6124bc7ad7091a321a60da1dce318414600a540b561d6410cfd",
  "data": {
   "counters": {
    "counters": {
@@ -328,6 +328,29 @@
     }
    ],
    "commanders": {
+    "abilities": {
+     "emp_pulse": {
+      "cooldown_ms": 45000,
+      "damage_x100": 0,
+      "duration_ms": 3000,
+      "radius_mt": 4000,
+      "rate_bp": 0
+     },
+     "orbital_strike": {
+      "cooldown_ms": 45000,
+      "damage_x100": 20000,
+      "duration_ms": 0,
+      "radius_mt": 2500,
+      "rate_bp": 0
+     },
+     "rally": {
+      "cooldown_ms": 45000,
+      "damage_x100": 0,
+      "duration_ms": 8000,
+      "radius_mt": 0,
+      "rate_bp": 5000
+     }
+    },
     "levels_per_nexus": 2,
     "list": [
      {
@@ -365,6 +388,7 @@
      }
     ],
     "max_level": 15,
+    "rift_tower_bp_per_level": 300,
     "xp_base": 100,
     "xp_growth_bp": 13500,
     "xp_per_enemy_supply": 2
@@ -503,6 +527,7 @@
    "invasions": {
     "back_s": 120,
     "call_every_s": 7200,
+    "called_growth_bp": 1500,
     "every_s": 28800,
     "first_march_s": 180,
     "first_s": 600,
@@ -519,8 +544,8 @@
      "energy": 400,
      "glass": 2
     },
-    "share_bp": 10000,
-    "speedup_per_level_s": 600
+    "share_bp": 12500,
+    "speedup_per_level_s": 200
    },
    "map": {
     "alien_growth_bp": 10500,

@@ -42,6 +42,10 @@ def check_empire(part: dict[str, Any], raids: dict[str, Any], towers: set[str], 
     if sum(b["max_count"] for b in part["buildings"]) > part["slots"]:
         errors.append("empire: slots can't hold every building")
 
+    for commander in commanders:
+        if commander["ability"] not in part["commanders"]["abilities"]:
+            errors.append(f"empire: {commander['id']} has unknown ability {commander['ability']}")
+
     start = part["start"]
     for building in sorted(set(start["buildings"])):
         if building not in buildings:
