@@ -96,13 +96,14 @@
   "max_level": 15,
   "growth": {
     "cost_bp": 14200,
-    "build_time_bp": 14000,
+    "build_time_bp": 14400,
     "production_bp": 12500,
     "storage_bp": 14500,
     "secured_bp": 13500,
     "beds_bp": 13000,
     "load_bp": 14200,
     "nexus_multiplier_bp": 20000,
+    "nexus_needs_others_from": 5,
     "early_cost_bp": [ 4000, 4000, 2600, 4500, 7500 ],
     "early_time_bp": [ 75, 55, 250, 500, 900, 1500, 2300, 3300, 4500, 6000, 7500, 9000 ]
   },
@@ -111,10 +112,12 @@
     "energy_per_hour": 42,
     "storage": 5000,
     "secured": 1000,
-    "glass_cap": 1000,
+    "glass_cap": 2000,
     "hospital_beds": 6,
     "beds_without_hospital": 3,
-    "held_s": 28800
+    "held_s": 28800,
+    "site_upkeep_bp": 200,
+    "gate_upkeep_bp": 1000
   },
   "army": {
     "limit_supply": 40,
@@ -244,7 +247,7 @@
     "dig_in_s": 43200,
     "loot_up_per_level_bp": 1000,
     "loot_up_max_bp": 5000,
-    "loot_down_per_level_bp": 2000,
+    "loot_down_per_level_bp": 2900,
     "loot_down_free_levels": 2,
     "loot_min_bp": 1000,
     "loot_revenge_bp": 2500,
@@ -262,10 +265,10 @@
     "hits_total": 6,
     "hits_total_s": 86400,
     "ai_raids_per_day": 2,
-    "ai_field_raids_per_day": 6,
+    "ai_field_raids_per_day": 16,
     "overrun_rest_s": 21600,
     "integrity_per_hour": 10,
-    "gatherer_loss_max_bp": 3000
+    "gatherer_loss_max_bp": 6000
   },
   "march": {
     "early_travel_bp": [ 5000, 5000, 7500 ],
@@ -315,6 +318,7 @@
     "every_s": 28800,
     "call_every_s": 7200,
     "back_s": 120,
+    "away_s": 3600,
     "first_share_bp": 7000,
     "share_bp": 12500,
     "called_growth_bp": 1500,

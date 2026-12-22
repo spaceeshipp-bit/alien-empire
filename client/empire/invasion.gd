@@ -3,7 +3,8 @@ extends RefCounted
 ## first swarm in a new player's first quarter of an hour, then one every few
 ## hours or when the player calls one. It's seen coming, and it's lost only by a
 ## base that isn't ready. Losing costs the reward and wounds, never resources, and
-## nobody dies. At most one comes while the player is away. e is the empire.
+## nobody dies. None arrives once the player has been away for an hour, so a
+## swarm is never why a sleeper loses the night. e is the empire.
 
 const FULL := 10000
 const HOME := "home"
@@ -11,23 +12,33 @@ const DAY := 86400
 
 
 static func start(e: RefCounted, now: int) -> void:
-	e._s["invasion"] = {"first": 1, "acted": 0, "level": 0, "army": {}, "from": [], "departs": 0, "arrives": 0, "called_at": 0, "calls": 0, "calls_from": 0,
+	e._s["invasion"] = {"first": 1, "acted_at": 0, "level": 0, "army": {}, "from": [], "departs": 0, "arrives": 0, "called_at": 0, "calls": 0, "calls_from": 0,
 		"next_at": now + int(e._c["invasions"]["first_s"]) + e._roll(e._c["invasions"]["first_spread_s"])}
 
 
-## The player did something, so the next swarm may set out. One that waited for that gives them a moment first.
+## The player did something. A swarm that waited for them to come back gives them a moment first.
 static func acted(e: RefCounted) -> void:
 	var mine: Dictionary = e._s["invasion"]
-	if int(mine["acted"]) == 0:
-		mine["acted"] = 1
+	if _waits(e):
 		mine["next_at"] = maxi(int(mine["next_at"]), int(e._s["clock"]) + int(e._c["invasions"]["back_s"]))
+	mine["acted_at"] = e._s["clock"]
+
+
+static func _march_s(e: RefCounted) -> int:
+	return e._c["invasions"]["first_march_s" if int(e._s["invasion"]["first"]) == 1 else "march_s"]
+
+
+## Whether the next swarm would arrive with the player gone too long, so that it waits for them.
+static func _waits(e: RefCounted) -> bool:
+	var mine: Dictionary = e._s["invasion"]
+	return int(mine["next_at"]) + _march_s(e) > int(mine["acted_at"]) + int(e._c["invasions"]["away_s"])
 
 
 static func next_moment(e: RefCounted) -> int:
 	var mine: Dictionary = e._s["invasion"]
 	if int(mine["arrives"]) > 0:
 		return mine["arrives"]
-	return int(mine["next_at"]) if int(mine["acted"]) == 1 else 1 << 40
+	return 1 << 40 if _waits(e) else int(mine["next_at"])
 
 
 static func step(e: RefCounted, now: int) -> void:
@@ -88,7 +99,7 @@ static func _set_out(e: RefCounted, now: int, called_before: int = 0) -> void:
 		mine["army"][kind] = maxi(supply * share / 100 / int(e._units[e._aliens[kind]]["supply"]), 1)
 	mine["level"] = level
 	mine["departs"] = now
-	mine["arrives"] = now + int(rules["first_march_s" if first else "march_s"])
+	mine["arrives"] = now + _march_s(e)
 	e._emit("invasion_incoming", {"arrives": mine["arrives"], "first": first, "army": mine["army"].duplicate()})
 
 
@@ -182,7 +193,6 @@ static func _land(e: RefCounted, now: int) -> void:
 		"loot": loot, "loot_waiting": {}, "speedup_s": speedup, "no_bed": {}, "scouted": false, "overrun": false, "revenge": false, "why": e._why(result["reasons"], false),
 	})
 	mine["first"] = 0
-	mine["acted"] = 0
 	mine["army"] = {}
 	mine["departs"] = 0
 	mine["arrives"] = 0
