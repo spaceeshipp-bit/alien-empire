@@ -79,6 +79,8 @@ var _scroll: ScrollContainer
 var _panel: Panel_
 var _panel_name: String = ""
 var _opened_ms: int = 0
+var _finger: bool = false  # one is down
+var _stale: bool = false  # news came while it was: the sheet is built again once it lifts
 var _beat: float = 0.0
 var _guide: Guide
 
@@ -111,6 +113,8 @@ func _exit_tree() -> void:
 ## Leaving the app saves, so the time away counts from then.
 func _notification(what: int) -> void:
 	match what:
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
+			_finger = false  # its lifting may never be told
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if covered():
 				close()
@@ -142,6 +146,10 @@ func low() -> float:
 
 
 func _process(delta: float) -> void:
+	if _stale and not _finger:
+		_stale = false
+		if _panel != null:
+			_rebuild()
 	if _vignette.visible:
 		_vignette.modulate.a = 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.003)
 	if _toast_left > 0.0:
@@ -165,7 +173,10 @@ func beat() -> void:
 		_tell(events)
 		news.emit(events)
 		if _panel != null and _panel_name != "alarm":
-			_rebuild()
+			# Never between a finger going down and up: the button under it would be gone, and the tap lost.
+			_stale = _finger
+			if not _finger:
+				_rebuild()
 	if _panel != null:
 		_panel.tick()
 
@@ -737,5 +748,7 @@ func _make_sheet() -> void:
 
 ## Taps don't reach a sheet that opened under the finger a moment ago.
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_finger = event.pressed
 	if _panel != null and locked() and event is InputEventMouseButton and event.pressed and _sheet.get_global_rect().has_point(event.position):
 		get_viewport().set_input_as_handled()

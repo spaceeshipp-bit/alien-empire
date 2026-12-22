@@ -10,28 +10,22 @@ extends "tap_player.gd"
 
 const EmpireRun := preload("res://game/empire_run.gd")
 const SaveFile := preload("res://game/save_file.gd")
+const AbilityText := preload("res://game/ability_text.gd")
 const Look := preload("res://game/base/look.gd")
 const S := preload("res://game/strings.gd")
 
 var _base: Node
 var _shell: Control
+var _ended: Dictionary = {}  # the sections that ran to their last line
 
 
 func _run() -> void:
 	_shots = _arg("--shots")
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await _open("Base")
-	await _at_home()
-	await _on_the_map()
-	await _reports()
-	await _rift()
-	await _come_back()
-	await _under_attack()
-	await _lose_to_a_swarm()
-	await _lose_a_raid()
-	await _breached()
-	await _bad_night()
-	await _developer()
+	for section: String in ["_at_home", "_on_the_map", "_reports", "_rift", "_come_back", "_under_attack", "_lose_to_a_swarm", "_lose_a_raid", "_breached", "_bad_night", "_developer"]:
+		await call(section)
+		_expect(_ended.has(section), "%s ran to its end" % section.trim_prefix("_"))
 	_done()
 
 
@@ -64,17 +58,32 @@ func _touch(at: Vector2) -> void:
 		await process_frame
 
 
+## Taps a button by its name. News may build the sheet again at any frame, and with it
+## the button, so it's looked for again after every wait.
 func _press_node(node_name: String, inside: Node = null) -> void:
 	await _until(func() -> bool: return not _shell.locked())
-	var button: Button = (inside if inside != null else current_scene).find_child(node_name, true, false)
+	var button: Button = _find(node_name, inside)
+	var box: ScrollContainer = _shell._scroll
+	for i in 5:
+		if button == null or not box.is_ancestor_of(button):
+			break
+		box.ensure_control_visible(button)
+		await process_frame
+		await process_frame
+		var still: bool = is_instance_valid(button) and button.is_inside_tree()
+		button = _find(node_name, inside)
+		if still:
+			break
 	_expect(button != null and button.is_visible_in_tree() and not button.disabled, "%s can be pressed" % node_name)
 	if button != null:
-		var box: ScrollContainer = _shell._scroll
-		if box.is_ancestor_of(button):
-			box.ensure_control_visible(button)
-			await process_frame
-			await process_frame
 		await _tap(button.get_global_rect().get_center())
+
+
+## inside: a card to look in, for a name that's on several. Null once it's gone.
+func _find(node_name: String, inside: Variant) -> Button:
+	if inside == null:
+		return current_scene.find_child(node_name, true, false) as Button
+	return (inside as Node).find_child(node_name, true, false) as Button if is_instance_valid(inside) else null
 
 
 func _nav(id: String) -> void:
@@ -129,6 +138,7 @@ func _at_home() -> void:
 	_expect(not _shell.covered(), "and the sheet makes way for it")
 	await _wait(0.8)
 	await _shot("building_site")
+	_ended["_at_home"] = true
 
 
 func _nexus() -> void:
@@ -201,6 +211,9 @@ func _lose_to_a_swarm() -> void:
 		await _touch(_base.colony.to_screen(_base.colony.view_of("watchtower").position))
 		await _wait(0.4)
 		await _shot("swarm_call")
+		var i: Dictionary = _empire().invasion()
+		_expect(_says(_shell, S.t("swarm.size", [int(i["called_supply"]), int(_empire().status()["army_supply"])])), "it says how big the swarm would be")
+		_expect(_says(_shell, Look.words(i["reward"])), "and what breaking it pays")
 		await _press_node("CallSwarm")
 		await _press_node("Close")
 	_expect(bool(_empire().invasion()["coming"]), "a swarm can be called")
@@ -217,6 +230,7 @@ func _lose_to_a_swarm() -> void:
 	await _press_node("Close")
 	for unit: String in kept:
 		_empire()._s["units"][unit]["home"] = kept[unit]
+	_ended["_lose_to_a_swarm"] = true
 
 
 func _on_the_map() -> void:
@@ -241,6 +255,7 @@ func _on_the_map() -> void:
 	await _shot("march")
 	_expect(await _later(func() -> bool: return _reports_of("battle").size() > 0), "it fights")
 	_expect(_shell.unread_reports() >= 2 and _shell._badge.visible, "the reports wait, with a badge")
+	_ended["_on_the_map"] = true
 
 
 func _reports_of(kind: String) -> Array:
@@ -263,9 +278,38 @@ func _reports() -> void:
 	await _shot("battle_report")
 	await _nav("base")
 	await _open("Base")
+	_ended["_reports"] = true
+
+
+## Everything at work and nothing to spend: the base points at the Rift, once.
+func _nothing_else_to_do() -> void:
+	var state: Dictionary = _empire()._s
+	var stock: Dictionary = (state["res"] as Dictionary).duplicate(true)
+	var units: Dictionary = (state["units"] as Dictionary).duplicate(true)
+	for b: Dictionary in state["buildings"]:
+		if b.has("held"):
+			b["held"] = 0
+	for id: String in state["res"]:
+		state["res"][id] = 0
+	for unit: String in state["units"]:
+		state["units"][unit]["home"] = 0
+		state["units"][unit]["wounded"] = 0
+	_shell._guide.refresh()
+	_expect(_shell._guide.visible and _shell._guide._step == "rift", "with everything at work, the base points at the Rift")
+	await _shot("rift_next")
+	await _press_node("ShowMe")
+	await _wait(0.4)
+	_expect(_shell.find_child("EnterRift", true, false) != null, "and the way there is one tap")
+	await _press_node("Close")
+	await _press_node("CloseGuide")
+	_expect(not _shell._guide.visible, "told no, it stops")
+	state["res"] = stock
+	state["units"] = units
+	_shell.beat()
 
 
 func _rift() -> void:
+	await _nothing_else_to_do()
 	_base.colony.look_at_place(_base.colony.view_of("rift_gate").position, 0.4, true)
 	await process_frame
 	await _touch(_base.colony.to_screen(_base.colony.view_of("rift_gate").position))
@@ -283,9 +327,34 @@ func _rift() -> void:
 	await _open("Base")
 	_expect(_shell.open_name() == "building" and EmpireRun.rift_run.is_empty(), "leaving it leads back to the gate")
 	_expect(_rift_worth() == had, "leaving midway pays nothing and opens nothing")
-	await _lose_the_rift()
-	await _win_the_rift()
+	await _news_under_a_finger()
+	for leader: String in ["harrier", "tempest", "bastion"]:
+		_expect(await _later(func() -> bool: return str(_commander(leader)["busy"]).is_empty()), "%s is home to lead" % leader)
+		_shell.reopen()
+		await _lose_the_rift(leader)
+		await _win_the_rift(leader)
+	await _rift_yield()
 	await _press_node("Close")
+	_ended["_rift"] = true
+
+
+## News between a finger going down and up builds the sheet again only once it's up: the tap counts.
+func _news_under_a_finger() -> void:
+	await _until(func() -> bool: return not _shell.locked())
+	var button: Button = _find("Commander_tempest", null)
+	var at: Vector2 = button.get_global_rect().get_center()
+	_press(at, true)
+	_empire()._s["healing"] = {"units": {"trooper_squad": 1}, "ends": _empire().clock() + 1}
+	EmpireRun.skip(2)
+	_shell.beat()
+	await process_frame
+	await process_frame
+	_expect(is_instance_valid(button) and button.is_inside_tree(), "the sheet stands still under a finger")
+	_press(at, false)
+	_expect(_shell._panel._picked == "tempest", "and the tap counts")
+	await process_frame
+	await process_frame
+	_expect(not _shell._stale, "then the news shows")
 
 
 ## All a Rift level can change: the stores, what the commander knows, the level, its best and its yield.
@@ -297,21 +366,86 @@ func _rift_worth() -> Dictionary:
 	return {"stores": stores, "xp": int(_commander("harrier")["xp"]), "level": int(gate["level"]), "stage": gate["stage"], "first": gate["first_clear"], "hourly": gate.get("hourly", {}), "waiting": gate["waiting"]}
 
 
-## Played to the end with nothing built: lost, and worth nothing.
-func _lose_the_rift() -> void:
-	var had: Dictionary = _rift_worth()
-	await _press_node("Commander_harrier")
+## Through the gate with this commander, to the battle.
+func _enter_the_rift(leader: String) -> Node:
+	await _press_node("Commander_" + leader)
+	var rift: Dictionary = _empire().rift()
+	var spec: Dictionary = _empire().rift_battle(int(rift["level"]), leader)["rift"]
+	_expect(_says(_shell, AbilityText.does(spec["ability"])), "the gate says what %s's ability does" % leader)
+	_expect(_says(_shell, S.t("rift.adds").get_slice("{0}", 1).get_slice("{", 0)) and _says(_shell, S.t("rift.stronger").get_slice("{", 0)), "and what they add, now and later")
+	if int(rift["difficulty_bp"]) > 10000:
+		_expect(_says(_shell, S.t("rift.harder", [AbilityText.percent(int(rift["difficulty_bp"]) - 10000)])), "and how much tougher the aliens are")
+	await _shot("gate_%s_%d" % [leader, rift["level"]])
 	await _press_node("EnterRift")
 	await _until(func() -> bool: return current_scene != null and current_scene.name == "Battle")
 	await _wait(0.8)
 	var battle: Node = current_scene
 	_ui = battle._hud
+	_expect(int(battle._spec_data["rift"]["difficulty_bp"]) == int(rift["difficulty_bp"]), "the level is played at its own difficulty")
+	return battle
+
+
+## Steps the battle, faster than anyone could watch, until a crowd has come within reach of
+## the towers; then uses the ability as a player does, and sees it work.
+func _use_the_ability(battle: Node, leader: String, shot: String) -> void:
+	var sim: RefCounted = battle._battle
+	var button: Control = battle._hud.ability
+	var spot: Vector2i = Vector2i.ZERO
+	while not battle._ended:
+		battle._step()
+		spot = _crowd(battle)
+		if spot.x >= 0:
+			break
+	_expect(spot.x >= 0, "a crowd of aliens comes")
+	await _until(func() -> bool: return button.ready_now())
+	await _tap(button.get_global_rect().get_center())
+	if leader != "harrier":
+		_expect(button.aiming and battle._map.aim_radius > 0.0, "a tap on the button aims")
+		var at: Vector2 = battle._map.get_global_transform_with_canvas() * ((Vector2(_crowd(battle, 1)) + Vector2(0.5, 0.5)) * battle._map.tile_px)
+		_press(at, true)
+		await process_frame
+		await _shot(shot + "_aim")
+		_press(at, false)
+	_expect(await _until(func() -> bool: return sim.ability_ready_tick > 0), "%s's ability goes off" % leader)
+	await _shot(shot + "_hit")
+	_expect(not button.aiming and not button.ready_now(), "and has to recharge")
+	_expect(battle._map.ability_hits > 0 or leader == "harrier", "it hit %d aliens" % battle._map.ability_hits)
+	var log: Array = sim.command_log().filter(func(c: Dictionary) -> bool: return str(c["type"]) == "ability")
+	_expect(log.size() == 1, "it's in the replay, once")
+	await _wait(0.6)
+	await _shot(shot + "_after")
+	await _tap(button.get_global_rect().get_center())
+	_expect(sim.command_log().filter(func(c: Dictionary) -> bool: return str(c["type"]) == "ability").size() == 1 and not button.aiming, "a tap too soon does nothing")
+
+
+## The tile with the most aliens around it, or (-1, -1) while fewer than least are there.
+static func _crowd(battle: Node, least: int = 5) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var most: int = least - 1
+	var all: Array = battle._map._aliens.values()
+	for a: Node2D in all:
+		if a.to.y < battle._map.tile_px * 3.0:
+			continue
+		var n: int = all.filter(func(b: Node2D) -> bool: return b.to.distance_to(a.to) < battle._map.tile_px * 1.8).size()
+		if n > most:
+			most = n
+			best = Vector2i((a.to / battle._map.tile_px).floor())
+	return best
+
+
+## Played to the end with nothing built: lost, ability and all, and worth nothing.
+func _lose_the_rift(leader: String) -> void:
+	var had: Dictionary = _rift_worth()
+	var battle: Node = await _enter_the_rift(leader)
+	await _tap(battle._hud.ability.get_global_rect().get_center())
+	_expect(not battle._hud.ability.aiming and battle._battle.command_log().is_empty(), "the ability waits for the first wave")
 	await _tap_button("Start wave 1")
+	await _use_the_ability(battle, leader, "lose_" + leader)
 	while not battle._ended:
 		battle._step()
 	await _wait(1.0)
-	_expect(battle._battle.outcome != 1, "with no towers the level is lost")
-	await _shot("rift_lost")
+	_expect(battle._battle.outcome != 1, "with no towers the level is lost, whoever leads")
+	await _shot("rift_lost_" + leader)
 	for said: String in [S.t("rift.unpaid", [had["level"]]), S.t("end.leaked").get_slice("{", 0)]:
 		_expect(_says(_ui, said), "the end screen says: " + said)
 	await _tap_button(S.t("dev.back"))
@@ -326,34 +460,34 @@ func _says(where: Node, text: String) -> bool:
 
 ## The level played to its end and won: what the end screen promises is in the
 ## stores, the commander learned from it, and the gate pays by the hour.
-func _win_the_rift() -> void:
+func _win_the_rift(leader: String) -> void:
 	var before: Dictionary = _empire().rift()
 	var had: Dictionary = {}
 	for id: String in _empire().resources():
-		had[id] = _amount(id)
-	var learned: int = int(_commander("harrier")["xp"])
-	await _press_node("Commander_harrier")
-	await _press_node("EnterRift")
-	await _until(func() -> bool: return current_scene != null and current_scene.name == "Battle")
-	await _wait(0.8)
-	var battle: Node = current_scene
-	_ui = battle._hud
+		had[id] = [_amount(id), int(_empire().resources()[id]["cap"])]
+	var knew: Dictionary = _commander(leader)
+	var battle: Node = await _enter_the_rift(leader)
 	await _tap_button("Start wave 1")
-	battle._autoplay = true  # the autoplay builder plays it, faster than anyone could
+	battle._autoplay = true  # the autoplay builder builds, faster than anyone could
+	await _use_the_ability(battle, leader, "win_" + leader)
 	while not battle._ended:
 		battle._step()
 	await _wait(1.0)
-	_expect(battle._battle.outcome == 1, "the level is won")
-	await _shot("rift_won")
+	_expect(battle._battle.outcome == 1, "level %d is won" % int(before["level"]))
+	await _shot("rift_won_" + leader)
 	var paid: String = S.t("rift.paid", [Look.words(before["first_clear"]), int(before["first_clear"]["xp"])])
-	_expect(_ui.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains(paid)), "the end screen says what it paid: " + paid)
+	_expect(_says(_ui, paid), "the end screen says what it paid: " + paid)
 	await _tap_button(S.t("dev.back"))
 	await _open("Base")
 	for id: String in had:
-		_expect(_amount(id) == int(had[id]) + int(before["first_clear"].get(id, 0)), "the %s is in the stores" % id)
-	_expect(int(_commander("harrier")["xp"]) - learned == int(before["first_clear"]["xp"]), "Harrier learned from it")
+		_expect(_amount(id) == maxi(had[id][0], mini(had[id][1], had[id][0] + int(before["first_clear"].get(id, 0)))), "the %s is in the stores" % id)
+	var knows: Dictionary = _commander(leader)
+	_expect(int(knows["level"]) > int(knew["level"]) or int(knows["xp"]) > int(knew["xp"]), "%s learned from it" % leader)
 	_expect(int(_empire().rift()["level"]) == int(before["level"]) + 1, "the next level opens")
 	_expect(_shell.open_name() == "building", "back at the gate")
+
+
+func _rift_yield() -> void:
 	EmpireRun.skip(3 * 3600)
 	_shell.beat()
 	_shell.reopen()
@@ -388,13 +522,14 @@ func _come_back() -> void:
 	_expect(int(_building("alloy_extractor")["waiting"]) > 150, "and three hours of alloy wait")
 	await _shot("away")
 	await _press_node("Close")
+	_ended["_come_back"] = true
 
 
 ## A rival marches on the base. When they choose to is the rules' own business
 ## (client/empire/empire_tests.gd), so this one is sent.
 func _under_attack() -> void:
 	var rivals: Array = _empire().world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")
-	_empire()._s["protected_until"] = 0
+	_only_our_raids()
 	_empire()._depart(str(rivals[0]["id"]), "attack", _empire()._spot("home"), "home", {"trooper_squad": 60})
 	_shell.beat()
 	_expect(_shell.under_attack() and _base.colony.rampart.alarmed, "a rival is coming, and the wall wakes")
@@ -424,12 +559,14 @@ func _under_attack() -> void:
 	await _shot("ranks")
 	_expect(_shell.open_name() == "ranks", "the standings open")
 	await _press_node("Close")
+	_ended["_under_attack"] = true
 
 
 ## A raid on a far stronger colony, unscouted, with the Hospital already full.
 func _lose_a_raid() -> void:
 	var rivals: Array = _empire().world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")
 	rivals.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["level"]) > int(b["level"]))
+	_only_our_raids()
 	_empire()._s["units"]["trooper_squad"]["home"] = 40
 	_empire()._s["units"]["trooper_squad"]["wounded"] = int(_empire().hospital()["beds"])
 	var target: String = ""
@@ -452,10 +589,11 @@ func _lose_a_raid() -> void:
 	_expect(_shell.open_name() in ["plot", "building"], "the next step is one tap away")
 	await _shot("hospital_full")
 	await _press_node("Close")
+	_ended["_lose_a_raid"] = true
 
 
 func _attacked_by(level: String, count: int) -> void:
-	_empire()._s["protected_until"] = 0
+	_only_our_raids()
 	var rival: Dictionary = _empire().world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")[0]
 	_empire()._depart(str(rival["id"]), "attack", _empire()._spot("home"), "home", {level: count})
 
@@ -476,6 +614,18 @@ func _breached() -> void:
 	await _press_node("GoNext")
 	await _wait(0.4)
 	await _press_node("Close")
+	_ended["_breached"] = true
+
+
+## Protection off, for a raid the test sends itself. The computer's own rivals are at their
+## daily limit, so nothing else lands on the base or changes what the checks look at.
+func _only_our_raids() -> void:
+	var e: RefCounted = _empire()
+	e._s["protected_until"] = 0
+	e._s["raids"] = []
+	for i in 50:
+		for on: String in ["home", ""]:
+			e._s["raids"].append({"at": e.clock(), "by": "", "on": on})
 
 
 ## Rivals raid when they like once the protection is gone, so what the base has
@@ -506,6 +656,7 @@ func _bad_night() -> void:
 	_expect(_shell.open_name() == "reports", "and the worst raid's report a tap away")
 	await _shot("bad_night_report")
 	await _press_node("Close")
+	_ended["_bad_night"] = true
 
 
 func _developer() -> void:
@@ -516,3 +667,4 @@ func _developer() -> void:
 	for check: String in ["Performance test", "Sim tests", "Plugin Lab"]:
 		_expect(_button(check) != null, "the developer menu has " + check)
 	await _shot("developer")
+	_ended["_developer"] = true

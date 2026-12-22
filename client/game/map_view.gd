@@ -13,6 +13,10 @@ signal command_refused(kind: String)
 signal wave_done(wave: int, clean: bool)
 ## The player called a wave early (counted from 0) and was paid bonus_x100.
 signal wave_called(wave: int, bonus_x100: int)
+## The commander's ability went off and hit this many aliens (0 for a Rally).
+signal ability_used(hits: int)
+## A finger is over this tile while aiming, or (done) let go of it.
+signal aimed(tile: Vector2i, done: bool)
 
 const Ground := preload("res://game/ground.gd")
 const AlienView := preload("res://game/alien_view.gd")
@@ -43,6 +47,11 @@ const SOLD := 6
 const REFUSED := 7
 const WAVE_DONE := 8
 const CALLED := 9
+const ABILITY_USED := 21
+const STRIKE := 1
+const PULSE := 2
+const RALLY := 3
+const RALLY_BEAT := 8  # ticks between two pulses of light on a rallied tower
 
 ## Pixels a tile, and pixels a thousandth of a tile.
 var tile_px: float = 80.0
@@ -60,6 +69,25 @@ var preview_range: float = 0.0:
 		preview_range = value
 		_redraw_pads()
 
+## The reach of the ability being aimed, in pixels (0 when none is), and the tile it's over.
+var aim_radius: float = 0.0:
+	set(value):
+		aim_radius = value
+		_aiming = false
+		aim_tile = Vector2i(-1, -1)
+var aim_tile: Vector2i = Vector2i(-1, -1):
+	set(value):
+		aim_tile = value
+		if _aim != null:
+			_aim.queue_redraw()
+## Aliens the ability has hit so far, and those a strike of it killed.
+var ability_hits: int = 0
+var strike_kills: int = 0
+
+var _aim: Node2D
+var _aiming: bool = false  # a finger is down, aiming
+var _reach_mt: int = 0
+var _hold_ticks: int = 0
 var _battle: RefCounted  # sim/core/battle.gd
 var _config: SimConfig
 var _stage: Dictionary
@@ -143,6 +171,10 @@ func setup(battle: RefCounted, config: SimConfig, stage: Dictionary, tile_size: 
 	add_child(_aliens_layer)
 	_fx = FxLayer.new()
 	add_child(_fx)
+	_aim = Node2D.new()
+	_aim.z_index = 11
+	_aim.draw.connect(_draw_aim)
+	add_child(_aim)
 	_origin = position
 
 
@@ -192,6 +224,9 @@ func on_tick(credits_before: int) -> void:
 	_sync_towers()
 	_sync_status()
 	_play_events(credits_before)
+	if _battle.tick < _battle.rally_until and _ticks % RALLY_BEAT == 0:
+		for tower: TowerView in _towers.values():
+			_fx.ring(tower.position, tile_px * 0.35, tile_px * 0.8, Palette.EYE, 4.0, 0.45)
 	if _aliens.size() > view.size() / STRIDE:
 		for id: int in _aliens.keys():
 			if (_aliens[id] as AlienView).tick != _tick:
@@ -289,7 +324,10 @@ func _play_events(credits_before: int) -> void:
 				_shot(int(events[i + 1]), int(events[i + 2]), at)
 			KILL:
 				var killer: int = int(events[i + 2])
-				kills_by_tower[killer] = int(kills_by_tower.get(killer, 0)) + 1
+				if killer == 0:
+					strike_kills += 1
+				else:
+					kills_by_tower[killer] = int(kills_by_tower.get(killer, 0)) + 1
 				var alien: AlienView = _aliens.get(int(events[i + 1]))
 				if alien != null:
 					at += alien.stray()
@@ -344,6 +382,10 @@ func _play_events(credits_before: int) -> void:
 					var entry := Vector2(float(start[0]), float(start[1])) * k + Vector2(0, tile_px * 0.4)
 					_fx.ring(entry, tile_px * 0.2, tile_px * 1.4, Palette.HIVE, 5.0, 0.6)
 				wave_called.emit(int(events[i + 1]), int(events[i + 2]))
+			ABILITY_USED:
+				_ability(int(events[i + 1]), at)
+				ability_hits += int(events[i + 2])
+				ability_used.emit(int(events[i + 2]))
 	# Kill credits float up from the kills: what the credits gained this tick,
 	# less any wave bonus, shared between them. In the rare tick that also ran a
 	# build command, the gain mixes in its cost, so the numbers are skipped
@@ -353,6 +395,60 @@ func _play_events(credits_before: int) -> void:
 		if each > 0:
 			for at: Vector2 in kills:
 				_fx.text(at, "+%d" % each, Palette.EYE)
+
+
+## The commander steps in: it must be plain at a glance what happened, and where.
+func _ability(kind: int, at: Vector2) -> void:
+	Input.vibrate_handheld(60)
+	var radius: float = _reach_mt * k
+	match kind:
+		STRIKE:
+			for i in 3:  # a column of light out of the sky
+				var x: float = tile_px * 0.16 * (i - 1)
+				_fx.tracer(at + Vector2(x, -tile_px * 11.0), at + Vector2(x, 0), Color.WHITE if i == 1 else Palette.HEAT, 26.0 - 8.0 * absf(i - 1), 0.55)
+			_fx.flak(at, radius * 0.75, Palette.HEAT, 0.7)
+			_fx.ring(at, radius * 0.2, radius, Color.WHITE, 6.0, 0.35)
+			_fx.ring(at, radius * 0.3, radius * 1.15, Palette.HEAT, 6.0, 0.7)
+			_fx.burst(at, Palette.HEAT, 26, radius * 2.6, tile_px * 0.14, 0.7)
+			_fx.shake = 1.0
+		PULSE:
+			for i in 3:
+				_fx.ring(at, radius * 0.1, radius * (1.0 - 0.18 * i), Color.WHITE if i == 0 else (Palette.YOU if i == 1 else Palette.ION), 6.0, 0.4 + 0.15 * i)
+			_fx.flak(at, tile_px * 0.8, Palette.ION, 0.5)
+			var bolts: int = 0
+			for alien: AlienView in _aliens.values():
+				if bolts < 14 and alien.to.distance_to(at) <= radius:
+					bolts += 1
+					_fx.bolt(at, alien.to + alien.stray(), Palette.YOU, 5.0, 0.35)
+			_fx.shake = 0.6
+			_status_until = maxi(_status_until, _ticks + _hold_ticks + 1)  # it holds them with no tower's help
+		RALLY:
+			for i in 3:
+				_fx.ring(_core.position, tile_px * 0.5, tile_px * (4.0 + 4.0 * i), Palette.EYE, 6.0, 0.6 + 0.2 * i)
+			for tower: TowerView in _towers.values():
+				_fx.tracer(_core.position, tower.position, Palette.EYE, 6.0, 0.4)
+				_fx.burst(tower.position, Palette.EYE, 10, tile_px * 1.8, tile_px * 0.1, 0.5)
+				tower.pop()
+
+
+## The ability's reach and hold, from the battle's spec.
+func set_ability(radius_mt: int, duration_ms: int) -> void:
+	_reach_mt = radius_mt
+	_hold_ticks = duration_ms / 50
+
+
+## Where it would land: everything in the circle is hit.
+func _draw_aim() -> void:
+	if aim_radius <= 0.0:
+		return
+	_aim.draw_rect(Rect2(Vector2.ZERO, size_px()), Color(0.0, 0.02, 0.06, 0.28))
+	if aim_tile.x < 0:
+		return
+	var at: Vector2 = (Vector2(aim_tile) + Vector2(0.5, 0.5)) * tile_px
+	_aim.draw_circle(at, aim_radius, Color(Palette.HEAT, 0.22))
+	_aim.draw_arc(at, aim_radius, 0.0, TAU, 72, Palette.HEAT, 5.0, true)
+	for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		_aim.draw_line(at + way * tile_px * 0.2, at + way * tile_px * 0.6, Color.WHITE, 4.0, true)
 
 
 ## The Cathedral comes: rings of its song roll out over the ground and crystal is thrown up, for about a second.
@@ -480,7 +576,33 @@ func _draw_pick() -> void:
 			_pick.draw_arc(center, radius, TAU * i / dashes, TAU * (i + 1) / dashes, 4, Color(Palette.YOU, 0.8), 2.0, true)
 
 
+## While aiming, a finger moves the circle and letting go fires; a quick tap does both.
+## Sliding off the map fires nothing.
+func _aim_input(event: InputEvent) -> void:
+	var press := event as InputEventMouseButton
+	var moved := event as InputEventMouseMotion
+	if (press == null or press.button_index != MOUSE_BUTTON_LEFT) and (moved == null or not _aiming):
+		return
+	var local: Vector2 = get_global_transform_with_canvas().affine_inverse() * (event as InputEventMouse).position
+	var tile := Vector2i(floori(local.x / tile_px), floori(local.y / tile_px))
+	var on_map: bool = Rect2(Vector2.ZERO, size_px()).has_point(local)
+	if press != null and press.pressed:
+		_aiming = on_map
+	if not _aiming:
+		return
+	get_viewport().set_input_as_handled()
+	aim_tile = tile if on_map else Vector2i(-1, -1)
+	var done: bool = press != null and not press.pressed
+	if done:
+		_aiming = false
+	if on_map:
+		aimed.emit(tile, done)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if aim_radius > 0.0:
+		_aim_input(event)
+		return
 	var press := event as InputEventMouseButton
 	if press == null or not press.pressed or press.button_index != MOUSE_BUTTON_LEFT:
 		return

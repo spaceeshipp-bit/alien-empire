@@ -35,6 +35,7 @@ const RAID_SAVE := "user://raids_test.json"
 class FakeBattle:
 	extends RefCounted
 	var tick: int = 0
+	var rally_until: int = 0
 	var credits_x100: int = 0
 	var aliens: Array = []
 	var towers: Array = []

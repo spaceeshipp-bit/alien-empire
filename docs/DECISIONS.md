@@ -721,6 +721,15 @@ Every design or technical decision, with its date, the options considered and th
   - From Nexus 5, the next Nexus level needs every other building at the Nexus's level. Without that a player could rush the Nexus alone and reach 15 in about three weeks; the build prompt wants nobody there before day 70. Build time also grows 1.44 times a level instead of 1.4.
   - Camps, gathering teams and gates cost a little alloy to hold.
 
+### D-056 · 2026-12-22 · The commander's ability on screen, and touch runs that can't pass by skipping
+
+- **The gate** says, before a level starts, how much tougher its aliens are, what the commander adds, what their ability does, and what the same commander would add at higher levels.
+- **The ability** is one big round button beside the Core. Rally goes off on the tap. Orbital Strike and EMP Pulse take a second tap on the map: the circle under the finger is exactly what will be hit, letting go fires, and another tap on the button calls it off. The battle runs on while aiming.
+- **The Rift as the next step** shows only when nothing else can be ordered or collected, no swarm or raid is coming, and no army is idle at home. Told no, it stays away for 15 minutes.
+- **A called swarm** shows its size, what earlier calls added, and what winning pays as things stand, before the button.
+- **An open sheet** is never built again between a finger going down and up: the tap would be lost.
+- **Touch runs** (`tools/ci/tap_*.gd`) count every script error as a failure, the empire's also checks that each section ran to its end, and `battle_check.sh` fails on "SCRIPT ERROR" in the output whatever the script says. The empire run's last Rift battle is replayed by the worker.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

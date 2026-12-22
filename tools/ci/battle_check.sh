@@ -51,6 +51,24 @@ if worker["final_hash"] != client["final_hash"]:
 PY
 }
 
+# A script that plays by touch, as a player who has never played: no saves, no hints seen.
+# A script error only stops the function it's in, so one in the output fails the run even
+# if the script says it passed.
+#   touch_run <seconds> <script in tools/ci> <args...>
+touch_run() {
+  local limit="$1" script="$2" user log status=0
+  shift 2
+  user="$(mktemp -d)"
+  log="build/battle-check/$script/run.log"
+  XDG_DATA_HOME="$user" tools/ci/run_godot.sh "$limit" xvfb-run -a -s "-screen 0 1280x1600x24" \
+    godot --path client --rendering-driver opengl3 --script "$root/tools/ci/$script.gd" -- "$@" 2>&1 | tee "$log" || status=$?
+  if grep -q "SCRIPT ERROR" "$log"; then
+    echo "error: $script.gd hit a script error, so checks were skipped" >&2
+    return 1
+  fi
+  return "$status"
+}
+
 for stage in "${stages[@]}"; do
   out="build/battle-check/$stage"
   mkdir -p "$out"
@@ -82,19 +100,21 @@ for play in tap_battle:landfall_03 tap_raid:twin_forks; do
   out="build/battle-check/$script"
   mkdir -p "$out"
   rm -f "${out:?}/client.json" "${out:?}/worker.json"
-  user="$(mktemp -d)"  # a fresh player: no saves, no hints seen
-  XDG_DATA_HOME="$user" tools/ci/run_godot.sh 300 xvfb-run -a -s "-screen 0 1280x1600x24" \
-    godot --path client --rendering-driver opengl3 --script "$root/tools/ci/$script.gd" \
-    -- --replay-out "$root/$out/client.json" --shots "$root/$out"
+  touch_run 300 "$script" --replay-out "$root/$out/client.json" --shots "$root/$out"
   replay "$out" "${play##*:}"
 done
 
 # The empire game played by touch, as a new player: base, map, attack, report, Rift, alarm.
 out="build/battle-check/tap_empire"
 mkdir -p "$out"
-user="$(mktemp -d)"
-XDG_DATA_HOME="$user" tools/ci/run_godot.sh 600 xvfb-run -a -s "-screen 0 1280x1600x24" \
-  godot --path client --rendering-driver opengl3 --script "$root/tools/ci/tap_empire.gd" -- --shots "$root/$out"
+rm -f "${out:?}/client.json" "${out:?}/worker.json"
+touch_run 900 tap_empire --replay-out "$root/$out/client.json" --shots "$root/$out"
+# Its last Rift battle: the level's difficulty, the commander's bonus and their ability replay too.
+replay "$out" landfall_03
+python3 -c 'import json, sys
+spec = json.load(open(sys.argv[1]))["spec"]
+used = [c for c in spec["commands"] if c["type"] == "ability"]
+sys.exit(0 if spec["rift"]["difficulty_bp"] > 10000 and used else "error: the Rift battle should have its difficulty and an ability used")' "$out/client.json"
 echo "RESULT: PASS (${#stages[@]} stage(s), every base, and a battle and a raid played by touch: each replays to the same hash; and the empire game played by touch)"
 
 if [ -n "$video" ]; then

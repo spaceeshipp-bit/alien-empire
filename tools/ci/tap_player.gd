@@ -3,12 +3,25 @@ extends SceneTree
 ## looking for buttons, screenshots, and counting what went wrong. _ui is the
 ## interface on screen, where buttons are looked for.
 
+## A script error stops the function it's in and nothing else, so a run could skip
+## half its checks and still pass: every one counts as a failure.
+class Errors:
+	extends Logger
+	var count: int = 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String, _editor: bool, type: int, _traces: Array[ScriptBacktrace]) -> void:
+		if type == ERROR_TYPE_SCRIPT:
+			count += 1
+
+
+var _errors := Errors.new()
 var _failures: int = 0
 var _shots: String = ""
 var _ui: Control
 
 
 func _initialize() -> void:
+	OS.add_logger(_errors)
 	_run.call_deferred()
 
 
@@ -93,6 +106,7 @@ func _tap_button(text: String) -> void:
 
 ## Prints the verdict and quits with it.
 func _done() -> void:
+	_expect(_errors.count == 0, "no script errors (%d)" % _errors.count)
 	print("RESULT: %s" % ("PASS" if _failures == 0 else "FAIL, %d problem(s)" % _failures))
 	quit(0 if _failures == 0 else 1)
 

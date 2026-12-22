@@ -7,7 +7,7 @@ extends RefCounted
 const SaveFile := preload("res://game/save_file.gd")
 const SAVE := "user://hints.json"
 ## In order of importance: the first one due shows, once the one showing is done.
-const ALL := ["pad", "card", "boss", "hidden", "air", "call",
+const ALL := ["pad", "card", "boss", "hidden", "air", "ability", "call",
 		"raid_scout", "raid_army", "raid_deploy", "raid_ghost", "raid_wall", "raid_garrison"]
 
 ## Saved in place of a hint's id once the player wants no more, so that a hint
