@@ -24,6 +24,7 @@ Status: draft, 2026-12-22. The first section is what the owner said. Everything 
 - **Standing.** Rankings by power, raids and Rift depth, for players and guilds, with seasons later.
 - **Skill decides.** Scouting, timing and the right army beat a bigger careless one. Tense never means unfair: the build prompt's pillars and fairness targets, new-player protection and secured resources stay.
 - The world map must look far better than the first version, which looked "cheap and cheesy". Zoomed out, it shows the whole world, its main points of interest, and a center that is fought over in the late game, months in. The realistic renders are the look to aim for, on a bigger and more spread-out map (D-050).
+- The map must fit thousands of players without everyone crowded side by side (D-052).
 
 ## Proposed: the world
 
@@ -36,8 +37,9 @@ Outer, middle and inner land, as in the build prompt's rings, but the inner land
   - **The War Voice, in the west:** its rulers fight and march better. Red, jagged, loud.
   - **The Ward Voice, in the east:** its rulers defend, heal and gather better. Pale, smooth, calm.
   - A guild can hold only one, so there are always at least two ruling guilds, each with something the other wants. Both open at the same time, months into a server's life.
-  - Three relic gates guard the way to each. Between them lies no man's land, with the canyon bridges both sides need.
+  - Two relic gates stand by each citadel, and two more in no man's land between them, along with the canyon bridges. Both sides need those.
   - The bonuses count toward the soft-capped pool, last only while the citadel is held, and are never sold. Exact numbers wait for the balance agent.
+- **Regions** differ in terrain and risk, seen in `docs/art/concept/world_two_thrones_labeled.jpg`: the Pale Waste, the Maze, the Glasswood, the Wound, the Ash Plains and the Crater Fields.
 - **Land bridges** are the only ways between rings, so they are worth blocking, camping on and breaking through.
 
 ## Proposed: how a fight goes

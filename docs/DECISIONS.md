@@ -673,6 +673,19 @@ Every design or technical decision, with its date, the options considered and th
 - **To prove before it ships:** neither bonus is better (guilds should want both about equally), holding a citadel doesn't snowball, and the holder can be beaten.
 - **Replaces:** the single center in D-050 and the build prompt's Hive Core. The owner's doc changes first.
 
+### D-052 · 2026-12-22 · Room for thousands of players
+
+- **Decision (owner):** the map must be much bigger still, "maybe twice the size", to fit thousands of players without bases crowded side by side.
+- **Builder's numbers, provisional:**
+  - The phone version's map is 240 by 240 tiles, twice as wide as D-050's 120.
+  - The online world is 480 by 480, for about 3,000 players. With 60% of it land, each has about 46 tiles, so neighbors are about 7 tiles apart, a 3-minute march. At 5,000 players that falls to about 5 tiles.
+  - No base may be placed or moved within 4 tiles of another, except a camp.
+  - The edge to a citadel takes about 28 minutes on the phone version's map and just under an hour online, so guilds move forward with camps and bases.
+  - Provinces open as players arrive, so a new world isn't empty either.
+- **Reason:** at 120 by 120, 3,000 bases would stand less than 2 tiles apart.
+- **Departs from the build prompt:** 1,000 active colonies per server, and marches of at most 20 minutes. The owner's doc changes first.
+- **To prove before it ships:** a server and a phone can handle a world this size. Neither has been measured.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |
