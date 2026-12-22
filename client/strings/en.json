@@ -374,6 +374,7 @@
     "region.ash_plains": "Ash Plains",
     "region.crater_fields": "Crater Fields",
     "region.no_mans_land": "No Man's Land",
+    "hospital.free": "Free until Nexus {0}",
     "next.title": "Do this next",
     "next.go": "Go to the {0}",
     "next.go_map": "Go to the map",

@@ -242,7 +242,10 @@ func _heal() -> void:
 		return
 	var row: HBoxContainer = Look.row(16)
 	box.add_child(row)
-	row.add_child(Look.price(h["heal_cost"], empire().resources()))
+	if Advice.count(h["heal_cost"]) > 0:
+		row.add_child(Look.price(h["heal_cost"], empire().resources()))
+	else:
+		row.add_child(Look.label(S.t("hospital.free", [int(EmpireRun.rules()["fight"]["heal_free_below_nexus"])]), 21, Palette.CLAN))
 	row.add_child(Look.seconds(int(h["heal_s"])))
 	var button: Button = Look.button(S.t("heal.button"), func() -> void: order("heal", [], S.t("heal.started")), Palette.CLAN)
 	button.name = "Heal"
