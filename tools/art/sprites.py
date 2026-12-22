@@ -1088,5 +1088,7 @@ def sprite_files() -> dict[str, str]:
     files["fx/light.svg"] = sprite_svg(light(), 400, height=200)
     for wear in (1, 2, 3):
         files[f"fx/cathedral_{wear}.svg"] = sprite_svg(cathedral(wear), ALIEN_UNITS["hive_carrier"], CHORUS_DEFS)
+    import world  # it draws with the shapes above
+    files |= world.files(sprite_svg)
     files["fx/geode_back.svg"] = sprite_svg(geode(back=True), 100, CHORUS_DEFS)
     return files

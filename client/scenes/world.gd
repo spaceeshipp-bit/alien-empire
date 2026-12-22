@@ -1,0 +1,288 @@
+extends Node2D
+## The sector map (D-048): send armies out, watch them travel, call them back. This
+## scene joins the map (game/world/world_view.gd) and its panels
+## (game/world/world_hud.gd) to the running empire (game/empire_run.gd). The shared
+## frame (game/base/shell.gd) moves time on and shows resources, alerts and the way back.
+
+const EmpireRun := preload("res://game/empire_run.gd")
+const BattleRun := preload("res://game/battle_run.gd")
+const SaveFile := preload("res://game/save_file.gd")
+const S := preload("res://game/strings.gd")
+const Palette := preload("res://art/palette.gd")
+const WorldView := preload("res://game/world/world_view.gd")
+const WorldHud := preload("res://game/world/world_hud.gd")
+const WorldArt := preload("res://game/world/world_art.gd")
+const WorldText := preload("res://game/world/world_text.gd")
+const Clock := preload("res://game/world/clock.gd")
+
+const SHELL := "res://game/base/shell.gd"
+## What you can do at each kind of site, best first.
+const ORDERS := {
+	"rival": ["attack", "scout"], "nest": ["attack", "scout"], "monster": ["attack", "scout"],
+	"guild": ["reinforce"], "deposit": ["gather"], "home": ["base"], "rift": ["rift"],
+}
+
+## The army sent last, kept on this phone.
+var last_army_path: String = "user://last_army.json"
+var _empire: RefCounted
+var _config: RefCounted
+var _shell: Control
+var _view := WorldView.new()
+var _hud := WorldHud.new()
+var _clock: float = 0.0
+var _site: String = ""  # the site the card is about
+var _tile := Vector2i(-1, -1)  # or the bare tile
+var _march: Variant = null  # or the army
+var _order: String = ""  # while choosing who goes
+var _last_army: Dictionary = {}
+
+
+func _ready() -> void:
+	_empire = EmpireRun.current()
+	var loaded: Dictionary = BattleRun.load_config(false)
+	_config = loaded["config"]
+	var problem: String = loaded["problem"] if _empire != null else EmpireRun.problem
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(_hud)
+	if not problem.is_empty():
+		_hud._show_overlay(S.t("world.title"), problem, [[S.t("end.stages"), func() -> void: get_tree().change_scene_to_file("res://scenes/boot.tscn")]], Palette.DANGER)
+		return
+	add_child(_view)
+	move_child(_view, 0)
+	_last_army = _read_last_army()
+	_hud.config = _config
+	_view.setup(_config, _empire.world())
+	_view.tapped.connect(func(at: Vector2) -> void:
+		if not _hud.tap_pointer(at):
+			_view.pick_at(at)
+	)
+	_view.site_tapped.connect(open_site)
+	_view.march_tapped.connect(open_march)
+	_view.ground_tapped.connect(open_ground)
+	_hud.order_chosen.connect(choose_army)
+	_hud.army_changed.connect(func(_army: Dictionary) -> void: _preview())
+	_hud.send_chosen.connect(func(_which: String, army: Dictionary) -> void: _send(army))
+	_hud.recall_chosen.connect(_recall)
+	_hud.march_chosen.connect(open_march)
+	_hud.spot_chosen.connect(func(spot: Vector2) -> void: _view.go_to(spot))
+	_hud.home_chosen.connect(func() -> void: _view.go_to(_view.spot_of(_view.home_id)))
+	_hud.base_chosen.connect(func() -> void: get_tree().change_scene_to_file(EmpireRun.BASE_SCENE))
+	_hud.rift_chosen.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/stage_select.tscn"))
+	_hud.card_closed.connect(close)
+	_hud.unit_info_pressed.connect(func(id: String) -> void: _hud.show_unit_info(_config, id, Array(_config.tower_ids())))
+	_add_shell()
+	_refresh()
+	if _view.sites.has(EmpireRun.focus_site):
+		open_site(EmpireRun.focus_site)
+	EmpireRun.focus_site = ""
+
+
+func _add_shell() -> void:
+	if ResourceLoader.exists(SHELL):
+		var above := CanvasLayer.new()
+		above.layer = 2
+		add_child(above)
+		_shell = (load(SHELL) as GDScript).new()
+		_shell.set("current", "map")
+		above.add_child(_shell)
+		_shell.connect("news", func(_events: Array) -> void: _refresh())
+	var second := Timer.new()
+	second.timeout.connect(func() -> void:
+		if _shell == null:
+			EmpireRun.tick()
+		_refresh()
+	)
+	add_child(second)
+	second.start(1.0)
+
+
+func _process(_delta: float) -> void:
+	if _empire == null:
+		return
+	# Whole seconds drive the rules; armies glide between them.
+	_clock = maxf(_clock, Time.get_unix_time_from_system() + EmpireRun.skew)
+	_view.move(_clock)
+	_point()
+
+
+## Everything that may have changed since the last second.
+func _refresh() -> void:
+	var now: int = EmpireRun.now()
+	_view.show_sites(_empire.world())
+	_view.show_marches(_empire.marches(), now)
+	var entries: Array = []
+	for march: Dictionary in _empire.marches():
+		if _view.whose_march(march) == WorldArt.YOURS:
+			entries.append([march["id"], "return" if march["phase"] == "back" else march["order"],
+				Clock.left(maxi(0, int(march["arrives"]) - now)) if int(march["arrives"]) > now else S.t("world.there")])
+	var slots: Dictionary = _empire.march_slots()
+	_hud.show_armies(entries, S.t("world.armies", [slots["used"], slots["max"]]))
+	_hud.tick(now)
+	if _march != null and _view.find_march(_march).is_empty() or not _site.is_empty() and not _view.sites.has(_site):
+		close()  # it got home, or it's gone
+	elif not _order.is_empty():
+		_preview()
+
+
+## Arrows at the edges: whoever is coming for you first, then your base.
+func _point() -> void:
+	var spots: Array = []
+	var now: int = EmpireRun.now()
+	for id: Variant in _view.incoming:
+		var march: Dictionary = _view.find_march(id)
+		var at: Vector2 = _view.where(march, _clock)
+		spots.append([at, _view.to_screen(at), Palette.DANGER, "danger", Clock.left(maxi(0, int(march["arrives"]) - now))])
+	if _view.sites.has(_view.home_id):
+		var home: Vector2 = _view.spot_of(_view.home_id)
+		spots.append([home, _view.to_screen(home), Palette.YOU, "home", ""])
+	_hud.point_to(spots)
+
+
+# --- Cards ---------------------------------------------------------------------------------
+
+func close() -> void:
+	_forget()
+	_view.pick_nothing()
+	_hud.close_card()
+
+
+func _forget() -> void:
+	_site = ""
+	_tile = Vector2i(-1, -1)
+	_march = null
+	_order = ""
+
+
+func open_site(id: String) -> void:
+	_forget()
+	var site: Dictionary = _view.sites[id]
+	var whose: String = _view.site_owner(id)
+	if site["kind"] == "camp" and whose == WorldArt.YOURS:
+		for march: Dictionary in _empire.marches():  # your camp is an army of yours: open that
+			if _view.whose_march(march) == WorldArt.YOURS and march["phase"] == "busy" and int(march["to"][0]) == int(site["x"]) and int(march["to"][1]) == int(site["y"]):
+				open_march(march["id"])
+				return
+	_site = id
+	var orders: Array = ORDERS.get(site["kind"], ["attack", "scout"] if whose == WorldArt.RIVAL else [])
+	_hud.show_site(site, whose, _tiles_away(Vector2i(int(site["x"]), int(site["y"]))), orders, EmpireRun.now())
+	_view.pick_site(id)
+	_uncover(_view.spot_of(id))
+
+
+func open_ground(tile: Vector2i) -> void:
+	if _hud.card_open():  # the first tap beside a card puts it away
+		close()
+		return
+	_forget()
+	_tile = tile
+	_hud.show_ground(tile, _tiles_away(tile))
+	_view.pick_tile(tile)
+	_uncover((Vector2(tile) + Vector2(0.5, 0.5)) * WorldView.TILE)
+
+
+func open_march(id: Variant) -> void:
+	var march: Dictionary = _view.find_march(id)
+	if march.is_empty():
+		return
+	_forget()
+	_march = id
+	_hud.show_march(march, _view.whose_march(march), _view.incoming.has(id), _place(march, "from"), _place(march, "to"),
+			WorldArt.leader(_config, march.get("army", {})), EmpireRun.now())
+	_view.pick_march(id)
+	_view.show_marches(_empire.marches(), EmpireRun.now())
+	_uncover(_view.where(march, _clock))
+
+
+## An order from the card. A scout needs no army and leaves at once.
+func choose_army(order: String) -> void:
+	_order = order
+	if order == "scout":
+		_send({})
+		return
+	var home: Dictionary = {}
+	var troops: Dictionary = _empire.troops()
+	for id: String in _config.unit_ids():
+		if int(troops.get(id, {}).get("home", 0)) > 0:
+			home[id] = int(troops[id]["home"])
+	var target: String = S.t("world.ground_at", [_tile.x, _tile.y, _tiles_away(_tile)]) if _site.is_empty() else WorldText.site_name(_view.sites[_site])
+	_hud.show_army(order, target, home, _last_army)
+	_preview()
+	_uncover(_view.spot_of(_site) if not _site.is_empty() else (Vector2(_tile) + Vector2(0.5, 0.5)) * WorldView.TILE)
+
+
+func _preview() -> void:
+	var said: Dictionary = _empire.preview(_order, _target(), _hud.army)
+	var why: String = String(said.get("blocked", ""))
+	_hud.show_preview(said, EmpireRun.now(), S.t("reason." + why) if not why.is_empty() else "")
+
+
+func _send(army: Dictionary) -> void:
+	var refused: String = EmpireRun.command("send", [_order, _target(), army.duplicate()])
+	if not refused.is_empty():
+		_refuse(refused)
+		return
+	if not army.is_empty():
+		_last_army = army.duplicate()
+		SaveFile.write(last_army_path, {"army": _last_army})
+	_say(S.t("world.sent." + _order))
+	close()
+	_refresh()
+
+
+func _recall(id: Variant) -> void:
+	var refused: String = EmpireRun.command("recall", [id])
+	if not refused.is_empty():
+		_refuse(refused)
+		return
+	_say(S.t("world.recalled"))
+	close()
+	_refresh()
+
+
+## What an order aims at: a site's id, or a tile as [x, y].
+func _target() -> Variant:
+	return _site if not _site.is_empty() else [_tile.x, _tile.y]
+
+
+func _tiles_away(tile: Vector2i) -> int:
+	if not _view.sites.has(_view.home_id):
+		return 0
+	var home: Dictionary = _view.sites[_view.home_id]
+	return roundi(Vector2(tile).distance_to(Vector2(float(home["x"]), float(home["y"]))))
+
+
+func _place(march: Dictionary, end: String) -> String:
+	var id: String = march.get(end + "_site", "")
+	return WorldText.site_name(_view.sites[id]) if _view.sites.has(id) else S.t("world.tile", [int(march[end][0]), int(march[end][1])])
+
+
+## Slides the map so a spot sits in the middle of what the card leaves open.
+func _uncover(spot: Vector2) -> void:
+	await get_tree().process_frame  # the card knows its height once it's laid out
+	if not _hud.card_open():
+		return
+	var tall: float = get_viewport_rect().size.y
+	_view.go_to(spot, tall / 2.0 - (WorldHud.TOP + tall - _hud.card_height()) / 2.0)
+
+
+func _refuse(reason: String) -> void:
+	if _shell != null:
+		_shell.call("refuse", reason)
+	else:
+		push_warning("empire: " + reason)
+
+
+func _say(text: String) -> void:
+	if _shell != null:
+		_shell.call("toast", text)
+
+
+func _read_last_army() -> Dictionary:
+	var army: Dictionary = {}
+	var saved: Variant = SaveFile.read(last_army_path).get("army")
+	if typeof(saved) == TYPE_DICTIONARY:
+		for id: String in saved:
+			if _config.unit_ids().has(id) and typeof(saved[id]) in [TYPE_INT, TYPE_FLOAT]:
+				army[id] = maxi(0, int(saved[id]))
+	return army

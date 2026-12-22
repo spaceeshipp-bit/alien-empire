@@ -14,6 +14,10 @@ const BossBar := preload("res://game/boss_bar.gd")
 const Matchups := preload("res://game/matchups.gd")
 const SimConfig := preload("res://sim/core/sim_config.gd")
 const S := preload("res://game/strings.gd")
+const WorldView := preload("res://game/world/world_view.gd")
+const WorldHud := preload("res://game/world/world_hud.gd")
+const WorldArt := preload("res://game/world/world_art.gd")
+const MarchLines := preload("res://game/world/march_lines.gd")
 const SAVE := "user://campaign_test.json"
 const HINT_SAVE := "user://hints_test.json"
 const RAID_SAVE := "user://raids_test.json"
@@ -151,6 +155,8 @@ static func run(host: Node) -> PackedStringArray:
 	_the_pause_menu(host, expect)
 	await _a_crowded_wave(host, config, expect)
 	_a_cathedral(host, bundle, expect)
+	_the_sector_map(host, bundle, expect)
+	_choosing_an_army(host, bundle, expect)
 	return failures
 
 
@@ -492,3 +498,69 @@ static func _remove_save() -> void:
 	for path: String in [SAVE, SAVE + ".new", HINT_SAVE, RAID_SAVE]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
+
+
+## The map finds what's under a finger, knows whose army is whose, and sees an attack coming.
+static func _the_sector_map(host: Node, bundle: Dictionary, expect: Callable) -> void:
+	var site := func(id: String, kind: String, x: int, y: int) -> Dictionary:
+		return {"id": id, "kind": kind, "x": x, "y": y, "level": 5, "owner": id, "name": id, "known": {}}
+	var march := func(id: String, owner_id: String, order: String, from: Array, to: Array, to_site: String) -> Dictionary:
+		return {"id": id, "owner": owner_id, "order": order, "from": from, "to": to, "from_site": owner_id, "to_site": to_site,
+			"departs": 100, "arrives": 200, "army": {}, "phase": "out"}
+	var config := SimConfig.new()
+	config.load_bundle(bundle)
+	var view := WorldView.new()
+	host.add_child(view)
+	view.setup(config, {"width": 40, "height": 40, "sites": [
+		site.call("home", "home", 20, 20), site.call("r", "rival", 22, 20), site.call("g", "guild", 20, 17)]})
+	view.show_marches([march.call("out", "home", "attack", [20, 20], [22, 20], "r"), march.call("help", "g", "reinforce", [20, 17], [20, 20], "home"),
+		march.call("raid", "r", "attack", [22, 24], [20, 20], "home"), march.call("else", "r", "attack", [22, 20], [20, 17], "g")], 150)
+	expect.call(view.center, Vector2(2050, 2050), "the map opens on your base")
+	expect.call(view.incoming, ["raid"], "only the attack on you is an alarm")
+	expect.call(view.whose_march(view.find_march("help")), WorldArt.GUILD, "a guildmate's army")
+	expect.call(view.where(view.find_march("raid"), 150.0), Vector2(2150, 2250), "halfway there")
+	var taps: Array = []
+	view.site_tapped.connect(func(id: String) -> void: taps.append(id))
+	view.march_tapped.connect(func(id: Variant) -> void: taps.append(id))
+	view.ground_tapped.connect(func(tile: Vector2i) -> void: taps.append(tile))
+	for spot: Vector2 in [Vector2(2250, 2050), Vector2(2150, 2050), Vector2(1850, 2250)]:
+		view.pick_at(view.to_screen(spot))
+	expect.call(taps, ["r", "out", Vector2i(18, 22)], "a site, an army on its way and bare ground")
+	var around := Vector2(100, 300)
+	var fixed: Vector2 = view.to_map(around)
+	view.set_zoom(0.01, around)
+	expect.call(view.zoom, WorldView.ZOOM_MIN, "zooming out stops")
+	expect.call(view.to_map(around).distance_to(fixed) < 0.1, true, "zooming keeps what's under the fingers there")
+	expect.call(MarchLines.clip(Vector2(-10, 5), Vector2(30, 5), Rect2(0, 0, 10, 10)), PackedVector2Array([Vector2(0, 5), Vector2(10, 5)]), "a line cut to the screen")
+	expect.call(MarchLines.clip(Vector2(-10, 50), Vector2(30, 50), Rect2(0, 0, 10, 10)).size(), 0, "a line off the screen")
+	view.free()
+
+
+## The army picker keeps to the supply limit and to who's at home, and remembers the last army.
+static func _choosing_an_army(host: Node, bundle: Dictionary, expect: Callable) -> void:
+	var config := SimConfig.new()
+	config.load_bundle(bundle)
+	var hud := WorldHud.new()
+	hud.config = config
+	host.add_child(hud)
+	var troopers: int = config.unit("trooper_squad").supply
+	var limit: int = troopers * 5
+	hud.army_changed.connect(func(army: Dictionary) -> void:
+		hud.show_preview({"seconds": 60, "supply": RaidLog.supply_used(config, army), "supply_limit": limit, "carry": 0, "blocked": ""}, 0, "")
+	)
+	hud.show_army("attack", "", {"trooper_squad": 9}, {"trooper_squad": 3, "bulwark_mech": 2})
+	hud.army_changed.emit({})
+	var go: Button = hud.find_child("go", true, false)
+	expect.call(go.disabled, true, "nobody chosen, nobody sent")
+	(hud.find_child("last_army", true, false) as Button).pressed.emit()
+	expect.call(hud.army, {"trooper_squad": 3}, "the last army, without who isn't there")
+	expect.call(go.disabled, false, "ready to go")
+	(hud.find_child("fill", true, false) as Button).pressed.emit()
+	expect.call(hud.army, {"trooper_squad": 5}, "filled to the limit")
+	expect.call((hud.find_child("trooper_squad_more", true, false) as Button).disabled, true, "no more fit")
+	(hud.find_child("trooper_squad_less", true, false) as Button).button_down.emit()
+	expect.call(hud.army, {"trooper_squad": 4}, "one fewer")
+	var facing: Dictionary = Matchups.by_army(config, {"trooper_squad": 1})
+	expect.call(facing["strong"].any(func(klass: String) -> bool: return facing["weak"].has(klass)), false, "a class is never both")
+	expect.call(facing["strong"].is_empty() or facing["weak"].is_empty(), false, "one kind of unit beats some and loses to some")
+	hud.free()

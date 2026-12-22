@@ -86,6 +86,27 @@ The raid screen (`client/scenes/raid.gd`, D-046) and the scouting screen show al
 - **Disabled** by a Ghost: the tower's head goes dark and droops, static crawls over it, and a blue ring empties as the lockout runs out.
 - **The Core falls** (`core_view.gd`): it pulls its light in, bursts, and is left dark and burning.
 
+### The sector map
+
+The map (`client/scenes/world.gd`, `client/game/world/`, D-048) uses the same stone and abyss, seen from much higher.
+
+- **Ground** (`world_ground.gd`): islands of plates in square pieces. Pieces are made as they come near the screen, one a frame, and dropped again when far away. Each is two still meshes. Every site stands on stone, the edges fray into the abyss, and the stone turns violet toward the middle.
+- **Sites** (`client/art/world/`, drawn by `tools/art/world.py`): a colony grows through four looks at levels 1, 4, 8 and 12: outpost, settlement, walled town, citadel. Nests have two sizes (the bigger from level 6). Deposits differ by shape: ingots, orbs, shards.
+- **Whose it is shows twice:** by color and by the shape of the badge on its plaque. You are a cyan hexagon, your guild a teal shield, rivals an amber star, the Chorus a magenta shard. Cyan parts turn amber or teal by material (`world_art.gd`), like the raid art.
+- **Marches** (`march_lines.gd`, `march_mark.gd`): a round frame with the unit that leads the army, a badge with the order and the time left. The line tells the order:
+
+| Order | Line |
+| --- | --- |
+| Attack | solid, with chevrons |
+| Scout | dots |
+| Gather | short dashes |
+| Set up camp | long dash, dot |
+| Reinforce | two lines side by side |
+| Coming home | faint dashes |
+
+- **An attack on you** is never drawn like anything else: a wide red pulsing line, a red frame, rings closing in on your base, and a red arrow at the screen's edge when it's out of sight. An army you know nothing about shows a question mark.
+- **Text thins out as you zoom out:** first names go, then levels; the badges stay.
+
 ### Keeping it cheap
 
 - The ground is two vertex-colored meshes (`client/game/sketch.gd`), built once: two draw calls. Only nine mists and the lane sparks move.
