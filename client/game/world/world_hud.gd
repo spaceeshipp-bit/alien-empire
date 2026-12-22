@@ -33,6 +33,9 @@ const ARROW := 30.0
 
 var config: RefCounted
 var army: Dictionary = {}
+var commander: String = ""  # who leads it, or ""
+var _leaders: Array = []  # commanders free to lead, as the empire lists them
+var _leader: Button
 var _card: PanelContainer
 var _slide: float = 0.0
 var _rows: Dictionary = {}
@@ -50,7 +53,10 @@ var _hold_next: float = 0.0  # when it counts again
 var _armies := VBoxContainer.new()
 var _army_buttons: Dictionary = {}
 var _arrows := Control.new()
+var _places := PackedVector2Array()  # where each pointer is drawn
 var _pointers: Array = []  # [map spot, screen spot, color, icon, text]
+var top: float = TOP  # what the shared frame takes above, with its alarm
+var low: float = BOTTOM  # what the shared frame takes at the bottom just now
 var _timers: Array = []  # [Label, string key, unix end]
 
 
@@ -92,6 +98,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	(get_node("sides") as Control).offset_bottom = -low - 16.0
+	_armies.position.y = top + 14.0
 	if _card != null:
 		_slide = minf(1.0, _slide + delta * 7.0)
 		_place_card()
@@ -198,7 +206,7 @@ func show_site(site: Dictionary, whose: String, tiles_away: int, orders: Array, 
 		if S.has(hint):
 			column.add_child(_wrapped(S.t(hint), 21, Palette.MUTED))
 	if int(site.get("amount", 0)) > 0:
-		column.add_child(_label(S.t("world.holds", [WorldText.amount(int(site["amount"]))]), 22))
+		column.add_child(_label(S.t("world.holds", [Clock.number(int(site["amount"]))]), 22))
 	if not holder.is_empty():
 		column.add_child(_label(S.t("world.held_by", [holder]), 22, Palette.RIVAL))
 	_add_orders(column, orders, refused)
@@ -249,7 +257,7 @@ func show_march(march: Dictionary, whose: String, danger: bool, from: String, to
 func tick(now: int) -> void:
 	for entry: Array in _timers:
 		if is_instance_valid(entry[0]):
-			(entry[0] as Label).text = S.t(entry[1], [Clock.left(maxi(0, entry[2] - now)), Clock.at(entry[2])])
+			(entry[0] as Label).text = S.t(entry[1], [Clock.ticking(maxi(0, entry[2] - now)), Clock.at(entry[2], now)])
 
 
 func _add_orders(column: VBoxContainer, orders: Array, refused: Dictionary = {}) -> void:
@@ -266,7 +274,7 @@ func _add_orders(column: VBoxContainer, orders: Array, refused: Dictionary = {})
 				_:
 					order_chosen.emit(order)
 		, accent)
-		button.name = order
+		button.name = "Order_" + order
 		button.disabled = refused.has(order)
 		button.icon = WorldArt.icon(order)
 		button.expand_icon = true
@@ -342,7 +350,7 @@ func _chip(texture: Texture2D, count: int) -> Control:
 	var chip := HBoxContainer.new()
 	chip.add_theme_constant_override("separation", 4)
 	chip.add_child(_icon(texture, 40))
-	chip.add_child(_label("×%d" % count if count < 1000 else WorldText.amount(count), 22))
+	chip.add_child(_label("×%d" % count if count < 1000 else Clock.number(count), 22))
 	return chip
 
 
@@ -365,9 +373,12 @@ func _wrapped(text: String, font_size: int, color: Color) -> Label:
 
 # --- Who goes --------------------------------------------------------------------------------------
 
-## Choose an army for an order. troops: unit id -> how many are at home. last: the army sent before.
-func show_army(order: String, target_name: String, troops: Dictionary, last: Dictionary) -> void:
+## Choose an army for an order. troops: unit id -> how many are at home. last: the army sent
+## before. leaders: the commanders who are free.
+func show_army(order: String, target_name: String, troops: Dictionary, last: Dictionary, leaders: Array = []) -> void:
 	army = {}
+	_leaders = leaders
+	commander = leaders[0]["id"] if not leaders.is_empty() else ""
 	_troops = troops
 	var accent: Color = Palette.DANGER if order == "attack" else Palette.YOU
 	var column: VBoxContainer = _open_card(WorldArt.icon(order), S.t("world.order." + order), target_name, accent)
@@ -389,6 +400,16 @@ func show_army(order: String, target_name: String, troops: Dictionary, last: Dic
 	_bar.draw.connect(_draw_bar)
 	line.add_child(_bar)
 	column.add_child(line)
+	if not leaders.is_empty():
+		_leader = _button("", _next_leader)
+		_leader.name = "leader"
+		_leader.custom_minimum_size = Vector2(0, 52)
+		_leader.add_theme_font_size_override("font_size", 21)
+		_leader.add_theme_constant_override("icon_max_width", 26)
+		_leader.expand_icon = true
+		_compact(_leader)
+		column.add_child(_leader)
+		_show_leader()
 	_matchup = HBoxContainer.new()
 	_matchup.custom_minimum_size = Vector2(0, 34)
 	_matchup.add_theme_constant_override("separation", 6)
@@ -404,7 +425,7 @@ func show_army(order: String, target_name: String, troops: Dictionary, last: Dic
 	var full := _button(S.t("world.fill"), _fill)
 	full.name = "fill"
 	_go = _button("", func() -> void: send_chosen.emit(_order, army), accent)
-	_go.name = "go"
+	_go.name = "Send"
 	for button: Button in [again, full, _go]:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		buttons.add_child(button)
@@ -437,14 +458,31 @@ func show_preview(preview: Dictionary, now: int, reason: String) -> void:
 				_matchup.add_child(_icon(Art.icon(klass), 28))
 			_matchup.add_child(_gap(16))
 	var seconds: int = int(preview.get("seconds", 0))
-	_facts.text = "" if seconds <= 0 else S.t("world.travel", [Clock.left(seconds), Clock.at(now + seconds)])
+	_facts.text = "" if seconds <= 0 else S.t("world.travel", [Clock.ticking(seconds), Clock.at(now + seconds, now)])
 	if _order in ["attack", "gather"] and int(preview.get("carry", 0)) > 0:
-		_facts.text += "  ·  " + S.t("world.carry", [WorldText.amount(int(preview["carry"]))])
+		_facts.text += "  ·  " + S.t("world.carry", [Clock.number(int(preview["carry"]))])
 	if used > 0 and not reason.is_empty():
 		_facts.text = reason
 	_facts.add_theme_color_override("font_color", Palette.RIVAL if used > 0 and not reason.is_empty() else Palette.TEXT)
 	_go.disabled = used == 0 or not reason.is_empty()
-	_go.text = S.t("world.send") if seconds <= 0 or used == 0 else S.t("world.send_in", [Clock.left(seconds)])
+	_go.text = S.t("world.send") if seconds <= 0 or used == 0 else S.t("world.send_in", [Clock.ticking(seconds)])
+
+
+## The next free commander, and after the last one nobody.
+func _next_leader() -> void:
+	var ids: Array = _leaders.map(func(one: Dictionary) -> String: return one["id"]) + [""]
+	commander = ids[(ids.find(commander) + 1) % ids.size()]
+	_show_leader()
+	army_changed.emit(army)
+
+
+func _show_leader() -> void:
+	_leader.icon = null
+	_leader.text = S.t("world.no_leader")
+	for one: Dictionary in _leaders:
+		if one["id"] == commander:
+			_leader.icon = Art.icon(one["passive"]["class"])
+			_leader.text = S.t("world.leader", [S.t("commander." + commander), int(one["level"])])
 
 
 func set_army(new_army: Dictionary) -> void:
@@ -589,18 +627,31 @@ func point_to(spots: Array) -> void:
 	var inside: Rect2 = _clear_view()
 	var before: int = _pointers.size()
 	_pointers = spots.filter(func(p: Array) -> bool: return not inside.grow(24.0).has_point(p[1]))
+	_places.clear()
+	for p: Array in _pointers:  # two for the same way stand beside each other
+		var at: Vector2 = _pointer_at(p[1])
+		while _crowded(at):
+			at.y += ARROW * 2.7 if at.y < inside.get_center().y else -ARROW * 2.7
+		_places.append(at)
 	if before > 0 or not _pointers.is_empty():
 		_arrows.queue_redraw()
 
 
+func _crowded(at: Vector2) -> bool:
+	for other: Vector2 in _places:
+		if other.distance_to(at) < ARROW * 2.6:
+			return true
+	return false
+
+
 func _clear_view() -> Rect2:
-	var low: float = card_height() if _card != null else BOTTOM
-	return Rect2(0.0, TOP, size.x, size.y - TOP - low)
+	var under: float = card_height() if _card != null else low
+	return Rect2(0.0, top, size.x, size.y - top - under)
 
 
 ## Where a pointer sits: on the edge of the clear part of the map, on the way to its spot.
 func _pointer_at(spot: Vector2) -> Vector2:
-	var room: Rect2 = _clear_view().grow(-ARROW - 14.0)
+	var room: Rect2 = _clear_view().grow(-ARROW - 22.0)
 	var middle: Vector2 = room.get_center()
 	var way: Vector2 = spot - middle
 	var reach: float = minf(room.size.x / 2.0 / maxf(absf(way.x), 0.01), room.size.y / 2.0 / maxf(absf(way.y), 0.01))
@@ -609,8 +660,9 @@ func _pointer_at(spot: Vector2) -> Vector2:
 
 func _draw_arrows() -> void:
 	var font: Font = ThemeDB.fallback_font
-	for p: Array in _pointers:
-		var at: Vector2 = _pointer_at(p[1])
+	for i in _pointers.size():
+		var p: Array = _pointers[i]
+		var at: Vector2 = _places[i]
 		var way: Vector2 = (p[1] - at).normalized()
 		var tip: Vector2 = at + way * (ARROW + 13.0)
 		_arrows.draw_circle(at, ARROW + 3.0, Color(0, 0, 0, 0.4))
@@ -627,8 +679,8 @@ func _draw_arrows() -> void:
 
 ## A tap on an arrow takes you there. Returns true when it hit one.
 func tap_pointer(at: Vector2) -> bool:
-	for p: Array in _pointers:
-		if _pointer_at(p[1]).distance_to(at) < ARROW + 12.0:
-			spot_chosen.emit(p[0])
+	for i in _pointers.size():
+		if _places[i].distance_to(at) < ARROW + 12.0:
+			spot_chosen.emit(_pointers[i][0])
 			return true
 	return false

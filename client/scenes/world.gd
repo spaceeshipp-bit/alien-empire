@@ -16,6 +16,7 @@ const WorldText := preload("res://game/world/world_text.gd")
 const Clock := preload("res://game/world/clock.gd")
 
 const SHELL := "res://game/base/shell.gd"
+const ALARM := 84.0  # the frame's alarm bar, under its resources
 ## What you can do at each kind of site, best first.
 const ORDERS := {
 	"rival": ["attack", "scout"], "nest": ["attack", "scout"], "monster": ["attack", "scout"],
@@ -103,6 +104,10 @@ func _process(_delta: float) -> void:
 	# Whole seconds drive the rules; armies glide between them.
 	_clock = maxf(_clock, Time.get_unix_time_from_system() + EmpireRun.skew)
 	_view.move(_clock)
+	if _shell != null:
+		_shell.set("quiet", _hud.card_open())
+		_hud.low = _shell.call("low") if _shell.has_method("low") else WorldHud.BOTTOM
+		_hud.top = WorldHud.TOP + (0.0 if _view.incoming.is_empty() else ALARM)
 	_point()
 
 
@@ -115,7 +120,7 @@ func _refresh() -> void:
 	for march: Dictionary in _empire.marches():
 		if _view.whose_march(march) == WorldArt.YOURS:
 			entries.append([march["id"], "return" if march["phase"] == "back" else march["order"],
-				Clock.left(WorldText.due(march) - now) if WorldText.due(march) > now else S.t("world.there")])
+				Clock.ticking(WorldText.due(march) - now) if WorldText.due(march) > now else S.t("world.there")])
 	var slots: Dictionary = _empire.march_slots()
 	_hud.show_armies(entries, S.t("world.armies", [slots["used"], slots["max"]]))
 	_hud.tick(now)
@@ -132,7 +137,7 @@ func _point() -> void:
 	for id: Variant in _view.incoming:
 		var march: Dictionary = _view.find_march(id)
 		var at: Vector2 = _view.where(march, _clock)
-		spots.append([at, _view.to_screen(at), Palette.DANGER, "danger", Clock.left(maxi(0, int(march["arrives"]) - now))])
+		spots.append([at, _view.to_screen(at), Palette.DANGER, "danger", Clock.ticking(maxi(0, int(march["arrives"]) - now))])
 	if _view.sites.has(_view.home_id):
 		var home: Vector2 = _view.spot_of(_view.home_id)
 		spots.append([home, _view.to_screen(home), Palette.YOU, "home", ""])
@@ -223,19 +228,19 @@ func choose_army(order: String) -> void:
 		if int(troops.get(id, {}).get("home", 0)) > 0:
 			home[id] = int(troops[id]["home"])
 	var target: String = S.t("world.ground_at", [_tile.x, _tile.y, _tiles_away(_tile)]) if _site.is_empty() else WorldText.site_name(_view.sites[_site])
-	_hud.show_army(order, target, home, _last_army)
+	_hud.show_army(order, target, home, _last_army, _empire.commanders().filter(func(one: Dictionary) -> bool: return String(one["busy"]).is_empty()))
 	_preview()
 	_uncover(_view.spot_of(_site) if not _site.is_empty() else (Vector2(_tile) + Vector2(0.5, 0.5)) * WorldView.TILE)
 
 
 func _preview() -> void:
-	var said: Dictionary = _empire.preview(_order, _target(), _hud.army)
+	var said: Dictionary = _empire.preview(_order, _target(), _hud.army, _hud.commander)
 	var why: String = String(said.get("blocked", ""))
 	_hud.show_preview(said, EmpireRun.now(), S.t("reason." + why) if not why.is_empty() else "")
 
 
 func _send(army: Dictionary) -> void:
-	var refused: String = EmpireRun.command("send", [_order, _target(), army.duplicate()])
+	var refused: String = EmpireRun.command("send", [_order, _target(), army.duplicate(), "" if army.is_empty() else _hud.commander])
 	if not refused.is_empty():
 		_refuse(refused)
 		return

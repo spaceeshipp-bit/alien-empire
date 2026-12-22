@@ -14,7 +14,7 @@ const Ground := preload("res://game/ground.gd")
 const TILE := 100.0  # pixels a map tile takes at zoom 1
 ## Plates are bigger than a tile, so a whole region still reads as stone when zoomed out.
 const PLATE := 1.25
-const CHUNK := 8  # plates along one side of a piece
+const CHUNK := 5  # plates along one side of a piece
 const CHUNK_PX := CHUNK * PLATE * TILE
 const DEPTH := 0.5
 ## Pieces this far outside the view are dropped again.
@@ -47,8 +47,8 @@ func setup(map: Dictionary) -> void:
 	_solid.clear()
 	_near_nest.clear()
 	for site: Dictionary in map["sites"]:
-		if site["kind"] in ["camp", "monster"]:
-			continue  # they come and go
+		if site["kind"] == "camp":
+			continue  # it brings its own deck
 		var at := Vector2(float(site["x"]) + 0.5, float(site["y"]) + 0.5)
 		var from := Vector2i(((at - Vector2.ONE * SITE_ROOM) / PLATE).floor())
 		var to := Vector2i(((at + Vector2.ONE * SITE_ROOM) / PLATE).floor())

@@ -16,6 +16,7 @@ const NOBODY := ""
 const TIER_LEVELS := [1, 4, 8, 12]
 ## How many tiles wide each colony sprite is drawn, and the other sites' share of their own size.
 const COLONY_SCALE := 1.12
+const COLONY_REACH := [62.0, 84.0, 100.0, 118.0]  # half their width as drawn, in pixels at zoom 1
 const SITE_SCALE := {"camp": 0.95, "nest": 1.0, "deposit": 0.95, "rift": 1.05, "monster": 1.0}
 const BIG_NEST := 6
 

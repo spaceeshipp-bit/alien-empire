@@ -572,6 +572,8 @@
     "world.respawns": "Cleared. Something grows back in {0}, at {1}",
     "world.held_by": "{0} is gathering here",
     "world.wounded": "{0} wounded",
+    "world.leader": "Led by {0}, level {1}",
+    "world.no_leader": "Nobody leads. Tap to choose.",
     "world.recall": "Recall",
     "world.retreat": "Retreat to base",
     "world.recall_note": "They turn around and take as long to get home as they've come.",
