@@ -13,6 +13,9 @@ const BASE_SCALE := 1.06
 const HEAD_SCALE := 1.3
 ## How far the muzzle is from the middle, in tiles.
 const MUZZLE := {"railgun": 0.8, "ion_disruptor": 0.5, "flak_battery": 0.52}
+## Over a titan and under everything else that walks or flies, so a Cathedral
+## passing beside a tower never covers it.
+const Z := 3
 const SWEEP_TURN := 1.5  # the Sensor Beacon's fan, radians a second
 const SWEEP_WIDE := 1.15
 
@@ -44,6 +47,7 @@ var _range_px: float = 0.0
 
 
 func _init() -> void:
+	z_index = Z
 	_base = Sprite2D.new()
 	_base.texture = Art.tower_base()
 	add_child(_base)

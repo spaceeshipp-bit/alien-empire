@@ -47,7 +47,28 @@ void fragment() {
 	COLOR = vec4(max(amber, vec3(0.0)), c.a) * tint;
 }"
 
+## A rival's units fight among yours, small and close together, so theirs is a deeper
+## amber than their base's, with a line of amber light around the outline.
+const UNIT_LIVERY_SHADER := "shader_type canvas_item;
+varying vec4 tint;
+void vertex() { tint = COLOR; }
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float cyan = min(c.g, c.b) - c.r;
+	float lit = max(0.0, cyan - 0.03);
+	vec3 amber = c.rgb + lit * vec3(1.02, -0.62, -1.95);
+	float top = max(c.r, max(c.g, c.b));
+	float gray = 1.0 - smoothstep(0.12, 0.42, (top - min(c.r, min(c.g, c.b))) / max(top, 0.001));
+	amber = mix(amber, vec3(top) * vec3(1.08, 0.64, 0.14), gray * smoothstep(0.3, 0.62, top) * 0.85);
+	vec2 away = TEXTURE_PIXEL_SIZE * 5.0;
+	float near = max(max(texture(TEXTURE, UV + vec2(away.x, 0.0)).a, texture(TEXTURE, UV - vec2(away.x, 0.0)).a),
+			max(texture(TEXTURE, UV + vec2(0.0, away.y)).a, texture(TEXTURE, UV - vec2(0.0, away.y)).a));
+	float rim = smoothstep(0.3, 0.7, near) * (1.0 - c.a);
+	COLOR = vec4(mix(max(amber, vec3(0.0)), vec3(1.0, 0.62, 0.1), rim), max(c.a, rim)) * tint;
+}"
+
 static var _cache: Dictionary = {}
+static var _unit_livery: ShaderMaterial = null
 static var _livery: ShaderMaterial = null
 static var _additive: CanvasItemMaterial = null
 
@@ -124,6 +145,17 @@ static func livery(side: String) -> ShaderMaterial:
 		_livery.shader = Shader.new()
 		_livery.shader.code = LIVERY_SHADER
 	return _livery
+
+
+## The same for a raid unit's body.
+static func unit_livery(side: String) -> ShaderMaterial:
+	if side != RIVAL:
+		return null
+	if _unit_livery == null:
+		_unit_livery = ShaderMaterial.new()
+		_unit_livery.shader = Shader.new()
+		_unit_livery.shader.code = UNIT_LIVERY_SHADER
+	return _unit_livery
 
 
 static func core() -> Texture2D:
