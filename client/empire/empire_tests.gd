@@ -175,6 +175,13 @@ static func _builders(expect: Callable) -> void:
 	var ids: Array = e.buildings().map(func(building: Dictionary) -> String: return building["id"])
 	expect.call(e.upgrade(ids[1]), "nexus_level", "the Nexus caps the rest")
 	expect.call(e.upgrade("b999"), "unknown", "no such building")
+	var grown: RefCounted = _grown(6)
+	for building: Dictionary in grown._s["buildings"]:
+		building["level"] = 6
+	grown._s["res"] = {"alloy": 1 << 50, "energy": 1 << 50, "glass": 1 << 50}
+	expect.call(grown.buildings()[0]["blocked"], "", "everything is as high as the Nexus")
+	grown._s["buildings"][1]["level"] = 5
+	expect.call(grown.buildings()[0]["blocked"], "others_first", "the Nexus waits for the rest of the base")
 	expect.call(e.build("vehicle_factory", 9), "nexus_level", "a building of a later level")
 	expect.call(e.build("warehouse", 9), "max_count", "a second Warehouse")
 	expect.call(e.build("alloy_extractor", 0), "slot_taken", "on another building")

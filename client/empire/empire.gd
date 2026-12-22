@@ -22,7 +22,7 @@ const Invasion := preload("res://empire/invasion.gd")
 const Roads := preload("res://empire/roads.gd")
 const Index := preload("res://empire/index.gd")
 
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 const BUNDLE := "res://data/config_bundle.json"
 const FULL := 10000
 const HOUR := 3600
@@ -36,7 +36,7 @@ const REPORTS_KEPT := 50
 const REASONS: Array[String] = ["already_back", "already_called", "already_off", "already_on", "army_full", "attack_coming", "bad_slot", "bad_target", "batch_too_big", "builders_busy",
 	"cannot_carry", "commander_busy", "deposit_taken", "empty_army", "entrenched", "gone", "guildmate", "just_overrun", "locked", "max_count", "max_level",
 	"need_tile", "nexus_level", "no_ground", "no_way", "sealed", "too_many_gates", "no_march_slots", "no_room", "no_scouts", "no_troops", "no_wounded", "no_attack", "nobody_free", "nobody_there", "no_speedups", "nothing_running", "not_enough_alloy", "not_enough_energy",
-	"not_enough_glass", "nothing_waiting", "one_per_army", "protected", "queue_busy", "rift", "save_damaged", "save_version", "shelter_full", "slot_taken", "storage_full",
+	"not_enough_glass", "nothing_waiting", "one_per_army", "others_first", "protected", "queue_busy", "rift", "save_damaged", "save_version", "shelter_full", "slot_taken", "storage_full",
 	"tier_too_high", "tier_too_low", "tile_taken", "too_deep", "too_many_troops", "too_soon", "unknown", "upgrading"]
 ## Every key a battle report's "why" can have, and its args. Percentages compare you with them: 150 is half as much again.
 const WHYS: Array[String] = ["more_strength", "less_strength",  # {0} percent
@@ -48,7 +48,7 @@ const WHYS: Array[String] = ["more_strength", "less_strength",  # {0} percent
 	"unit_beat"]  # your {0} beat their {1}
 ## State fields that hold a moment, for a phone whose clock went back.
 const TIMES: Array[String] = ["clock", "started", "at", "ends", "starts", "departs", "arrives", "res_at", "integrity_at", "next_act",
-	"next_level", "next_mood", "respawns", "respawns_at", "next_glass", "protected_until", "rested_until", "ready_at", "plays_until", "yield_at", "day_start", "stale_at", "next_spawn", "next_at", "called_at", "calls_from"]
+	"next_level", "next_mood", "respawns", "respawns_at", "next_glass", "protected_until", "rested_until", "ready_at", "plays_until", "yield_at", "day_start", "stale_at", "next_spawn", "next_at", "called_at", "calls_from", "acted_at"]
 
 var _c: Dictionary = {}  # data.empire
 var _units: Dictionary = {}  # unit id -> its raids.json and empire.json entries together
@@ -400,6 +400,16 @@ func _accrue(now: int) -> void:
 		var id: String = _made_by(building["type"])
 		if id != "" and int(building["level"]) > 0:
 			building["held"] = maxi(int(building["held"]), mini(int(building["held"]) + _yield(id, building["level"]) * passed, _held_cap(building)))
+	_s["res"]["alloy"] = maxi(int(_s["res"]["alloy"]) - _upkeep() * passed, 0)
+
+
+## Alloy an hour that the player's camps, gathering teams and gates cost: a share of what the base makes for each.
+func _upkeep() -> int:
+	var share: int = 0
+	for march: Dictionary in _index.marches_by(HOME):
+		if march["phase"] == "busy" and march["order"] in ["camp", "gather", "hold"]:
+			share += int(_c["economy"]["gate_upkeep_bp" if march["order"] == "hold" else "site_upkeep_bp"])
+	return _per_hour("alloy") * share / FULL if share > 0 else 0
 
 
 ## Adds to the stores, up to the cap. Returns what fitted.
@@ -494,7 +504,7 @@ func resources() -> Dictionary:
 	for id: String in RESOURCES:
 		var amount: int = int(_s["res"][id]) / HOUR
 		out[id] = {"amount": amount, "cap": _cap(id, _level_of("warehouse"), nexus()), "per_hour": _per_hour(id),
-			"safe": mini(amount, _secured(id, _level_of("warehouse")))}
+			"safe": mini(amount, _secured(id, _level_of("warehouse"))), "upkeep": _upkeep() if id == "alloy" else 0}
 	return out
 
 
@@ -828,6 +838,10 @@ func _upgrade_blocked(building: Dictionary) -> String:
 		return "max_level"
 	if building["type"] != "command_nexus" and int(building["level"]) >= nexus():
 		return "nexus_level"
+	if building["type"] == "command_nexus" and nexus() + 1 >= int(_c["growth"]["nexus_needs_others_from"]):
+		for other: Dictionary in _s["buildings"]:
+			if int(other["level"]) < nexus():
+				return "others_first"
 	if not _builders_free():
 		return "builders_busy"
 	return _lacks(_cost_of(building["type"], int(building["level"]) + 1))
@@ -1052,6 +1066,7 @@ func _heal_blocked() -> String:
 
 ## Heals everyone in the beds at once.
 func heal() -> String:
+	Invasion.acted(self)
 	var why: String = _heal_blocked()
 	if why != "":
 		return why
@@ -1542,6 +1557,7 @@ func _depart(owner: String, order: String, to: Array, to_site: String, army: Dic
 
 ## Brings a march of yours home: one on its way turns round, one that gathers, camps or reinforces packs up.
 func recall(march_id: String) -> String:
+	Invasion.acted(self)
 	var march: Dictionary = _march(march_id)
 	if march.is_empty() or march["owner"] != HOME:
 		return "unknown"
@@ -1668,21 +1684,26 @@ func _step_march(march: Dictionary, now: int) -> void:
 			if _site_at(march["to"]) != "":
 				_go_home(march)
 				return
-			var camp: String = _new_id("camp")
-			_s["sites"][camp] = {"kind": "camp", "x": march["to"][0], "y": march["to"][1], "level": _owner_level(march["owner"]), "owner": march["owner"], "name": "", "known": {}}
-			_index.site(camp)
-			march["phase"] = "busy"
-			march["to_site"] = camp
-			march["starts"] = now
-			march["ends"] = now + int(_c["march"]["camp_s"]) / (1 if mine else 6)  # theirs move on sooner, or they'd do nothing else
+			_set_camp(march, now, int(_c["march"]["camp_s"]) / (1 if mine else 6))  # theirs move on sooner, or they'd do nothing else
 			if mine:
-				_emit("camp_set", {"march": march["id"], "site": camp})
+				_emit("camp_set", {"march": march["id"], "site": march["to_site"]})
 		"reinforce":
 			march["phase"] = "busy"
 			march["starts"] = now
 			march["ends"] = now + int(_c["march"]["reinforce_s"])
 			if id == HOME or mine:
 				_emit("reinforced", {"march": march["id"], "site": id, "by": march["owner"], "army": march["army"].duplicate()})
+
+
+func _set_camp(march: Dictionary, now: int, seconds: int) -> void:
+	var camp: String = _new_id("camp")
+	_s["sites"][camp] = {"kind": "camp", "x": march["to"][0], "y": march["to"][1], "level": _owner_level(march["owner"]), "owner": march["owner"], "name": "", "known": {}}
+	_index.site(camp)
+	march["order"] = "camp"
+	march["phase"] = "busy"
+	march["to_site"] = camp
+	march["starts"] = now
+	march["ends"] = now + seconds
 
 
 func _come_home(march: Dictionary) -> void:
@@ -1997,6 +2018,8 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 				taken_over = int(site.get("respawns", 0)) == 0 and _carry_of(march["army"], level) > _sum(loot)
 			"camp":
 				_leave(groups[0]["march"])
+				if owner != HOME and other == HOME:  # they keep it, until it's retaken
+					_set_camp(march, now, _c["march"]["camp_s"])
 			"gate":
 				for group: Dictionary in groups:
 					if group["march"] != null:
