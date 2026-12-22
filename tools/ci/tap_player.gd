@@ -28,6 +28,20 @@ func _wait(seconds: float) -> void:
 	await create_timer(seconds).timeout
 
 
+## Waits until ok() is true, however slow the machine, and says whether it came true.
+func _until(ok: Callable, seconds: float = 20.0) -> bool:
+	var end: int = Time.get_ticks_msec() + int(seconds * 1000.0)
+	while not ok.call() and Time.get_ticks_msec() < end:
+		await process_frame
+	return ok.call()
+
+
+## The battle runs at least this many ticks from here.
+func _runs(sim: RefCounted, ticks: int = 2) -> bool:
+	var from: int = sim.tick
+	return await _until(func() -> bool: return sim.tick >= from + ticks)
+
+
 func _press(at: Vector2, down: bool) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT

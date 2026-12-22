@@ -19,6 +19,7 @@ const Campaign := preload("res://game/campaign.gd")
 const Autoplay := preload("res://game/autoplay.gd")
 const Hints := preload("res://game/hints.gd")
 const Matchups := preload("res://game/matchups.gd")
+const BossBar := preload("res://game/boss_bar.gd")
 
 
 var _battle: RefCounted
@@ -47,6 +48,9 @@ var _clean_waves: int = 0
 var _hints: Hints
 ## What the open sheet can afford, so it's drawn again when that changes.
 var _sheet_key: Array = []
+## The boss each wave brings, by alien id ("" for none), and the bosses alive (BossBar.find).
+var _wave_bosses: PackedStringArray = PackedStringArray()
+var _boss: Dictionary = {}
 
 
 func _ready() -> void:
@@ -119,6 +123,8 @@ func _start() -> String:
 	_spec = made["spec"]
 	_battle = made["battle"]
 	var place: Dictionary = BattleRun.fit(get_viewport().get_visible_rect().size, float(_stage["width"]), float(_stage["height"]))
+	for wave: Dictionary in _spec_data["waves"]:
+		_wave_bosses.append(BossBar.in_wave(wave["groups"], _config))
 	_map = MapView.new()
 	_map.position = place["at"]
 	add_child(_map)
@@ -168,8 +174,17 @@ func _step() -> void:
 	_battle.advance()
 	_map.on_tick(credits_before)
 	_retargeted.clear()  # every command queued before this tick has now run
+	_boss = _find_boss()
 	if _battle.outcome != 0:
 		_finish()
+
+
+## The bosses alive now. Only looked for once a wave that brings one has started.
+func _find_boss() -> Dictionary:
+	for i in _wave_bosses.size():
+		if not _wave_bosses[i].is_empty() and _battle.wave_starts[i] <= _battle.tick:
+			return BossBar.find(_battle.alien_view(), _config)
+	return {}
 
 
 func _update_hud() -> void:
@@ -191,6 +206,7 @@ func _update_hud() -> void:
 	else:
 		_hud.set_next_wave([], [])
 		_hud.set_call(-1, 0, false)
+	_hud.set_boss(_boss, _wave_bosses[next] if next >= 0 else "")
 	_refresh_sheet()
 	if _hints != null and not _ended:
 		_show_hints(next, next_seconds)
@@ -227,6 +243,7 @@ func _show_hints(next: int, next_seconds: int) -> void:
 	var id: String = _hints.due({
 		"pad": not picked_empty and _map.towers().is_empty(),
 		"card": picked_empty,
+		"boss": next >= 0 and not _wave_bosses[next].is_empty(),
 		"hidden": classes.has("cloaked") and not Matchups.revealers(_config, tower_ids).is_empty(),
 		"air": classes.has("air"),
 		# Once up it stays until it's read or there's no wave left to call.
@@ -234,6 +251,8 @@ func _show_hints(next: int, next_seconds: int) -> void:
 	})
 	var names: Array = []
 	match id:
+		"boss":
+			names = Matchups.by_tower(_config, _wave_bosses[next], tower_ids)["strong"]
 		"hidden":
 			names = Matchups.revealers(_config, tower_ids)
 		"air":

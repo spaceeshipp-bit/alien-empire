@@ -613,11 +613,41 @@ Every design or technical decision, with its date, the options considered and th
   - swiping units onto a lane: slower one-handed, and easy to drop on the wrong lane;
   - undoing a deploy: the sim has no such command.
 
+### D-047 · 2026-12-22 · The Nave: the first boss stage
+
+- **Decision:**
+  - **Landfall 04, "The Nave"** (12 waves, 13 pads, 500 starting credits) is the first stage with a Hive Carrier (the Cathedral). It allows all six towers.
+    - **Map:** the only stage with one lane: 31.5 tiles that fold across the map, so every pad works on the same line. Flyers cut across it from the other side. A Cathedral walks the lane in 63 s, longer than the 36 s between waves, so later waves catch up with it.
+    - **Waves:** a Cathedral in wave 7 as the warning, and another in wave 12 with every other class around it. Each of the six classes comes at least twice.
+    - **HP grows 7% a wave** here, against 9% in the other stages. At 9%, no build we found could afford both the wave 7 Cathedral and the packs around it.
+  - **New gates in `tools/wave_pressure.py`:** a later stage that introduces no tower must need every tower it allows, by the rule for new towers; and the reference builder must destroy every boss.
+  - **Boss waves have a target of 1.0 to 1.2** by the formula (the build prompt's "about 1.1"). It's reported, not gated, like the last wave's (D-035).
+  - **On screen:** "Next wave: a Cathedral" under the top bar while the next wave brings a boss, then its name, health and shield until it's gone. The first one also gets a one-time hint that names the towers strong against it. A boss is any alien of the Titan class.
+  - **Both pause menus have a Detail button:** Auto, High or Low (`client/game/detail.gd`).
+  - **"No more hints" now also covers hints added in later versions.**
+- **Results** (reference model):
+
+  | | Landfall 04 |
+  | --- | --- |
+  | Waves 1 to 3 | 0.43, 0.45, 0.46 |
+  | Boss waves 7 and 12 | 0.28 and 0.37 |
+  | Reference builder | 13 lives, both Cathedrals destroyed |
+  | The 27 nudged versions | all clear, 10 to 15 lives; 42 of 54 Cathedrals destroyed |
+  | Pulse Turrets only | lost at 379 s |
+  | Best build without one tower | no Ion Disruptor: 7 lives; without any other: lost |
+
+- **Finding for the owner (Q1): 1 life is too low for a leaking Cathedral.** A build that lets both walk into the Core still clears this stage with 18 of 20 lives, so the best play can be to ignore the boss. At 10 lives each, the same build would lose, and one that destroys them wouldn't notice. The number isn't changed.
+- **Options:**
+  - two lanes, one straight down the middle for the Cathedral: it reached the Core in 27 s, before any affordable build could stop it;
+  - gate the boss waves at 1.1: the formula divides by every credit earned so far spent on the single best tower, which no real build does;
+  - freeze the battle for the boss's arrival: it interrupts, and the notice comes a wave ahead.
+- **Limits:** like D-044, the group sizes and layout came from a search over the reference builder. Versions it never saw (credits up to 40 either way, packs at 85 to 115%, HP 5% either way) also cleared, with 4 to 15 lives.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |
 | --- | --- | --- | --- |
-| Q1 | How many lives does a leaking Hive Carrier cost? The prompt only gives the Brute's (3). | 1 | M2 |
+| Q1 | How many lives does a leaking Hive Carrier cost? The prompt only gives the Brute's (3). | 1; D-047 found that too low and suggests 10 | M2 |
 | Q2 | How many lives does a PvE stage start with? | 20 (D-033) | M1 playtest |
 | Q3 | Should real waves use spawn jitter (seeded, 0 to a few hundred ms per spawn)? | Off (D-033) | M1 playtest |
 | Q4 | Field tower range: +5% of base per level, or compounding? Sell refund: 70% of everything spent, or of the build cost? | Base, everything spent (D-033) | M1 playtest |

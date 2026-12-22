@@ -10,6 +10,7 @@ const Raid := preload("res://sim/core/raid.gd")
 const MapView := preload("res://game/map_view.gd")
 const Hints := preload("res://game/hints.gd")
 const Detail := preload("res://game/detail.gd")
+const BossBar := preload("res://game/boss_bar.gd")
 const Matchups := preload("res://game/matchups.gd")
 const SimConfig := preload("res://sim/core/sim_config.gd")
 const S := preload("res://game/strings.gd")
@@ -85,6 +86,7 @@ static func run(host: Node) -> PackedStringArray:
 	expect.call(Hints.new(HINT_SAVE).due({"call": true, "pad": true}), "call", "a seen hint stays seen after a restart")
 	hints.finish(Hints.ALL)
 	expect.call(Hints.new(HINT_SAVE).due({"call": true, "air": true, "hidden": true}), "", "no more hints")
+	expect.call(hints.seen(Hints.NO_MORE), true, "nor any added later")
 	_remove_save()
 	# A more important hint must not take the place of the one being read: the
 	# player's "Got it" would dismiss a hint they never saw.
@@ -136,7 +138,11 @@ static func run(host: Node) -> PackedStringArray:
 	_a_lost_battle(host, expect)
 	_raids(host, bundle, expect)
 	_a_unit_at_a_wall(host, expect)
+	_a_boss(host, bundle, expect)
+	_a_quiet_moment(host, expect)
 	_low_detail(expect)
+	_the_pause_menu(host, expect)
+	await _a_crowded_wave(host, config, expect)
 	return failures
 
 
@@ -222,6 +228,116 @@ static func _a_unit_at_a_wall(host: Node, expect: Callable) -> void:
 	raid.queue_free()
 	RaidLog.chosen = ""
 	DirAccess.remove_absolute("user://test_wall_hint.json")
+
+
+## The boss's notice, hint and health bar, in the first stage that has one. Played
+## by the stage's own builder on fixed ticks, up to the first boss's end.
+static func _a_boss(host: Node, bundle: Dictionary, expect: Callable) -> void:
+	var config := SimConfig.new()
+	config.load_bundle(bundle)
+	var none := PackedInt64Array([1, 0, 0, 0, 0, 0, 5, 10, 0, 0])
+	var type: int = config.enemy("hive_carrier").index
+	var titan: int = SimConfig.CLASSES.find("titan")
+	var two := PackedInt64Array([2, type, titan, 0, 0, 0, 5, 10, 0, 4, 3, type, titan, 0, 0, 0, 10, 10, 4, 4])
+	expect.call(BossBar.find(none, config), {}, "no boss among Chimes")
+	expect.call(BossBar.find(none + two, config), {"id": "hive_carrier", "count": 2, "health": 0.5, "shield": 0.0}, "the boss furthest along")
+	var stage: Dictionary = {}
+	var brings: int = -1
+	for s: Dictionary in Campaign.stages(bundle):
+		for i in s["waves"].size():
+			if brings < 0 and not BossBar.in_wave(s["waves"][i]["groups"], config).is_empty():
+				stage = s
+				brings = i
+	expect.call(brings > 0, true, "a stage has a boss after its first wave")
+	if brings <= 0:
+		return
+	var chosen: String = Campaign.chosen
+	Campaign.chosen = stage["id"]
+	var battle: Node = (load("res://scenes/battle.tscn") as PackedScene).instantiate()
+	host.add_child(battle)
+	battle.set_process(false)
+	battle._hints = Hints.new(HINT_SAVE)
+	battle._hints.finish(["pad", "card", "hidden", "air", "call"])
+	battle._autoplay = true
+	battle._started = true
+	var bar: Control = battle._hud._boss_bar
+	var sim: RefCounted = battle._battle
+	var until := func(over: Callable) -> void:
+		while not battle._ended and not over.call():
+			battle._step()
+		battle._update_hud()
+	battle._update_hud()
+	expect.call([bar.visible, battle._hud.banner()], [false, ""], "nothing about a boss at the start")
+	until.call(func() -> bool: return sim.tick >= sim.wave_starts[brings - 1])
+	expect.call([bar.visible, bar._alive, bar._name.text], [true, false, S.t("boss.next", [S.t("enemy.hive_carrier")])], "the notice, a wave ahead")
+	expect.call(battle._hud.banner(), "boss", "and the hint")
+	expect.call(battle._hud._banner.find_children("*", "Label", true, false)[0].text.contains(S.t("tower.railgun")), true, "which names the Railgun")
+	battle._on_hint_closed("boss", false)
+	until.call(func() -> bool: return not battle._boss.is_empty())
+	expect.call([bar._alive, bar._name.text, bar._count.text], [true, S.t("enemy.hive_carrier"), "100%"], "its name and full health")
+	expect.call(battle._hud.banner(), "", "the hint shows once")
+	until.call(func() -> bool: return battle._boss.is_empty() or battle._boss["health"] < 0.5)
+	expect.call(bar._alive and bar._health < 0.5, true, "the bar follows its health")
+	until.call(func() -> bool: return battle._boss.is_empty())
+	expect.call(bar.visible, false, "and goes when it does")
+	battle.free()
+	Campaign.chosen = chosen
+	_remove_save()
+
+
+## The early-call hint. The battle played by touch can't promise a quiet moment, so
+## this one makes one: a first wave with every alien already gone.
+static func _a_quiet_moment(host: Node, expect: Callable) -> void:
+	var chosen: String = Campaign.chosen
+	Campaign.chosen = "landfall_01"
+	var battle: Node = (load("res://scenes/battle.tscn") as PackedScene).instantiate()
+	host.add_child(battle)
+	battle.set_process(false)
+	battle._hints = Hints.new(HINT_SAVE)
+	battle._autoplay = true
+	battle._started = true
+	while battle._hud.banner() != "call" and battle._battle.tick < battle._battle.wave_starts[1] and not battle._ended:
+		battle._step()
+		battle._update_hud()
+	expect.call(battle._hud.banner(), "call", "the call hint, once the first wave is gone")
+	battle.free()
+	Campaign.chosen = chosen
+	_remove_save()
+
+
+## The detail button goes round the three settings, in the frame both screens share.
+static func _the_pause_menu(host: Node, expect: Callable) -> void:
+	var was: Detail.Mode = Detail.mode
+	var saved: Variant = FileAccess.get_file_as_string(Detail.SAVE) if FileAccess.file_exists(Detail.SAVE) else null
+	Detail.set_mode(Detail.Mode.AUTO)
+	var hud := Hud.new()
+	host.add_child(hud)
+	hud.show_pause()
+	var button: Button = hud._overlay.find_child("detail", true, false)
+	var seen: Array = [button.text]
+	for i in 3:
+		button.pressed.emit()
+		seen.append(button.text)
+	expect.call(seen, ["detail.auto", "detail.high", "detail.low", "detail.auto"].map(func(k: String) -> String: return S.t(k)), "Auto, High, Low, and round")
+	hud.free()
+	Detail.set_mode(was)
+	if saved == null:
+		DirAccess.remove_absolute(Detail.SAVE)
+	else:
+		FileAccess.open(Detail.SAVE, FileAccess.WRITE).store_string(saved)
+
+
+## The info for a wave with all six kinds of alien still fits a phone's screen.
+## Last, because it waits for a frame: that's when containers lay out.
+static func _a_crowded_wave(host: Node, config: SimConfig, expect: Callable) -> void:
+	var hud := Hud.new()
+	host.add_child(hud)
+	hud.show_wave_info(config, 12, Array(config.enemy_ids()).map(func(id: String) -> Array: return [id, 9]), Array(config.tower_ids()))
+	for i in 3:
+		await host.get_tree().process_frame
+	var tall: float = hud._info._box.size.y
+	expect.call(tall > 400.0 and tall < 1180.0, true, "the info for a wave of all six aliens fits (%d px)" % tall)
+	hud.free()
 
 
 ## Low detail comes on when frames stay slow, not for a stall or a bad moment.

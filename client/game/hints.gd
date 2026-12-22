@@ -7,8 +7,12 @@ extends RefCounted
 const SaveFile := preload("res://game/save_file.gd")
 const SAVE := "user://hints.json"
 ## In order of importance: the first one due shows, once the one showing is done.
-const ALL := ["pad", "card", "hidden", "air", "call",
+const ALL := ["pad", "card", "boss", "hidden", "air", "call",
 		"raid_scout", "raid_army", "raid_deploy", "raid_ghost", "raid_wall", "raid_garrison"]
+
+## Saved in place of a hint's id once the player wants no more, so that a hint
+## added in a later version doesn't show either.
+const NO_MORE := "*"
 
 var _seen: Dictionary = {}
 var _path: String
@@ -27,6 +31,8 @@ func _init(path: String = SAVE) -> void:
 ## The one showing stays while it still fits, however important the next one is:
 ## swapped mid-read, it would take the "Got it" meant for the first.
 func due(moment: Dictionary) -> String:
+	if _seen.has(NO_MORE):
+		return ""
 	if moment.get(_showing, false) and not _seen.has(_showing):
 		return _showing
 	_showing = ""
@@ -46,6 +52,8 @@ func finish(ids: Array) -> void:
 	var before: int = _seen.size()
 	for id: String in ids:
 		_seen[id] = true
+	if ids == ALL:
+		_seen[NO_MORE] = true
 	if _seen.size() == before:
 		return
 	var problem: String = SaveFile.write(_path, {"seen": _seen.keys()})

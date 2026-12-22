@@ -15,7 +15,7 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--run-tests-and-quit"):
 		var sim_ok: bool = _run_sim_tests()
 		var lab_ok: bool = _plugin_lab_builds()
-		var client_ok: bool = _client_tests()
+		var client_ok: bool = await _client_tests()
 		get_tree().quit(0 if sim_ok and lab_ok and client_ok else 1)
 		return
 	var column: VBoxContainer = Ui.screen(self, "Alien Empire TD")
@@ -63,7 +63,7 @@ func _client_tests() -> bool:
 	if script == null or not script.can_instantiate():
 		printerr("client tests: res://ui/client_tests.gd or something it uses doesn't compile")
 		return false
-	var failures: PackedStringArray = script.run(self)
+	var failures: PackedStringArray = await script.run(self)
 	for failure: String in failures:
 		printerr("client tests: " + failure)
 	print("Client tests: %s" % ("PASS" if failures.is_empty() else "FAIL, %d problem(s)" % failures.size()))

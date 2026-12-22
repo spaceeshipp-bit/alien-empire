@@ -18,6 +18,9 @@ signal wave_info_pressed
 ## How long the call button stays off after the sheet changes or a wave is called.
 const CALL_LOCK_MS := 600
 
+const BossBar := preload("res://game/boss_bar.gd")
+
+var _boss_bar: BossBar
 var _wave_label: Label
 var _countdown_label: Label
 var _lives_label: Label
@@ -47,6 +50,13 @@ var _call_locked_until: int = 0
 func _ready() -> void:
 	super()
 	_build_top_bar()
+	_boss_bar = BossBar.new()
+	add_child(_boss_bar)
+	_boss_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_boss_bar.offset_left = 80
+	_boss_bar.offset_right = -80
+	_boss_bar.offset_top = TOP_HEIGHT + 4
+	_boss_bar.offset_bottom = TOP_HEIGHT + 4 + BossBar.HEIGHT
 	show_hint()
 
 
@@ -140,6 +150,11 @@ func set_next_wave(classes: Array, uncovered: Array) -> void:
 		for klass: String in uncovered:
 			names.append(S.t("class." + klass))
 		toast(S.t("hud.uncovered", [", ".join(names)]), "uncovered")
+
+
+## A boss on the field ({} for none: BossBar.find), or the one the next wave brings ("" for none).
+func set_boss(boss: Dictionary, coming: String) -> void:
+	_boss_bar.show_boss(boss, coming)
 
 
 ## The idle sheet: how to build, and the button that calls the next wave early.

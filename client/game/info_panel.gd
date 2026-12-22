@@ -62,6 +62,7 @@ func show_wave(config: SimConfig, wave: int, aliens: Array, tower_ids: Array) ->
 	_begin()
 	_box.add_child(_title(S.t("info.wave", [wave])))
 	var dense: bool = aliens.size() > 2  # four aliens must still fit a phone
+	var crowded: bool = aliens.size() > 4  # and six: then only what beats each
 	for entry: Array in aliens:
 		var id: String = entry[0]
 		var name_row := HBoxContainer.new()
@@ -72,10 +73,11 @@ func show_wave(config: SimConfig, wave: int, aliens: Array, tower_ids: Array) ->
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_row.add_child(title)
 		_box.add_child(name_row)
-		_box.add_child(_text(" · ".join(Matchups.enemy_traits(config, id)), 19 if dense else 22, Palette.MUTED))
+		if not crowded:
+			_box.add_child(_text(" · ".join(Matchups.enemy_traits(config, id)), 19 if dense else 22, Palette.MUTED))
 		var towers: Dictionary = Matchups.by_tower(config, id, tower_ids)
 		for g: String in GRADES:
-			if towers[g].is_empty() or (dense and g == "neutral"):
+			if towers[g].is_empty() or (dense and g == "neutral") or (crowded and g != "strong"):
 				continue
 			var row := _grade_row(g, false, true)
 			for tower_id: String in towers[g]:

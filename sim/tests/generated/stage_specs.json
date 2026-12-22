@@ -4340,6 +4340,1525 @@
     ],
     "commands": []
    }
+  },
+  {
+   "stage": {
+    "id": "landfall_04",
+    "width": 9,
+    "height": 16,
+    "core": [
+     4,
+     14
+    ],
+    "lanes": [
+     {
+      "id": "nave",
+      "ground": [
+       [
+        4500,
+        0
+       ],
+       [
+        4500,
+        1500
+       ],
+       [
+        1500,
+        1500
+       ],
+       [
+        1500,
+        5500
+       ],
+       [
+        7500,
+        5500
+       ],
+       [
+        7500,
+        9500
+       ],
+       [
+        1500,
+        9500
+       ],
+       [
+        1500,
+        12500
+       ],
+       [
+        4500,
+        12500
+       ],
+       [
+        4500,
+        13500
+       ]
+      ],
+      "air": [
+       [
+        8500,
+        0
+       ],
+       [
+        1000,
+        7000
+       ],
+       [
+        4500,
+        13500
+       ]
+      ]
+     }
+    ],
+    "build_tiles": [
+     [
+      0,
+      3
+     ],
+     [
+      3,
+      3
+     ],
+     [
+      5,
+      3
+     ],
+     [
+      2,
+      7
+     ],
+     [
+      3,
+      7
+     ],
+     [
+      5,
+      7
+     ],
+     [
+      6,
+      7
+     ],
+     [
+      8,
+      7
+     ],
+     [
+      3,
+      11
+     ],
+     [
+      4,
+      11
+     ],
+     [
+      6,
+      11
+     ],
+     [
+      3,
+      13
+     ],
+     [
+      5,
+      13
+     ]
+    ],
+    "lives": 20,
+    "credits": 500,
+    "towers": [
+     "pulse_turret",
+     "plasma_torch",
+     "railgun",
+     "ion_disruptor",
+     "flak_battery",
+     "sensor_beacon"
+    ],
+    "hp_growth_bp": 10700,
+    "credit_growth_bp": 10300,
+    "call_credits_per_s": 1,
+    "call_credits_max": 15,
+    "clean_wave_credits": 15,
+    "max_ms": 720000,
+    "waves": [
+     {
+      "start_ms": 10000,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 0,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 6,
+        "offset_ms": 6000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 12000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 9,
+        "offset_ms": 18000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 46000,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 8,
+        "offset_ms": 0,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 12,
+        "offset_ms": 6000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 9,
+        "offset_ms": 12000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 18000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 82000,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 11,
+        "offset_ms": 0,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 5,
+        "offset_ms": 5000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 6,
+        "offset_ms": 10000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 12000,
+        "interval_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 8,
+        "offset_ms": 17000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 118000,
+      "groups": [
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 0,
+        "interval_ms": 800
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 9,
+        "offset_ms": 5000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 8000,
+        "interval_ms": 1000
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 8,
+        "offset_ms": 12000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 4,
+        "offset_ms": 16000,
+        "interval_ms": 800
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 20000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 154000,
+      "groups": [
+       {
+        "enemy": "carapace_brute",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 0,
+        "interval_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 9,
+        "offset_ms": 4000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 5,
+        "offset_ms": 9000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 14000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 18000,
+        "interval_ms": 1000
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 9,
+        "offset_ms": 22000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 190000,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 8,
+        "offset_ms": 0,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 6000,
+        "interval_ms": 800
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 4,
+        "offset_ms": 10000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 4,
+        "offset_ms": 14000,
+        "interval_ms": 1000
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 11,
+        "offset_ms": 18000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 8,
+        "offset_ms": 22000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 226000,
+      "groups": [
+       {
+        "enemy": "hive_carrier",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 0,
+        "interval_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 4000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 12000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 20000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 262000,
+      "groups": [
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 0,
+        "interval_ms": 1000
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 8,
+        "offset_ms": 4000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "carapace_brute",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 8000,
+        "interval_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 12000,
+        "interval_ms": 1000
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 8,
+        "offset_ms": 18000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 6,
+        "offset_ms": 22000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 298000,
+      "groups": [
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 0,
+        "interval_ms": 800
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 6,
+        "offset_ms": 4000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 10,
+        "offset_ms": 8000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 3,
+        "offset_ms": 14000,
+        "interval_ms": 800
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 9,
+        "offset_ms": 16000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 14,
+        "offset_ms": 22000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 334000,
+      "groups": [
+       {
+        "enemy": "carapace_brute",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 0,
+        "interval_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 3000,
+        "interval_ms": 1000
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 13,
+        "offset_ms": 8000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 6,
+        "offset_ms": 12000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "carapace_brute",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 14000,
+        "interval_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 15,
+        "offset_ms": 20000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 370000,
+      "groups": [
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 3,
+        "offset_ms": 0,
+        "interval_ms": 1000
+       },
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 4000,
+        "interval_ms": 800
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 12,
+        "offset_ms": 9000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 5,
+        "offset_ms": 14000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 18000,
+        "interval_ms": 800
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 14,
+        "offset_ms": 23000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 406000,
+      "groups": [
+       {
+        "enemy": "hive_carrier",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 0,
+        "interval_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 15,
+        "offset_ms": 3000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 8000,
+        "interval_ms": 1000
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 5,
+        "offset_ms": 12000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 15,
+        "offset_ms": 16000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 4,
+        "offset_ms": 20000,
+        "interval_ms": 800
+       },
+       {
+        "enemy": "carapace_brute",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 22000,
+        "interval_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 17,
+        "offset_ms": 27000,
+        "interval_ms": 150
+       }
+      ]
+     }
+    ],
+    "reference_layout": [
+     {
+      "tower": "pulse_turret",
+      "tile": [
+       4,
+       11
+      ]
+     },
+     {
+      "tower": "plasma_torch",
+      "tile": [
+       5,
+       7
+      ]
+     },
+     {
+      "tower": "pulse_turret",
+      "tile": [
+       3,
+       11
+      ]
+     },
+     {
+      "tower": "railgun",
+      "tile": [
+       3,
+       13
+      ]
+     },
+     {
+      "tower": "flak_battery",
+      "tile": [
+       3,
+       7
+      ]
+     },
+     {
+      "tower": "sensor_beacon",
+      "tile": [
+       6,
+       11
+      ]
+     },
+     {
+      "tower": "railgun",
+      "tile": [
+       2,
+       7
+      ]
+     },
+     {
+      "tower": "ion_disruptor",
+      "tile": [
+       5,
+       3
+      ]
+     },
+     {
+      "tower": "sensor_beacon",
+      "tile": [
+       8,
+       7
+      ]
+     },
+     {
+      "tower": "sensor_beacon",
+      "tile": [
+       6,
+       7
+      ]
+     },
+     {
+      "tower": "railgun",
+      "tile": [
+       3,
+       3
+      ]
+     },
+     {
+      "tower": "railgun",
+      "tile": [
+       0,
+       3
+      ]
+     }
+    ]
+   },
+   "seed": 20261123,
+   "spec": {
+    "battle_id": "landfall_04",
+    "mode": "pve",
+    "seed": 20261123,
+    "max_ms": 720000,
+    "lives": 20,
+    "credits": 500,
+    "towers": [
+     "pulse_turret",
+     "plasma_torch",
+     "railgun",
+     "ion_disruptor",
+     "flak_battery",
+     "sensor_beacon"
+    ],
+    "call_credits_per_s": 1,
+    "call_credits_max": 15,
+    "clean_wave_credits": 15,
+    "map": {
+     "lanes": [
+      {
+       "id": "nave",
+       "ground": [
+        [
+         4500,
+         0
+        ],
+        [
+         4500,
+         1500
+        ],
+        [
+         1500,
+         1500
+        ],
+        [
+         1500,
+         5500
+        ],
+        [
+         7500,
+         5500
+        ],
+        [
+         7500,
+         9500
+        ],
+        [
+         1500,
+         9500
+        ],
+        [
+         1500,
+         12500
+        ],
+        [
+         4500,
+         12500
+        ],
+        [
+         4500,
+         13500
+        ]
+       ],
+       "air": [
+        [
+         8500,
+         0
+        ],
+        [
+         1000,
+         7000
+        ],
+        [
+         4500,
+         13500
+        ]
+       ]
+      }
+     ],
+     "build_tiles": [
+      [
+       0,
+       3
+      ],
+      [
+       3,
+       3
+      ],
+      [
+       5,
+       3
+      ],
+      [
+       2,
+       7
+      ],
+      [
+       3,
+       7
+      ],
+      [
+       5,
+       7
+      ],
+      [
+       6,
+       7
+      ],
+      [
+       8,
+       7
+      ],
+      [
+       3,
+       11
+      ],
+      [
+       4,
+       11
+      ],
+      [
+       6,
+       11
+      ],
+      [
+       3,
+       13
+      ],
+      [
+       5,
+       13
+      ]
+     ]
+    },
+    "waves": [
+     {
+      "start_ms": 10000,
+      "hp_bp": 10000,
+      "credits_bp": 10000,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 0,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 6,
+        "offset_ms": 6000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 12000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 9,
+        "offset_ms": 18000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 46000,
+      "hp_bp": 10700,
+      "credits_bp": 10300,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 8,
+        "offset_ms": 0,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 12,
+        "offset_ms": 6000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 9,
+        "offset_ms": 12000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 18000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 82000,
+      "hp_bp": 11449,
+      "credits_bp": 10609,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 11,
+        "offset_ms": 0,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 5,
+        "offset_ms": 5000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 6,
+        "offset_ms": 10000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 12000,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 8,
+        "offset_ms": 17000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 118000,
+      "hp_bp": 12250,
+      "credits_bp": 10927,
+      "groups": [
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 0,
+        "interval_ms": 800,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 9,
+        "offset_ms": 5000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 8000,
+        "interval_ms": 1000,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 8,
+        "offset_ms": 12000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 4,
+        "offset_ms": 16000,
+        "interval_ms": 800,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 20000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 154000,
+      "hp_bp": 13107,
+      "credits_bp": 11254,
+      "groups": [
+       {
+        "enemy": "carapace_brute",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 0,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 9,
+        "offset_ms": 4000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 5,
+        "offset_ms": 9000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 14000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 18000,
+        "interval_ms": 1000,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 9,
+        "offset_ms": 22000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 190000,
+      "hp_bp": 14024,
+      "credits_bp": 11591,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 8,
+        "offset_ms": 0,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 6000,
+        "interval_ms": 800,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 4,
+        "offset_ms": 10000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 4,
+        "offset_ms": 14000,
+        "interval_ms": 1000,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 11,
+        "offset_ms": 18000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 8,
+        "offset_ms": 22000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 226000,
+      "hp_bp": 15005,
+      "credits_bp": 11938,
+      "groups": [
+       {
+        "enemy": "hive_carrier",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 0,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 4000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 12000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 20000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 262000,
+      "hp_bp": 16055,
+      "credits_bp": 12296,
+      "groups": [
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 0,
+        "interval_ms": 1000,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 8,
+        "offset_ms": 4000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "carapace_brute",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 8000,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 12000,
+        "interval_ms": 1000,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 8,
+        "offset_ms": 18000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 6,
+        "offset_ms": 22000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 298000,
+      "hp_bp": 17178,
+      "credits_bp": 12664,
+      "groups": [
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 0,
+        "interval_ms": 800,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 6,
+        "offset_ms": 4000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 10,
+        "offset_ms": 8000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 3,
+        "offset_ms": 14000,
+        "interval_ms": 800,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 9,
+        "offset_ms": 16000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 14,
+        "offset_ms": 22000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 334000,
+      "hp_bp": 18380,
+      "credits_bp": 13043,
+      "groups": [
+       {
+        "enemy": "carapace_brute",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 0,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 7,
+        "offset_ms": 3000,
+        "interval_ms": 1000,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 13,
+        "offset_ms": 8000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 6,
+        "offset_ms": 12000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "carapace_brute",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 14000,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 15,
+        "offset_ms": 20000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 370000,
+      "hp_bp": 19666,
+      "credits_bp": 13434,
+      "groups": [
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 3,
+        "offset_ms": 0,
+        "interval_ms": 1000,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 4000,
+        "interval_ms": 800,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 12,
+        "offset_ms": 9000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 5,
+        "offset_ms": 14000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 18000,
+        "interval_ms": 800,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 14,
+        "offset_ms": 23000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 406000,
+      "hp_bp": 21042,
+      "credits_bp": 13837,
+      "groups": [
+       {
+        "enemy": "hive_carrier",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 0,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 15,
+        "offset_ms": 3000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "nave",
+        "count": 2,
+        "offset_ms": 8000,
+        "interval_ms": 1000,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "nave",
+        "count": 5,
+        "offset_ms": 12000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 15,
+        "offset_ms": 16000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "phaser",
+        "lane": "nave",
+        "count": 4,
+        "offset_ms": 20000,
+        "interval_ms": 800,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "carapace_brute",
+        "lane": "nave",
+        "count": 1,
+        "offset_ms": 22000,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "nave",
+        "count": 17,
+        "offset_ms": 27000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     }
+    ],
+    "commands": []
+   }
   }
  ]
 }

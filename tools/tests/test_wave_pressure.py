@@ -33,6 +33,26 @@ def test_new_towers_are_the_ones_no_earlier_stage_allows(data):
     assert wave_pressure.new_towers(shipped[1], shipped[:1]) == ["flak_battery"]
 
 
+def test_a_later_stage_without_a_new_tower_must_need_them_all(data):
+    shipped = data["stages"]["stages"]
+    assert wave_pressure.needed_towers(shipped[0], []) == []
+    assert wave_pressure.needed_towers(shipped[1], shipped[:1]) == ["flak_battery"]
+    assert wave_pressure.needed_towers(shipped[3], shipped[:3]) == shipped[3]["towers"]
+
+
+def test_bosses_leaked_counts_only_bosses(data):
+    s = stage(data, "landfall_04")
+    _result, commands = wave_pressure.playthrough(data, s)
+    assert wave_pressure.bosses_leaked(data, s, commands) == (0, 2), "though Chimes leak"
+    assert wave_pressure.bosses_leaked(data, s, []) == (2, 2)
+    assert wave_pressure.bosses_leaked(data, stage(data, "landfall_01"), []) == (0, 0)
+
+
+def test_boss_waves_have_their_own_target(data):
+    s = stage(data, "landfall_04")
+    assert [r.number for r in wave_pressure.pressure(data, s) if r.boss] == [7, 12]
+
+
 def test_without_covers_skipping_and_every_swap(data):
     s = stage(data, "landfall_02")
     variants = wave_pressure.without(s, "flak_battery")

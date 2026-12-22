@@ -4,7 +4,7 @@ Updated 2026-12-22. Read this first, then `docs/ENGINEERING.md` (the standing ru
 
 ## Where things stand
 
-- **Resumed, 2026-12-22, and M2 is under way** on the session branch (D-040). `docs/milestones/M2.md` says what's built, what isn't, and the known problems. The game now has three stages and an offline raid against three bases, on sim version 5.
+- **Resumed, 2026-12-22, and M2 is under way** on the session branch (D-040). `docs/milestones/M2.md` says what's built, what isn't, and the known problems. The game now has four stages and an offline raid against three bases, on sim version 5.
 - **M0 is built and green in CI** on `m0-foundations`. `docs/milestones/M0.md` names the green `m0-foundations` run for this code.
 - **M0 is not done.** It's done when the owner's phone shows **Sim tests: ALL CHECKS PASS** and every Plugin Lab check passes (`docs/PLUGINS.md`). Nothing merges into `main` before that. Don't put M1 code on `m0-foundations`.
 - **M1 has started, on the builder's session branch** (D-033). The owner asked to be told when the game is ready to test, so M1 uses the recommended answers in `docs/milestones/M1.md`. The session branch no longer matches `m0-foundations`. A fix for M0 goes on the session branch as its own commit and is cherry-picked onto `m0-foundations`; M1 commits are never cherry-picked there.
@@ -66,9 +66,8 @@ The plan is `docs/milestones/M1.md`: scope, the questions with the recommendatio
 ### Step 4. M2 full combat (in progress)
 
 Follow `docs/milestones/M2.md`. Next:
-1. A stage with the Titan.
-2. The raid balance proposal, then the owner's answer.
-3. The owner's playtest of defending and raiding, and the phone's 60 fps check.
+1. The raid balance proposal, then the owner's answer.
+2. The owner's playtest of defending and raiding, and the phone's 60 fps check.
 
 ### Later milestones
 
@@ -93,7 +92,7 @@ Follow the build prompt's order. Standing concerns to carry forward:
 | Update your build prompt's Sim core line | D-026 changed it; the proposed wording is in D-026 | Your build prompt doc |
 | Change any of M1's answers if you want: M1 uses the recommendations for now (D-033) | Optional, any time before the M1 playtest ends | `docs/milestones/M1.md` |
 | Share the concept boards, if you'd like the placeholders to follow them more closely | Optional; final art later (D-031) | `docs/ART.md` |
-| Play the three stages and the raids from the newest green CI run on the session branch, and run Performance test on your low-end phone | M1's and M2's playtest and the 60 fps check | `docs/milestones/M2.md` |
+| Play the four stages and the raids from the newest green CI run on the session branch, and run Performance test on your low-end phone | M1's and M2's playtest and the 60 fps check | `docs/milestones/M2.md` |
 | Fold your design-review approvals into your build prompt: tower targeting defaults, calling a wave early, the clean-wave bonus, the Plasma Torch's 2.2 tiles and the mini-game rules | They change the build prompt (working rule 4); the proposed wording is in D-038 | Your build prompt doc |
 | Say which phone is your low-end test phone (M1-D) | M1 must hold 60 fps on a low-end phone | `docs/milestones/M1.md` |
 | Q8, Gradle cache terms | Optional | `docs/DECISIONS.md` |

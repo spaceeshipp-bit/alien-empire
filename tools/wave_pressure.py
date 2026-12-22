@@ -13,8 +13,9 @@ credits can buy. Read for M1 as M1.md's M1-F says:
   (the starting credits plus the kill credits of every earlier wave) times the
   best damage per second per credit the stage's towers get against the wave's
   aliens, worked out with the sim's own damage pipeline and HP-weighted;
-- targets: 0.4 to 0.6 on the early waves (1 to 3), 0.8 to 1.0 on the last.
-  No M1 wave is a boss wave (about 1.1).
+- targets: 0.4 to 0.6 on the early waves (1 to 3), 0.8 to 1.0 on the last and
+  about 1.1 on a boss wave (one with a Titan). Only the early ones are gated:
+  the formula reads low on the rest of a stage that is hard to play (D-035, D-047).
 
 The playthrough plays the stage through the reference model (an exact twin of
 the sim, D-028) with the builder the battle screen's --autoplay uses: the
@@ -24,7 +25,9 @@ whenever the credits allow.
 The gates for every stage (D-035, D-043): the early waves are in their target,
 the reference builder clears with 10 to 16 of 20 lives, a build of Pulse Turrets
 only loses, and every tower the stage introduces (one no earlier stage allows)
-matters: the best build without it loses, or keeps at least 5 lives fewer.
+matters: the best build without it loses, or keeps at least 5 lives fewer. A
+later stage that introduces none must need every tower it allows the same way.
+A stage with bosses also has its reference builder destroy every one (D-047).
 A stage that needs a tower the sim can't run yet reports its pressure only.
 
     python3 tools/wave_pressure.py                 # report every stage
@@ -52,11 +55,13 @@ from reference import sim_model
 EARLY_WAVES = 3
 EARLY_TARGET = (0.4, 0.6)
 LAST_TARGET = (0.8, 1.0)
+BOSS_TARGET = (1.0, 1.2)
+BOSS_CLASS = "titan"
 # The gates --check enforces (D-035): the reference builder clears with this
 # many lives left, and a builder with only Pulse Turrets loses, so counters matter.
 REFERENCE_LIVES = (10, 16)
 ONLY_TOWER = "pulse_turret"
-# A new tower matters when the best build without it keeps at least this many
+# A tower matters when the best build without it keeps at least this many
 # lives fewer than the reference builder, or loses (D-043).
 NEW_TOWER_LIVES = 5
 # --robust: every combination of these nudges must clear.
@@ -76,6 +81,7 @@ class WaveReport:
     dps_per_credit: float
     ratio: float
     target: tuple[float, float] | None
+    boss: bool = False
 
     @property
     def ok(self) -> bool:
@@ -167,14 +173,17 @@ def pressure(data: dict, stage: dict, credits: int | None = None, kill_scale: fl
         required = total_hp / (spawn_end + zone) if spawn_end + zone > 0 else math.inf
         per_credit = total_hp / credit_seconds if credit_seconds > 0 else 0.0
         affordable = banked * per_credit
+        boss = any(enemies[g["enemy"]]["class"] == BOSS_CLASS for g in wave["groups"])
         if w < EARLY_WAVES:
             target = EARLY_TARGET
+        elif boss:
+            target = BOSS_TARGET
         elif w == len(waves) - 1:
             target = LAST_TARGET
         else:
             target = None
         reports.append(WaveReport(w + 1, total_hp, spawn_end, zone, required, banked, per_credit,
-                                  required / affordable if affordable > 0 else math.inf, target))
+                                  required / affordable if affordable > 0 else math.inf, target, boss))
         banked += earned
     return reports
 
@@ -227,6 +236,29 @@ def new_towers(stage: dict, earlier: list[dict]) -> list[str]:
     first stage teaches the basics, so it introduces none."""
     known = {tid for other in earlier for tid in other["towers"]}
     return [tid for tid in stage["towers"] if tid not in known] if earlier else []
+
+
+def needed_towers(stage: dict, earlier: list[dict]) -> list[str]:
+    """The towers this stage must need: the ones it introduces, or all of them if
+    it's a later stage that introduces none."""
+    return new_towers(stage, earlier) or (list(stage["towers"]) if earlier else [])
+
+
+def bosses_leaked(data: dict, stage: dict, commands: list[dict]) -> tuple[int, int]:
+    """(bosses that reach the Core, bosses in all) when these commands play the
+    stage. Lives change nothing on the field, so it's played again with lives to
+    spare and a leak cost that sets the bosses apart."""
+    apart = 100_000
+    strict = copy.deepcopy(data)
+    bosses = set()
+    for enemy in strict["enemies"]["enemies"]:
+        if enemy["class"] == BOSS_CLASS:
+            enemy["leak_lives"] = apart
+            bosses.add(enemy["id"])
+    total = sum(g["count"] for wave in stage["waves"] for g in wave["groups"] if g["enemy"] in bosses)
+    spec = {**stages.build_spec(stage, 1), "commands": commands, "lives": apart * (total + 1)}
+    result = sim_model.run(sim_cases.case_from_spec(config_tool.make_bundle(strict), spec))
+    return result.leaked_lives // apart, total
 
 
 def unsupported(data: dict, stage: dict) -> list[str]:
@@ -282,8 +314,9 @@ def report(data: dict, stage: dict, strict_last: bool = False, earlier: list[dic
     for r in pressure(data, stage):
         target = f"{r.target[0]:.1f}-{r.target[1]:.1f}" if r.target else ""
         last = r.number == len(stage["waves"])
-        flag = "" if r.ok else ("  << out of target" if strict_last or not last else "  (reported, not gated: D-035)")
-        ok = ok and (r.ok or (last and not strict_last))
+        gated = strict_last or not (last or r.boss)
+        flag = "" if r.ok else ("  << out of target" if gated else "  (reported, not gated: D-035)")
+        ok = ok and (r.ok or not gated)
         print(f" {r.number:4d} {r.hp:7.0f} {r.spawn_s:8.1f} {r.kill_zone_s:7.1f} {r.required_dps:10.1f} "
               f"{r.credits:9.0f} {r.dps_per_credit:11.3f} {r.ratio:6.2f}  {target}{flag}")
     if missing:
@@ -296,19 +329,25 @@ def report(data: dict, stage: dict, strict_last: bool = False, earlier: list[dic
     if result.outcome != "cleared" or not low <= result.lives <= high:
         print(f"  << the reference builder should clear with {low} to {high} lives left")
         ok = False
+    through, bosses = bosses_leaked(data, stage, commands)
+    if bosses:
+        print(f"Bosses: {bosses - through} of {bosses} destroyed")
+        if through:
+            print("  << the reference builder should destroy every boss")
+            ok = False
     only, _ = playthrough(data, stage, only=ONLY_TOWER)
     print(f"{ONLY_TOWER} only: {_ending(stage, only)}")
     if only.outcome == "cleared":
         print(f"  << {ONLY_TOWER} alone shouldn't clear the stage: counters must matter")
         ok = False
-    for tower in new_towers(stage, earlier or []):
+    for tower in needed_towers(stage, earlier or []):
         best = -1
         for name, order in without(stage, tower).items():
             other, _ = playthrough(data, stage, order=order)
             print(f"Without {tower} ({name}): {_ending(stage, other)}")
             best = max(best, other.lives if other.outcome == "cleared" else 0)
         if best > result.lives - NEW_TOWER_LIVES:
-            print(f"  << {tower} is new here and should matter: the best build without it keeps {best} lives")
+            print(f"  << {tower} should matter here: the best build without it keeps {best} lives")
             ok = False
     if robust:
         runs = robustness(data, stage)
@@ -331,9 +370,9 @@ def tune(data: dict, stage: dict) -> None:
         for scale_x8 in range(4, 81):
             scale = scale_x8 / 8.0
             reports = pressure(data, stage, credits, scale)
-            if not all(r.ok for r in reports):
+            if not all(r.ok or r.boss for r in reports):
                 continue
-            miss = sum((r.ratio - sum(r.target) / 2) ** 2 for r in reports if r.target)
+            miss = sum((r.ratio - sum(r.target) / 2) ** 2 for r in reports if r.target and not r.boss)
             if best is None or miss < best[0]:
                 best = (miss, credits, scale)
     if best is None:

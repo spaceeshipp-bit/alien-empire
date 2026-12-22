@@ -9,6 +9,7 @@ extends "tap_player.gd"
 ## Run it with its own XDG_DATA_HOME: it starts from a player who has seen no hint.
 
 const Campaign := preload("res://game/campaign.gd")
+const Detail := preload("res://game/detail.gd")
 const STAGE := "landfall_03"
 const PAD := Vector2i(4, 3)
 const SECOND_PAD := Vector2i(5, 3)
@@ -69,19 +70,19 @@ func _run() -> void:
 	await _shot("tower_sheet")
 	for turn in 5:
 		await _tap_button("Aim")
-		await _wait(0.15)
+		await _runs(sim)
 		var rule: String = _battle._config.TARGETING[(default + turn + 1) % 4]
 		var got: String = _battle._config.TARGETING[int(sim.towers[0].targeting)]
 		_expect(got == rule, "tap %d: the sim's tower aims by %s" % [turn + 1, rule])
 		_expect(hud._aim_button.text == hud.S.t("tower.aim", [hud.S.t("targeting.%s.short" % got)]), "and the sheet says so")
 	sim.queue_command("retarget", PAD, "weakest")  # not through the sheet
-	await _wait(0.15)
+	await _runs(sim)
+	await process_frame
 	_expect(hud._aim_button.text.contains("Weakest"), "the sheet follows the sim's own rule")
 
 	await _tap(hud._speed_button.get_global_rect().get_center())
-	var from: int = sim.tick
-	await _wait(1.0)
-	_expect(sim.tick - from >= 24, "2x runs about 40 ticks a second (%d)" % (sim.tick - from))
+	_expect(_battle._clock.speed == 2 and await _runs(sim, 10), "a tap on the speed button plays at 2x")
+	var from: int
 	await _hold(hud._next_row.get_parent().get_global_rect().get_center(), 0.7)
 	_expect(hud.modal_open(), "holding the next wave opens its info")
 	from = sim.tick
@@ -89,30 +90,42 @@ func _run() -> void:
 	_expect(sim.tick == from, "the battle holds while it's open")
 	await _shot("info_wave")
 	hud.close_info()
-	await _wait(0.2)
-	_expect(sim.tick > from, "and goes on after")
+	_expect(await _runs(sim), "and goes on after")
 	await _tap_button("II")
 	from = sim.tick
 	await _wait(0.3)
 	_expect(sim.tick == from, "pause holds the battle")
+	await _shot("pause")
+	for word: String in ["High", "Low", "Auto"]:
+		await _tap_button("Detail")
+		_expect(_button("Detail").text.contains(word) and (word == "Auto" or Detail.low == (word == "Low")), "the detail button sets %s" % word)
 	await _tap_button("Resume")
-	await _wait(0.2)
-	_expect(sim.tick > from and _battle._clock.speed == 2, "resume goes on at 2x")
+	_expect(await _runs(sim) and _battle._clock.speed == 2, "resume goes on at 2x")
 
 	# On to each later hint, with the autoplay builder on, then to the end.
 	_battle._deselect()
 	_battle._autoplay = true
+	_battle._run.replay_out = _arg("--replay-out")
 	var met: Dictionary = {}
+	var due: Dictionary = {}  # hint -> true once its moment came
+	var aimed: int = 0
+	var next_aim: int = sim.tick
 	while not _battle._ended:
 		_battle._step()
 		if _battle._ended:
 			break
-		if sim.tick % 700 == 0:
+		if sim.tick >= next_aim:
+			next_aim += 700
+			aimed += 1
 			_battle._map.selected = PAD
 			_battle._on_retarget()
 			_battle._deselect()
 		_battle._update_hud()
 		var id: String = hud._banner_key
+		if id.is_empty() or id == "call":  # else a more pressing hint is up
+			_moments(sim, due)
+		else:
+			due[id] = true
 		if not id.is_empty() and not met.has(id):
 			met[id] = true
 			await _wait(0.7)  # the banner's buttons unlock; the battle may run on
@@ -124,14 +137,32 @@ func _run() -> void:
 				await process_frame
 			await _tap_button("Got it")
 			_expect(hud._banner_key != id, "Got it closes the %s hint" % id)
-		if sim.tick == 2000:
-			_battle._run.replay_out = _arg("--replay-out")
-	_expect(met.has("hidden") and met.has("call"), "the hidden-wave and early-call hints came up (%s)" % ", ".join(met.keys()))
+	# Taps land on different ticks on every machine, so a battle may have no quiet
+	# moment for the early call. client_tests.gd covers that hint for certain.
+	for id: String in due:
+		_expect(met.has(id), "the %s hint came up at its moment" % id)
+	_expect(met.has("hidden"), "a stage with Lenses explains them")
 	var retargets: Array = sim.command_log().filter(func(c: Dictionary) -> bool: return c["type"] == "retarget")
-	_expect(retargets.size() > 6, "%d retargets are in the command log" % retargets.size())
+	_expect(retargets.size() == 6 + aimed, "%d retargets are in the command log" % retargets.size())
 	_expect(sim.refused_commands == 0, "no command was refused")
 	_expect(hud._banner_key.is_empty() and not hud.modal_open(), "nothing covers the end screen")
 	_expect(_battle._hints.due({"hidden": true, "call": true, "pad": true, "card": true}).is_empty(), "each hint shows once")
 	await _wait(0.8)
 	await _shot("end")
 	_done()
+
+
+## Notes the hints whose moment this is, read from the sim and the stage.
+func _moments(sim: RefCounted, due: Dictionary) -> void:
+	var next: int = -1
+	for i in sim.wave_starts.size():
+		if sim.wave_starts[i] > sim.tick:
+			next = i
+			break
+	if next < 0:
+		return
+	if _battle._wave_classes(next).has("cloaked"):
+		due["hidden"] = true
+	# The banner needs over 5 s to the next wave, and waits behind the hidden-wave hint.
+	if next > 0 and _battle._field_quiet(next) and sim.wave_starts[next] - sim.tick > 100:
+		due["call"] = true

@@ -83,26 +83,25 @@ func _attack() -> void:
 	await _tap((hud._cards["breacher_titan"]["card"] as Control).get_global_rect().get_center())
 	_expect(_raid._picked == "breacher_titan", "a tap on a card picks the unit")
 	await _tap(view.position + Vector2(0.5, 2.0) * tile)
-	await _wait(0.2)
+	await _until(func() -> bool: return sim.spawned_count == 1)
 	_expect(sim.spawned_count == 1 and sim.tick > 0, "a tap on a lane sends it, and the clock runs")
 	_expect(int(sim.army_left()["breacher_titan"]) == 0, "it left the army")
 	await _tap(view.position + Vector2(0.5, 2.0) * tile)
-	await _wait(0.1)
+	await _runs(sim)
 	_expect(sim.spawned_count == 1, "a second tap can't send one that isn't there")
 	# A Ghost and a Bulwark down the other lane, to meet a tower and a wall on their own.
 	for unit: String in ["ghost_infiltrator", "bulwark_mech"]:
 		await _tap((hud._cards[unit]["card"] as Control).get_global_rect().get_center())
 		await _tap(view.position + Vector2(8.5, 2.0) * tile)
-		await _wait(0.1)
+		await _runs(sim)
 	_expect(sim.spawned_count == 3 and sim.command_log()[-1]["args"]["lane"] == "east", "each goes down the lane tapped")
 	await _tap(hud._speed_button.get_global_rect().get_center())
-	var from: int = sim.tick
-	await _wait(1.0)
-	_expect(sim.tick - from >= 24, "2x runs about 40 ticks a second (%d)" % (sim.tick - from))
+	_expect(_raid._clock.speed == 2 and await _runs(sim, 10), "a tap on the speed button plays at 2x")
 	await _tap_button("II")
-	from = sim.tick
+	var from: int = sim.tick
 	await _wait(0.3)
 	_expect(sim.tick == from, "pause holds the raid")
+	_expect(_button("Detail") != null, "the pause menu has the detail button here too")
 	await _shot("pause")
 	await _tap_button("Resume")
 	await _tap_button("Auto")

@@ -21,6 +21,7 @@ const Art := preload("res://game/art.gd")
 const S := preload("res://game/strings.gd")
 const LongPress := preload("res://game/long_press.gd")
 const InfoPanel := preload("res://game/info_panel.gd")
+const Detail := preload("res://game/detail.gd")
 
 const TOP_HEIGHT := 92.0
 const SHEET_HEIGHT := 178.0
@@ -281,11 +282,27 @@ func show_hint_banner(id: String, detail: String) -> void:
 
 ## quit_text names where leaving goes, if not the stages.
 func show_pause(quit_text: String = "") -> void:
-	_show_overlay(S.t("hud.pause"), "", [
+	var column: VBoxContainer = _show_overlay(S.t("hud.pause"), "", [
 		[S.t("hud.resume"), func() -> void: resume_pressed.emit()],
 		[S.t("hud.restart"), func() -> void: restart_pressed.emit()],
 		[quit_text if not quit_text.is_empty() else S.t("hud.quit"), func() -> void: quit_pressed.emit()],
 	], Palette.YOU)
+	Detail.start()
+	var detail: Button = _button("", func() -> void: pass, Palette.MUTED)
+	detail.name = "detail"
+	var note := _label(S.t("detail.note"), 20, Palette.MUTED)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var tell := func() -> void:
+		var key: String = ["detail.auto", "detail.high", "detail.low"][Detail.mode]
+		detail.text = S.t("detail.auto_low" if Detail.mode == Detail.Mode.AUTO and Detail.low else key)
+	detail.pressed.connect(func() -> void:
+		Detail.set_mode((Detail.mode + 1) % Detail.Mode.size() as Detail.Mode)
+		tell.call()
+	)
+	tell.call()
+	column.add_child(detail)
+	column.add_child(note)
 
 
 func hide_overlay() -> void:
@@ -294,8 +311,9 @@ func hide_overlay() -> void:
 		_overlay = null
 
 
-## With lock_ms, the buttons turn on only after that long. extra shows between the detail and the buttons.
-func _show_overlay(title: String, detail: String, actions: Array, accent: Color, lock_ms: int = 0, extra: Control = null) -> void:
+## With lock_ms, the buttons turn on only after that long. extra shows between the
+## detail and the buttons. Returns the column it all stands in.
+func _show_overlay(title: String, detail: String, actions: Array, accent: Color, lock_ms: int = 0, extra: Control = null) -> VBoxContainer:
 	hide_overlay()
 	close_info()
 	_overlay = ColorRect.new()
@@ -328,6 +346,7 @@ func _show_overlay(title: String, detail: String, actions: Array, accent: Color,
 		buttons.append(button)
 	if lock_ms > 0:
 		_lock_buttons(buttons, lock_ms)
+	return column
 
 
 ## Keeps buttons that just appeared off for ms milliseconds, so a tap meant for
