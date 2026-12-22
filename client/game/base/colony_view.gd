@@ -1,0 +1,332 @@
+extends Node2D
+## The colony from above: the ground, every building where it stands, empty plots,
+## and its small life. Pans, zooms and says what was tapped; the base screen
+## (scenes/base.gd) decides what that does. Screen sizes are in viewport pixels.
+
+signal picked(view: BuildingView)
+signal bubble(view: BuildingView)
+signal plot(type: String)
+
+const Ground := preload("res://game/base/colony_ground.gd")
+const BuildingView := preload("res://game/base/building_view.gd")
+const Plan := preload("res://game/base/plan.gd")
+const Art := preload("res://game/art.gd")
+const Palette := preload("res://art/palette.gd")
+const Detail := preload("res://game/detail.gd")
+const S := preload("res://game/strings.gd")
+
+const ZOOM := [0.68, 1.5]
+const START_ZOOM := 0.8
+const SLIP := 14.0  # how far a finger may move and still be tapping
+const HAULERS := 7
+const HAULER_SPEED := 52.0
+
+var views: Dictionary = {}  # building id -> BuildingView
+var zoom: float = START_ZOOM
+var middle: Vector2 = Vector2(480, 640)  # the base pixel in the middle of the open area
+
+var _area := Rect2(0, 0, 720, 1280)
+var _stage := Node2D.new()  # buildings and plots, nearest in front
+var _air := Node2D.new()
+var _plots: Dictionary = {}  # type -> Node2D
+var _haulers: Array = []
+var _drones: Array = []
+var _touches: Dictionary = {}
+var _moved: float = 0.0
+var _speed := Vector2.ZERO
+var _glide_to: Variant = null
+var _time: float = 0.0
+
+
+func _init() -> void:
+	add_child(Ground.new())
+	_stage.y_sort_enabled = true
+	add_child(_stage)
+	add_child(_air)
+	_add_life()
+
+
+## The part of the screen not under the bars.
+func set_area(area: Rect2) -> void:
+	_area = area
+	_place()
+
+
+## Shows Empire.buildings(). buildable: {type: {"blocked"}} for the empty plots.
+func show_buildings(buildings: Array, buildable: Dictionary) -> void:
+	var places: Dictionary = Plan.places(buildings)
+	for b: Dictionary in buildings:
+		if not places.has(b["id"]):
+			continue
+		var view: BuildingView = views.get(b["id"])
+		if view == null:
+			view = BuildingView.new()
+			views[b["id"]] = view
+			_stage.add_child(view)
+		view.position = places[b["id"]]
+		view.show_building(b)
+	var open: Dictionary = {}
+	for p: Array in Plan.plots(buildings):
+		var type: String = p[0]
+		if not buildable.has(type):
+			continue
+		open[type] = true
+		var ready: bool = str(buildable[type].get("blocked", "")).is_empty()
+		var shown: Node2D = _plots.get(type)
+		if shown == null:
+			shown = _make_plot(type)
+			_plots[type] = shown
+			_stage.add_child(shown)
+		shown.position = p[1]
+		if bool(shown.get_meta("ready", not ready)) != ready:
+			shown.set_meta("ready", ready)
+			for child in shown.get_children():
+				(child as CanvasItem).queue_redraw()
+	for type: String in _plots.keys():
+		if not open.has(type):
+			(_plots[type] as Node2D).queue_free()
+			_plots.erase(type)
+
+
+func view_of(type: String) -> BuildingView:
+	for view: BuildingView in views.values():
+		if view.type == type:
+			return view
+	return null
+
+
+func _make_plot(type: String) -> Node2D:
+	var out := Node2D.new()
+	var pad := Node2D.new()
+	pad.draw.connect(func() -> void:
+		var ready: bool = out.get_meta("ready", false)
+		var color: Color = Palette.YOU if ready else Palette.MUTED
+		var shape := PackedVector2Array()
+		for i in 8:
+			shape.append(Vector2.from_angle(TAU * (i + 0.5) / 8) * Vector2(98, 78))
+		pad.draw_colored_polygon(shape, Color(0.03, 0.06, 0.12, 0.55))
+		shape.append(shape[0])
+		for i in 8:
+			pad.draw_dashed_line(shape[i], shape[i + 1], Color(color, 0.9 if ready else 0.5), 3.0, 12.0)
+		pad.draw_texture_rect(Plan.sprite(type, 1), Rect2(-78, -86, 156, 156), false, Color(0.5, 0.85, 1.0, 0.34 if ready else 0.18))
+		if ready:
+			pad.draw_circle(Vector2(0, 0), 27, Palette.YOU)
+			pad.draw_circle(Vector2(0, 0), 24, Color(0.05, 0.10, 0.19))
+			pad.draw_line(Vector2(-11, 0), Vector2(11, 0), Palette.YOU, 5)
+			pad.draw_line(Vector2(0, -11), Vector2(0, 11), Palette.YOU, 5)
+		pad.draw_string_outline(ThemeDB.fallback_font, Vector2(-120, 92), S.t("building." + type), HORIZONTAL_ALIGNMENT_CENTER, 240, 18, 8, Color(0.02, 0.05, 0.1, 0.95))
+		pad.draw_string(ThemeDB.fallback_font, Vector2(-120, 92), S.t("building." + type), HORIZONTAL_ALIGNMENT_CENTER, 240, 18, Color(color, 1.0))
+	)
+	out.add_child(pad)
+	return out
+
+
+# --- Moving around ---------------------------------------------------------------
+
+func to_base(screen: Vector2) -> Vector2:
+	return (screen - position) / zoom
+
+
+func to_screen(at: Vector2) -> Vector2:
+	return position + at * zoom
+
+
+## Glides so that a place in the base sits at this share of the open area's height.
+func look_at_place(at: Vector2, share: float = 0.5, jump: bool = false) -> void:
+	var target: Vector2 = at + Vector2(0, (0.5 - share) * _area.size.y / zoom)
+	_speed = Vector2.ZERO
+	if jump or Detail.low:
+		middle = target
+		_glide_to = null
+		_place()
+	else:
+		_glide_to = target
+
+
+func _place() -> void:
+	scale = Vector2.ONE * zoom
+	var half: Vector2 = _area.size / 2.0 / zoom
+	# Over the edge a little, so the abyss shows, but the colony never leaves.
+	var least := Vector2(half.x - 60.0, half.y - 90.0)
+	var most: Vector2 = Plan.SIZE - half + Vector2(60.0, 150.0)
+	middle.x = clampf(middle.x, least.x, most.x) if least.x < most.x else Plan.SIZE.x / 2.0
+	middle.y = clampf(middle.y, least.y, most.y) if least.y < most.y else Plan.SIZE.y / 2.0
+	position = (_area.get_center() - middle * zoom).round()
+
+
+## Feeds touches from the base screen. Mouse events count as one finger.
+func touch(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var t: InputEventScreenTouch = event
+		if t.pressed:
+			if _touches.is_empty():
+				_moved = 0.0
+			else:
+				_moved = 1000.0  # two fingers never tap
+			_touches[t.index] = t.position
+			_speed = Vector2.ZERO
+			_glide_to = null
+		else:
+			var tapped: bool = _touches.size() == 1 and _touches.has(t.index) and _moved < SLIP
+			_touches.erase(t.index)
+			if tapped and not t.canceled:
+				_tap(to_base(t.position))
+	elif event is InputEventScreenDrag:
+		var d: InputEventScreenDrag = event
+		if not _touches.has(d.index):
+			return
+		var before: Dictionary = _touches.duplicate()
+		_touches[d.index] = d.position
+		_moved += d.relative.length()
+		if _moved < SLIP:
+			return
+		if _touches.size() == 1:
+			middle -= d.relative / zoom
+			_speed = _speed.lerp(-d.velocity / zoom, 0.5)
+		else:
+			var keys: Array = _touches.keys()
+			var was: float = (before[keys[0]] as Vector2).distance_to(before[keys[1]])
+			var is_now: float = (_touches[keys[0]] as Vector2).distance_to(_touches[keys[1]])
+			zoom_at(((_touches[keys[0]] as Vector2) + _touches[keys[1]]) / 2.0, is_now / maxf(was, 1.0))
+		_place()
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		zoom_at(event.position, 1.1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.1)
+
+
+func zoom_at(screen: Vector2, by: float) -> void:
+	var held: Vector2 = to_base(screen)
+	zoom = clampf(zoom * by, ZOOM[0], ZOOM[1])
+	middle = held + (_area.get_center() - screen) / zoom
+	_place()
+
+
+func _tap(at: Vector2) -> void:
+	for view: BuildingView in views.values():
+		if view.hit_bubble(at):
+			bubble.emit(view)
+			return
+	var best: BuildingView = null
+	for view: BuildingView in views.values():
+		if view.hit(at) and (best == null or view.position.y > best.position.y):
+			best = view
+	if best != null:
+		picked.emit(best)
+		return
+	for type: String in _plots:
+		if ((at - (_plots[type] as Node2D).position) / Vector2(108, 96)).length() < 1.0:
+			plot.emit(type)
+			return
+
+
+## A flash where something just happened: a finished upgrade, a collected load.
+func flash(view: BuildingView, color: Color) -> void:
+	if view == null or Detail.low:
+		return
+	for cell: Rect2 in [Art.RING, Art.GLOW]:
+		var light: Sprite2D = Art.light_sprite(cell)
+		light.position = view.position + Vector2(0, -20)
+		light.modulate = color
+		light.scale = Vector2.ONE * 0.3
+		_air.add_child(light)
+		var tween: Tween = light.create_tween().set_parallel()
+		tween.tween_property(light, "scale", Vector2(2.6, 2.1), 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tween.tween_property(light, "modulate:a", 0.0, 0.6)
+		tween.chain().tween_callback(light.queue_free)
+
+
+# --- Small life --------------------------------------------------------------------
+
+func _add_life() -> void:
+	var roads: Array = Ground.roads()
+	for i in HAULERS:  # up one side of the ring road, down the other
+		var body := Sprite2D.new()
+		body.texture = Plan.part(["container_alloy", "container_energy", "container_xenite"][i % 3])
+		body.scale = Vector2.ONE * 0.36
+		var light: Sprite2D = Art.light_sprite(Art.GLOW)
+		light.scale = Vector2.ONE * 0.8
+		light.modulate = Color(Palette.YOU, 0.55)
+		light.show_behind_parent = true
+		body.add_child(light)
+		add_child(body)
+		move_child(body, 1)
+		_haulers.append([body, roads[0], float(i) / HAULERS])
+	for i in 3:
+		var drone := Sprite2D.new()
+		drone.texture = Plan.part("drone")
+		drone.scale = Vector2.ONE * 0.5
+		var shade := Sprite2D.new()
+		shade.texture = drone.texture
+		shade.modulate = Color(0, 0, 0, 0.3)
+		shade.scale = drone.scale
+		_stage.add_child(shade)
+		shade.z_index = 1
+		_air.add_child(drone)
+		var spark: Sprite2D = Art.light_sprite(Art.SPARK)
+		spark.modulate = Palette.HEAT
+		spark.position = Vector2(0, 40)
+		spark.scale = Vector2.ONE * 0.7
+		drone.add_child(spark)
+		_drones.append({"drone": drone, "shade": shade, "spark": spark, "at": Vector2(480, 560 + i * 60)})
+
+
+func _process(delta: float) -> void:
+	if _glide_to != null:
+		middle = middle.lerp(_glide_to, 1.0 - exp(-delta * 9.0))
+		var there: bool = middle.distance_to(_glide_to) < 1.0
+		_place()
+		if there:
+			_glide_to = null
+	elif _touches.is_empty() and _speed.length() > 12.0:
+		middle += _speed * delta
+		_speed *= exp(-delta * 4.5)
+		_place()
+	if Detail.low:
+		return
+	_time += delta
+	for h: Array in _haulers:
+		var road: PackedVector2Array = h[1]
+		var length: float = _length(road)
+		var gone: float = fposmod(float(h[2]) * length + _time * HAULER_SPEED, length)
+		(h[0] as Sprite2D).position = _along(road, gone) + Vector2(0, -4)
+	_fly(delta)
+
+
+## Builder drones work on whatever is being upgraded, or tour the colony.
+func _fly(delta: float) -> void:
+	var sites: Array = []
+	for view: BuildingView in views.values():
+		if view.upgrading():
+			sites.append(view)
+	for i in _drones.size():
+		var d: Dictionary = _drones[i]
+		var phase: float = _time * 0.8 + i * 2.1
+		var target: Vector2
+		var works: bool = not sites.is_empty() and i < 2
+		if works:
+			var site: BuildingView = sites[i % sites.size()]
+			target = site.position + Vector2(cos(phase * 1.3), sin(phase * 1.3) * 0.7) * site.half() * 0.8 + Vector2(0, -50)
+		else:
+			target = Vector2(480 + sin(phase * 0.21) * 330.0, 850 + cos(phase * 0.13 + i) * 600.0)
+		d["at"] = (d["at"] as Vector2).lerp(target, 1.0 - exp(-delta * 1.6))
+		var drone: Sprite2D = d["drone"]
+		drone.position = d["at"] + Vector2(0, sin(phase * 5.0) * 3.0)
+		drone.rotation = clampf((target.x - drone.position.x) * 0.003, -0.25, 0.25)
+		(d["shade"] as Sprite2D).position = d["at"] + Vector2(18, 58)
+		(d["spark"] as Sprite2D).visible = works and fposmod(_time * 7.0 + i * 1.7, 3.0) < 1.6
+
+
+static func _length(path: PackedVector2Array) -> float:
+	var out: float = 0.0
+	for i in path.size() - 1:
+		out += path[i].distance_to(path[i + 1])
+	return out
+
+
+static func _along(path: PackedVector2Array, distance: float) -> Vector2:
+	var left: float = distance
+	for i in path.size() - 1:
+		var length: float = path[i].distance_to(path[i + 1])
+		if left <= length:
+			return path[i].lerp(path[i + 1], left / maxf(length, 0.001))
+		left -= length
+	return path[path.size() - 1]

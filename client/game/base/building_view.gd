@@ -1,0 +1,297 @@
+extends Node2D
+## One building in the base: its sprite for its level, the parts that move, the
+## scaffold while it's being upgraded, its name and level, and the bubble over it.
+## Position is the middle of its footprint.
+
+const Art := preload("res://game/art.gd")
+const Palette := preload("res://art/palette.gd")
+const Info := preload("res://art/buildings/info.gd")
+const Plan := preload("res://game/base/plan.gd")
+const Detail := preload("res://game/detail.gd")
+const S := preload("res://game/strings.gd")
+const Clock := preload("res://game/base/clock.gd")
+
+const KZ := 0.74  # how much of a height the slant shows, as in tools/art/buildings.py
+const NOTE_COLORS := {"war_note": Color(1.0, 0.42, 0.30), "ward_note": Color(0.45, 0.95, 1.0), "": Color(0.78, 0.68, 1.0)}
+## Lights that breathe: where (from the footprint's middle), size, color, pace. Heights rise with the look.
+const LIGHTS := {
+	"command_nexus": [[Vector2(0, -62), 1.1, Palette.YOU, 1.1]],
+	"alloy_extractor": [[Vector2(-26, 10), 0.55, Palette.HEAT, 2.6]],
+	"fusion_reactor": [[Vector2(0, -36), 0.9, Palette.YOU, 3.2]],
+	"vehicle_factory": [[Vector2(0, 26), 0.6, Palette.HEAT, 4.1]],
+	"hospital": [[Vector2(0, -52), 0.6, Palette.YOU, 0.9]],
+	"relay_hall": [[Vector2(0, -101), 0.8, Palette.CLAN, 1.4]],
+	"airfield": [[Vector2(66, 26), 0.5, Palette.YOU, 2.0]],
+}
+const HALF := {"command_nexus": 128.0, "rift_gate": 134.0, "resonance_chamber": 126.0, "watchtower": 84.0}
+## How tall it stands, for what floats over it.
+const TALL := {"command_nexus": 128.0, "rift_gate": 170.0, "resonance_chamber": 130.0, "watchtower": 150.0, "relay_hall": 150.0,
+		"fusion_reactor": 92.0, "vehicle_factory": 112.0, "airfield": 110.0, "alloy_extractor": 108.0}
+
+var id: String = ""
+var type: String = ""
+var level: int = 0
+var data: Dictionary = {}
+
+var _body := Sprite2D.new()
+var _extras := Node2D.new()
+var _work := Node2D.new()
+var _tag := Label.new()
+var _bubble: Node2D
+var _bubble_text: String = "-"
+var _lights: Array = []
+var _time: float = 0.0
+var _radar: Sprite2D
+var _glass: Sprite2D
+var _rings: Array = []
+var _rift: Array = []
+var _stock: Array = []
+var _bar: Node2D
+var _upgrade_from: int = 0
+
+
+func _init() -> void:
+	_body.scale = Vector2.ONE / Art.PX_PER_UNIT
+	add_child(_body)
+	add_child(_extras)
+	add_child(_work)
+	_tag.add_theme_font_size_override("font_size", 19)
+	_tag.add_theme_color_override("font_color", Palette.TEXT)
+	_tag.add_theme_color_override("font_outline_color", Color(0.02, 0.05, 0.1, 0.95))
+	_tag.add_theme_constant_override("outline_size", 8)
+	_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tag.size = Vector2(240, 26)
+	add_child(_tag)
+	_time = randf() * 10.0
+
+
+## Shows the building as it is now. Cheap when nothing changed.
+func show_building(b: Dictionary) -> void:
+	var grew: bool = type != str(b["type"]) or Plan.look(level) != Plan.look(int(b["level"]))
+	data = b
+	id = b["id"]
+	type = b["type"]
+	level = int(b["level"])
+	if grew:
+		_body.texture = Plan.sprite(type, level)
+		_body.position.y = -float(Info.DROP[type])
+		_make_extras()
+	_tag.text = S.t("base.tag", [S.t("building." + type), level])
+	_tag.position = Vector2(-120, half() * 0.8 - 8.0)
+	_show_work(int(b.get("upgrade_ends", 0)))
+
+
+func half() -> float:
+	return HALF.get(type, 108.0)
+
+
+func top() -> float:
+	return -float(TALL.get(type, 96.0)) - 4.0 * Info.LOOKS.find(Plan.look(level))
+
+
+## Whether a tap at this point (in the base) is on the building.
+func hit(at: Vector2) -> bool:
+	var p: Vector2 = at - position
+	var h: float = half()
+	if absf(p.x) > h or p.y > h * 0.8 + 18.0 or p.y < top():
+		return false
+	return p.y > -h * 0.6 or absf(p.x) < h * 0.75
+
+
+# --- What moves ---------------------------------------------------------------
+
+func _make_extras() -> void:
+	for child in _extras.get_children():
+		child.queue_free()
+	_lights.clear()
+	_rings.clear()
+	_rift.clear()
+	_stock.clear()
+	_radar = null
+	_glass = null
+	var step: int = Info.LOOKS.find(Plan.look(level))
+	for l: Array in LIGHTS.get(type, []):
+		var glow: Sprite2D = Art.light_sprite(Art.GLOW)
+		glow.position = l[0]
+		glow.modulate = l[2]
+		glow.scale = Vector2.ONE * float(l[1]) * (1.0 + 0.12 * step)
+		_extras.add_child(glow)
+		_lights.append([glow, float(l[3]), glow.scale.x])
+	match type:
+		"watchtower":
+			_radar = Sprite2D.new()
+			_radar.texture = Plan.part("radar")
+			_radar.scale = Vector2.ONE / Art.PX_PER_UNIT
+			_radar.position.y = -(118 + 14 * step + 52) * KZ
+			_extras.add_child(_radar)
+		"resonance_chamber":
+			for i in 3:
+				var ring: Sprite2D = Art.light_sprite(Art.RING)
+				ring.position.y = -14
+				_extras.add_child(ring)
+				_rings.append(ring)
+			var glow: Sprite2D = Art.light_sprite(Art.GLOW)
+			glow.position.y = -(84 + 8 * step) * KZ
+			_extras.add_child(glow)
+			_lights.append([glow, 1.7, 0.75])
+			_glass = Sprite2D.new()
+			_glass.texture = Plan.part("glass_heart")
+			_glass.scale = Vector2.ONE * 0.36
+			_extras.add_child(_glass)
+			show_note("")
+		"rift_gate":
+			for i in 2:
+				var tear := Sprite2D.new()
+				tear.texture = Plan.part("rift")
+				tear.position.y = -66 - 3 * step
+				tear.modulate.a = 1.0 if i == 0 else 0.55
+				if i == 1:
+					tear.material = Art.additive()
+				_extras.add_child(tear)
+				_rift.append(tear)
+			var halo: Sprite2D = Art.light_sprite(Art.GLOW)
+			halo.position.y = -60
+			halo.modulate = Palette.HIVE
+			_extras.add_child(halo)
+			_lights.append([halo, 1.3, 1.9])
+	_move(0.0)
+
+
+func _process(delta: float) -> void:
+	if not Detail.low:
+		_move(delta)
+
+
+func _move(delta: float) -> void:
+	_time += delta
+	for l: Array in _lights:
+		var beat: float = sin(_time * float(l[1]))
+		(l[0] as Sprite2D).modulate.a = 0.34 + 0.16 * beat
+		(l[0] as Sprite2D).scale = Vector2.ONE * float(l[2]) * (1.0 + 0.06 * beat)
+	if _radar != null:
+		_radar.scale.x = cos(_time * 0.9) / Art.PX_PER_UNIT
+	if _glass != null:
+		_glass.position.y = -(84 + 8 * Info.LOOKS.find(Plan.look(level))) * KZ + sin(_time * 1.6) * 4.0
+		_glass.rotation = sin(_time * 0.7) * 0.10
+		for i in _rings.size():
+			var t: float = fposmod(_time * 0.32 + i / 3.0, 1.0)
+			(_rings[i] as Sprite2D).scale = Vector2(1.0, 0.8) * lerpf(0.25, 1.15, t)
+			(_rings[i] as Sprite2D).modulate.a = 0.7 * (1.0 - t)
+	for i in _rift.size():
+		var tear: Sprite2D = _rift[i]
+		tear.rotation = _time * (0.25 if i == 0 else -0.4)
+		tear.scale = Vector2(0.30, 0.33) * (1.0 + 0.05 * sin(_time * 1.9 + i))
+	if _bubble != null:
+		_bubble.position.y = top() - 34.0 + sin(_time * 2.4) * 4.0
+
+
+## Colors the Resonance Chamber's glass by the note that plays ("" for none).
+func show_note(note: String) -> void:
+	if _glass == null:
+		return
+	var color: Color = NOTE_COLORS.get(note, NOTE_COLORS[""])
+	_glass.modulate = color.lightened(0.25)
+	for ring: Sprite2D in _rings:
+		ring.modulate = Color(color, ring.modulate.a)
+	for l: Array in _lights:
+		(l[0] as Sprite2D).modulate = Color(color, (l[0] as Sprite2D).modulate.a)
+
+
+## Stacks containers in the Warehouse yard: kinds is {resource: 0.0 to 1.0 full}.
+func show_stock(full: Dictionary) -> void:
+	if type != "warehouse":
+		return
+	var want: Array = []
+	var column: int = 0
+	for resource: String in ["alloy", "energy", "glass"]:
+		var share: float = clampf(float(full.get(resource, 0.0)), 0.0, 1.0)
+		var count: int = ceili(share * 8.0) if share > 0.0 else 0
+		for i in count:  # two deep, two wide, two high
+			var at := Vector2(-66.0 + column * 58.0 + (i % 2) * 28.0, 22.0 + (i / 2 % 2) * 20.0 - (i / 4) * 11.0)
+			want.append([{"alloy": "container_alloy", "energy": "container_energy", "glass": "container_xenite"}[resource], at])
+		column += 1
+	if want == _stock:
+		return
+	_stock = want
+	for child in _extras.get_children():
+		child.queue_free()
+	for w: Array in want:
+		var box := Sprite2D.new()
+		box.texture = Plan.part(w[0])
+		box.scale = Vector2.ONE * 0.45
+		box.position = w[1]
+		_extras.add_child(box)
+
+
+# --- Upgrades and bubbles --------------------------------------------------------
+
+func _show_work(ends: int) -> void:
+	if ends <= 0:
+		for child in _work.get_children():
+			child.queue_free()
+		_bar = null
+		return
+	if _bar == null:
+		var scaffold := Sprite2D.new()
+		scaffold.texture = Plan.part("scaffold")
+		var wide: float = half() / 108.0
+		scaffold.scale = Vector2.ONE * wide / Art.PX_PER_UNIT
+		scaffold.position.y = -24.0 * wide
+		_work.add_child(scaffold)
+		_bar = Node2D.new()
+		_bar.draw.connect(_draw_bar)
+		_bar.position = Vector2(0, -8)
+		_bar.z_index = 2
+		_work.add_child(_bar)
+	_upgrade_from = ends - int(data.get("upgrade_s", 1))
+
+
+## Called each second while it's being upgraded.
+func show_time(now: int) -> void:
+	if _bar != null:
+		_bar.set_meta("now", now)
+		_bar.queue_redraw()
+
+
+func _draw_bar() -> void:
+	var now: int = _bar.get_meta("now", 0)
+	var ends: int = int(data.get("upgrade_ends", 0))
+	var part: float = clampf(float(now - _upgrade_from) / maxf(1.0, ends - _upgrade_from), 0.0, 1.0)
+	var font: Font = ThemeDB.fallback_font
+	_bar.draw_circle(Vector2.ZERO, 37, Color(0.03, 0.07, 0.14, 0.88))
+	_bar.draw_arc(Vector2.ZERO, 32, 0, TAU, 40, Color(1, 1, 1, 0.14), 6.0, true)
+	_bar.draw_arc(Vector2.ZERO, 32, -PI / 2, -PI / 2 + TAU * part, 40, Palette.HEAT, 6.0, true)
+	_bar.draw_string(font, Vector2(-32, 6), Clock.short(ends - now), HORIZONTAL_ALIGNMENT_CENTER, 64, 17, Palette.TEXT)
+
+
+func upgrading() -> bool:
+	return int(data.get("upgrade_ends", 0)) > 0
+
+
+## Floats an icon over the building: "" takes it away. loud: it's full or urgent.
+func show_bubble(icon: String, loud: bool = false) -> void:
+	var key: String = icon + str(loud)
+	if key == _bubble_text:
+		return
+	_bubble_text = key
+	if _bubble != null:
+		_bubble.queue_free()
+		_bubble = null
+	if icon.is_empty():
+		return
+	_bubble = Node2D.new()
+	_bubble.position.y = top() - 34.0
+	_bubble.draw.connect(func() -> void:
+		var edge: Color = Palette.EYE if loud else Palette.YOU
+		if loud:
+			_bubble.draw_circle(Vector2.ZERO, 38, Color(edge, 0.22))
+		_bubble.draw_colored_polygon(PackedVector2Array([Vector2(-10, 24), Vector2(10, 24), Vector2(0, 40)]), edge)
+		_bubble.draw_circle(Vector2.ZERO, 30, edge)
+		_bubble.draw_circle(Vector2.ZERO, 27, Color(0.05, 0.10, 0.19, 0.97))
+		_bubble.draw_texture_rect(Plan.icon(icon), Rect2(-19, -19, 38, 38), false)
+	)
+	add_child(_bubble)
+
+
+func hit_bubble(at: Vector2) -> bool:
+	return _bubble != null and (at - position - _bubble.position).length() < 46.0
