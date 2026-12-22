@@ -12,6 +12,7 @@ rebuilt without the others: check_sim_native.py --fuzz-seed S --fuzz-case I.
 from __future__ import annotations
 
 import dataclasses
+import math
 import random
 from dataclasses import dataclass
 
@@ -32,12 +33,13 @@ CORE_MAX_SCALE_BP = 1_000_000
 CORE_MAX_TILE = 999
 CORE_MAX_LEVEL = 10
 CORE_MAX_RELEASE = 100
+CORE_MAX_UNITS = 1000
 
 CLASSES = ("swarm", "armored", "shielded", "air", "cloaked", "titan")
 # Abilities this sim version runs (D-034, D-041).
 SUPPORTED_TOWER_ABILITIES = frozenset({"slow", "reveal", "mark"})
 SUPPORTED_ENEMY_ABILITIES = frozenset({"spawn_on_death"})
-KINDS = {"place": 1, "upgrade": 2, "sell": 3, "call_wave": 4, "retarget": 5}
+KINDS = {"place": 1, "upgrade": 2, "sell": 3, "call_wave": 4, "retarget": 5, "deploy": 6}
 TARGETING = {"first": 0, "strongest": 1, "weakest": 2, "fastest": 3}
 
 
@@ -107,6 +109,8 @@ class Command:
     col: int
     row: int
     rule: int = -1  # retarget only: an index in TARGETING
+    unit_index: int = -1  # deploy only
+    lane_index: int = -1  # deploy only
 
 
 @dataclass(frozen=True)
@@ -126,6 +130,61 @@ class Group:
     hp_bp: int = 10000
     credits_bp: int = 10000
     wave_index: int = 0
+
+
+@dataclass(frozen=True)
+class Unit:
+    """A raid unit type, with its PvP multipliers applied (D-045)."""
+    hp_x100: int
+    armor: int
+    shield_x100: int
+    speed_mtps: int
+    air: bool
+    class_index: int
+    supply: int
+    max_count: int  # 0: only supply limits it
+    damage_x100: int
+    attacks_per_s_x100: int
+    range_mt: int
+    structure_bp: int
+    siege: bool
+    aura_radius_mt: int = 0
+    aura_shield_x100: int = 0
+    disable_reach_mt: int = 0
+    disable_ticks: int = 0
+
+
+@dataclass(frozen=True)
+class RaidRules:
+    versus_bp: tuple[tuple[int, ...], ...]  # [shooter's class][target's class]
+    tower_hp_x100: tuple[int, ...]  # by tower type
+    tower_hp_growth_bp: int
+    wall_hp_x100: int
+    wall_hold_ticks: int
+    garrison_interval_ticks: int
+
+
+@dataclass(frozen=True)
+class BaseTower:
+    tower_index: int
+    col: int
+    row: int
+    level: int
+    targeting: int
+
+
+@dataclass(frozen=True)
+class Raid:
+    units: tuple[Unit, ...]
+    rules: RaidRules
+    core_col: int
+    core_row: int
+    core_hp_x100: int
+    towers: tuple[BaseTower, ...]
+    walls: tuple[tuple[int, int], ...]  # (lane, mt along its ground path)
+    garrison: tuple[int, ...]  # unit types, in the order they leave the Core
+    army: tuple[int, ...]  # how many of each unit type
+    supply_limit: int
 
 
 @dataclass(frozen=True)
@@ -151,6 +210,7 @@ class Case:
     call_credits_per_s: int = 0
     call_credits_max: int = 0
     clean_wave_credits: int = 0
+    raid: Raid | None = None
     # False for a case built to break one of the core's limits; the core must refuse it.
     valid: bool = True
     profile: str = "spec"
@@ -219,7 +279,72 @@ def bundle_rules(bundle: dict) -> tuple[Upgrades, Rules]:
     )
 
 
+def bundle_units(bundle: dict) -> list[dict]:
+    """Raid unit types in index order: sorted by id, as sim_config.gd indexes them."""
+    return sorted(bundle["data"]["raids"]["units"], key=lambda u: u["id"])
+
+
+def resolve_unit(bundle: dict, unit: dict) -> Unit:
+    alien = next(e for e in bundle["data"]["enemies"]["enemies"] if e["id"] == unit["alien"])
+    abilities = {a["type"]: a for a in unit["abilities"]}
+    aura, disable = abilities.get("shield_aura"), abilities.get("disable_tower")
+    pvp = unit["pvp"]
+
+    def scaled(stat: str, bp: str, least: int) -> int:
+        return max(least, min(alien[stat] * pvp[bp] // 10000, MAX_STAT))
+
+    return Unit(
+        scaled("hp_x100", "hp_bp", 1), alien["armor"], scaled("shield_x100", "shield_bp", 0), scaled("speed_mtps", "speed_bp", 1),
+        alien["movement"] == "air", CLASSES.index(alien["class"]), unit["supply"], unit["max_per_army"], unit["damage_x100"],
+        unit["attacks_per_s_x100"], unit["range_mt"], unit["structure_bp"], unit["siege"],
+        aura["radius_mt"] if aura else 0, aura["shield_x100"] if aura else 0,
+        disable["reach_mt"] if disable else 0, ticks(disable["duration_ms"]) if disable else 0,
+    )
+
+
+def raid_rules(bundle: dict) -> RaidRules:
+    part = bundle["data"]["raids"]
+    return RaidRules(
+        tuple(tuple(part["ratings_bp"][part["versus"][a][b]] for b in CLASSES) for a in CLASSES),
+        tuple(part["towers"]["hp_x100"][t["id"]] for t in bundle_towers(bundle)), part["towers"]["hp_growth_bp"],
+        part["walls"]["hp_x100"], ticks(part["walls"]["hold_ms"]), ticks(part["garrison_interval_ms"]),
+    )
+
+
+def _raid_from_spec(bundle: dict, spec: dict, name: str) -> Case:
+    units = bundle_units(bundle)
+    unit_index = {u["id"]: i for i, u in enumerate(units)}
+    tower_index = {t["id"]: i for i, t in enumerate(bundle_towers(bundle))}
+    base, army = spec["base"], spec["army"]
+    lane_ids = [lane["id"] for lane in base["lanes"]]
+    supply = bundle["data"]["raids"]["supply"]
+    counts = [0] * len(units)
+    for entry in army["units"]:
+        counts[unit_index[entry["unit"]]] += entry["count"]
+    upgrades, rules = bundle_rules(bundle)
+    raid = Raid(
+        units=tuple(resolve_unit(bundle, u) for u in units), rules=raid_rules(bundle),
+        core_col=base["core"][0], core_row=base["core"][1], core_hp_x100=base["core_hp_x100"],
+        towers=tuple(BaseTower(tower_index[t["tower"]], *t["tile"], t["level"], TARGETING[t["targeting"]]) for t in base["towers"]),
+        walls=tuple((lane_ids.index(w["lane"]), w["at_mt"]) for w in base["walls"]),
+        garrison=tuple(unit_index[g["unit"]] for g in base["garrison"] for _ in range(g["count"])),
+        army=tuple(counts), supply_limit=supply["base"] + supply["per_nexus_level"] * army["nexus_level"],
+    )
+    return Case(
+        name=name or spec["battle_id"], config_hash=bundle["config_hash"],
+        config_version=bundle["data"]["manifest"]["config_version"], enemies=(), battle_id=spec["battle_id"], seed=spec["seed"],
+        max_ticks=ticks(spec["max_ms"]),
+        lanes=tuple(Lane(tuple(tuple(p) for p in lane["ground"]), tuple(tuple(p) for p in lane["air"])) for lane in base["lanes"]),
+        groups=(), towers=tuple(resolve_tower(bundle, t) for t in bundle_towers(bundle)), upgrades=upgrades, rules=rules, lives=1,
+        commands=tuple(Command(c["tick"], KINDS[c["type"]], -1, 0, 0, -1, unit_index[c["args"]["unit"]],
+                               lane_ids.index(c["args"]["lane"])) for c in spec["commands"]),
+        raid=raid,
+    )
+
+
 def case_from_spec(bundle: dict, spec: dict, name: str = "") -> Case:
+    if spec["mode"] == "raid":
+        return _raid_from_spec(bundle, spec, name)
     enemies = bundle_enemies(bundle)
     index = {e["id"]: i for i, e in enumerate(enemies)}
     towers = bundle_towers(bundle)
@@ -304,7 +429,23 @@ def driver_lines(case: Case) -> list[str]:
     for g in case.groups:
         lines.append(f"group {g.enemy_index} {g.lane_index} {g.count} {g.first_tick} {g.interval_ticks} {g.jitter_ticks} "
                      f"{g.hp_bp} {g.credits_bp} {g.wave_index}")
+    if case.raid:
+        r = case.raid
+        for u in r.units:
+            lines.append(" ".join(["unit", *(str(int(v)) for v in dataclasses.astuple(u))]))
+        rr = r.rules
+        lines.append(" ".join(str(v) for v in (
+            "raidrules", rr.tower_hp_growth_bp, rr.wall_hp_x100, rr.wall_hold_ticks, rr.garrison_interval_ticks,
+            *(bp for row in rr.versus_bp for bp in row), len(rr.tower_hp_x100), *rr.tower_hp_x100)))
+        lines.append(f"raid {r.core_col} {r.core_row} {r.core_hp_x100} {r.supply_limit}")
+        lines += [f"basetower {t.tower_index} {t.col} {t.row} {t.level} {t.targeting}" for t in r.towers]
+        lines += [f"wall {lane} {at}" for lane, at in r.walls]
+        lines.append(" ".join(str(v) for v in ("garrison", len(r.garrison), *r.garrison)))
+        lines.append(" ".join(str(v) for v in ("army", len(r.army), *r.army)))
     for c in case.commands:
+        if c.kind == KINDS["deploy"]:
+            lines.append(f"deploy {c.tick} {c.unit_index} {c.lane_index} {c.tower_index}")
+            continue
         lines.append(f"command {c.tick} {c.kind} {c.tower_index} {c.col} {c.row} {c.rule}")
     return lines
 
@@ -315,7 +456,7 @@ def driver_lines(case: Case) -> list[str]:
 # Profiles in a fixed cycle, so even a short run covers each kind.
 PROFILE_CYCLE = (
     "combat", "typical", "random_config", "edges", "combat",
-    "invalid", "random_config", "combat", "edges", "long",
+    "invalid", "random_config", "random_config", "edges", "long", "raid", "raid_config",
 )
 SPECIAL_SEEDS = (0, 1, 2**31 - 1, 2**32 - 1, 2**32, 2**52, MAX_SEED)
 SPECIAL_SPEEDS = (1, 2, 3, 7, 19, 20, 21, 39, 40, 41, 333, 999, 1000, 1001, 12_345, 1_000_000, MAX_STAT)
@@ -380,6 +521,73 @@ def _even_out(rnd: random.Random, enemies: list[dict], towers: list[dict], damag
                  range_mt=rnd.randint(1500, 7000), splash_mt=rnd.choice((0, 0, rnd.randint(1, 1500))))
     damage["counter_ratings_bp"].update(strong=rnd.randint(10_000, 20_000), neutral=10_000, weak=rnd.randint(1, 10_000))
     damage["min_damage_x100"] = rnd.choice((0, 1, 100))
+
+
+def _hide_and_seek(rnd: random.Random, data: dict) -> None:
+    """Turns an evenly matched config into one about cloaks: most aliens cloaked or
+    titans, reveals that lapse within a few ticks, towers that hold a target long
+    enough to lose sight of it, short-sighted beacons, odd unrevealed shares and
+    marks, and a tower that hits only titans. Ordinary configs almost never put
+    these together, and the rules between them then go untested."""
+    for e in data["enemies"]["enemies"]:
+        if e["movement"] == "ground" and rnd.random() < 0.7:
+            e["class"] = rnd.choice(("cloaked", "cloaked", "titan"))
+    data["status_effects"]["reveal"]["linger_ms"] = rnd.choice((0, 50, 150, 500))
+    data["status_effects"]["mark"]["damage_taken_bp"] = rnd.choice((777, 1000, 3333, 99_999))
+    data["towers"]["retarget_ms"] = rnd.choice((1000, 2000, 5000))
+    towers, counters = data["towers"]["towers"], data["counters"]["counters"]
+    while len(towers) < 4:
+        tid = f"t{len(towers)}"
+        towers.append({**towers[0], "id": tid} if towers else {
+            "id": tid, "cost_credits": 50, "damage_x100": 1000, "shots_per_s_x100": 200, "range_mt": 3000, "splash_mt": 0,
+            "damage_type": "standard", "armor_pierce_bp": 0, "abilities": [], "targeting": "first"})
+    roles = ["beacon", "gun", "splash", "titan_only"] + [rnd.choice(("beacon", "gun", "splash")) for _ in towers[4:]]
+    for t, role in zip(towers, roles):
+        row = counters[t["id"]] = {c: {"rating": "neutral"} for c in CLASSES}
+        row["cloaked"]["unrevealed_damage_bp"] = 0
+        t.update(damage_x100=rnd.randint(100, 3000), shots_per_s_x100=rnd.choice((400, 1000, 2000)), range_mt=rnd.randint(3000, 8000),
+                 splash_mt=0, abilities=[])
+        if role == "beacon":
+            t["range_mt"] = rnd.randint(800, 2500)
+            t["abilities"] = [{"type": "reveal"}] + ([{"type": "mark"}] if rnd.random() < 0.7 else [])
+            row["cloaked"]["unrevealed_damage_bp"] = rnd.choice((0, 3333))
+        elif role == "splash":
+            t.update(splash_mt=rnd.randint(500, 3000))
+            row["cloaked"]["unrevealed_damage_bp"] = rnd.choice((0, 0, 3333, 7777))
+        elif role == "titan_only":
+            for c in CLASSES:
+                row[c]["rating"] = "neutral" if c == "titan" else "cant_hit"
+
+
+def _random_raids(rnd: random.Random, enemies: list[dict], towers: list[dict]) -> dict:
+    """The raids part of a random config: odd units, but ones that last a few hits."""
+    def bp(*usual: int) -> int:
+        return rnd.choice((*usual, rnd.randint(1, 40_000)))
+
+    units = []
+    for i in range(rnd.randint(1, 6)):
+        abilities = []
+        if rnd.random() < 0.35:
+            abilities.append({"type": "shield_aura", "radius_mt": rnd.choice((0, 1000, 2000, rnd.randint(0, 6000))),
+                              "shield_x100": rnd.randint(1, 20_000)})
+        if rnd.random() < 0.35:
+            abilities.append({"type": "disable_tower", "reach_mt": rnd.randint(0, 4000), "duration_ms": _ms(rnd, 50, 8000)})
+        units.append({
+            "id": f"u{i}", "alien": rnd.choice(enemies)["id"], "supply": rnd.randint(1, 8),
+            "max_per_army": rnd.choice((0, 0, 1, 5)), "pvp": {"hp_bp": bp(10_000), "shield_bp": bp(0, 10_000), "speed_bp": bp(10_000)},
+            "damage_x100": rnd.choice((0, rnd.randint(1, 9000), rnd.randint(1, 9000))),
+            "attacks_per_s_x100": rnd.choice((0, 100, 2000, rnd.randint(20, 400))), "range_mt": rnd.choice((0, 1500, rnd.randint(500, 5000))),
+            "structure_bp": rnd.choice((0, 10_000, 30_000, 3333)), "siege": rnd.random() < 0.3, "abilities": abilities,
+        })
+    return {
+        "units": units, "ratings_bp": {"strong": bp(15_000), "neutral": bp(10_000), "weak": bp(5000, 0)},
+        "versus": {a: {b: rnd.choice(("strong", "neutral", "weak")) for b in CLASSES} for a in CLASSES},
+        "supply": {"base": rnd.randint(10, 60), "per_nexus_level": rnd.randint(0, 4)}, "time_limit_ms": 180_000,
+        "garrison_interval_ms": rnd.choice((50, 1000, _ms(rnd, 50, 5000))),
+        "towers": {"hp_x100": {t["id"]: rnd.randint(1, 60_000) for t in towers}, "hp_growth_bp": rnd.choice((0, 14_500, 9000))},
+        "walls": {"hp_x100": rnd.randint(1, 50_000), "hold_ms": rnd.choice((0, 50, 4000, _ms(rnd, 0, 10_000)))},
+        "bases": [], "attack_plans": [],
+    }
 
 
 def _random_bundle(rnd: random.Random) -> dict:
@@ -467,6 +675,20 @@ def _random_bundle(rnd: random.Random) -> dict:
     }
     if rnd.random() < 0.6:
         _even_out(rnd, enemies, towers, bundle["data"]["damage"])
+        if rnd.random() < 0.6:
+            _hide_and_seek(rnd, bundle["data"])
+    return bundle
+
+
+def _raid_bundle(rnd: random.Random) -> dict:
+    """A random config with raids, always evenly matched: a raid is about long fights."""
+    while True:
+        bundle = _random_bundle(rnd)
+        if bundle["data"]["towers"]["towers"]:
+            break
+    data = bundle["data"]
+    _even_out(rnd, data["enemies"]["enemies"], data["towers"]["towers"], data["damage"])
+    data["raids"] = _random_raids(rnd, data["enemies"]["enemies"], data["towers"]["towers"])
     return bundle
 
 
@@ -649,6 +871,140 @@ def random_spec(rnd: random.Random, bundle: dict, profile: str, battle_id: str) 
     }
 
 
+def random_raid_spec(rnd: random.Random, bundle: dict, battle_id: str) -> dict:
+    """A JSON raid spec that the loaders accept: a small base beside its lanes and an
+    army that deploys in bursts, now and then more units than it has."""
+    lanes, tiles = _combat_map(rnd)
+    last = lanes[0]["ground"][-1]
+    for lane in lanes:
+        lane["ground"][-1] = list(last)  # every lane ends at the Core
+        if len(lane["ground"]) > 2:
+            lane["ground"][-2] = [lane["ground"][-2][0], last[1]]
+        if all(p == lane["ground"][0] for p in lane["ground"]):
+            lane["ground"][0] = [last[0], 0]
+        lane["air"] = [list(lane["ground"][0]), list(last)] if lane["ground"][0] != last else [[last[0], 0], list(last)]
+    data, part = bundle["data"], bundle["data"]["raids"]
+    towers, units = bundle_towers(bundle), bundle_units(bundle)
+    level = rnd.randint(0, 10)
+    room = part["supply"]["base"] + part["supply"]["per_nexus_level"] * level
+    army: dict[str, int] = {}
+    for _ in range(rnd.randint(1, 25)):
+        u = rnd.choice(units)
+        if u["supply"] <= room and (u["max_per_army"] == 0 or army.get(u["id"], 0) < u["max_per_army"]):
+            army[u["id"]] = army.get(u["id"], 0) + 1
+            room -= u["supply"]
+    if not army:
+        u = min(units, key=lambda u: (u["supply"], u["id"]))
+        army[u["id"]] = 1  # the least supply any random config gives is 10, and the most a unit takes there 8
+    max_ms = rnd.choice((part["time_limit_ms"], _ms(rnd, 20_000, 120_000)))
+    last_tick = max_ms // MS_PER_TICK - 1
+    walls = {}
+    for _ in range(rnd.randint(0, 6)):
+        lane = rnd.choice(lanes)
+        length = build_length(lane["ground"])
+        if length > 2:
+            walls[(lane["id"], rnd.randint(1, length - 1))] = True
+    deploys = [u for u, n in army.items() for _ in range(n)]
+    rnd.shuffle(deploys)
+    deploys = deploys[:len(deploys) if rnd.random() < 0.8 else rnd.randint(1, len(deploys))]
+    deploys += [rnd.choice(sorted(army)) for _ in range(rnd.choice((0, 0, 0, 2)))]
+    commands, tick = [], rnd.randint(0, 100)
+    favorite = rnd.choice(lanes)["id"]
+    for u in deploys:
+        tick = min(last_tick, tick + rnd.choice((0, 0, 5, 20, rnd.randint(0, 200))))
+        commands.append({"tick": tick, "type": "deploy", "args": {"unit": u, "lane": rnd.choice((favorite, rnd.choice(lanes)["id"]))}})
+    return {
+        "battle_id": battle_id, "mode": "raid", "seed": _seed(rnd), "max_ms": max_ms,
+        "base": {
+            "core": [min(last[0] // 1000, CORE_MAX_TILE), min(last[1] // 1000, CORE_MAX_TILE)],
+            "core_hp_x100": rnd.choice((rnd.randint(1, 5000), rnd.randint(5000, 300_000))),
+            "lanes": lanes,
+            "towers": [{"tower": rnd.choice(towers)["id"], "tile": t, "level": rnd.randint(1, min(4, data["towers"]["field_upgrades"]["max_level"])),
+                        "targeting": rnd.choice(tuple(TARGETING))} for t in tiles[:rnd.choice((0, 3, 8, 12))]],
+            "walls": [{"lane": lane, "at_mt": at} for lane, at in walls],
+            "garrison": [{"unit": rnd.choice(units)["id"], "count": rnd.randint(1, 4)} for _ in range(rnd.choice((0, 1, 3, 5)))],
+        },
+        "army": {"nexus_level": level, "units": [{"unit": u, "count": n} for u, n in army.items()]},
+        "commands": commands,
+    }
+
+
+def build_length(points: list) -> int:
+    return sum(math.isqrt((x1 - x0) ** 2 + (y1 - y0) ** 2) for (x0, y0), (x1, y1) in zip(points, points[1:]))
+
+
+def _raid_breaks(case: Case) -> list[Case]:
+    """The raid with each of its own inputs pushed past the core's limits, one at a time."""
+    raid = case.raid
+    unit = next(i for i, n in enumerate(raid.army) if n)
+    spot = BaseTower(0, 0, 0, 1, 0)
+    out = []
+
+    def add(what: str, raid_changes: dict | None = None, **changes) -> None:
+        if raid_changes is not None:
+            changes["raid"] = dataclasses.replace(raid, **raid_changes)
+        out.append(dataclasses.replace(case, **changes, valid=False, broken=f"raid: {what}"))
+
+    for stat, bad in (("hp_x100", 0), ("armor", -1), ("shield_x100", MAX_STAT + 1), ("speed_mtps", 0), ("class_index", len(CLASSES)),
+                      ("supply", 0), ("max_count", -1), ("damage_x100", -1), ("attacks_per_s_x100", -1), ("range_mt", -1),
+                      ("structure_bp", CORE_MAX_MULT_BP + 1), ("aura_radius_mt", -1), ("aura_shield_x100", MAX_STAT + 1),
+                      ("disable_reach_mt", -1), ("disable_ticks", CORE_MAX_TICKS + 1)):
+        add(f"unit {stat}", {"units": raid.units[:-1] + (dataclasses.replace(raid.units[-1], **{stat: bad}),)})
+    hp = raid.rules.tower_hp_x100
+    for stat, bad in (("tower_hp_growth_bp", -1), ("wall_hp_x100", 0), ("wall_hold_ticks", -1), ("garrison_interval_ticks", 0),
+                      ("tower_hp_x100", hp + (1,)), ("tower_hp_x100", (0,) + hp[1:]),
+                      ("versus_bp", ((CORE_MAX_MULT_BP + 1,) * 6,) * 6)):
+        add(f"{stat} {bad if isinstance(bad, int) else len(bad)}", {"rules": dataclasses.replace(raid.rules, **{stat: bad})})
+    for stat, bad in (("core_col", -1), ("core_row", CORE_MAX_TILE + 1), ("core_hp_x100", 0)):
+        add(stat, {stat: bad})
+    for what, tower in (("unknown tower", {"tower_index": len(case.towers)}), ("tower level 0", {"level": 0}),
+                        ("tower past the top level", {"level": case.upgrades.max_level + 1}),
+                        ("tower rule", {"targeting": len(TARGETING)}), ("tower off the map", {"col": CORE_MAX_TILE + 1})):
+        add(what, {"towers": raid.towers + (dataclasses.replace(spot, **tower),)})
+    add("two towers on a tile", {"towers": (spot, spot)})
+    for what, wall in (("wall at the entrance", (0, 0)), ("wall at the end", (0, build_length(case.lanes[0].ground))),
+                       ("wall on no lane", (len(case.lanes), 1))):
+        add(what, {"walls": raid.walls + (wall,)})
+    add("two walls in one place", {"walls": ((0, 1), (0, 1))})
+    add("unknown garrison unit", {"garrison": raid.garrison + (len(raid.units),)})
+    add("garrison too big", {"garrison": (0,) * (CORE_MAX_UNITS + 1)})
+    add("army list too long", {"army": raid.army + (0,)})
+    add("empty army", {"army": (0,) * len(raid.army)})
+    add("over its supply", {"supply_limit": sum(n * u.supply for n, u in zip(raid.army, raid.units)) - 1})
+    add("too many of a unit", {
+        "units": tuple(dataclasses.replace(u, max_count=1) if i == unit else u for i, u in enumerate(raid.units)),
+        "army": tuple(2 if i == unit else 0 for i in range(len(raid.army))), "supply_limit": MAX_STAT})
+    add("lane without air", lanes=case.lanes + (Lane(case.lanes[0].ground),))
+    add("build tiles", build_tiles=((0, 0),))
+    add("a wave", wave_starts=(0,))
+    add("a tower set", tower_set=(0,))
+    deploy = KINDS["deploy"]
+    for what, bad in (("unknown unit", Command(0, deploy, -1, 0, 0, -1, len(raid.units), 0)),
+                      ("unknown lane", Command(0, deploy, -1, 0, 0, -1, unit, len(case.lanes))),
+                      ("deploy names a tower", Command(0, deploy, 0, 0, 0, -1, unit, 0)),
+                      ("a PvE command", Command(0, KINDS["call_wave"], -1, 0, 0, -1, unit, 0))):
+        add(what, commands=(bad,) + case.commands)
+    return out
+
+
+def _break_raid(rnd: random.Random, case: Case) -> Case:
+    return rnd.choice(_raid_breaks(case))
+
+
+def misuse_cases(seed: int, frozen_bundle: dict) -> list[Case]:
+    """Every way to break a raid and every command misuse, once each: the random
+    invalid cases alone would skip some in a short run."""
+    rnd = random.Random(f"aetd-sim-misuse:{seed}")
+    raid = case_from_spec(frozen_bundle, random_raid_spec(rnd, frozen_bundle, "misuse-raid"), "misuse-raid")
+    while True:
+        stage = case_from_spec(frozen_bundle, random_spec(rnd, frozen_bundle, "combat", "misuse"), "misuse")
+        if stage.build_tiles:
+            break
+    stage = dataclasses.replace(stage, commands=())
+    return _raid_breaks(raid) + [dataclasses.replace(stage, commands=(bad,), valid=False, broken=f"command: {what}")
+                                 for what, bad in _bad_commands(stage)]
+
+
 def _break_one(rnd: random.Random, case: Case) -> Case:
     """Pushes exactly one value past the core's limits."""
     lanes = list(case.lanes)
@@ -790,14 +1146,15 @@ def _break_waves(rnd: random.Random, case: Case) -> Case:
     return dataclasses.replace(case, **{field: rnd.choice((-1, MAX_STAT + 1))}, broken=field)
 
 
-def _break_command(rnd: random.Random, case: Case) -> Case:
-    """A command no loader would pass: the core must refuse the whole battle."""
+def _bad_commands(case: Case) -> list[tuple[str, Command]]:
+    """Commands no loader would pass."""
     tiles = case.build_tiles or ((0, 0),)
     col, row = tiles[0]
-    cases = [
+    return [
         ("tick at the end", Command(case.max_ticks, 2, -1, col, row)),
         ("negative tick", Command(-1, 2, -1, col, row)),
-        ("unknown kind", Command(0, rnd.choice((0, max(KINDS.values()) + 1)), -1, col, row)),
+        ("kind 0", Command(0, 0, -1, col, row)),
+        ("unknown kind", Command(0, max(KINDS.values()) + 1, -1, col, row)),
         ("call_wave names a tile", Command(0, KINDS["call_wave"], -1, col + 1, row)),
         ("call_wave names a tower", Command(0, KINDS["call_wave"], 0, 0, 0)),
         ("not a build tile", Command(0, 2, -1, CORE_MAX_TILE, CORE_MAX_TILE)
@@ -809,9 +1166,14 @@ def _break_command(rnd: random.Random, case: Case) -> Case:
         ("retarget names a tower", Command(0, KINDS["retarget"], 0, col, row, 0)),
         ("retarget off the build tiles", Command(0, KINDS["retarget"], -1, -1, 0, 0)),
         ("upgrade names a rule", Command(0, 2, -1, col, row, 0)),
+        ("deploy outside a raid", Command(0, KINDS["deploy"], -1, 0, 0, -1, 0, 0)),
         ("call_wave names a rule", Command(0, KINDS["call_wave"], -1, 0, 0, 0)),
     ]
-    what, bad = rnd.choice(cases)
+
+
+def _break_command(rnd: random.Random, case: Case) -> Case:
+    """A command no loader would pass: the core must refuse the whole battle."""
+    what, bad = rnd.choice(_bad_commands(case))
     build_tiles = case.build_tiles or ((0, 0),)
     commands = list(case.commands)
     if what in ("negative tick",) or not commands:
@@ -864,9 +1226,13 @@ _BREAK_M1 = (_break_tower, _break_rules, _break_spec, _break_group_scale, _break
 def random_case(seed: int, index: int, frozen_bundle: dict) -> Case:
     rnd = random.Random(f"aetd-sim-fuzz:{seed}:{index}")
     profile = PROFILE_CYCLE[index % len(PROFILE_CYCLE)]
+    battle_id = f"fuzz-{seed}-{index}"
+    if profile in ("raid", "raid_config") or (profile == "invalid" and rnd.random() < 0.4):
+        bundle = _raid_bundle(rnd) if profile == "raid_config" else frozen_bundle
+        case = dataclasses.replace(case_from_spec(bundle, random_raid_spec(rnd, bundle, battle_id), battle_id), profile=profile)
+        return dataclasses.replace(_break_raid(rnd, case), valid=False) if profile == "invalid" else case
     bundle = _random_bundle(rnd) if profile == "random_config" else frozen_bundle
     spec_profile = rnd.choice(("typical", "combat", "combat")) if profile in ("random_config", "invalid") else profile
-    battle_id = f"fuzz-{seed}-{index}"
     case = case_from_spec(bundle, random_spec(rnd, bundle, spec_profile, battle_id), battle_id)
     case = dataclasses.replace(case, profile=profile)
     if profile == "invalid":
@@ -918,6 +1284,12 @@ def _smaller(case: Case):
         yield dataclasses.replace(case, tower_set=tower_set)
     if case.seed != 0:
         yield dataclasses.replace(case, seed=0)
+    if case.raid:
+        raid = case.raid
+        for name in ("towers", "walls", "garrison"):
+            items = getattr(raid, name)
+            for i in range(len(items)):
+                yield dataclasses.replace(case, raid=dataclasses.replace(raid, **{name: items[:i] + items[i + 1:]}))
 
 
 def shrink(case: Case, still_fails, max_steps: int = 3000) -> Case:

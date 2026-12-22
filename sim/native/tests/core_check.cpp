@@ -34,7 +34,7 @@ std::vector<int64_t> read_ints(std::istringstream &in, int64_t count) {
 }
 
 void print_result(const Battle &battle) {
-	static const char *names[] = { "running", "cleared", "timed_out", "lost" };
+	static const char *names[] = { "running", "cleared", "timed_out", "lost", "breached", "repelled" };
 	std::cout << "result " << names[battle.outcome] << " " << battle.tick << " lives=" << battle.lives
 			  << " credits=" << battle.credits_x100 << " kills=" << battle.kills << " leaked=" << battle.leaked_count
 			  << " refused=" << battle.refused_commands << " spawned=" << battle.spawned_count << " " << battle.state_hash();
@@ -147,6 +147,51 @@ int main() {
 		} else if (cmd == "command") {
 			Command c;
 			in >> c.tick >> c.kind >> c.tower_index >> c.col >> c.row >> c.rule;
+			spec.commands.push_back(c);
+		} else if (cmd == "unit") {
+			UnitType u;
+			int64_t air, siege;
+			in >> u.hp_x100 >> u.armor >> u.shield_x100 >> u.speed_mtps >> air >> u.class_index >> u.supply >> u.max_count >>
+					u.damage_x100 >> u.attacks_per_s_x100 >> u.range_mt >> u.structure_bp >> siege >> u.aura_radius_mt >>
+					u.aura_shield_x100 >> u.disable_reach_mt >> u.disable_ticks;
+			u.air = air != 0;
+			u.siege = siege != 0;
+			config.units.push_back(u);
+		} else if (cmd == "raidrules") {
+			RaidRules &r = config.raid;
+			in >> r.tower_hp_growth_bp >> r.wall_hp_x100 >> r.wall_hold_ticks >> r.garrison_interval_ticks;
+			for (auto &row : r.versus_bp) {
+				for (auto &bp : row) {
+					in >> bp;
+				}
+			}
+			int64_t n;
+			in >> n;
+			r.tower_hp_x100 = read_ints(in, n);
+		} else if (cmd == "raid") {
+			RaidSpec r;
+			in >> r.core_col >> r.core_row >> r.core_hp_x100 >> r.supply_limit;
+			spec.raid = r;
+		} else if (cmd == "basetower") {
+			BaseTower t;
+			in >> t.tower_index >> t.col >> t.row >> t.level >> t.targeting;
+			spec.raid->towers.push_back(t);
+		} else if (cmd == "wall") {
+			WallSpec w;
+			in >> w.lane_index >> w.at_mt;
+			spec.raid->walls.push_back(w);
+		} else if (cmd == "garrison") {
+			int64_t n;
+			in >> n;
+			spec.raid->garrison = read_ints(in, n);
+		} else if (cmd == "army") {
+			int64_t n;
+			in >> n;
+			spec.raid->army = read_ints(in, n);
+		} else if (cmd == "deploy") {
+			Command c;
+			c.kind = DEPLOY;
+			in >> c.tick >> c.unit_index >> c.lane_index >> c.tower_index;
 			spec.commands.push_back(c);
 		} else if (cmd == "lane") {
 			LaneSpec lane;

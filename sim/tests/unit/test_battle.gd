@@ -531,12 +531,20 @@ func _effects(groups: Array, commands: Array, hp_bp: int = 1000000) -> Dictionar
 	return spec_data
 
 
+## Runs until the first alien takes damage, for 50 s at most, so a broken battle can't hang the tests.
+func _until_hit(battle: Battle) -> void:
+	for i in 1000:
+		if not battle.aliens.is_empty() and battle.aliens[0].hp_x100 < battle.aliens[0].max_hp_x100:
+			return
+		battle.advance()
+	expect_true(false, "the first alien is hit within 50 s")
+
+
 func test_a_hit_slows_for_its_duration_then_speed_returns() -> bool:
 	var config: SimConfig = _config({"swarmer": 1000})  # 50 mt a tick
 	var ion: SimConfig.TowerType = config.tower("ion_disruptor")
 	var battle: Battle = _battle(_effects([_group("swarmer", 1)], [_command(0, "place", [2, 5], "ion_disruptor")]), config)
-	while battle.outcome == Battle.Outcome.RUNNING and (battle.aliens.is_empty() or battle.aliens[0].slow_bp == 0):
-		battle.advance()
+	_until_hit(battle)
 	expect_eq(battle.aliens[0].slow_bp, ion.slow_bp, "slowed by the hit")
 	expect_eq(battle.queue_command("sell", Vector2i(2, 5)), "", "sell it, so it can't hit again")
 	var hit_at: int = battle.aliens[0].distance_mt
@@ -588,14 +596,38 @@ func test_a_beacon_lets_towers_hit_cloaked_aliens_and_lingers() -> bool:
 	return true
 
 
+func test_a_tower_drops_its_target_when_the_reveal_lapses() -> bool:
+	# The turret holds a target for 5 s, and the Phaser goes dark while still in its range.
+	var bundle: Dictionary = load_json(BUNDLE)
+	bundle["data"]["towers"]["retarget_ms"] = 5000
+	for entry in bundle["data"]["enemies"]["enemies"]:
+		if entry["id"] == "phaser":
+			entry["speed_mtps"] = 500
+	var config := SimConfig.new()
+	expect_true(config.load_bundle(bundle), "config loads: %s" % str(config.errors))
+	var commands: Array = [_command(0, "place", [2, 9], "pulse_turret"), _command(0, "place", [2, 6], "sensor_beacon")]
+	var battle: Battle = _battle(_effects([_group("phaser", 1)], commands), config)
+	_until_hit(battle)
+	for i in 1000:
+		if not battle.aliens[0].revealed:
+			break
+		battle.advance()
+	var tower: Dictionary = battle.towers[0]
+	var alien: Dictionary = battle.aliens[0]
+	expect_true(Vector2i(tower.x - alien.x, tower.y - alien.y).length_squared() < tower.range_mt * tower.range_mt, "still in range")
+	for i in 20:
+		battle.advance()
+	expect_eq(battle.aliens[0].hp_x100, alien.hp_x100, "no hit once it's hidden again")
+	return true
+
+
 func test_a_mark_adds_its_share_once() -> bool:
 	var config: SimConfig = _config({"swarmer": 1000})
 	var beacons: Array = [_command(0, "place", [2, 4], "sensor_beacon"), _command(0, "place", [2, 3], "sensor_beacon")]
 	var plain: int = config.tower("pulse_turret").damage_x100  # neutral against the Swarmer, which has no armor
 	for n in [0, 1, 2]:
 		var battle: Battle = _battle(_effects([_group("swarmer", 1)], [_command(0, "place", [2, 5], "pulse_turret")] + beacons.slice(0, n)), config)
-		while battle.aliens.is_empty() or battle.aliens[0].hp_x100 == battle.aliens[0].max_hp_x100:
-			battle.advance()
+		_until_hit(battle)
 		var taken: int = battle.aliens[0].max_hp_x100 - battle.aliens[0].hp_x100
 		expect_eq(battle.aliens[0].marked, n > 0, "marked with %d beacons" % n)
 		expect_eq(taken, plain * (10000 + (config.mark_bp if n > 0 else 0)) / 10000, "the first hit with %d beacons" % n)

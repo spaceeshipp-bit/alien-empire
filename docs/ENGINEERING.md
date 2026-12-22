@@ -21,7 +21,7 @@ Each system ships with all of these, or the reason one doesn't apply is written 
 | Layer | What it is | Where |
 | --- | --- | --- |
 | Unit tests | Each rule alone, including the refusals. A test file that doesn't compile fails the run. | `sim/tests/unit/`, `tools/tests/` |
-| Reference model | The rule written a second, independent way in Python, in closed form where possible | `tools/reference/sim_model.py` (D-028) |
+| Reference model | The rule written a second, independent way in Python, in closed form where possible | `tools/reference/sim_model.py`, and `raid_model.py` for raids (D-028, D-045) |
 | Generated battles | Fresh battles each CI run, matched to the model, fresh and on a reused battle, plus battles built to break the core's limits | `tools/sim_cases.py`, `tools/check_sim_native.py` |
 | Sanitizers and shipped builds | The C++ core under UBSan and ASan, and as plain -O2 and -O3 builds, all answering the same | `tools/check_sim_native.py` |
 | Platforms | x86-64 and ARM, g++ and clang++, with identical answers. The APK's sim library must resolve every import against the APK's C++ runtime and Android's libc (D-030). | CI jobs `core`, `core-agree` and `android` |
@@ -45,7 +45,7 @@ Reviews have paid for themselves every time. So far they have caught:
 When a change can alter a battle's result, do these steps in this order. `SIM_VERSION` is hashed into every state, so raising it changes every recorded hash.
 
 1. Change the core, raise `SIM_VERSION` in `fx.h`, and teach `tools/reference/sim_model.py` the new rule. Raise its `MODEL_SIM_VERSION` to match. Record the rule and its integer rounding as a decision.
-2. If the rule adds inputs, such as towers, commands or config fields, extend `tools/sim_cases.py` (`random_spec`, `_random_bundle`, `case_from_spec`, `driver_lines`) and `sim/native/tests/core_check.cpp`, so generated battles use them.
+2. If the rule adds inputs, such as towers, commands or config fields, extend `tools/sim_cases.py` (`random_spec`, `random_raid_spec`, `_random_bundle`, `case_from_spec`, `driver_lines`) and `sim/native/tests/core_check.cpp`, so generated battles use them.
 3. Run `python3 tools/gen_battles.py`. It uses only the model, so it's correct as soon as the model is.
 4. Delete `sim/tests/golden/expected.json`.
 5. `python3 tools/check_sim_native.py --fuzz 2000` must pass. It skips the goldens with a note, and checks the regenerated battles and the fuzz against the model.

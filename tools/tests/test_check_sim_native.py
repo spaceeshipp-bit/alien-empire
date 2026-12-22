@@ -75,3 +75,12 @@ def test_builds_cover_the_shipped_optimization_levels():
     assert any("-O2" in f for f in flags.values())  # godot-cpp template_debug
     assert any("-O3" in f for f in flags.values())  # godot-cpp template_release
     assert {"-std=c++17", "-fno-exceptions", "-fwrapv"} <= set(csn.COMMON)
+
+
+def test_every_misuse_is_planned_once_and_must_be_refused():
+    plan = csn.Plan()
+    count = csn.add_misuse(plan, seed=1)
+    whats = [what for what, _, _ in plan.expect]
+    assert count == len(set(whats)) == len(whats) > 50
+    assert all(want == csn.Prefix("error") for _, want, _ in plan.expect)
+    assert any("deploy outside a raid" in w for w in whats) and any("over its supply" in w for w in whats)

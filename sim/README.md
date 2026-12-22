@@ -21,6 +21,7 @@ The battle itself is C++ (`native/`), built into a GDExtension that the client a
 | File | Role |
 | --- | --- |
 | `native/src/core/battle.*` | One battle: spawns, movement, leaks, checkpoints, state hash |
+| `native/src/core/raid.cpp` | A raid's own rules: units, garrison, walls, the Core (D-045) |
 | `native/src/core/lane_path.*` | Lane geometry with integer segment lengths |
 | `native/src/core/sim_rng.*` | xoshiro128** generator |
 | `native/src/core/state_hasher.h`, `sha256.*` | SHA-256 over integers and strings |
@@ -29,6 +30,7 @@ The battle itself is C++ (`native/`), built into a GDExtension that the client a
 | `native/tests/core_check.cpp` | Drives the core without Godot for `tools/check_sim_native.py` |
 | `aetd_sim.gdextension`, `bin/` | How Godot loads the core, and the built libraries (`bin/` is git-ignored) |
 | `core/battle.gd` | Checks a config and spec fit, hands them to the core, exposes results |
+| `core/stage.gd`, `core/raid.gd` | Build the battle spec of a stage or a raid from the config |
 | `core/battle_spec.gd`, `core/sim_config.gd` | Read and check a battle spec and a config bundle |
 | `core/lane_path.gd`, `core/sim_rng.gd`, `core/state_hasher.gd`, `core/fx.gd`, `core/sim_version.gd` | Thin wrappers over the core |
 | `core/data_reader.gd`, `core/json_file.gd` | Safe JSON reading |

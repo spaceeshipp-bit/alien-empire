@@ -1,0 +1,673 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.alien-empire-td.invalid/raids.schema.json",
+  "title": "Raids",
+  "description": "Raid units, the rules of a raid and sample bases (D-045). Unit damage, fire rate and range, tower, wall and Core HP and the garrison's pace are provisional: the build prompt doesn't give them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "units",
+    "ratings_bp",
+    "versus",
+    "supply",
+    "time_limit_ms",
+    "garrison_interval_ms",
+    "towers",
+    "walls",
+    "bases",
+    "attack_plans"
+  ],
+  "properties": {
+    "units": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/unit"
+      },
+      "minItems": 1,
+      "maxItems": 64
+    },
+    "ratings_bp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "strong",
+        "neutral",
+        "weak"
+      ],
+      "properties": {
+        "strong": {
+          "$ref": "common.schema.json#/$defs/bp",
+          "maximum": 100000,
+          "description": "Damage of a unit to one of a class it beats."
+        },
+        "neutral": {
+          "$ref": "common.schema.json#/$defs/bp",
+          "maximum": 100000,
+          "description": "Damage where neither beats the other."
+        },
+        "weak": {
+          "$ref": "common.schema.json#/$defs/bp",
+          "maximum": 100000,
+          "description": "Damage to a class that beats it."
+        }
+      },
+      "description": "What the ratings in versus mean. Separate from the towers' ratings in damage.json, so PvP tuning never changes PvE."
+    },
+    "versus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "swarm",
+        "armored",
+        "shielded",
+        "air",
+        "cloaked",
+        "titan"
+      ],
+      "properties": {
+        "swarm": {
+          "$ref": "#/$defs/row"
+        },
+        "armored": {
+          "$ref": "#/$defs/row"
+        },
+        "shielded": {
+          "$ref": "#/$defs/row"
+        },
+        "air": {
+          "$ref": "#/$defs/row"
+        },
+        "cloaked": {
+          "$ref": "#/$defs/row"
+        },
+        "titan": {
+          "$ref": "#/$defs/row"
+        }
+      },
+      "description": "The unit cycle: the rating of a unit of each class against one of each class."
+    },
+    "supply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base",
+        "per_nexus_level"
+      ],
+      "properties": {
+        "base": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "An army's supply limit at Nexus level 0."
+        },
+        "per_nexus_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "Added per Nexus level."
+        }
+      }
+    },
+    "time_limit_ms": {
+      "$ref": "common.schema.json#/$defs/ms",
+      "minimum": 50,
+      "maximum": 3600000,
+      "description": "A raid that lasts this long is held by the defender."
+    },
+    "garrison_interval_ms": {
+      "$ref": "common.schema.json#/$defs/ms",
+      "minimum": 50,
+      "maximum": 3600000,
+      "description": "Time between two garrison units leaving the Core."
+    },
+    "towers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hp_x100",
+        "hp_growth_bp"
+      ],
+      "properties": {
+        "hp_x100": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000,
+            "description": "HP at level 1, times 100."
+          },
+          "description": "Each tower's HP. Only raids damage towers."
+        },
+        "hp_growth_bp": {
+          "$ref": "common.schema.json#/$defs/bp",
+          "maximum": 1000000,
+          "description": "HP multiplier per level gained (compounding)."
+        }
+      }
+    },
+    "walls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hp_x100",
+        "hold_ms"
+      ],
+      "properties": {
+        "hp_x100": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000000,
+          "description": "A wall's HP, times 100."
+        },
+        "hold_ms": {
+          "$ref": "common.schema.json#/$defs/ms",
+          "maximum": 3600000,
+          "description": "A standing wall holds each ground unit that reaches it this long, once, so no lane is ever sealed."
+        }
+      }
+    },
+    "bases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/base"
+      },
+      "description": "Sample layouts for the offline prototype."
+    },
+    "attack_plans": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/plan"
+      },
+      "description": "Sample armies with their deployments. Each one beats its base (tools/raid_sim.py --check)."
+    }
+  },
+  "$defs": {
+    "unit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "alien",
+        "role",
+        "supply",
+        "max_per_army",
+        "pvp",
+        "damage_x100",
+        "attacks_per_s_x100",
+        "range_mt",
+        "structure_bp",
+        "siege",
+        "abilities"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "alien": {
+          "$ref": "common.schema.json#/$defs/id",
+          "description": "The alien whose class, HP, armor, shield, speed and movement it starts from."
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One-line role for designers."
+        },
+        "supply": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "description": "What it takes of the army's supply limit."
+        },
+        "max_per_army": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "At most this many in one army. 0 for no limit but supply."
+        },
+        "pvp": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "hp_bp",
+            "shield_bp",
+            "speed_bp"
+          ],
+          "properties": {
+            "hp_bp": {
+              "$ref": "common.schema.json#/$defs/bp",
+              "maximum": 1000000,
+              "description": "Multiplies the alien's hp."
+            },
+            "shield_bp": {
+              "$ref": "common.schema.json#/$defs/bp",
+              "maximum": 1000000,
+              "description": "Multiplies the alien's shield."
+            },
+            "speed_bp": {
+              "$ref": "common.schema.json#/$defs/bp",
+              "maximum": 1000000,
+              "description": "Multiplies the alien's speed."
+            }
+          },
+          "description": "PvP multipliers on the alien's stats."
+        },
+        "damage_x100": {
+          "$ref": "common.schema.json#/$defs/x100",
+          "maximum": 1000000000,
+          "description": "Damage per hit, times 100."
+        },
+        "attacks_per_s_x100": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000,
+          "description": "Attacks per second, times 100."
+        },
+        "range_mt": {
+          "$ref": "common.schema.json#/$defs/mt",
+          "maximum": 1000000000,
+          "description": "How far it shoots."
+        },
+        "structure_bp": {
+          "$ref": "common.schema.json#/$defs/bp",
+          "maximum": 100000,
+          "description": "Share of its damage it does to towers and walls. The Breacher does triple: 30000."
+        },
+        "siege": {
+          "type": "boolean",
+          "description": "It goes for towers, walls and the Core before units, and stands until they fall. Other units stand only for units and the Core."
+        },
+        "abilities": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "radius_mt",
+                  "shield_x100"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "shield_aura",
+                    "description": "Allies within the radius have this much more shield. It doesn't stack."
+                  },
+                  "radius_mt": {
+                    "$ref": "common.schema.json#/$defs/mt",
+                    "maximum": 1000000000,
+                    "description": "The aura's radius."
+                  },
+                  "shield_x100": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000000,
+                    "description": "The shield it lends, times 100."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "reach_mt",
+                  "duration_ms"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "disable_tower",
+                    "description": "Once, it turns off a tower it reaches."
+                  },
+                  "reach_mt": {
+                    "$ref": "common.schema.json#/$defs/mt",
+                    "maximum": 1000000000,
+                    "description": "How close it must come."
+                  },
+                  "duration_ms": {
+                    "$ref": "common.schema.json#/$defs/ms",
+                    "minimum": 50,
+                    "maximum": 3600000,
+                    "description": "How long the tower is off."
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "swarm",
+        "armored",
+        "shielded",
+        "air",
+        "cloaked",
+        "titan"
+      ],
+      "properties": {
+        "swarm": {
+          "enum": [
+            "strong",
+            "neutral",
+            "weak"
+          ]
+        },
+        "armored": {
+          "enum": [
+            "strong",
+            "neutral",
+            "weak"
+          ]
+        },
+        "shielded": {
+          "enum": [
+            "strong",
+            "neutral",
+            "weak"
+          ]
+        },
+        "air": {
+          "enum": [
+            "strong",
+            "neutral",
+            "weak"
+          ]
+        },
+        "cloaked": {
+          "enum": [
+            "strong",
+            "neutral",
+            "weak"
+          ]
+        },
+        "titan": {
+          "enum": [
+            "strong",
+            "neutral",
+            "weak"
+          ]
+        }
+      }
+    },
+    "base": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "nexus_level",
+        "width",
+        "height",
+        "core",
+        "core_hp_x100",
+        "lanes",
+        "towers",
+        "walls",
+        "garrison"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "nexus_level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "The defender's Nexus level, which sets the tower slots: 10 plus 1 per 3 levels."
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Tiles across."
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Tiles down."
+        },
+        "core": {
+          "$ref": "#/$defs/tile",
+          "description": "The Core's tile. Every route ends within 1.5 tiles of its center."
+        },
+        "core_hp_x100": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000000,
+          "description": "The Core's HP, times 100. The raid is won when it's gone."
+        },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/lane"
+          },
+          "minItems": 1,
+          "maxItems": 64
+        },
+        "towers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tower"
+          },
+          "maxItems": 4096,
+          "description": "Built towers, which take ids 1, 2, 3, ... in this order."
+        },
+        "walls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/wall"
+          },
+          "maxItems": 1000
+        },
+        "garrison": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/troop"
+          },
+          "maxItems": 64,
+          "description": "Units that leave the Core one by one, in this order."
+        }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "base",
+        "nexus_level",
+        "deployments"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "base": {
+          "$ref": "common.schema.json#/$defs/id",
+          "description": "The base it attacks."
+        },
+        "nexus_level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "The attacker's Nexus level, which sets the supply limit."
+        },
+        "deployments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "unit",
+              "count",
+              "lane",
+              "at_ms",
+              "interval_ms"
+            ],
+            "properties": {
+              "unit": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "How many."
+              },
+              "lane": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "at_ms": {
+                "$ref": "common.schema.json#/$defs/ms",
+                "description": "When the first one deploys."
+              },
+              "interval_ms": {
+                "$ref": "common.schema.json#/$defs/ms",
+                "description": "Time between them."
+              }
+            }
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "common.schema.json#/$defs/mt",
+          "maximum": 1000000
+        },
+        {
+          "$ref": "common.schema.json#/$defs/mt",
+          "maximum": 1000000
+        }
+      ],
+      "items": false,
+      "minItems": 2
+    },
+    "path": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/point"
+      },
+      "minItems": 2
+    },
+    "tile": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "description": "[column, row] of a map tile."
+    },
+    "lane": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "ground",
+        "air"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "ground": {
+          "$ref": "#/$defs/path",
+          "description": "From the map edge, where attackers deploy, to the Core."
+        },
+        "air": {
+          "$ref": "#/$defs/path",
+          "description": "The route of air units on this lane."
+        }
+      }
+    },
+    "tower": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tower",
+        "tile",
+        "level",
+        "targeting"
+      ],
+      "properties": {
+        "tower": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "tile": {
+          "$ref": "#/$defs/tile"
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Its level, up to field_upgrades.max_level."
+        },
+        "targeting": {
+          "enum": [
+            "first",
+            "strongest",
+            "weakest",
+            "fastest"
+          ]
+        }
+      }
+    },
+    "wall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lane",
+        "at_mt"
+      ],
+      "properties": {
+        "lane": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "at_mt": {
+          "$ref": "common.schema.json#/$defs/mt",
+          "minimum": 1,
+          "description": "How far along the lane's ground path it stands."
+        }
+      }
+    },
+    "troop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "count"
+      ],
+      "properties": {
+        "unit": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "How many of them."
+        }
+      }
+    }
+  }
+}

@@ -11,7 +11,8 @@ Every build gets the same plan, and must answer every line as expected:
   (tools/reference/sim_model.py) on outcome, ticks, lives, credits, kills, leaks,
   refused commands, every checkpoint and the final hash: run with the command log
   in the spec, again with each command queued live on its tick, and on a reused
-  battle. Cases built to break one of the core's limits must be refused.
+  battle. Cases built to break one of the core's limits must be refused;
+- every way to break a raid's inputs or misuse a command, once each, all refused.
 The builds must also answer identically to each other.
 
 A generated battle that fails is shrunk to a smaller one that still fails, and
@@ -244,6 +245,16 @@ def add_fuzz(plan: Plan, seed: int, count: int, only_case: int | None) -> list[s
     return cases
 
 
+def add_misuse(plan: Plan, seed: int) -> int:
+    """One battle for each way to break a raid or a command, which the core must refuse."""
+    cases = sim_cases.misuse_cases(seed, load(GOLDEN / "config_bundle.json"))
+    for case in cases:
+        for line in sim_cases.driver_lines(case):
+            plan.send(line)
+        plan.ask("battle_run", f"misuse: refuses {case.broken}", Prefix("error"))
+    return len(cases)
+
+
 def run_driver(binary: Path, lines: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run([str(binary)], input="\n".join(lines) + "\n", capture_output=True, text=True)
 
@@ -309,6 +320,7 @@ def main(argv: list[str] | None = None) -> int:
     add_vectors(plan)
     goldens = add_goldens(plan)
     generated = add_generated(plan)
+    misuse = add_misuse(plan, args.fuzz_seed)
     cases = add_fuzz(plan, args.fuzz_seed, args.fuzz, args.fuzz_case) if args.fuzz > 0 or args.fuzz_case is not None else []
 
     print("compiler " + describe_compiler(compiler()))
@@ -370,8 +382,8 @@ def main(argv: list[str] | None = None) -> int:
     valid = sum(1 for c in cases if c.valid)
     print(f"{len(BUILDS)} builds: {', '.join(BUILDS)}")
     print(f"each answered {len(plan.expect)} checks: vectors, {goldens} golden battles, the {generated} committed "
-          f"generated battles, {valid} fresh ones against the reference model and {len(cases) - valid} it must refuse "
-          f"(fuzz seed {args.fuzz_seed})")
+          f"generated battles, {valid} fresh ones against the reference model and {len(cases) - valid} it must refuse, "
+          f"and {misuse} misuses, each refused (fuzz seed {args.fuzz_seed})")
     print(f"answers sha256 {digest}")
     print("RESULT: " + ("PASS" if failures == 0 else f"FAIL ({failures} wrong answers)"))
     return 0 if failures == 0 else 1

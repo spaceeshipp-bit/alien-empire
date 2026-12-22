@@ -8,9 +8,13 @@
 //   placement order; every targeting tie goes to the lower id
 // - no engine physics, navigation, timers or random functions
 //
+// A battle is a PvE stage or, when its spec has a raid, a raid on a saved base
+// (D-045): attacking units take the aliens' place, a garrison meets them, and
+// both sides' units shoot. The raid's own rules are in raid.cpp.
+//
 // Inputs arrive already validated by the GDScript loaders (sim_config.gd,
 // battle_spec.gd); setup() re-checks what could otherwise crash or overflow.
-// tools/reference/sim_model.py states the same rules a second way.
+// tools/reference/sim_model.py and raid_model.py state the same rules a second way.
 #pragma once
 
 #include <array>
@@ -21,6 +25,7 @@
 #include <vector>
 
 #include "core/lane_path.h"
+#include "core/state_hasher.h"
 #include "core/sim_rng.h"
 
 namespace aetd::sim {
@@ -101,6 +106,45 @@ struct EffectRules {
 	int64_t mark_bp = 0;
 };
 
+// A raid unit, with its PvP multipliers already applied to the alien it's based on.
+struct UnitType {
+	int64_t hp_x100 = 0;
+	int64_t armor = 0;
+	int64_t shield_x100 = 0;
+	int64_t speed_mtps = 0;
+	bool air = false;
+	int64_t class_index = SWARM;
+	int64_t supply = 1;
+	// At most this many in one army; 0 for no limit but supply.
+	int64_t max_count = 0;
+	int64_t damage_x100 = 0;
+	int64_t attacks_per_s_x100 = 0;
+	int64_t range_mt = 0;
+	// Its damage to towers and walls, as a share of its damage.
+	int64_t structure_bp = 10000;
+	// Goes for towers, walls and the Core before units, and stands until they fall.
+	bool siege = false;
+	// Aegis: the shield it lends every ally within the radius. 0 for none.
+	int64_t aura_radius_mt = 0;
+	int64_t aura_shield_x100 = 0;
+	// Ghost: once, it turns off a tower within reach for this long. 0 for none.
+	int64_t disable_reach_mt = 0;
+	int64_t disable_ticks = 0;
+};
+
+struct RaidRules {
+	// Damage of a unit of the row's class to one of the column's.
+	std::array<std::array<int64_t, CLASS_COUNT>, CLASS_COUNT> versus_bp{};
+	// Each tower type's HP at level 1, and its growth per level above that.
+	std::vector<int64_t> tower_hp_x100;
+	int64_t tower_hp_growth_bp = 10000;
+	int64_t wall_hp_x100 = 1;
+	// A wall holds each ground attacker this long, or until it falls.
+	int64_t wall_hold_ticks = 0;
+	// Time between two garrison units leaving the Core.
+	int64_t garrison_interval_ticks = 1;
+};
+
 struct BattleConfig {
 	std::string config_hash;
 	int64_t config_version = 0;
@@ -110,6 +154,8 @@ struct BattleConfig {
 	FieldUpgrades upgrades;
 	DamageRules damage;
 	EffectRules effects;
+	std::vector<UnitType> units;
+	RaidRules raid;
 	int64_t regen_per_second_x100 = 0;
 	int64_t regen_delay_ticks = 0;
 	int64_t retarget_ticks = 1;
@@ -135,8 +181,9 @@ struct SpawnGroup {
 };
 
 // CALL_WAVE brings the next wave in now, for a bonus (D-036). RETARGET sets a
-// placed tower's targeting rule (D-041).
-enum CommandKind : int64_t { PLACE = 1, UPGRADE = 2, SELL = 3, CALL_WAVE = 4, RETARGET = 5 };
+// placed tower's targeting rule (D-041). DEPLOY sends one unit of the army down a
+// lane; it's the only command of a raid, and only a raid's (D-045).
+enum CommandKind : int64_t { PLACE = 1, UPGRADE = 2, SELL = 3, CALL_WAVE = 4, RETARGET = 5, DEPLOY = 6 };
 
 struct Command {
 	int64_t tick = 0;
@@ -147,11 +194,42 @@ struct Command {
 	int64_t row = 0;
 	// The Targeting a retarget sets, or -1 for the other kinds.
 	int64_t rule = -1;
+	// The unit type and lane of a deploy, or -1 for the other kinds.
+	int64_t unit_index = -1;
+	int64_t lane_index = -1;
 };
 
 struct BuildTile {
 	int64_t col = 0;
 	int64_t row = 0;
+};
+
+struct BaseTower {
+	int64_t tower_index = 0;
+	int64_t col = 0;
+	int64_t row = 0;
+	int64_t level = 1;
+	int64_t targeting = TARGET_FIRST;
+};
+
+struct WallSpec {
+	int64_t lane_index = 0;
+	// Where it stands on the lane's ground path.
+	int64_t at_mt = 0;
+};
+
+// A raid: the defender's saved base and the attacker's army.
+struct RaidSpec {
+	int64_t core_col = 0;
+	int64_t core_row = 0;
+	int64_t core_hp_x100 = 1;
+	std::vector<BaseTower> towers;
+	std::vector<WallSpec> walls;
+	// Unit type indices, in the order they leave the Core.
+	std::vector<int64_t> garrison;
+	// How many of each unit type the attacker brings, by type index.
+	std::vector<int64_t> army;
+	int64_t supply_limit = 0;
 };
 
 struct BattleSpec {
@@ -173,6 +251,28 @@ struct BattleSpec {
 	int64_t call_credits_max = 0;
 	// A wave whose every alien dies without a leak pays this.
 	int64_t clean_wave_credits = 0;
+	// Set for a raid, which has lanes and commands but no waves, credits or build tiles.
+	std::optional<RaidSpec> raid;
+};
+
+// What a raid unit is shooting at.
+enum TargetKind : int64_t { NO_TARGET = 0, UNIT_TARGET = 1, TOWER_TARGET = 2, WALL_TARGET = 3, CORE_TARGET = 4 };
+
+// What only a raid's units need, on top of Alien (D-045).
+struct UnitState {
+	int64_t charge = 0;
+	int64_t target_kind = NO_TARGET;
+	// A unit or tower id, or a wall's index; 0 for the Core and for no target.
+	int64_t target_id = 0;
+	int64_t next_pick_tick = 0;
+	// The next wall on its lane that can hold it (an index into that lane's
+	// walls), and how many more moves the last one holds it for.
+	int64_t next_wall = 0;
+	int64_t hold_ticks = 0;
+	// The shield an Aegis lends it now, and whether it ever got one.
+	int64_t aura_shield_x100 = 0;
+	bool aura_used = false;
+	bool disable_used = false;
 };
 
 // One tower's slow on an alien.
@@ -183,8 +283,11 @@ struct Slow {
 	int64_t last_tick = 0;
 };
 
+// An alien, or in a raid a unit of either side. A garrison unit's distance is
+// counted from the lane's entrance too, so it starts at the end of its path.
 struct Alien {
 	int64_t id = 0;
+	// An index into the config's enemies, or its units in a raid.
 	int64_t type_index = 0;
 	int64_t lane_index = 0;
 	int64_t class_index = SWARM;
@@ -218,8 +321,10 @@ struct Alien {
 	int64_t revealed_until = -1;
 	// In range of a marking tower this tick.
 	bool marked = false;
+	int64_t armor = 0;
 	bool leaked = false;
 	bool dead = false;
+	UnitState unit;
 };
 
 struct Tower {
@@ -238,6 +343,20 @@ struct Tower {
 	// Derived from the type and level.
 	int64_t damage_x100 = 0;
 	int64_t range_mt = 0;
+	// Raids only: a fallen tower stays in the list, down; a disabled one is off through disabled_until.
+	int64_t hp_x100 = 0;
+	int64_t max_hp_x100 = 0;
+	int64_t disabled_until = -1;
+	bool down = false;
+};
+
+struct Wall {
+	int64_t lane_index = 0;
+	int64_t at_mt = 0;
+	int64_t x = 0;
+	int64_t y = 0;
+	int64_t hp_x100 = 0;
+	bool down = false;
 };
 
 // What happened in the last tick, for drawing it. Not part of the state.
@@ -246,6 +365,17 @@ enum EventKind : int64_t {
 	WAVE_DONE = 8,  // a = wave index, b = 1 if no alien of it leaked (it paid the clean-wave bonus)
 	CALLED = 9,  // a = wave index called early, b = the bonus paid, x100
 	RETARGETED = 10,  // a = tower id, b = its new Targeting
+	// Raids. KILL is an attacker shot down by a tower.
+	UNIT_SHOT = 11,  // a unit shot a unit: a = its id, b = the target's id
+	TOWER_HIT = 12,  // a unit shot a tower: a = its id, b = the tower's id
+	WALL_HIT = 13,  // a = the unit's id, b = the wall's index
+	CORE_HIT = 14,  // a = the unit's id
+	DEPLOYED = 15,  // an attacker joined: a = its id, b = its lane
+	EMERGED = 16,  // a garrison unit left the Core: a = its id, b = its lane
+	FELL = 17,  // a unit of either side was killed by a unit: a = its id, b = the killer's id
+	TOWER_DOWN = 18,  // a = tower id
+	WALL_DOWN = 19,  // a = the wall's index
+	TOWER_DISABLED = 20,  // a = tower id, b = the unit's id
 };
 
 struct Event {
@@ -256,7 +386,35 @@ struct Event {
 	int64_t y = 0;
 };
 
-enum Outcome : int64_t { RUNNING = 0, CLEARED = 1, TIMED_OUT = 2, LOST = 3 };
+// BREACHED: the raid's Core fell, and the attacker won. REPELLED: no attacker is
+// left alive or undeployed. A raid that times out is the defender's too.
+enum Outcome : int64_t { RUNNING = 0, CLEARED = 1, TIMED_OUT = 2, LOST = 3, BREACHED = 4, REPELLED = 5 };
+
+// The spatial grid that shooters search (D-034): cells over the bounding box of
+// every path, holding indices into one list of aliens or units, in id order. It
+// only narrows the search; every candidate is checked by exact distance.
+class Grid {
+public:
+	void set_up(const std::vector<LaneSpec> &lanes);
+	void clear();
+	// Indices in every cell that meets the square around (x, y), in no particular
+	// order. The first search of a tick files the list again.
+	const std::vector<int32_t> &search(const std::vector<Alien> &list, int64_t now, int64_t x, int64_t y, int64_t radius);
+
+private:
+	void fill(const std::vector<Alien> &list);
+
+	int64_t min_x_ = 0;
+	int64_t min_y_ = 0;
+	int64_t max_x_ = 0;
+	int64_t max_y_ = 0;
+	int64_t cell_ = 1000;
+	int64_t cols_ = 1;
+	int64_t rows_ = 1;
+	std::vector<std::vector<int32_t>> cells_;
+	int64_t filled_at_ = -1;
+	std::vector<int32_t> found_;
+};
 
 class Battle {
 public:
@@ -295,6 +453,8 @@ public:
 	const BattleConfig &config() const { return config_; }
 	const BattleSpec &spec() const { return spec_; }
 	bool ready() const { return ready_; }
+	// Raids: garrison units still inside the Core.
+	int64_t garrison_waiting() const { return int64_t(spec_.raid->garrison.size() - garrison_cursor_); }
 	// What a tower of this type costs to take from `level` to the next level, x100.
 	int64_t upgrade_cost_x100(int64_t type_index, int64_t level) const;
 	// What selling this tower would return, x100.
@@ -306,8 +466,15 @@ public:
 
 	int64_t tick = 0;
 	Outcome outcome = RUNNING;
-	// Live aliens in ascending id order.
+	// Live aliens (a raid's attackers) in ascending id order.
 	std::vector<Alien> aliens;
+	// A raid's garrison units outside the Core, in ascending id order.
+	std::vector<Alien> garrison;
+	std::vector<Wall> walls;
+	int64_t core_hp_x100 = 0;
+	// Units of each type the attacker hasn't deployed, by type index.
+	std::vector<int64_t> army_left;
+	int64_t garrison_lost = 0;
 	// Towers in ascending id order.
 	std::vector<Tower> towers;
 	int64_t spawned_count = 0;
@@ -350,19 +517,16 @@ private:
 	// Tower types that can hit some class at all, by type index; the rest never search for a target.
 	std::vector<bool> attacks_;
 
-	// The spatial grid that towers search (D-034): cells over the bounding box
-	// of every path, holding alien indices in id order. It only narrows the
-	// search; every candidate is checked by exact distance.
-	int64_t grid_min_x_ = 0;
-	int64_t grid_min_y_ = 0;
-	int64_t grid_max_x_ = 0;
-	int64_t grid_max_y_ = 0;
-	int64_t grid_cell_ = 1000;
-	int64_t grid_cols_ = 1;
-	int64_t grid_rows_ = 1;
-	std::vector<std::vector<int32_t>> grid_;
-	int64_t grid_tick_ = -1;
-	std::vector<int32_t> found_;
+	std::vector<int32_t> splashed_;
+	Grid alien_grid_;
+	Grid garrison_grid_;
+	// Raids: the indices into walls of each lane's walls, in path order; how many
+	// garrison units have left; when the next may; and the least distance left to
+	// the Core of any attacker on each lane, or -1 with none.
+	std::vector<std::vector<size_t>> lane_walls_;
+	size_t garrison_cursor_ = 0;
+	int64_t next_garrison_tick_ = 0;
+	std::vector<int64_t> fronts_;
 	// Ids of aliens killed this tick that release others, in order of death.
 	std::vector<int64_t> releases_;
 
@@ -376,21 +540,43 @@ private:
 	void finish_waves();
 	void release();
 	bool move_aliens();
-	void regenerate_shields();
+	void regenerate_shields(std::vector<Alien> &side) const;
 	void beacons_act();
 	void slow(const Tower &tower, const TowerType &type, Alien &alien);
 	void total_slows(Alien &alien) const;
 	void apply_commands();
 	void apply(const Command &command, int64_t index);
 	void towers_act();
-	void set_up_grid();
-	void fill_grid();
-	void search(int64_t x, int64_t y, int64_t radius);
-	Alien *find_alien(int64_t id);
+	const std::vector<int32_t> &search(int64_t x, int64_t y, int64_t radius) { return alien_grid_.search(aliens, tick, x, y, radius); }
+	static const Alien *find_in(const std::vector<Alien> &side, int64_t id);
+	Alien *find_alien(int64_t id) { return const_cast<Alien *>(find_in(aliens, id)); }
 	bool can_hit(const TowerType &type, const Alien &alien) const;
 	Alien *pick_target(const Tower &tower, const TowerType &type);
 	void fire(const Tower &tower, const TowerType &type, Alien &target);
 	void hit(const Tower &tower, const TowerType &type, Alien &alien);
+	bool strike(Alien &alien, int64_t damage, int64_t shield_mult_bp, int64_t pierce_bp);
+	void drop_slows(Alien &alien) const;
+	void hash_alien(StateHasher &h, const Alien &a) const;
+	// raid.cpp
+	void check_raid();
+	void set_up_raid();
+	void advance_raid();
+	void hash_raid(StateHasher &h) const;
+	std::string check_deploy(const Command &command) const;
+	void deploy(const Command &command, int64_t index);
+	void send_out_garrison();
+	void find_fronts();
+	Alien &add_unit(std::vector<Alien> &side, int64_t type_index, int64_t lane_index);
+	void move_attackers();
+	void move_garrison();
+	void lend_shields(std::vector<Alien> &side) const;
+	void units_act();
+	void unit_acts(Alien &unit, bool attacker);
+	void disable_a_tower(Alien &unit, const UnitType &type);
+	bool target_holds(const Alien &unit, const UnitType &type, bool attacker) const;
+	void pick_unit_target(Alien &unit, const UnitType &type, bool attacker);
+	void unit_fires(Alien &unit, const UnitType &type, bool attacker);
+	bool reaches_core(const Alien &unit, const UnitType &type) const;
 	int64_t tile_index(int64_t col, int64_t row) const;
 	int64_t level_damage(int64_t type_index, int64_t level) const;
 	int64_t level_range(int64_t type_index, int64_t level) const;

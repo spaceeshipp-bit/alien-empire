@@ -10,11 +10,13 @@
     "config_version": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 1000000000,
       "description": "Raise by 1 every time a changed config is published. A battle always runs on the version it started with."
     },
     "schema_version": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 1000000000,
       "description": "Version of these schema files. Raise it when a field is added, renamed or removed, so old clients can refuse a config they can't read."
     },
     "label": {

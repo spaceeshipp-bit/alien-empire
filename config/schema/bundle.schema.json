@@ -30,6 +30,10 @@
         "stages": {
           "$ref": "stages.schema.json",
           "description": "The PvE stages. The frozen golden bundle (sim/tests/golden) predates them and leaves them out."
+        },
+        "raids": {
+          "$ref": "raids.schema.json",
+          "description": "Raid units and rules (D-045). A bundle without them runs PvE only."
         }
       }
     }

@@ -260,3 +260,45 @@ def test_command_arguments(command, ok, registry, tmp_path):
     path = tmp_path / "spec.json"
     path.write_text(json.dumps(spec), encoding="utf-8")
     assert (ct.validate_battle_file(path, ct.load_json(golden / "config_bundle.json"), registry) == []) == ok
+
+
+def _open_ended(schema, path=()):
+    """Where a schema lets a number grow without limit: the sim's loaders cap every one."""
+    if isinstance(schema, dict):
+        if schema.get("type") == "integer" and "maximum" not in schema:
+            yield "/".join(path)
+        for key, value in schema.items():
+            yield from _open_ended(value, (*path, str(key)))
+    elif isinstance(schema, list):
+        for i, value in enumerate(schema):
+            yield from _open_ended(value, (*path, str(i)))
+
+
+def test_every_number_in_the_schemas_has_a_maximum():
+    """sim_config.gd caps every number it reads, so a schema without a cap accepts configs the game refuses."""
+    for path in sorted(ct.SCHEMA_DIR.glob("*.schema.json")):
+        assert list(_open_ended(ct.load_json(path))) == [], path.name
+
+
+@pytest.mark.parametrize("where, value", [
+    (("damage", "shield_multipliers_bp", "emp"), 0), (("damage", "shield_multipliers_bp", "emp"), 100_001),
+    (("damage", "counter_ratings_bp", "strong"), 100_001), (("damage", "min_damage_x100"), 1_000_000_001),
+    (("towers", "field_upgrades", "max_level"), 11), (("towers", "field_upgrades", "cost_growth_bp"), 1_000_001),
+    (("towers", "retarget_ms"), 3_600_050), (("towers", "towers", 0, "range_mt"), 1_000_000_001),
+    (("towers", "towers", 0, "cost_credits"), 1_000_000_001), (("enemies", "enemies", 0, "speed_mtps"), 1_000_000_001),
+    (("status_effects", "reveal", "linger_ms"), 3_600_050), (("raids", "units", 0, "pvp", "hp_bp"), 1_000_001),
+])
+def test_limits_match_the_games_loader(data, registry, where, value):
+    """Each is one past what sim/core/sim_config.gd reads."""
+    *path, last = where
+    part = data
+    for key in path:
+        part = part[key]
+    part[last] = value
+    assert ct.validate_balance(data, registry) != []
+
+
+def test_a_slow_lasts_at_most_an_hour(data, registry):
+    slow = next(a for a in tower(data, "ion_disruptor")["abilities"] if a["type"] == "slow")
+    slow["slow_ms"] = 3_600_050
+    assert ct.validate_balance(data, registry) != []

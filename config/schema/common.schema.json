@@ -16,7 +16,8 @@
     "bp": {
       "type": "integer",
       "minimum": 0,
-      "description": "Basis points: 10000 = 100%."
+      "maximum": 1000000,
+      "description": "Basis points: 10000 = 100%. At most 100x, so no product in the sim overflows (D-034); multipliers in the damage pipeline stop at 10x."
     },
     "share_bp": {
       "type": "integer",
@@ -27,18 +28,21 @@
     "x100": {
       "type": "integer",
       "minimum": 0,
+      "maximum": 1000000000,
       "description": "A value times 100, such as HP or damage: 40 HP is 4000."
     },
     "mt": {
       "type": "integer",
       "minimum": 0,
+      "maximum": 1000000000,
       "description": "A distance in thousandths of a tile: 1.8 tiles is 1800."
     },
     "ms": {
       "type": "integer",
       "minimum": 0,
+      "maximum": 3600000,
       "multipleOf": 50,
-      "description": "A duration in milliseconds, a whole number of 50 ms sim ticks (20 ticks per second)."
+      "description": "A duration in milliseconds, a whole number of 50 ms sim ticks (20 ticks per second). At most an hour, the longest battle."
     }
   }
 }

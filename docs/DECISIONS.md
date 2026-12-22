@@ -555,6 +555,43 @@ Every design or technical decision, with its date, the options considered and th
   - a hint that stops the battle: it interrupts a player who already knows.
 - **Limits:** the group sizes and layouts came from a search over the reference builder's results, which favors that builder. As a check, versions the search never saw (credits up to 40 either way, packs at 85 to 115%, HP 5% either way) also cleared, with 10 to 18 lives. How the stages feel to a person is still for the playtest.
 
+### D-045 · 2026-12-22 · The offline raid prototype: sim version 5
+
+- **Decision:** a battle spec with `mode: "raid"` plays an army against a saved base, on one phone, with no server. `tools/reference/raid_model.py` states the rules in full.
+  - **Inputs** (`raid.schema.json`):
+    - **The base:** lanes (each with an air route), towers with levels and targeting rules, walls, a garrison in order, and the Core's tile and HP.
+    - **The army:** a count per unit type, within 40 + 2 × Nexus level supply, and at most one Breacher.
+    - **Commands:** only `deploy`, with a unit type and a lane. One unit each; refused and counted when none is left.
+  - **Ends:** **breached** when the Core falls, and only that is the attacker's win; **repelled** when no attacker is alive or undeployed; **timed out** at 180 s.
+  - **Each tick, in order:** deploys, one garrison unit out, moves (attackers, then garrison), Aegis shields, shield regen, beacons, towers, then units of both sides in id order.
+  - **Units:** the HP, armor, shield, speed and movement of the alien of their class, times their own PvP multipliers. They fire like towers, by charge.
+  - **What a unit shoots:** the nearest enemy unit in range, then the nearest tower, wall, and the Core. Units see cloaked units; towers still need a beacon.
+  - **Walking:** a unit stands to fight units and the Core, and shoots towers and walls as it passes. The Breacher (`siege`) goes for towers, walls and the Core first and stands until they fall.
+  - **Damage:** the prompt's unit cycle, with ratings of its own so PvP tuning can't touch PvE; then mark, shield, armor and floor as in PvE. The Breacher does ×3 to towers and walls, ×1 to the Core.
+  - **Aegis:** allies within 2 tiles have 80 more shield. It comes full the first time only, doesn't stack, isn't for itself and goes when they leave.
+  - **Ghost:** once, it turns off the nearest working tower within 2 tiles for 5 s. A tower that's off doesn't shoot, charge, reveal or mark.
+  - **Garrison:** while attackers are on the field, one unit a second leaves the Core, onto the lane where an attacker is closest to it. It walks toward the front attacker on that lane, out or back.
+  - **Walls:** a wall holds each ground unit that reaches it for 4 s, or until it falls, and each unit once. So it slows and can never seal a lane, whatever the layout.
+  - **Towers:** they have HP, ×1.45 per level. A fallen one stays down for the raid.
+  - **Left out:** traps, commanders, casualties, loot, breach shares, modifiers, retreat.
+- **PvE is unchanged.** The hash gains fields only in a raid. The version 4 and version 5 cores gave the same outcome, ticks, lives, credits, kills, leaks and refusals on 15,976 generated PvE cases (30,486 answers, fuzz seeds 1, 7, 57 and 99). Every hash changes with `SIM_VERSION`.
+- **Provisional numbers,** all in `config/balance/raids.json`, none from the build prompt: unit damage, fire rate and range, the PvP multipliers, tower, wall and Core HP, the wall's hold, the Aegis's shield and radius, the Ghost's reach, the garrison's pace.
+- **Balance** (`tools/raid_sim.py --check`, run by the tool tests): three sample bases at Nexus 3, 6 and 9, each with an attack plan.
+  - Each plan breaches its base, in 92, 108 and 103 s.
+  - Every careless army loses: all one unit type at the full supply limit, sent six ways, 108 armies in all.
+  - **Finding:** the Breacher is close to required. Of random mixed armies with one, 80%, 60% and 34% won, by base; with two Bulwarks in its place, 0, 0 and 7 of 400.
+- **Options:**
+  - a separate raid sim next to the PvE one: towers, beacons and slows would exist twice;
+  - walls that block until broken: a layout could then seal a lane;
+  - a garrison assigned to lanes: the attacker would just take the other lane;
+  - units that stand for every tower: armies stall at the first pad;
+  - one shared rating table for towers and units.
+- **Reason:** reusing the PvE towers means a player's base defends exactly as it does against aliens. The rest are the plainest readings of the build prompt that keep a raid moving toward the Core.
+- **Checks:**
+  - The fuzz plays random raids, on the shipped config and on random ones, and raid inputs built to break the core's limits. The golden `g07_raid` uses every unit, wall and ability.
+  - 24 planted bugs, each caught: 23 by 900 fuzz cases, and an unchecked supply limit only by the new misuse list. It breaks every raid input and misuses every command once per run, so a short run can't skip one.
+  - **Speed**, on the builder's x86-64 workspace, process start included: the three plans take about 5 ms each. 40 units against 20 with 100 times the HP, fighting the full 180 s, take about 20 ms. 200 against 100 take 46 ms with normal HP; with 100 times the HP, about 107 ms, which is just past the 100 ms target but several times the size of any army the supply limit allows.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |
@@ -567,3 +604,7 @@ Every design or technical decision, with its date, the options considered and th
 | Q6 | The game's package name (needs the title). | Test app uses `com.alienempiretd.pluginlab` | First Play upload of the game |
 | Q8 | CI's Gradle cache: keep the MIT-licensed basic cache, or accept Gradle's terms for the enhanced one (D-023)? | Basic | Any time |
 | Q9 | This project's own code and assets have no license: the repository is public, but all rights are reserved. Keep that, or choose a license, such as one for the code only? | All rights reserved | Before anyone outside contributes, and before release (M9) |
+| Q10 | Raid numbers the build prompt doesn't give: unit damage, fire rate and range, tower, wall and Core HP. Are D-045's a fair start? | D-045's, in `raids.json` | M2 playtest |
+| Q11 | What is "base damage" for a Partial (40%) or Major (70%) breach: the Core's HP, or the HP of the Core, towers and walls together? | Not worked out: the prototype only knows whether the Core fell | M5 |
+| Q12 | Should an army without a Breacher be able to win? Today it almost never does. | Breacher close to required (D-045) | M2 playtest |
+| Q13 | Does a wall hold each unit for a time (4 s, once), or should units have to break it? | Holds, so no layout can seal a lane (D-045) | M3 layout editor |

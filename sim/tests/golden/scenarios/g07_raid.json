@@ -1,0 +1,338 @@
+{
+  "battle_id": "g07_raid",
+  "mode": "raid",
+  "seed": 7007,
+  "max_ms": 180000,
+  "base": {
+    "core": [
+      4,
+      14
+    ],
+    "core_hp_x100": 90000,
+    "lanes": [
+      {
+        "id": "west",
+        "ground": [
+          [
+            500,
+            0
+          ],
+          [
+            500,
+            4500
+          ],
+          [
+            3500,
+            4500
+          ],
+          [
+            3500,
+            9500
+          ],
+          [
+            4500,
+            9500
+          ],
+          [
+            4500,
+            13500
+          ]
+        ],
+        "air": [
+          [
+            500,
+            0
+          ],
+          [
+            4500,
+            13500
+          ]
+        ]
+      },
+      {
+        "id": "east",
+        "ground": [
+          [
+            8500,
+            0
+          ],
+          [
+            8500,
+            6500
+          ],
+          [
+            5500,
+            6500
+          ],
+          [
+            5500,
+            11500
+          ],
+          [
+            4500,
+            11500
+          ],
+          [
+            4500,
+            13500
+          ]
+        ],
+        "air": [
+          [
+            8500,
+            0
+          ],
+          [
+            4500,
+            13500
+          ]
+        ]
+      }
+    ],
+    "towers": [
+      {
+        "tower": "sensor_beacon",
+        "tile": [
+          2,
+          3
+        ],
+        "level": 1,
+        "targeting": "first"
+      },
+      {
+        "tower": "pulse_turret",
+        "tile": [
+          1,
+          6
+        ],
+        "level": 2,
+        "targeting": "weakest"
+      },
+      {
+        "tower": "ion_disruptor",
+        "tile": [
+          2,
+          5
+        ],
+        "level": 1,
+        "targeting": "fastest"
+      },
+      {
+        "tower": "railgun",
+        "tile": [
+          4,
+          7
+        ],
+        "level": 2,
+        "targeting": "strongest"
+      },
+      {
+        "tower": "plasma_torch",
+        "tile": [
+          6,
+          8
+        ],
+        "level": 1,
+        "targeting": "first"
+      },
+      {
+        "tower": "flak_battery",
+        "tile": [
+          7,
+          5
+        ],
+        "level": 1,
+        "targeting": "first"
+      },
+      {
+        "tower": "pulse_turret",
+        "tile": [
+          6,
+          12
+        ],
+        "level": 3,
+        "targeting": "first"
+      },
+      {
+        "tower": "sensor_beacon",
+        "tile": [
+          3,
+          11
+        ],
+        "level": 1,
+        "targeting": "first"
+      }
+    ],
+    "walls": [
+      {
+        "lane": "west",
+        "at_mt": 6000
+      },
+      {
+        "lane": "west",
+        "at_mt": 13000
+      },
+      {
+        "lane": "east",
+        "at_mt": 9000
+      }
+    ],
+    "garrison": [
+      {
+        "unit": "trooper_squad",
+        "count": 2
+      },
+      {
+        "unit": "aegis_walker",
+        "count": 1
+      },
+      {
+        "unit": "bulwark_mech",
+        "count": 1
+      },
+      {
+        "unit": "hornet_gunship",
+        "count": 1
+      },
+      {
+        "unit": "ghost_infiltrator",
+        "count": 1
+      }
+    ]
+  },
+  "army": {
+    "nexus_level": 10,
+    "units": [
+      {
+        "unit": "bulwark_mech",
+        "count": 1
+      },
+      {
+        "unit": "aegis_walker",
+        "count": 1
+      },
+      {
+        "unit": "breacher_titan",
+        "count": 1
+      },
+      {
+        "unit": "trooper_squad",
+        "count": 5
+      },
+      {
+        "unit": "hornet_gunship",
+        "count": 2
+      },
+      {
+        "unit": "ghost_infiltrator",
+        "count": 2
+      }
+    ]
+  },
+  "commands": [
+    {
+      "tick": 0,
+      "type": "deploy",
+      "args": {
+        "unit": "bulwark_mech",
+        "lane": "west"
+      }
+    },
+    {
+      "tick": 10,
+      "type": "deploy",
+      "args": {
+        "unit": "aegis_walker",
+        "lane": "west"
+      }
+    },
+    {
+      "tick": 20,
+      "type": "deploy",
+      "args": {
+        "unit": "breacher_titan",
+        "lane": "west"
+      }
+    },
+    {
+      "tick": 20,
+      "type": "deploy",
+      "args": {
+        "unit": "trooper_squad",
+        "lane": "west"
+      }
+    },
+    {
+      "tick": 20,
+      "type": "deploy",
+      "args": {
+        "unit": "trooper_squad",
+        "lane": "west"
+      }
+    },
+    {
+      "tick": 120,
+      "type": "deploy",
+      "args": {
+        "unit": "hornet_gunship",
+        "lane": "east"
+      }
+    },
+    {
+      "tick": 121,
+      "type": "deploy",
+      "args": {
+        "unit": "hornet_gunship",
+        "lane": "east"
+      }
+    },
+    {
+      "tick": 200,
+      "type": "deploy",
+      "args": {
+        "unit": "ghost_infiltrator",
+        "lane": "east"
+      }
+    },
+    {
+      "tick": 230,
+      "type": "deploy",
+      "args": {
+        "unit": "trooper_squad",
+        "lane": "east"
+      }
+    },
+    {
+      "tick": 230,
+      "type": "deploy",
+      "args": {
+        "unit": "trooper_squad",
+        "lane": "east"
+      }
+    },
+    {
+      "tick": 240,
+      "type": "deploy",
+      "args": {
+        "unit": "ghost_infiltrator",
+        "lane": "west"
+      }
+    },
+    {
+      "tick": 241,
+      "type": "deploy",
+      "args": {
+        "unit": "ghost_infiltrator",
+        "lane": "west"
+      }
+    },
+    {
+      "tick": 700,
+      "type": "deploy",
+      "args": {
+        "unit": "trooper_squad",
+        "lane": "east"
+      }
+    }
+  ]
+}

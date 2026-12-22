@@ -1,0 +1,357 @@
+{
+  "units": [
+    {
+      "id": "trooper_squad",
+      "alien": "swarmer",
+      "role": "Cheap, fast, comes in numbers",
+      "supply": 2,
+      "max_per_army": 0,
+      "pvp": { "hp_bp": 40000, "shield_bp": 10000, "speed_bp": 7000 },
+      "damage_x100": 800,
+      "attacks_per_s_x100": 100,
+      "range_mt": 1500,
+      "structure_bp": 10000,
+      "siege": false,
+      "abilities": []
+    },
+    {
+      "id": "hornet_gunship",
+      "alien": "skimmer",
+      "role": "Ignores lanes, fragile",
+      "supply": 4,
+      "max_per_army": 0,
+      "pvp": { "hp_bp": 30000, "shield_bp": 10000, "speed_bp": 10000 },
+      "damage_x100": 1500,
+      "attacks_per_s_x100": 100,
+      "range_mt": 2000,
+      "structure_bp": 10000,
+      "siege": false,
+      "abilities": []
+    },
+    {
+      "id": "aegis_walker",
+      "alien": "shield_drone",
+      "role": "Projects a shield over nearby units",
+      "supply": 5,
+      "max_per_army": 0,
+      "pvp": { "hp_bp": 30000, "shield_bp": 10000, "speed_bp": 8000 },
+      "damage_x100": 1000,
+      "attacks_per_s_x100": 100,
+      "range_mt": 2000,
+      "structure_bp": 10000,
+      "siege": false,
+      "abilities": [{"type": "shield_aura", "radius_mt": 2000, "shield_x100": 8000}]
+    },
+    {
+      "id": "ghost_infiltrator",
+      "alien": "phaser",
+      "role": "Disables one tower on reaching it",
+      "supply": 5,
+      "max_per_army": 0,
+      "pvp": { "hp_bp": 15000, "shield_bp": 10000, "speed_bp": 10000 },
+      "damage_x100": 1800,
+      "attacks_per_s_x100": 100,
+      "range_mt": 1500,
+      "structure_bp": 10000,
+      "siege": false,
+      "abilities": [{"type": "disable_tower", "reach_mt": 2000, "duration_ms": 5000}]
+    },
+    {
+      "id": "bulwark_mech",
+      "alien": "carapace_brute",
+      "role": "Soaks tower fire",
+      "supply": 6,
+      "max_per_army": 0,
+      "pvp": { "hp_bp": 17000, "shield_bp": 10000, "speed_bp": 12000 },
+      "damage_x100": 1200,
+      "attacks_per_s_x100": 100,
+      "range_mt": 1500,
+      "structure_bp": 10000,
+      "siege": false,
+      "abilities": []
+    },
+    {
+      "id": "breacher_titan",
+      "alien": "hive_carrier",
+      "role": "Slow, targets towers and walls",
+      "supply": 15,
+      "max_per_army": 1,
+      "pvp": { "hp_bp": 15000, "shield_bp": 10000, "speed_bp": 14000 },
+      "damage_x100": 5000,
+      "attacks_per_s_x100": 50,
+      "range_mt": 2500,
+      "structure_bp": 30000,
+      "siege": true,
+      "abilities": []
+    }
+  ],
+  "ratings_bp": { "strong": 15000, "neutral": 10000, "weak": 5000 },
+  "versus": {
+    "swarm": {
+      "swarm": "neutral",
+      "armored": "weak",
+      "shielded": "neutral",
+      "air": "neutral",
+      "cloaked": "strong",
+      "titan": "neutral"
+    },
+    "armored": {
+      "swarm": "strong",
+      "armored": "neutral",
+      "shielded": "neutral",
+      "air": "weak",
+      "cloaked": "neutral",
+      "titan": "neutral"
+    },
+    "shielded": {
+      "swarm": "neutral",
+      "armored": "neutral",
+      "shielded": "neutral",
+      "air": "strong",
+      "cloaked": "weak",
+      "titan": "neutral"
+    },
+    "air": {
+      "swarm": "neutral",
+      "armored": "strong",
+      "shielded": "weak",
+      "air": "neutral",
+      "cloaked": "neutral",
+      "titan": "neutral"
+    },
+    "cloaked": {
+      "swarm": "weak",
+      "armored": "neutral",
+      "shielded": "strong",
+      "air": "neutral",
+      "cloaked": "neutral",
+      "titan": "neutral"
+    },
+    "titan": {
+      "swarm": "weak",
+      "armored": "weak",
+      "shielded": "weak",
+      "air": "weak",
+      "cloaked": "weak",
+      "titan": "weak"
+    }
+  },
+  "supply": { "base": 40, "per_nexus_level": 2 },
+  "time_limit_ms": 180000,
+  "garrison_interval_ms": 1000,
+  "towers": {
+    "hp_x100": {
+      "pulse_turret": 30000,
+      "plasma_torch": 35000,
+      "railgun": 30000,
+      "ion_disruptor": 30000,
+      "flak_battery": 30000,
+      "sensor_beacon": 25000
+    },
+    "hp_growth_bp": 14500
+  },
+  "walls": { "hp_x100": 40000, "hold_ms": 4000 },
+  "bases": [
+    {
+      "id": "twin_forks",
+      "nexus_level": 3,
+      "width": 9,
+      "height": 16,
+      "core": [4, 14],
+      "core_hp_x100": 200000,
+      "lanes": [
+        {
+          "id": "west",
+          "ground": [
+            [500, 0],
+            [500, 3500],
+            [3500, 3500],
+            [3500, 5500],
+            [1500, 5500],
+            [1500, 9500],
+            [3500, 9500],
+            [3500, 12500],
+            [4500, 12500],
+            [4500, 13500]
+          ],
+          "air": [[4500, 0], [4500, 13500]]
+        },
+        {
+          "id": "east",
+          "ground": [
+            [8500, 0],
+            [8500, 3500],
+            [5500, 3500],
+            [5500, 5500],
+            [7500, 5500],
+            [7500, 9500],
+            [5500, 9500],
+            [5500, 12500],
+            [4500, 12500],
+            [4500, 13500]
+          ],
+          "air": [[4500, 0], [4500, 13500]]
+        }
+      ],
+      "towers": [
+        { "tower": "pulse_turret", "tile": [4, 1], "level": 1, "targeting": "first" },
+        { "tower": "railgun", "tile": [4, 5], "level": 2, "targeting": "strongest" },
+        { "tower": "plasma_torch", "tile": [2, 4], "level": 2, "targeting": "first" },
+        { "tower": "plasma_torch", "tile": [6, 4], "level": 2, "targeting": "first" },
+        { "tower": "railgun", "tile": [4, 8], "level": 2, "targeting": "strongest" },
+        { "tower": "ion_disruptor", "tile": [2, 7], "level": 1, "targeting": "first" },
+        { "tower": "flak_battery", "tile": [6, 7], "level": 1, "targeting": "first" },
+        { "tower": "sensor_beacon", "tile": [4, 10], "level": 1, "targeting": "first" },
+        { "tower": "plasma_torch", "tile": [2, 11], "level": 1, "targeting": "first" },
+        { "tower": "pulse_turret", "tile": [6, 11], "level": 1, "targeting": "first" },
+        { "tower": "pulse_turret", "tile": [3, 13], "level": 1, "targeting": "first" }
+      ],
+      "walls": [{"lane": "west", "at_mt": 10000}, {"lane": "east", "at_mt": 10000}],
+      "garrison": [{"unit": "trooper_squad", "count": 4}, {"unit": "bulwark_mech", "count": 2}]
+    },
+    {
+      "id": "long_gallery",
+      "nexus_level": 6,
+      "width": 9,
+      "height": 16,
+      "core": [4, 14],
+      "core_hp_x100": 200000,
+      "lanes": [
+        {
+          "id": "gallery",
+          "ground": [
+            [1500, 0],
+            [1500, 2500],
+            [7500, 2500],
+            [7500, 5500],
+            [1500, 5500],
+            [1500, 8500],
+            [7500, 8500],
+            [7500, 11500],
+            [4500, 11500],
+            [4500, 13500]
+          ],
+          "air": [[4500, 0], [4500, 13500]]
+        }
+      ],
+      "towers": [
+        { "tower": "pulse_turret", "tile": [3, 1], "level": 1, "targeting": "first" },
+        { "tower": "railgun", "tile": [5, 1], "level": 1, "targeting": "strongest" },
+        { "tower": "plasma_torch", "tile": [3, 4], "level": 2, "targeting": "first" },
+        { "tower": "plasma_torch", "tile": [6, 4], "level": 1, "targeting": "first" },
+        { "tower": "ion_disruptor", "tile": [4, 4], "level": 1, "targeting": "first" },
+        { "tower": "sensor_beacon", "tile": [4, 7], "level": 1, "targeting": "first" },
+        { "tower": "plasma_torch", "tile": [3, 7], "level": 1, "targeting": "first" },
+        { "tower": "pulse_turret", "tile": [6, 7], "level": 2, "targeting": "first" },
+        { "tower": "flak_battery", "tile": [5, 10], "level": 1, "targeting": "first" },
+        { "tower": "railgun", "tile": [4, 10], "level": 1, "targeting": "strongest" },
+        { "tower": "pulse_turret", "tile": [3, 12], "level": 1, "targeting": "first" },
+        { "tower": "flak_battery", "tile": [3, 10], "level": 1, "targeting": "first" }
+      ],
+      "walls": [
+        { "lane": "gallery", "at_mt": 5500 },
+        { "lane": "gallery", "at_mt": 14500 },
+        { "lane": "gallery", "at_mt": 23500 }
+      ],
+      "garrison": [
+        { "unit": "trooper_squad", "count": 3 },
+        { "unit": "aegis_walker", "count": 1 },
+        { "unit": "bulwark_mech", "count": 2 }
+      ]
+    },
+    {
+      "id": "three_gates",
+      "nexus_level": 9,
+      "width": 11,
+      "height": 16,
+      "core": [5, 14],
+      "core_hp_x100": 300000,
+      "lanes": [
+        {
+          "id": "west",
+          "ground": [[500, 0], [500, 6500], [3500, 6500], [3500, 10500], [5500, 10500], [5500, 13500]],
+          "air": [[500, 0], [5500, 13500]]
+        },
+        {
+          "id": "middle",
+          "ground": [[5500, 0], [5500, 3500], [7500, 3500], [7500, 6500], [5500, 6500], [5500, 13500]],
+          "air": [[5500, 0], [5500, 13500]]
+        },
+        {
+          "id": "east",
+          "ground": [[10500, 0], [10500, 8500], [7500, 8500], [7500, 10500], [5500, 10500], [5500, 13500]],
+          "air": [[10500, 0], [5500, 13500]]
+        }
+      ],
+      "towers": [
+        { "tower": "railgun", "tile": [3, 3], "level": 2, "targeting": "strongest" },
+        { "tower": "pulse_turret", "tile": [2, 5], "level": 2, "targeting": "first" },
+        { "tower": "plasma_torch", "tile": [2, 8], "level": 2, "targeting": "first" },
+        { "tower": "pulse_turret", "tile": [4, 5], "level": 2, "targeting": "first" },
+        { "tower": "plasma_torch", "tile": [6, 5], "level": 2, "targeting": "first" },
+        { "tower": "ion_disruptor", "tile": [6, 8], "level": 1, "targeting": "first" },
+        { "tower": "sensor_beacon", "tile": [4, 8], "level": 2, "targeting": "first" },
+        { "tower": "flak_battery", "tile": [6, 2], "level": 1, "targeting": "first" },
+        { "tower": "railgun", "tile": [9, 6], "level": 2, "targeting": "strongest" },
+        { "tower": "pulse_turret", "tile": [9, 9], "level": 2, "targeting": "first" },
+        { "tower": "plasma_torch", "tile": [6, 11], "level": 2, "targeting": "first" },
+        { "tower": "flak_battery", "tile": [4, 11], "level": 2, "targeting": "first" },
+        { "tower": "sensor_beacon", "tile": [8, 7], "level": 1, "targeting": "first" }
+      ],
+      "walls": [
+        { "lane": "west", "at_mt": 8000 },
+        { "lane": "middle", "at_mt": 7000 },
+        { "lane": "east", "at_mt": 9500 }
+      ],
+      "garrison": [
+        { "unit": "ghost_infiltrator", "count": 2 },
+        { "unit": "trooper_squad", "count": 5 },
+        { "unit": "hornet_gunship", "count": 3 },
+        { "unit": "bulwark_mech", "count": 2 }
+      ]
+    }
+  ],
+  "attack_plans": [
+    {
+      "id": "forks_escort",
+      "base": "twin_forks",
+      "nexus_level": 3,
+      "deployments": [
+        { "unit": "breacher_titan", "count": 1, "lane": "west", "at_ms": 0, "interval_ms": 0 },
+        { "unit": "aegis_walker", "count": 2, "lane": "west", "at_ms": 2000, "interval_ms": 1000 },
+        { "unit": "bulwark_mech", "count": 2, "lane": "west", "at_ms": 3000, "interval_ms": 1000 },
+        { "unit": "ghost_infiltrator", "count": 1, "lane": "west", "at_ms": 8000, "interval_ms": 0 },
+        { "unit": "trooper_squad", "count": 2, "lane": "west", "at_ms": 10000, "interval_ms": 500 }
+      ]
+    },
+    {
+      "id": "gallery_siege",
+      "base": "long_gallery",
+      "nexus_level": 6,
+      "deployments": [
+        { "unit": "breacher_titan", "count": 1, "lane": "gallery", "at_ms": 0, "interval_ms": 0 },
+        { "unit": "aegis_walker", "count": 2, "lane": "gallery", "at_ms": 1000, "interval_ms": 1000 },
+        {
+          "unit": "ghost_infiltrator",
+          "count": 3,
+          "lane": "gallery",
+          "at_ms": 10000,
+          "interval_ms": 4000
+        },
+        { "unit": "bulwark_mech", "count": 2, "lane": "gallery", "at_ms": 4000, "interval_ms": 1000 }
+      ]
+    },
+    {
+      "id": "gates_feint",
+      "base": "three_gates",
+      "nexus_level": 9,
+      "deployments": [
+        { "unit": "breacher_titan", "count": 1, "lane": "west", "at_ms": 0, "interval_ms": 0 },
+        { "unit": "aegis_walker", "count": 2, "lane": "west", "at_ms": 2000, "interval_ms": 1000 },
+        { "unit": "ghost_infiltrator", "count": 3, "lane": "west", "at_ms": 8000, "interval_ms": 1000 },
+        { "unit": "bulwark_mech", "count": 2, "lane": "west", "at_ms": 4000, "interval_ms": 1000 },
+        { "unit": "trooper_squad", "count": 3, "lane": "east", "at_ms": 0, "interval_ms": 500 }
+      ]
+    }
+  ]
+}

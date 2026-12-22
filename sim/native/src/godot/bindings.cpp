@@ -88,8 +88,9 @@ struct Reader {
 	}
 };
 
-const char *OUTCOME_NAMES[] = { "running", "cleared", "timed_out", "lost" };
+const char *OUTCOME_NAMES[] = { "running", "cleared", "timed_out", "lost", "breached", "repelled" };
 constexpr int64_t ALIEN_VIEW_STRIDE = 10;
+constexpr int64_t UNIT_VIEW_STRIDE = 14;
 
 sim::Command read_command(Reader &r, const Dictionary &d, const std::string &where) {
 	sim::Command c;
@@ -99,6 +100,8 @@ sim::Command read_command(Reader &r, const Dictionary &d, const std::string &whe
 	c.col = r.get_int(d, "col", where);
 	c.row = r.get_int(d, "row", where);
 	c.rule = r.get_int(d, "rule", where);
+	c.unit_index = r.get_int(d, "unit_index", where);
+	c.lane_index = r.get_int(d, "lane_index", where);
 	return c;
 }
 
@@ -110,7 +113,84 @@ Dictionary command_dict(const sim::Command &c) {
 	d["col"] = c.col;
 	d["row"] = c.row;
 	d["rule"] = c.rule;
+	d["unit_index"] = c.unit_index;
+	d["lane_index"] = c.lane_index;
 	return d;
+}
+
+// The raid parts of a config: "units" and the rules in "raid", which come together or not at all.
+void read_raid_config(Reader &r, const Dictionary &config, sim::BattleConfig &c) {
+	if (!config.has("raid")) {
+		return;
+	}
+	const Array units = r.get_array(config, "units", "config");
+	for (int64_t i = 0; i < units.size(); i++) {
+		const std::string where = "config.units[" + std::to_string(i) + "]";
+		const Dictionary d = r.item(units, i, "config.units");
+		sim::UnitType u;
+		u.hp_x100 = r.get_int(d, "hp_x100", where);
+		u.armor = r.get_int(d, "armor", where);
+		u.shield_x100 = r.get_int(d, "shield_x100", where);
+		u.speed_mtps = r.get_int(d, "speed_mtps", where);
+		u.air = r.get_bool(d, "air", where);
+		u.class_index = r.get_int(d, "class_index", where);
+		u.supply = r.get_int(d, "supply", where);
+		u.max_count = r.get_int(d, "max_count", where);
+		u.damage_x100 = r.get_int(d, "damage_x100", where);
+		u.attacks_per_s_x100 = r.get_int(d, "attacks_per_s_x100", where);
+		u.range_mt = r.get_int(d, "range_mt", where);
+		u.structure_bp = r.get_int(d, "structure_bp", where);
+		u.siege = r.get_bool(d, "siege", where);
+		u.aura_radius_mt = r.get_int(d, "aura_radius_mt", where);
+		u.aura_shield_x100 = r.get_int(d, "aura_shield_x100", where);
+		u.disable_reach_mt = r.get_int(d, "disable_reach_mt", where);
+		u.disable_ticks = r.get_int(d, "disable_ticks", where);
+		c.units.push_back(u);
+	}
+	const Dictionary d = r.has(config, "raid", Variant::DICTIONARY, "config") ? as<Dictionary>(config["raid"]) : Dictionary();
+	const PackedInt64Array versus = r.get_ints(d, "versus_bp", "config.raid");
+	if (versus.size() != int64_t(sim::CLASS_COUNT * sim::CLASS_COUNT)) {
+		r.errors.push_back("config.raid.versus_bp: needs a rating for each pair of classes");
+	} else {
+		for (size_t k = 0; k < sim::CLASS_COUNT * sim::CLASS_COUNT; k++) {
+			c.raid.versus_bp[k / sim::CLASS_COUNT][k % sim::CLASS_COUNT] = versus[int64_t(k)];
+		}
+	}
+	c.raid.tower_hp_x100 = to_vector(r.get_ints(d, "tower_hp_x100", "config.raid"));
+	c.raid.tower_hp_growth_bp = r.get_int(d, "tower_hp_growth_bp", "config.raid");
+	c.raid.wall_hp_x100 = r.get_int(d, "wall_hp_x100", "config.raid");
+	c.raid.wall_hold_ticks = r.get_int(d, "wall_hold_ticks", "config.raid");
+	c.raid.garrison_interval_ticks = r.get_int(d, "garrison_interval_ticks", "config.raid");
+}
+
+// A raid spec's "raid": the base and the army.
+void read_raid_spec(Reader &r, const Dictionary &spec, sim::BattleSpec &s) {
+	if (!spec.has("raid")) {
+		return;
+	}
+	const Dictionary d = r.has(spec, "raid", Variant::DICTIONARY, "spec") ? as<Dictionary>(spec["raid"]) : Dictionary();
+	sim::RaidSpec raid;
+	raid.core_col = r.get_int(d, "core_col", "spec.raid");
+	raid.core_row = r.get_int(d, "core_row", "spec.raid");
+	raid.core_hp_x100 = r.get_int(d, "core_hp_x100", "spec.raid");
+	const Array towers = r.get_array(d, "towers", "spec.raid");
+	for (int64_t i = 0; i < towers.size(); i++) {
+		const std::string where = "spec.raid.towers[" + std::to_string(i) + "]";
+		const Dictionary t = r.item(towers, i, "spec.raid.towers");
+		raid.towers.push_back({ r.get_int(t, "tower_index", where), r.get_int(t, "col", where), r.get_int(t, "row", where),
+				r.get_int(t, "level", where), r.get_int(t, "targeting", where) });
+	}
+	const PackedInt64Array walls = r.get_ints(d, "walls", "spec.raid");
+	if (walls.size() % 2 != 0) {
+		r.errors.push_back("spec.raid.walls: needs lane, distance pairs");
+	}
+	for (int64_t i = 0; i + 1 < walls.size(); i += 2) {
+		raid.walls.push_back({ walls[i], walls[i + 1] });
+	}
+	raid.garrison = to_vector(r.get_ints(d, "garrison", "spec.raid"));
+	raid.army = to_vector(r.get_ints(d, "army", "spec.raid"));
+	raid.supply_limit = r.get_int(d, "supply_limit", "spec.raid");
+	s.raid = raid;
 }
 
 } // namespace
@@ -262,6 +342,12 @@ void SimNativeBattle::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_wave_starts"), &SimNativeBattle::get_wave_starts);
 	ClassDB::bind_method(D_METHOD("get_towers"), &SimNativeBattle::get_towers);
 	ClassDB::bind_method(D_METHOD("get_alien_view"), &SimNativeBattle::get_alien_view);
+	ClassDB::bind_method(D_METHOD("get_unit_view"), &SimNativeBattle::get_unit_view);
+	ClassDB::bind_method(D_METHOD("get_walls"), &SimNativeBattle::get_walls);
+	ClassDB::bind_method(D_METHOD("get_army_left"), &SimNativeBattle::get_army_left);
+	ClassDB::bind_method(D_METHOD("get_core_hp_x100"), &SimNativeBattle::get_core_hp_x100);
+	ClassDB::bind_method(D_METHOD("get_garrison_lost"), &SimNativeBattle::get_garrison_lost);
+	ClassDB::bind_method(D_METHOD("get_garrison_waiting"), &SimNativeBattle::get_garrison_waiting);
 	ClassDB::bind_method(D_METHOD("get_events"), &SimNativeBattle::get_events);
 	ClassDB::bind_method(D_METHOD("upgrade_cost_x100", "type_index", "level"), &SimNativeBattle::upgrade_cost_x100);
 	ClassDB::bind_method(D_METHOD("get_commands"), &SimNativeBattle::get_commands);
@@ -336,7 +422,9 @@ bool SimNativeBattle::setup(const Dictionary &config, const Dictionary &spec) {
 	c.regen_per_second_x100 = r.get_int(config, "regen_per_second_x100", "config");
 	c.regen_delay_ticks = r.get_int(config, "regen_delay_ticks", "config");
 	c.retarget_ticks = r.get_int(config, "retarget_ticks", "config");
+	read_raid_config(r, config, c);
 	sim::BattleSpec s;
+	read_raid_spec(r, spec, s);
 	s.battle_id = r.get_string(spec, "battle_id", "spec");
 	s.seed = r.get_int(spec, "seed", "spec");
 	s.max_ticks = r.get_int(spec, "max_ticks", "spec");
@@ -439,6 +527,21 @@ Dictionary SimNativeBattle::result() const {
 	}
 	d["checkpoints"] = checkpoints;
 	d["entity_updates"] = battle.entity_updates;
+	if (battle.spec().raid) {
+		int64_t towers_down = 0;
+		for (const sim::Tower &t : battle.towers) {
+			towers_down += t.down ? 1 : 0;
+		}
+		int64_t attackers_left = int64_t(battle.aliens.size());
+		for (int64_t n : battle.army_left) {
+			attackers_left += n;
+		}
+		d["attacker_won"] = battle.outcome == sim::BREACHED;
+		d["core_hp_x100"] = battle.core_hp_x100;
+		d["garrison_lost"] = battle.garrison_lost;
+		d["towers_down"] = towers_down;
+		d["attackers_left"] = attackers_left;
+	}
 	return d;
 }
 
@@ -508,6 +611,10 @@ Array SimNativeBattle::get_towers() const {
 		d["range_mt"] = t.range_mt;
 		d["spent_x100"] = t.spent_x100;
 		d["targeting"] = t.targeting;
+		d["hp_x100"] = t.hp_x100;
+		d["max_hp_x100"] = t.max_hp_x100;
+		d["down"] = t.down;
+		d["disabled"] = !t.down && t.disabled_until >= battle.tick;
 		d["refund_x100"] = battle.refund_x100(t);
 		d["upgrade_cost_x100"] =
 				t.level < battle.config().upgrades.max_level ? battle.upgrade_cost_x100(t.type_index, t.level) : int64_t(-1);
@@ -533,6 +640,58 @@ PackedInt64Array SimNativeBattle::get_alien_view() const {
 		*w++ = a.max_shield_x100;
 	}
 	return out;
+}
+
+PackedInt64Array SimNativeBattle::get_unit_view() const {
+	PackedInt64Array out;
+	if (!battle.spec().raid) {
+		return out;
+	}
+	out.resize(int64_t(battle.aliens.size() + battle.garrison.size()) * UNIT_VIEW_STRIDE);
+	int64_t *w = out.ptrw();
+	for (const std::vector<sim::Alien> *side : { &battle.aliens, &battle.garrison }) {
+		for (const sim::Alien &a : *side) {
+			*w++ = a.id;
+			*w++ = side == &battle.garrison ? 1 : 0;
+			*w++ = a.type_index;
+			*w++ = a.class_index;
+			*w++ = a.air ? 1 : 0;
+			*w++ = a.x;
+			*w++ = a.y;
+			*w++ = a.hp_x100;
+			*w++ = a.max_hp_x100;
+			*w++ = a.shield_x100;
+			*w++ = a.max_shield_x100;
+			*w++ = a.slow_bp;
+			*w++ = a.unit.hold_ticks > 0 ? 1 : 0;
+			*w++ = a.unit.target_kind;
+		}
+	}
+	return out;
+}
+
+Array SimNativeBattle::get_walls() const {
+	Array out;
+	for (const sim::Wall &wall : battle.walls) {
+		Dictionary d;
+		d["lane_index"] = wall.lane_index;
+		d["at_mt"] = wall.at_mt;
+		d["x"] = wall.x;
+		d["y"] = wall.y;
+		d["hp_x100"] = wall.hp_x100;
+		d["max_hp_x100"] = battle.config().raid.wall_hp_x100;
+		d["down"] = wall.down;
+		out.push_back(d);
+	}
+	return out;
+}
+
+int64_t SimNativeBattle::get_garrison_waiting() const {
+	return battle.spec().raid ? battle.garrison_waiting() : 0;
+}
+
+PackedInt64Array SimNativeBattle::get_army_left() const {
+	return to_packed(battle.army_left);
 }
 
 PackedInt64Array SimNativeBattle::get_wave_starts() const {

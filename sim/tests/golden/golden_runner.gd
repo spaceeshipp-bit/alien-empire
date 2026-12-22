@@ -28,6 +28,7 @@ const SCENARIOS := [
 	"res://sim/tests/golden/scenarios/g04_dense_three_lanes.json",
 	"res://sim/tests/golden/scenarios/g05_field_towers.json",
 	"res://sim/tests/golden/scenarios/g06_status_effects.json",
+	"res://sim/tests/golden/scenarios/g07_raid.json",
 ]
 
 
@@ -123,6 +124,9 @@ static func _run_one(path: String, config: SimConfig, expected: Dictionary, reco
 		"spawned": result["spawned"],
 		"checkpoints": result["checkpoints"],
 	}
+	for key in RAID_COUNTS:
+		if result.has(key):
+			recorded[scenario_name][key] = result[key]
 	if not expected.has(scenario_name):
 		row["status"] = "NO GOLDEN"
 		return row
@@ -195,6 +199,8 @@ static func _play(row_name: String, kind: String, spec_data: Dictionary, config:
 
 ## The result counts every battle record carries besides its hashes (D-034).
 const COUNTS := ["lives", "credits_x100", "kills", "leaked", "refused", "spawned"]
+## And what a raid's carries (D-045).
+const RAID_COUNTS := ["core_hp_x100", "garrison_lost", "towers_down", "attackers_left"]
 
 
 ## A battle passes only if its outcome, ticks, counts, final hash and every checkpoint
@@ -206,7 +212,8 @@ static func _judge(row: Dictionary, want: Dictionary, result: Dictionary) -> voi
 	if typeof(want_checkpoints) != TYPE_ARRAY:
 		want_checkpoints = []
 	var counts_match: bool = true
-	for key in COUNTS:
+	var counts: Array = COUNTS + (RAID_COUNTS if result.has("core_hp_x100") else [])
+	for key in counts:
 		if int(want.get(key, -1)) != int(result[key]):
 			counts_match = false
 	if (row["expected"] == row["hash"] and String(want.get("outcome", "")) == String(result["outcome"])
@@ -216,7 +223,7 @@ static func _judge(row: Dictionary, want: Dictionary, result: Dictionary) -> voi
 	else:
 		row["status"] = "FAIL"
 		row["detail"] = _first_divergence(want_checkpoints, result["checkpoints"])
-		for key in COUNTS:
+		for key in counts:
 			if int(want.get(key, -1)) != int(result[key]):
 				row["detail"] += "; %s expected %s, got %s" % [key, want.get(key, "?"), result[key]]
 
