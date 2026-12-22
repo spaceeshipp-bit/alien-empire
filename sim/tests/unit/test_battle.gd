@@ -531,10 +531,11 @@ func _effects(groups: Array, commands: Array, hp_bp: int = 1000000) -> Dictionar
 	return spec_data
 
 
-## Runs until the first alien takes damage, for 50 s at most, so a broken battle can't hang the tests.
+## Runs until the first alien takes damage, to its shield or its HP, for 50 s at most, so a broken battle can't hang the tests.
 func _until_hit(battle: Battle) -> void:
 	for i in 1000:
-		if not battle.aliens.is_empty() and battle.aliens[0].hp_x100 < battle.aliens[0].max_hp_x100:
+		if not battle.aliens.is_empty() and (battle.aliens[0].hp_x100 < battle.aliens[0].max_hp_x100
+				or battle.aliens[0].shield_x100 < battle.aliens[0].max_shield_x100):
 			return
 		battle.advance()
 	expect_true(false, "the first alien is hit within 50 s")
