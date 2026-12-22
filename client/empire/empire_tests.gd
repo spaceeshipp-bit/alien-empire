@@ -16,6 +16,7 @@ static func run(expect: Callable) -> void:
 	_saves(expect)
 	_economy(expect)
 	_builders(expect)
+	_affordable(expect)
 	_troops(expect)
 	_orders(expect)
 	_scouting(expect)
@@ -169,6 +170,18 @@ static func _economy(expect: Callable) -> void:
 		expect.call(e._cap("alloy", 1, level) >= int(e._cost_of("command_nexus", level + 1)["alloy"]), true, "the stores hold the price of Nexus %d" % (level + 1))
 
 
+static func _affordable(expect: Callable) -> void:
+	var e: RefCounted = _game()
+	for level in range(1, 15):
+		for building: Dictionary in e._s["buildings"]:
+			building["level"] = level
+		var stores: Dictionary = e.resources()
+		for type: String in e._buildings:
+			var price: Dictionary = e._cost_of(type, level + 1)
+			for id: String in price:
+				expect.call(int(price[id]) <= int(stores[id]["cap"]), true, "at level %d the stores hold the %s for %s" % [level, id, type])
+
+
 static func _builders(expect: Callable) -> void:
 	var e: RefCounted = _game()
 	_quiet(e)
@@ -180,6 +193,10 @@ static func _builders(expect: Callable) -> void:
 		building["level"] = 6
 	grown._s["res"] = {"alloy": 1 << 50, "energy": 1 << 50, "glass": 1 << 50}
 	expect.call(grown.buildings()[0]["blocked"], "", "everything is as high as the Nexus")
+	for building: Dictionary in grown._s["buildings"]:
+		if building["type"] == "resonance_chamber":
+			building["level"] = 1
+	expect.call(grown.buildings()[0]["blocked"], "", "a building that costs glass doesn't hold it up")
 	grown._s["buildings"][1]["level"] = 5
 	expect.call(grown.buildings()[0]["blocked"], "others_first", "the Nexus waits for the rest of the base")
 	expect.call(e.build("vehicle_factory", 9), "nexus_level", "a building of a later level")

@@ -112,7 +112,7 @@
     "energy_per_hour": 42,
     "storage": 5000,
     "secured": 1000,
-    "glass_cap": 1000,
+    "glass_cap": 2000,
     "hospital_beds": 6,
     "beds_without_hospital": 3,
     "held_s": 28800,

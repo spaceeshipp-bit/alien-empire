@@ -1,5 +1,5 @@
 {
- "config_hash": "5abde482d182b0ddbd901225896354e61e011124d314772c78dd6bba8f2a47b0",
+ "config_hash": "8e3f050495c2f908e9f5077d3146bfec26bb1c8ab53c34ba63fdc804cca97009",
  "data": {
   "counters": {
    "counters": {
@@ -398,7 +398,7 @@
     "beds_without_hospital": 3,
     "energy_per_hour": 42,
     "gate_upkeep_bp": 1000,
-    "glass_cap": 1000,
+    "glass_cap": 2000,
     "held_s": 28800,
     "hospital_beds": 6,
     "secured": 1000,

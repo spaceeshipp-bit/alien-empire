@@ -840,7 +840,7 @@ func _upgrade_blocked(building: Dictionary) -> String:
 		return "nexus_level"
 	if building["type"] == "command_nexus" and nexus() + 1 >= int(_c["growth"]["nexus_needs_others_from"]):
 		for other: Dictionary in _s["buildings"]:
-			if int(other["level"]) < nexus():
+			if int(other["level"]) < nexus() and int(_buildings[other["type"]]["cost"].get("glass", 0)) == 0:  # glass is too rare to wait for
 				return "others_first"
 	if not _builders_free():
 		return "builders_busy"
