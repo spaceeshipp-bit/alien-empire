@@ -226,6 +226,46 @@ int main() {
 			}
 			battle.run();
 			print_result(battle);
+		} else if (cmd == "raid_stats") {
+			// How a raid went, for tools/raid_balance.py: the outcome, ticks, and in
+			// order the Core's HP, towers down, walls down, units a wall held, towers
+			// disabled, garrison units lost and still standing or inside, the tick the
+			// garrison was last on the field, the tick its last unit had left the Core
+			// (0 if none did), attackers lost, and units left.
+			Battle battle;
+			if (!spec.raid || !battle.setup(config, spec)) {
+				std::cout << "error\n";
+				continue;
+			}
+			int64_t walls_down = 0, held = 0, disabled = 0, garrison_seen = 0, garrison_out = 0;
+			while (battle.outcome == RUNNING) {
+				battle.advance();
+				for (const Event &e : battle.events) {
+					walls_down += e.kind == WALL_DOWN ? 1 : 0;
+					disabled += e.kind == TOWER_DISABLED ? 1 : 0;
+				}
+				for (const Alien &a : battle.aliens) {
+					// Only on the tick a wall stops it is the whole hold still ahead.
+					held += a.unit.hold_ticks > 0 && a.unit.hold_ticks == config.raid.wall_hold_ticks ? 1 : 0;
+				}
+				if (garrison_out == 0 && battle.garrison_waiting() == 0) {
+					garrison_out = battle.tick;
+				}
+				garrison_seen = battle.garrison.empty() ? garrison_seen : battle.tick;
+			}
+			int64_t towers_down = 0, left = int64_t(battle.aliens.size());
+			for (const Tower &t : battle.towers) {
+				towers_down += t.down ? 1 : 0;
+			}
+			for (int64_t n : battle.army_left) {
+				left += n;
+			}
+			std::cout << (battle.outcome == BREACHED ? "breached" : battle.outcome == REPELLED ? "repelled" : "timed_out");
+			for (int64_t v : { battle.tick, battle.core_hp_x100, towers_down, walls_down, held, disabled, battle.garrison_lost,
+						 int64_t(battle.garrison.size()) + battle.garrison_waiting(), garrison_seen, garrison_out, battle.kills, left }) {
+				std::cout << " " << v;
+			}
+			std::cout << "\n";
 		} else if (cmd == "battle_live") {
 			// The same battle with its commands queued live, each on the tick it
 			// applies, the way the phone sends them: it must match battle_run.
