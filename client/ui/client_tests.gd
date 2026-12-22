@@ -86,6 +86,15 @@ static func run(host: Node) -> PackedStringArray:
 	hints.finish(Hints.ALL)
 	expect.call(Hints.new(HINT_SAVE).due({"call": true, "air": true, "hidden": true}), "", "no more hints")
 	_remove_save()
+	# A more important hint must not take the place of the one being read: the
+	# player's "Got it" would dismiss a hint they never saw.
+	var reading := Hints.new(HINT_SAVE)
+	expect.call(reading.due({"raid_garrison": true}), "raid_garrison", "the only hint due shows")
+	expect.call(reading.due({"raid_garrison": true, "raid_wall": true}), "raid_garrison", "and stays while another comes due")
+	reading.finish(["raid_garrison"])
+	expect.call(reading.due({"raid_garrison": true, "raid_wall": true}), "raid_wall", "which shows next")
+	expect.call(reading.due({"raid_ghost": true}), "raid_ghost", "a hint whose moment passed makes way")
+	_remove_save()
 	for id: String in Hints.ALL:
 		expect.call(S.has("hint." + id), true, "text for the %s hint" % id)
 
