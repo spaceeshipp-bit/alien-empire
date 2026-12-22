@@ -6,6 +6,9 @@ extends Node2D
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 
+## Heads stand a little proud of their base, so they read at phone size.
+const HEAD_SCALE := 1.15
+
 var id: int = 0
 var tower_id: String = ""
 var level: int = 1
@@ -42,7 +45,7 @@ func setup(tower_index_id: int, type_id: String, tile_px: float) -> void:
 	_scale = Art.sprite_scale(tile_px)
 	_base.scale = Vector2(_scale, _scale)
 	_head.texture = Art.tower_head(type_id)
-	_head.scale = Vector2(_scale, _scale)
+	_head.scale = Vector2(_scale, _scale) * HEAD_SCALE
 	_head.rotation = 0.0
 	aim = -PI / 2.0
 	_idle = randf() * TAU

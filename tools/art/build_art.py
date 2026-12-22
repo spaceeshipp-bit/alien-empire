@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Writes the placeholder sprites and palette the game loads (D-031).
+"""Writes the sprites and palette the game loads (D-031, D-042).
 
     python3 tools/art/build_art.py            # write client/art/
     python3 tools/art/build_art.py --check    # fail if client/art/ is out of date
-    python3 tools/art/build_art.py --preview  # also render docs/art/cast_sheet.png
+    python3 tools/art/build_art.py --preview  # also render the cast sheets in docs/art/
 
 The preview needs Node and Playwright with Chromium; the sprites need neither.
 """
@@ -22,7 +22,7 @@ import sprites  # noqa: E402
 
 ROOT = HERE.parent.parent
 ART = ROOT / "client" / "art"
-PREVIEW = ROOT / "docs" / "art" / "cast_sheet.png"
+PREVIEWS = {"chorus": ROOT / "docs" / "art" / "cast_sheet.png", "hive": ROOT / "docs" / "art" / "cast_sheet_hive.png"}
 
 
 def _godot_color(hex_color: str) -> str:
@@ -49,13 +49,12 @@ def palette_gd() -> str:
     lines += ["", "## Class colors (D-032), keyed by the class names in config/balance/.", "const CLASS_COLORS := {"]
     lines += [f'\t"{kind}": {_godot_color(v["color"])}' .replace("  #", ",  #") for kind, v in sprites.CLASSES.items()]
     lines += ["}", ""]
-    lines += ["## How big each alien looks, against a tile (1.0 is the sprite as drawn).", "const ALIEN_SCALE := {"]
-    lines += [f'\t"{key}": {scale},' for key, _name, _kind, _draw, scale in sprites.ALIENS]
+    lines += ["## How big each alien looks, against a tile (1.0 is the sprite as drawn), by faction.", "const ALIEN_SCALE := {"]
+    for faction, cast in sprites.FACTIONS.items():
+        lines += [f'\t"{faction}": {{'] + [f'\t\t"{key}": {scale},' for key, _name, _kind, _draw, scale in cast] + ["\t},"]
     lines += ["}", ""]
-    sizes = {rel.split("/")[-1][:-4]: int(text.split('width="')[1].split('"')[0])
-             for rel, text in sprites.sprite_files().items() if rel.startswith(("aliens/", "towers/", "core/"))}
-    lines += ["## Each sprite's size in units, 100 to a tile; textures import at 2 pixels a unit.", "const SPRITE_UNITS := {"]
-    lines += [f'\t"{key}": {units},' for key, units in sorted(sizes.items())]
+    lines += ["## Each alien sprite's size in units, 100 to a tile; textures import at 2 pixels a unit.", "const ALIEN_UNITS := {"]
+    lines += [f'\t"{key}": {sprites.ALIEN_UNITS.get(key, 100)},' for key, *_rest in sprites.ALIENS]
     lines += ["}", ""]
     return "\n".join(lines)
 
@@ -91,19 +90,20 @@ def write() -> None:
 
 
 def preview() -> None:
-    PREVIEW.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as tmp:
-        svg = Path(tmp) / "cast_sheet.svg"
-        svg.write_text(sheets.cast_sheet(), encoding="utf-8")
-        w, h = sheets.SIZE
-        subprocess.run(["node", str(HERE / "render.cjs"), str(svg), str(PREVIEW), str(w), str(h)], check=True)
-    print(f"rendered {PREVIEW.relative_to(ROOT)}")
+    for faction, out in PREVIEWS.items():
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            svg = Path(tmp) / "cast_sheet.svg"
+            svg.write_text(sheets.cast_sheet(faction), encoding="utf-8")
+            w, h = sheets.SIZE
+            subprocess.run(["node", str(HERE / "render.cjs"), str(svg), str(out), str(w), str(h)], check=True)
+        print(f"rendered {out.relative_to(ROOT)}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="fail if client/art/ is out of date")
-    parser.add_argument("--preview", action="store_true", help="also render the cast sheet PNG")
+    parser.add_argument("--preview", action="store_true", help="also render the cast sheet PNGs")
     args = parser.parse_args()
     if args.check:
         found = problems()

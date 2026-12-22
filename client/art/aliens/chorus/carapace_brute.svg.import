@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dbuw36ixjlue0"
-path="res://.godot/imported/hive_carrier.svg-c0db20795c99e54cac64f3c5b6f809df.ctex"
+uid="uid://ckuby810daq56"
+path="res://.godot/imported/carapace_brute.svg-d4ede38a74f1591a17cbcca81be7f4cd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/aliens/hive_carrier.svg"
-dest_files=["res://.godot/imported/hive_carrier.svg-c0db20795c99e54cac64f3c5b6f809df.ctex"]
+source_file="res://art/aliens/chorus/carapace_brute.svg"
+dest_files=["res://.godot/imported/carapace_brute.svg-d4ede38a74f1591a17cbcca81be7f4cd.ctex"]
 
 [params]
 

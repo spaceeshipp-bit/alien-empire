@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dojh10opo82wh"
-path="res://.godot/imported/carapace_brute.svg-fc387a717cfc5c02fb769b0fc79f4db0.ctex"
+uid="uid://3yvdo4bqcj6f"
+path="res://.godot/imported/phaser.svg-1570a7587e1df17e426018f31a76d94d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/aliens/carapace_brute.svg"
-dest_files=["res://.godot/imported/carapace_brute.svg-fc387a717cfc5c02fb769b0fc79f4db0.ctex"]
+source_file="res://art/aliens/chorus/phaser.svg"
+dest_files=["res://.godot/imported/phaser.svg-1570a7587e1df17e426018f31a76d94d.ctex"]
 
 [params]
 

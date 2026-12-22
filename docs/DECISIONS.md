@@ -474,6 +474,23 @@ Every design or technical decision, with its date, the options considered and th
   - 16 planted bugs in the core, each caught: a slow one move too long; the cap ignored; the total not redone when a slow ends; a hit that doesn't restart its slow; a linger one tick short; marks that cancel in pairs; a mark that outlasts its range; the mark after the shield; beacons after the shots; a revealed alien still at the unrevealed share; Fastest blind to slows; Weakest by HP left; a retarget that waits for the old re-pick; Strongest read from the type, not the tower; a rounded slowed speed; an unchecked rule in the queue.
   - **Landfall 01 is unchanged:** none of its towers has an effect. The reference builder still clears with 14 lives.
   - **Speed:** on the builder's x86-64 workspace, a 180 s battle with 60 towers (10 beacons, 20 Disruptors) and 300 aliens too tough to die replays in about 50 ms, process start included. With 1,200 such aliens it takes about 125 ms, where the same battle without effect towers takes 104 ms and took 90 ms in version 3. Beacons search the spatial grid, and a tower that can't hit anything never searches.
+### D-042 · 2026-12-22 · The Chorus and the abyss are the default look for now
+
+- **Decision:** the game shows the Chorus (living sound in crystal and glass) in place of the hive's insects, on dark stone plates over a violet abyss.
+  - Enemy ids, classes, stats and stages don't change. Each being of the Chorus stands in for one enemy id (`docs/ART.md`).
+  - The hive's sprites stay in the game. `FACTION` in `client/game/art.gd` switches between the two with one line.
+  - The abyss ground shows under both factions.
+- **The owner's call, still open:** whether the Chorus replaces the hive or joins it as a second faction. Default until then: only the Chorus shows.
+- **Options:**
+  - keep the hive until the owner decides;
+  - give each faction its own enemy ids now.
+- **Reason:**
+  - The owner finds insect aliens overused, rejected plain triangles as too basic, and likes the Chorus on the abyss map best of the concepts.
+  - Playtests should show the look the owner is leaning toward.
+  - Separate ids would need balance work that a "replace" answer would throw away.
+- **Limits:**
+  - It is a skin: undoing it is the one line above.
+  - The art is original and drawn in code. The concept pictures are references only (D-039).
 
 ## Open questions for the owner
 

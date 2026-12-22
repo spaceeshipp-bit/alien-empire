@@ -1,4 +1,4 @@
-"""The placeholder art (D-031, D-032): the sprites in client/art/ are current,
+"""The art drawn in code (D-031, D-032, D-042): the sprites in client/art/ are current,
 use only what Godot's SVG importer draws, import at the agreed scale, and the
 class colors stay apart for color-blind players."""
 import json
@@ -39,8 +39,9 @@ def test_client_art_is_current():
 
 def test_every_sprite_and_icon_is_generated():
     files = build_art.expected_files()
-    for key, _name, _kind, _draw, _scale in sprites.ALIENS:
-        assert f"aliens/{key}.svg" in files
+    for faction, cast in sprites.FACTIONS.items():
+        for key, _name, _kind, _draw, _scale in cast:
+            assert f"aliens/{faction}/{key}.svg" in files
     for key, _name, _draw in sprites.TOWERS:
         assert f"towers/{key}.svg" in files
     for kind in sprites.CLASSES:
@@ -97,10 +98,43 @@ def test_names_match_the_balance_config():
     enemies = json.loads((balance / "enemies.json").read_text(encoding="utf-8"))["enemies"]
     towers = json.loads((balance / "towers.json").read_text(encoding="utf-8"))["towers"]
     counters = json.loads((balance / "counters.json").read_text(encoding="utf-8"))["counters"]
-    assert {(e["id"], e["class"]) for e in enemies} == {(key, kind) for key, _n, kind, _d, _s in sprites.ALIENS}
+    for faction, cast in sprites.FACTIONS.items():
+        assert {(e["id"], e["class"]) for e in enemies} == {(key, kind) for key, _n, kind, _d, _s in cast}, faction
     assert {t["id"] for t in towers} == {key for key, _n, _d in sprites.TOWERS}
     for row in counters.values():
         assert set(row) == set(sprites.CLASSES)
+
+
+def test_the_game_shows_a_faction_that_exists():
+    """One line in client/game/art.gd picks the aliens' look (D-042)."""
+    art = (REPO / "client" / "game" / "art.gd").read_text(encoding="utf-8")
+    found = re.findall(r'^const FACTION := "(\w+)"$', art, re.M)
+    assert len(found) == 1 and found[0] in sprites.FACTIONS
+    assert sorted(p.name for p in (ART / "aliens").iterdir()) == sorted(sprites.FACTIONS)
+
+
+@pytest.mark.parametrize("faction", sprites.FACTIONS)
+def test_every_alien_has_a_yellow_core_and_its_class_light(faction):
+    for key, _name, kind, draw, _scale in sprites.FACTIONS[faction]:
+        drawing = draw()
+        assert "url(#coreLight)" in drawing or "url(#eyeHalo)" in drawing, key
+        assert sprites.CLASSES[kind]["color"] in drawing, key
+
+
+def test_factions_share_no_drawing():
+    drawings = [draw() for cast in sprites.FACTIONS.values() for _k, _n, _c, draw, _s in cast]
+    assert len(set(drawings)) == len(drawings)
+
+
+def test_light_cells_match_the_game():
+    """client/game/art.gd's cells lie inside fx/light.svg at its import scale, without overlapping."""
+    root = ET.fromstring((ART / "fx" / "light.svg").read_text(encoding="utf-8"))
+    width, height = (2 * float(root.attrib[side]) for side in ("width", "height"))
+    art = (REPO / "client" / "game" / "art.gd").read_text(encoding="utf-8")
+    cells = [tuple(map(float, m)) for m in re.findall(r"^const [A-Z]+ := Rect2\((\d+), (\d+), (\d+), (\d+)\)", art, re.M)]
+    assert len(cells) == 6
+    assert all(x + w <= width and y + h <= height for x, y, w, h in cells)
+    assert len({(x // 200, y // 200) for x, y, _w, _h in cells}) == 6
 
 
 def test_class_colors_stay_apart_for_color_blind_players():

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The cast sheet: every placeholder sprite on one page, with the glow a
-browser can add (docs/art/cast_sheet.png). Preview only; the game loads the
-sprites from client/art/."""
+"""The cast sheets: every sprite on one page, with the glow a browser can add,
+one sheet per alien faction (docs/art/cast_sheet.png shows the Chorus and
+cast_sheet_hive.png the hive). Preview only; the game loads the sprites from
+client/art/."""
 from __future__ import annotations
 
 import sys
@@ -43,19 +44,23 @@ def card(x, y, w, h, stroke=c.PANEL_2):
     return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="22" fill="{c.PANEL}" stroke="{stroke}" stroke-width="2"/>'
 
 
-def cast_sheet() -> str:
+FACTION_TITLES = {"hive": "THE HIVE", "chorus": "THE CHORUS"}
+
+
+def cast_sheet(faction: str) -> str:
+    cast = c.FACTIONS[faction]
     W, H = 1080, 2060
     b = [f'<rect width="{W}" height="{H}" fill="{c.GROUND}"/>']
     b.append(text(48, 74, "ALIEN EMPIRE TD", 40, c.YOU, 800, "start", 'letter-spacing="4"'))
-    b.append(text(48, 112, "Placeholder art v1 · final art comes later · drawn in code", 24, c.MUTED, 500, "start"))
-    # The hive: 3 x 2 cards
-    b.append(text(48, 178, "THE HIVE", 26, c.HIVE, 800, "start", 'letter-spacing="3"'))
+    b.append(text(48, 112, "Drawn in code · final art comes later", 24, c.MUTED, 500, "start"))
+    # The aliens: 3 x 2 cards
+    b.append(text(48, 178, FACTION_TITLES[faction], 26, c.HIVE, 800, "start", 'letter-spacing="3"'))
     cw, ch = 312, 300
-    for i, (key, name, kind, draw, scale) in enumerate(c.ALIENS):
+    for i, (key, name, kind, draw, scale) in enumerate(cast):
         col, row = i % 3, i // 3
         x, y = 48 + col * (cw + 24), 200 + row * (ch + 24)
         b.append(card(x, y, cw, ch))
-        s = 2.05 * scale if key != "hive_carrier" else 1.22
+        s = min(2.05 * scale, 1.95) if key != "hive_carrier" else 1.22
         b.append(glowing_alien(draw(), kind, x + cw / 2, y + (128 if key != "hive_carrier" else 118), s, 36 if key != "hive_carrier" else 56))
         b.append(text(x + cw / 2, y + 252, name, 27, c.TEXT, 700))
         b.append(c.class_icon(kind, x + cw / 2 - 52, y + 278, 0.85))
@@ -82,7 +87,7 @@ def cast_sheet() -> str:
         b.append(f'<circle cx="{x}" cy="{y0 + 98}" r="34" fill="{c.GROUND}" stroke="{c.CLASSES[kind]["color"]}" stroke-width="2.5"/>')
         b.append(c.class_icon(kind, x, y0 + 98, 1.6))
         b.append(text(x, y0 + 158, c.CLASSES[kind]["name"], 17, c.TEXT, 600))
-    swatches = [("You", c.YOU), ("Clan", c.CLAN), ("Rivals", c.RIVAL), ("Hive", c.HIVE), ("Shell", c.SHELL), ("Eyes", c.EYE)]
+    swatches = [("You", c.YOU), ("Clan", c.CLAN), ("Rivals", c.RIVAL), ("Lanes", c.HIVE), ("Aliens", c.SHELL), ("Cores", c.EYE)]
     for i, (label, color) in enumerate(swatches):
         x = 408 + i * 104
         b.append(f'<rect x="{x}" y="{y0 + 184}" width="86" height="26" rx="8" fill="{color}"/>')
@@ -95,7 +100,7 @@ def cast_sheet() -> str:
     grid = "".join(f'<rect x="{gx + i * t}" y="{gy + j * t}" width="{t}" height="{t}" fill="none" stroke="{c.PANEL_2}" stroke-width="1"/>'
                    for i in range(8) for j in range(2))
     b.append(f'<rect x="{gx}" y="{gy}" width="{8 * t}" height="{2 * t}" fill="{c.GROUND}"/>' + grid)
-    by_key = {a[0]: a for a in c.ALIENS}
+    by_key = {a[0]: a for a in cast}
     placed = [("swarmer", 0.3, 0.35), ("swarmer", 0.7, 0.45), ("swarmer", 0.45, 0.75), ("carapace_brute", 1.5, 0.5),
               ("shield_drone", 2.5, 0.5), ("skimmer", 3.5, 0.45), ("phaser", 4.5, 0.5), ("hive_carrier", 6.0, 1.0)]
     for key, tx, ty in placed:
@@ -103,7 +108,7 @@ def cast_sheet() -> str:
         b.append(glowing_alien(draw(), kind, gx + tx * t, gy + ty * t, 1.2 * scale, 30))
     for i, (_, _, draw) in enumerate(c.TOWERS[:5]):
         b.append(glowing_tower(c.tower(draw), gx + (i + 0.5) * t, gy + 1.5 * t, 1.2))
-    return c.doc(W, H, "".join(b), GLOW_DEFS)
+    return c.doc(W, H, "".join(b), GLOW_DEFS + c.CHORUS_DEFS)
 
 
 SIZE = (1080, 2060)
