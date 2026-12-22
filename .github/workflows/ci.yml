@@ -191,6 +191,9 @@ jobs:
           # MIT-licensed caching; the default "enhanced" provider needs the
           # owner to accept Gradle's terms (docs/DECISIONS.md D-023).
           cache-provider: basic
+          # Work happens off the default branch, where the action would only read the
+          # cache. Downloading everything on each run got us refused (HTTP 429).
+          cache-read-only: false
       - name: Install Godot and export templates
         run: tools/ci/install_godot.sh --templates
       - name: Get the sim core's Linux build, for the editor that exports
