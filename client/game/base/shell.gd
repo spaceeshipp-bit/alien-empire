@@ -19,6 +19,7 @@ const Plan := preload("res://game/base/plan.gd")
 const Palette := preload("res://art/palette.gd")
 const S := preload("res://game/strings.gd")
 const Panel_ := preload("res://game/base/panel.gd")
+const BuildingPanel := preload("res://game/base/building_panel.gd")
 const Guide := preload("res://game/base/guide.gd")
 const PANELS := {
 	"away": "res://game/base/away_panel.gd",
@@ -27,13 +28,14 @@ const PANELS := {
 	"guild": "res://game/base/guild_panel.gd",
 	"building": "res://game/base/building_panel.gd",
 	"plot": "res://game/base/plot_panel.gd",
+	"ranks": "res://game/base/ranks_panel.gd",
 	"alarm": "res://game/base/alarm_panel.gd",
 	"more": "res://game/base/more_panel.gd",
 }
 
 const TOP := 92.0
 const BOTTOM := 112.0
-const NAV := ["base", "army", "map", "reports", "guild"]
+const NAV := ["base", "army", "map", "reports", "guild", "ranks"]
 ## A sheet ignores taps for a moment after it opens: a double tap must not also press what appeared.
 const LOCK_MS := 350
 const TOAST_SECONDS := 2.2
@@ -44,13 +46,18 @@ var quiet: bool = false:
 	set(value):
 		if value != quiet:
 			quiet = value
-			if _guide != null:
+			if is_node_ready():
 				_guide.refresh()
+				_show_alarm()
 
 var _chips: Dictionary = {}  # resource -> [label, bar]
 var _builders: Label
 var _badge: Label
 var _alarm: Button
+var _alarm_text: Label
+var _alarm_clock: Label
+var _answers: HBoxContainer
+var _vignette: TextureRect
 var _nav: Dictionary = {}
 var _toast: PanelContainer
 var _toast_text: Label
@@ -72,6 +79,7 @@ func _ready() -> void:
 	_fit()
 	get_viewport().size_changed.connect(_fit)
 	_make_top()
+	_make_vignette()
 	_make_alarm()
 	_guide = Guide.new()
 	_guide.shell = self
@@ -125,6 +133,8 @@ func low() -> float:
 
 
 func _process(delta: float) -> void:
+	if _vignette.visible:
+		_vignette.modulate.a = 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.003)
 	if _toast_left > 0.0:
 		_toast_left -= delta
 		_toast.modulate.a = clampf(_toast_left / 0.3, 0.0, 1.0)
@@ -277,28 +287,150 @@ func _make_nav() -> void:
 			b.add_child(_badge)
 
 
+## An attack on its way: who and when, and under it what can be done about it, one tap each.
 func _make_alarm() -> void:
-	_alarm = Look.button("", func() -> void: open("alarm"), Palette.DANGER, 70)
+	var stack: VBoxContainer = Look.column(8)
+	stack.name = "AlarmStack"
+	stack.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	stack.offset_left = 12
+	stack.offset_right = -12
+	stack.offset_top = TOP + 10
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stack)
+	_alarm = Look.button("", func() -> void: open("alarm"), Palette.DANGER, 78)
 	_alarm.name = "Alarm"
-	_alarm.icon = Plan.icon("alert")
-	_alarm.add_theme_stylebox_override("normal", Look.box(Color(0.32, 0.06, 0.10, 0.96), 14, Palette.DANGER, 3))
-	_alarm.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_alarm.offset_left = 16
-	_alarm.offset_right = -16
-	_alarm.offset_top = TOP + 10
-	_alarm.offset_bottom = TOP + 80
-	_alarm.visible = false
-	add_child(_alarm)
+	_alarm.add_theme_stylebox_override("normal", Look.box(Color(0.32, 0.05, 0.09, 0.97), 14, Palette.DANGER, 3))
+	stack.add_child(_alarm)
+	var row: HBoxContainer = Look.row(12)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_alarm.add_child(row)
+	row.add_child(Look.picture(Plan.icon("alert"), 42))
+	_alarm_text = Look.label("", 23)
+	_alarm_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_alarm_text.clip_text = true
+	_alarm_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(_alarm_text)
+	_alarm_clock = Look.label("", 34, Color.WHITE)
+	row.add_child(_alarm_clock)
+	_answers = Look.row(8)
+	stack.add_child(_answers)
+	for answer: Array in [["help", "guild"], ["shelter", "shelter"], ["ward", "glass"], ["recall", "recall"]]:
+		var b: Button = Look.button("", _answer.bind(answer[0]), Palette.DANGER, 92)
+		b.name = "Answer_" + str(answer[0])
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_stylebox_override("normal", Look.box(Color(0.07, 0.10, 0.19, 0.97), 14, Color(Palette.DANGER, 0.8), 2))
+		b.add_theme_stylebox_override("disabled", Look.box(Color(0.05, 0.08, 0.14, 0.92), 14, Color(Palette.MUTED, 0.25), 2))
+		_answers.add_child(b)
+		var column: VBoxContainer = Look.column(0)
+		column.set_anchors_preset(Control.PRESET_FULL_RECT)
+		column.alignment = BoxContainer.ALIGNMENT_CENTER
+		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(column)
+		column.add_child(Look.picture(Plan.icon(answer[1]), 38))
+		var text: Label = Look.label(S.t("answer." + str(answer[0])), 18)
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(text)
+	stack.visible = false
+
+
+## The edges of the screen redden while the base itself is the target.
+func _make_vignette() -> void:
+	var fade := Gradient.new()
+	fade.set_color(0, Color(Palette.DANGER, 0.0))
+	fade.set_color(1, Color(Palette.DANGER, 0.55))
+	fade.set_offset(0, 0.62)
+	var texture := GradientTexture2D.new()
+	texture.gradient = fade
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 1.0)
+	texture.width = 128
+	texture.height = 128
+	_vignette = TextureRect.new()
+	_vignette.texture = texture
+	_vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette.visible = false
+	add_child(_vignette)
+
+
+func _show_alarm() -> void:
+	var coming: Array = attacks()
+	var stack: Control = _alarm.get_parent()
+	stack.visible = not coming.is_empty() and not (quiet or covered())
+	_vignette.visible = under_attack() and current == "base"
+	if coming.is_empty():
+		return
+	var first: Dictionary = coming[0]
+	var at_home: bool = str(first["to_site"]) == EmpireRun.HOME
+	var key: String = "alarm.bar_more" if coming.size() > 1 else ("alarm.bar" if at_home else "alarm.bar_away")
+	_alarm_text.text = S.t(key, [_owner_name(first), coming.size()])
+	_alarm_clock.text = Clock.short(int(first["arrives"]) - EmpireRun.now())
+	_answers.visible = under_attack() and current == "base"
+	if _answers.visible:
+		for b: Button in _answers.get_children():
+			b.disabled = not _can_answer(str(b.name).trim_prefix("Answer_"))
+			b.modulate.a = 0.55 if b.disabled else 1.0
+
+
+func _owner_name(march: Dictionary) -> String:
+	for site: Dictionary in EmpireRun.current().world()["sites"]:
+		if str(site["id"]) == str(march["owner"]):
+			return site_title(site)
+	return S.t("site.unknown")
+
+
+## Whether the base itself is what they're coming for.
+func under_attack() -> bool:
+	return attacks().any(func(m: Dictionary) -> bool: return str(m["to_site"]) == EmpireRun.HOME)
+
+
+## Marches of yours that could still turn round to defend.
+func armies_out() -> Array:
+	return own_marches().filter(func(m: Dictionary) -> bool: return str(m["phase"]) != "back" and str(m["order"]) != "scout")
+
+
+func _can_answer(what: String) -> bool:
+	var empire: RefCounted = EmpireRun.current()
+	match what:
+		"help":
+			return str(empire.help()["blocked"]).is_empty()
+		"shelter":
+			return not BuildingPanel.fitting(empire, _at_home()).is_empty()
+		"ward":
+			return empire.boosts().any(func(b: Dictionary) -> bool: return str(b["id"]) == "ward_note" and str(b["blocked"]).is_empty())
+	return not armies_out().is_empty()
+
+
+func _answer(what: String) -> void:
+	match what:
+		"help":
+			send("call_help", [], S.t("help.called"))
+		"shelter":
+			send("shelter", [BuildingPanel.fitting(EmpireRun.current(), _at_home())], S.t("shelter.went_in"))
+		"ward":
+			send("set_boost", ["ward_note"], S.t("boost.started"))
+		"recall":
+			for m: Dictionary in armies_out():
+				EmpireRun.command("recall", [m["id"]])
+			toast(S.t("march.recalled"))
+			changed()
+
+
+func _at_home() -> Dictionary:
+	var out: Dictionary = {}
+	var troops: Dictionary = EmpireRun.current().troops()
+	for unit: String in troops:
+		out[unit] = int(troops[unit]["home"])
+	return out
 
 
 func _make_toast() -> void:
 	_toast = PanelContainer.new()
 	_toast.add_theme_stylebox_override("panel", Look.box(Color(0.03, 0.07, 0.14, 0.95), 16, Color(Palette.YOU, 0.5), 2))
-	_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_toast.offset_bottom = -BOTTOM - 16
-	_toast.offset_top = -BOTTOM - 16
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast.visible = false
 	_toast_text = Look.label("", 23)
@@ -320,10 +452,16 @@ func _show_toast(text: String) -> void:
 	_toast_text.text = text
 	_toast_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if text.length() > 46 else TextServer.AUTOWRAP_OFF
 	_toast_text.custom_minimum_size.x = 620 if text.length() > 46 else 0
-	_toast.size = Vector2.ZERO
+	_toast.reset_size()
+	_place_toast.call_deferred()  # once the text has its size
 	_toast.modulate.a = 1.0
 	_toast.visible = true
 	_toast_left = TOAST_SECONDS
+
+
+func _place_toast() -> void:
+	_toast.reset_size()
+	_toast.position = Vector2((size.x - _toast.size.x) / 2.0, size.y - low() - 16.0 - _toast.size.y).round()
 
 
 ## Says why a command was refused.
@@ -353,13 +491,7 @@ func refresh() -> void:
 	for id: String in _nav:
 		var on: bool = id == (_panel_name if _nav.has(_panel_name) else current)
 		(_nav[id] as Button).modulate = Color.WHITE if on else Color(0.62, 0.70, 0.82, 0.85)
-	var coming: Array = attacks()
-	_alarm.visible = not coming.is_empty()
-	if _alarm.visible:
-		var key: String = "alarm.bar_more" if coming.size() > 1 else ("alarm.bar" if str(coming[0]["to_site"]) == EmpireRun.HOME else "alarm.bar_away")
-		_alarm.text = S.t(key, [Clock.short(int(coming[0]["arrives"]) - EmpireRun.now()), coming.size()])
-
-
+	_show_alarm()
 	_guide.refresh()
 
 
