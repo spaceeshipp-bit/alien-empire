@@ -71,15 +71,6 @@ def with_changes(changes: list[str]) -> Rules:
     return Rules(empire=empire)
 
 
-def units_grown(rules: Rules, level: int) -> Rules:
-    """A proposal, not a rule: units gain HP and attack with level as towers do (base_defense.level_growth_bp), for fights at one level."""
-    empire = copy.deepcopy(rules.c)
-    for unit in empire["units"]:
-        for key in ("hp_x100", "attack_x100"):
-            unit[key] = grow(unit[key], empire["base_defense"]["level_growth_bp"], level - 1)
-    return Rules(empire=empire)
-
-
 def scaled(rules: Rules, build_time: float = 1.0, cost: float = 1.0) -> Rules:
     """The same rules with every building's base time and cost multiplied: what a proposal would do."""
     empire = copy.deepcopy(rules.c)
@@ -109,14 +100,15 @@ def economy(rules: Rules) -> dict[str, Any]:
         gain = rules.per_hour("alloy", level + 1) - rules.per_hour("alloy", level)
         march = rules.supply_limit(level)
         army = rules.army_limit(level, level, level if level >= 3 else 0, level if level >= 4 else 0)
+        army_cost = rules.cost_of_army(fights.mixed(rules, level, army), level)
         monster = sum(grow(v, rules.c["map"]["reward_growth_bp"], level - 1) for v in rules.c["map"]["monster_reward"].values())
         carry = grow(march * MODEL["load_per_supply"], rules.c["growth"]["load_bp"], level - 1)
         cap = sum(rules.storage(res, level, level) for res in ("alloy", "energy"))
         rows.append({"level": level, "made_per_hour": made, "next_level_cost": cost, "hours_of_production_to_pay": round(cost / made, 1),
                      "next_level_builder_hours": round(seconds / HOUR, 1), "days_to_next_with_builders_always_busy": round(seconds / builders / DAY, 2),
                      "day_reached_next_at_best": round(seconds_so_far / builders / DAY, 1), "extractor_payback_hours": round(extractor / max(gain, 1), 1),
-                     "march_supply": march, "army_limit": army, "army_in_marches": round(army / march, 2), "full_army_cost": army * 9,
-                     "army_cost_in_hours_of_production": round(army * 9 / made, 1),
+                     "march_supply": march, "army_limit": army, "army_in_marches": round(army / march, 2), "full_army_cost": army_cost,
+                     "army_cost_in_hours_of_production": round(army_cost / made, 1),
                      "one_monster_pays": monster, "monster_in_hours_of_production": round(min(monster, carry) / made, 2), "march_carries": carry,
                      "stores_hold": cap, "unsecured_when_full_in_hours_of_production": round((cap - 2 * rules.secured(level)) / made, 1),
                      "full_marches_to_empty_a_full_store": round((cap - 2 * rules.secured(level)) / carry, 1)})
@@ -564,8 +556,11 @@ def rift(rules: Rules) -> dict[str, Any]:
         while level < 400 and difficulty(level + 1) <= holds[stage_of(level + 1)][bonus]:
             level += 1
         return level
-    as_configured = lambda level: grow(FULL, r["difficulty_growth_bp"], level - 1)
-    curves = {"as configured (x%.2f a level)" % (r["difficulty_growth_bp"] / FULL): as_configured}
+    if "difficulty_step_bp" in r:
+        curves = {"as configured (+%d%% of level 1 a level)" % (r["difficulty_step_bp"] // 100): lambda level: FULL + r["difficulty_step_bp"] * (level - 1)}
+    else:
+        curves = {"as configured (x%.2f a level)" % (r["difficulty_growth_bp"] / FULL): lambda level: grow(FULL, r["difficulty_growth_bp"], level - 1)}
+    curves["x1.09 a level (the first version)"] = lambda level: grow(FULL, 10900, level - 1)
     for step in (100, 200, 300):
         curves["+%d%% of level 1 a level" % (step // 100)] = (lambda s: lambda level: FULL + s * (level - 1))(step)
     return {"stage_holds_difficulty_bp_by_tower_bonus_bp": holds,

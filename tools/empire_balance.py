@@ -40,7 +40,7 @@ def random_cases(rules: Rules, count: int, seed: int) -> list[dict[str, Any]]:
     for _ in range(count):
         def side() -> list[list[Any]]:
             picked = rng.sample(units, rng.randint(1, 4))
-            return [[u, 1 if rules.units[u]["max_per_army"] == 1 else rng.choice([1, 2, 3, 7, 12, 30, 80]), rng.choice([FULL, 10500, 11500, 13500, 16000]), rng.choice([FULL, 10500, 12500])] for u in picked]
+            return [[u, 1 if rules.units[u]["max_per_army"] == 1 else rng.choice([1, 2, 3, 7, 12, 30, 80]), rng.choice([FULL, 10500, 11500, 13500, 16000]), rng.choice([FULL, 10500, 12500]), rng.choice([1, 1, 4, 9, 15])] for u in picked]
         order = towers[:]
         rng.shuffle(order)
         cases.append({"attackers": side(), "defenders": side() if rng.random() < 0.85 else [], "level": rng.choice([0, 1, 2, 3, 5, 7, 9, 12, 15]),
@@ -225,7 +225,7 @@ def raid_value(rules: Rules, r: dict[str, Any], level: int, their_level: int, op
     loot = 0
     if r["won"]:
         loot = min(rules.carry_of(r["survivors"], level), open_stock * rules.loot_share_bp(level, their_level, r["breach"]) // FULL)
-    cost = rules.loss_cost(r["fallen"], r["wounded"])
+    cost = rules.loss_cost(r["fallen"], r["wounded"], level)
     return loot, cost, loot - cost
 
 
@@ -334,7 +334,7 @@ def strength_gap(rules: Rules) -> list[dict[str, Any]]:
     for level in range(1, rules.c["max_level"] - 2):
         def colony(lv: int) -> list[dict[str, Any]]:
             stacks = rules.tower_stacks(lv, rules.towers_of(lv))
-            return stacks + [rules.unit_stack(u, n) for u, n in mixed(rules, lv, rules.supply_limit(lv)).items()]
+            return stacks + [rules.unit_stack(u, n, level=lv) for u, n in mixed(rules, lv, rules.supply_limit(lv)).items()]
         low, high = model.strength(colony(level)), model.strength(colony(level + 3))
         underdog_bp = FULL + min(3 * m["underdog_per_level_bp"], m["underdog_max_bp"])
         out.append({"level": level, "raw_percent": round(high * 100 / low - 100, 1), "after_percent": round(high * 100 * FULL / (low * underdog_bp) - 100, 1)})
@@ -382,7 +382,7 @@ def exploits(rules: Rules, level: int = 9) -> dict[str, Any]:
     # One-unit attacks: what they cost, what they do, whether they count as hits.
     one = rules.battle({"trooper_squad": 1}, level, home, level)
     out["one_unit_attack"] = {"breach": one["breach"], "counts_as_hit": bool(one["won"] or 2 * 2 >= limit), "defender_lost": one["their_fallen"],
-                              "cost": rules.loss_cost(one["fallen"], one["wounded"]), "scout_costs_energy": rules.c["march"]["scout_energy"]}
+                              "cost": rules.loss_cost(one["fallen"], one["wounded"], level), "scout_costs_energy": rules.c["march"]["scout_energy"]}
     alone = rules.battle({"trooper_squad": 1}, level, {}, level)
     out["one_unit_attack_on_an_empty_base"] = {"breach": alone["breach"], "damage": alone["base_damage_bp"]}
 
@@ -391,11 +391,11 @@ def exploits(rules: Rules, level: int = 9) -> dict[str, Any]:
     while rules.supply_of(cheap) * 2 < limit:
         cheap["trooper_squad"] += 1
     sham = rules.battle(cheap, level, home, level)
-    per_hit = rules.loss_cost(sham["fallen"], sham["wounded"])
+    per_hit = rules.loss_cost(sham["fallen"], sham["wounded"], level)
     fair, mods = rules.c["fairness"], rules.c["modifiers"]
     out["sham_hits"] = {"army": cheap, "breach": sham["breach"], "cost_per_hit": per_hit, "hits_to_close_the_colony": fair["hits_total"], "cost_to_close": per_hit * fair["hits_total"],
                         "dig_in_bought_percent": min(fair["hits_total"] * mods["dig_in_per_hit_bp"], mods["dig_in_max_bp"]) / 100,
-                        "defender_lost_supply": rules.supply_of(sham["their_fallen"]), "a_full_march_costs": rules.cost_of_army(home)}
+                        "defender_lost_supply": rules.supply_of(sham["their_fallen"]), "a_full_march_costs": rules.cost_of_army(home, level)}
 
     # Shelter everything against keeping the garrison home, by how strong the attacker is.
     stock = typical_open_stock(rules, level)
@@ -403,8 +403,8 @@ def exploits(rules: Rules, level: int = 9) -> dict[str, Any]:
     for percent in (60, 100, 150, 300):
         attacker = mixed(rules, level, limit * percent // 100)
         def bill(r: dict[str, Any]) -> dict[str, Any]:
-            return {"breach": r["breach"], "loot": raid_value(rules, r, level, level, stock)[0], "troops_lost": rules.loss_cost(r["their_fallen"], r["their_wounded"]),
-                    "attacker_lost": rules.loss_cost(r["fallen"], r["wounded"])}
+            return {"breach": r["breach"], "loot": raid_value(rules, r, level, level, stock)[0], "troops_lost": rules.loss_cost(r["their_fallen"], r["their_wounded"], level),
+                    "attacker_lost": rules.loss_cost(r["fallen"], r["wounded"], level)}
         rows.append({"attacker_percent": percent, "garrison_home": bill(rules.battle(attacker, level, home, level)), "all_sheltered": bill(rules.battle(attacker, level, {}, level))})
     out["shelter"] = {"shelter_holds_supply": rules.shelter_limit(level), "march_supply": limit, "army_limit": rules.army_limit(level, level, level, level), "open_stock": stock, "cases": rows}
 
@@ -478,7 +478,7 @@ def rivals(rules: Rules, steps: int = 3, sample: int = 60, seed: int = 1) -> lis
         results = [[rules.battle(a, level, g, level, towers=t) for g, t in bases] for a in pool]
 
         def net(r: dict[str, Any]) -> int:
-            return raid_value(rules, r, level, level, stock)[2] if alive(r) else -rules.loss_cost(r["fallen"], r["wounded"])
+            return raid_value(rules, r, level, level, stock)[2] if alive(r) else -rules.loss_cost(r["fallen"], r["wounded"], level)
         blind = max(range(len(pool)), key=lambda i: sum(net(r) for r in results[i]))
         best = [max(range(len(pool)), key=lambda i: net(results[i][j])) for j in range(len(bases))]
         even = [rules.battle(mixed(rules, level, march), level, g, level, towers=t) for g, t in bases]

@@ -68,9 +68,10 @@ class Rules:
     def supply_of(self, army: dict[str, int]) -> int:
         return sum(n * self.units[u]["supply"] for u, n in army.items())
 
-    def cost_of_army(self, army: dict[str, int]) -> int:
-        """Alloy and Energy together, one for one (the game has no exchange rate: provisional)."""
-        return sum(n * sum(self.units[u]["cost"].values()) for u, n in army.items())
+    def cost_of_army(self, army: dict[str, int], level: int = 1) -> int:
+        """Alloy and Energy together, one for one (the game has no exchange rate: provisional), for a colony of a Nexus level."""
+        growth = self.c["army"].get("cost_growth_bp", FULL)
+        return sum(n * sum(grow(v, growth, level - 1) for v in self.units[u]["cost"].values()) for u, n in army.items())
 
     def train_s(self, army: dict[str, int]) -> int:
         return sum(n * self.units[u]["train_s"] for u, n in army.items())
@@ -85,10 +86,12 @@ class Rules:
 
     # --- stacks ---------------------------------------------------------------
 
-    def unit_stack(self, unit_id: str, count: int, attack_bp: int = FULL, hp_bp: int = FULL) -> dict[str, Any]:
+    def unit_stack(self, unit_id: str, count: int, attack_bp: int = FULL, hp_bp: int = FULL, level: int = 1) -> dict[str, Any]:
+        """Units grow with their owner's Nexus level, as towers do."""
         unit = self.units[unit_id]
-        return {"id": unit_id, "kind": "unit", "class": unit["class"], "count": count, "hp_x100": unit["hp_x100"] * hp_bp // FULL,
-                "attack_x100": unit["attack_x100"] * attack_bp // FULL, "threat_bp": unit["threat_bp"], "siege_bp": unit["siege_bp"],
+        growth = self.c["base_defense"]["level_growth_bp"]
+        return {"id": unit_id, "kind": "unit", "class": unit["class"], "count": count, "hp_x100": grow(unit["hp_x100"], growth, level - 1) * hp_bp // FULL,
+                "attack_x100": grow(unit["attack_x100"], growth, level - 1) * attack_bp // FULL, "threat_bp": unit["threat_bp"], "siege_bp": unit["siege_bp"],
                 "row": self.unit_rows[unit["class"]]}
 
     def towers_of(self, level: int, order: list[str] | None = None) -> dict[str, int]:
@@ -134,14 +137,14 @@ class Rules:
                 continue
             passive = commander[1] if commander and commander[0] == self.units[unit]["class"] else 0
             bonus = self.pool(note_bp + passive)
-            attackers.append(self.unit_stack(unit, count, (FULL + bonus) * (FULL + attack_mod) // FULL, FULL + underdog))
+            attackers.append(self.unit_stack(unit, count, (FULL + bonus) * (FULL + attack_mod) // FULL, FULL + underdog, level))
         dig_in = min(hits_taken * m["dig_in_per_hit_bp"], m["dig_in_max_bp"]) if base else 0
         stand = (FULL + (self.pool(ward_bp) if base else 0)) * (FULL + dig_in) // FULL
         defenders = []
         for group in (garrison, reinforcements or {}):
             for unit, count in group.items():
                 if count > 0:
-                    defenders.append(self.unit_stack(unit, count, stand, FULL))
+                    defenders.append(self.unit_stack(unit, count, stand, FULL, their_level))
         if base:
             defenders += self.tower_stacks(their_level, self.towers_of(their_level, towers), stand)
         strength_a, strength_d = strength(attackers), max(strength(defenders), 1)
@@ -159,10 +162,10 @@ class Rules:
                        "their_wounded_bp": wounded_bp, "strength": (strength_a, strength_d)})
         return result
 
-    def loss_cost(self, fallen: dict[str, int], wounded: dict[str, int]) -> int:
-        """What it costs to be whole again: heal the wounded, retrain the dead."""
+    def loss_cost(self, fallen: dict[str, int], wounded: dict[str, int], level: int = 1) -> int:
+        """What it costs a colony of a level to be whole again: heal the wounded, retrain the dead."""
         dead = {u: n - wounded.get(u, 0) for u, n in fallen.items()}
-        return self.cost_of_army(dead) + self.cost_of_army(wounded) * self.fight["heal_cost_bp"] // FULL
+        return self.cost_of_army(dead, level) + self.cost_of_army(wounded, level) * self.fight["heal_cost_bp"] // FULL
 
     def recovery_s(self, fallen: dict[str, int], wounded: dict[str, int]) -> tuple[int, int]:
         """(seconds to heal the wounded, seconds to retrain the dead), before any building's speed-up."""

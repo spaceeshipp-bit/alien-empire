@@ -20,10 +20,10 @@ func _init() -> void:
 	for case: Dictionary in cases["fights"]:
 		var attackers: Array = []
 		for row: Array in case["attackers"]:
-			attackers.append(e._unit_stack(row[0], row[1], row[2], row[3]))
+			attackers.append(e._unit_stack(row[0], row[1], row[2], row[3], row[4]))
 		var defenders: Array = []
 		for row: Array in case["defenders"]:
-			defenders.append(e._unit_stack(row[0], row[1], row[2], row[3]))
+			defenders.append(e._unit_stack(row[0], row[1], row[2], row[3], row[4]))
 		if int(case["level"]) > 0:
 			e._tower_stacks(case["level"], e._towers_of(case["level"], case["towers"]), case["stand_bp"], defenders)
 		var strengths: Array = [Fight.strength(attackers), Fight.strength(defenders)]
