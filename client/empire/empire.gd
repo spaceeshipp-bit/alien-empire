@@ -313,10 +313,13 @@ func nexus() -> int:
 func _cost_of(type: String, level: int) -> Dictionary:
 	var out: Dictionary = {}
 	var base: Dictionary = _buildings[type]["cost"]
+	var early: Array = _c["growth"]["early_cost_bp"]
 	for id: String in base:
 		var cost: int = _grow(base[id], _c["growth"]["cost_bp"], level - 1)
 		if type == "command_nexus":
 			cost = cost * int(_c["growth"]["nexus_multiplier_bp"]) / FULL
+		if level <= early.size():
+			cost = cost * int(early[level - 1]) / FULL
 		if cost > 0:
 			out[id] = cost
 	return out
