@@ -197,6 +197,8 @@ func _tell(events: Array) -> void:
 					toast(S.t(key + (".won" if e.get("won", false) else ".lost")))
 			"scouted", "scouted_by":
 				toast(S.t(key, [e.get("from_name", "")]))
+			"gate_taken":
+				toast(S.t(key, [e["by"], e["name"]]))
 			"guild_attacked":
 				toast(S.t(key, [e["name"]]))
 			"march_home", "march_arrived", "attack_incoming", "boost_started":
