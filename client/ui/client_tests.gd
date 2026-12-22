@@ -14,6 +14,18 @@ const BossBar := preload("res://game/boss_bar.gd")
 const Matchups := preload("res://game/matchups.gd")
 const SimConfig := preload("res://sim/core/sim_config.gd")
 const S := preload("res://game/strings.gd")
+const WorldView := preload("res://game/world/world_view.gd")
+const WorldHud := preload("res://game/world/world_hud.gd")
+const WorldArt := preload("res://game/world/world_art.gd")
+const EmpireRun := preload("res://game/empire_run.gd")
+const BattleShow := preload("res://game/world/battle_show.gd")
+const MarchLines := preload("res://game/world/march_lines.gd")
+const Empire := preload("res://empire/empire.gd")
+const Shell := preload("res://game/base/shell.gd")
+const Plan := preload("res://game/base/plan.gd")
+const Guide := preload("res://game/base/guide.gd")
+const Reports := preload("res://game/base/reports_panel.gd")
+const EMPIRE_SAVE := "user://empire_base_test.json"
 const SAVE := "user://campaign_test.json"
 const HINT_SAVE := "user://hints_test.json"
 const RAID_SAVE := "user://raids_test.json"
@@ -150,8 +162,14 @@ static func run(host: Node) -> PackedStringArray:
 	_a_quiet_moment(host, expect)
 	_low_detail(expect)
 	_the_pause_menu(host, expect)
+	_the_base(host, expect)
+	_the_base_at_war(host, expect)
 	await _a_crowded_wave(host, config, expect)
 	_a_cathedral(host, bundle, expect)
+	_the_sector_map(host, bundle, expect)
+	_choosing_an_army(host, bundle, expect)
+	_a_fight_replayed(host, expect)
+	await _orders_on_the_map(host, expect)
 	return failures
 
 
@@ -493,3 +511,248 @@ static func _remove_save() -> void:
 	for path: String in [SAVE, SAVE + ".new", HINT_SAVE, RAID_SAVE]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
+
+
+## The map finds what's under a finger, knows whose army is whose, and sees an attack coming.
+static func _the_sector_map(host: Node, bundle: Dictionary, expect: Callable) -> void:
+	var site := func(id: String, kind: String, x: int, y: int) -> Dictionary:
+		return {"id": id, "kind": kind, "x": x, "y": y, "level": 5, "owner": id, "name": id, "known": {}}
+	var march := func(id: String, owner_id: String, order: String, from: Array, to: Array, to_site: String) -> Dictionary:
+		return {"id": id, "owner": owner_id, "order": order, "from": from, "to": to, "from_site": owner_id, "to_site": to_site,
+			"departs": 100, "arrives": 200, "army": {}, "phase": "out"}
+	var config := SimConfig.new()
+	config.load_bundle(bundle)
+	var view := WorldView.new()
+	host.add_child(view)
+	view.setup(config, {"width": 40, "height": 40, "sites": [
+		site.call("home", "home", 20, 20), site.call("r", "rival", 22, 20), site.call("g", "guild", 20, 17)]})
+	view.show_marches([march.call("out", "home", "attack", [20, 20], [22, 20], "r"), march.call("help", "g", "reinforce", [20, 17], [20, 20], "home"),
+		march.call("raid", "r", "attack", [22, 24], [20, 20], "home"), march.call("else", "r", "attack", [22, 20], [20, 17], "g")], 150)
+	expect.call(view.center, Vector2(2050, 2050), "the map opens on your base")
+	expect.call(view.incoming, ["raid"], "only the attack on you is an alarm")
+	expect.call(view.whose_march(view.find_march("help")), WorldArt.GUILD, "a guildmate's army")
+	expect.call(view.where(view.find_march("raid"), 150.0), Vector2(2150, 2250), "halfway there")
+	var taps: Array = []
+	view.site_tapped.connect(func(id: String) -> void: taps.append(id))
+	view.march_tapped.connect(func(id: Variant) -> void: taps.append(id))
+	view.ground_tapped.connect(func(tile: Vector2i) -> void: taps.append(tile))
+	for spot: Vector2 in [Vector2(2250, 2050), Vector2(2150, 2050), Vector2(1850, 2250)]:
+		view.pick_at(view.to_screen(spot))
+	expect.call(taps, ["r", "out", Vector2i(18, 22)], "a site, an army on its way and bare ground")
+	var ore: Dictionary = site.call("d", "deposit", 21, 25)
+	expect.call([WorldArt.whose_site(ore.merged({"owner": ""}, true), view.owners), WorldArt.whose_site(ore.merged({"owner": "r"}, true), view.owners)],
+			[WorldArt.NOBODY, WorldArt.RIVAL], "a deposit is free until someone digs there")
+	var around := Vector2(100, 300)
+	var fixed: Vector2 = view.to_map(around)
+	view.set_zoom(0.01, around)
+	expect.call(view.zoom, WorldView.ZOOM_MIN, "zooming out stops")
+	expect.call(view.to_map(around).distance_to(fixed) < 0.1, true, "zooming keeps what's under the fingers there")
+	expect.call(MarchLines.clip(Vector2(-10, 5), Vector2(30, 5), Rect2(0, 0, 10, 10)), PackedVector2Array([Vector2(0, 5), Vector2(10, 5)]), "a line cut to the screen")
+	expect.call(MarchLines.clip(Vector2(-10, 50), Vector2(30, 50), Rect2(0, 0, 10, 10)).size(), 0, "a line off the screen")
+	view.free()
+
+
+## The army picker keeps to the supply limit and to who's at home, and remembers the last army.
+static func _choosing_an_army(host: Node, bundle: Dictionary, expect: Callable) -> void:
+	var config := SimConfig.new()
+	config.load_bundle(bundle)
+	var hud := WorldHud.new()
+	hud.config = config
+	host.add_child(hud)
+	var troopers: int = config.unit("trooper_squad").supply
+	var limit: int = troopers * 5
+	hud.army_changed.connect(func(army: Dictionary) -> void:
+		hud.show_preview({"seconds": 60, "supply": RaidLog.supply_used(config, army), "supply_limit": limit, "carry": 0, "blocked": ""}, 0, "")
+	)
+	hud.show_army("attack", "", {"trooper_squad": 9}, {"trooper_squad": 3, "bulwark_mech": 2})
+	hud.army_changed.emit({})
+	var go: Button = hud.find_child("Send", true, false)
+	expect.call(go.disabled, true, "nobody chosen, nobody sent")
+	(hud.find_child("last_army", true, false) as Button).pressed.emit()
+	expect.call(hud.army, {"trooper_squad": 3}, "the last army, without who isn't there")
+	expect.call(go.disabled, false, "ready to go")
+	(hud.find_child("fill", true, false) as Button).pressed.emit()
+	expect.call(hud.army, {"trooper_squad": 5}, "filled to the limit")
+	expect.call((hud.find_child("trooper_squad_more", true, false) as Button).disabled, true, "no more fit")
+	(hud.find_child("trooper_squad_less", true, false) as Button).button_down.emit()
+	expect.call(hud.army, {"trooper_squad": 4}, "one fewer")
+	var facing: Dictionary = Matchups.by_army(config, {"trooper_squad": 1})
+	expect.call(facing["strong"].any(func(klass: String) -> bool: return facing["weak"].has(klass)), false, "a class is never both")
+	expect.call(facing["strong"].is_empty() or facing["weak"].is_empty(), false, "one kind of unit beats some and loses to some")
+	hud.free()
+
+
+## The replay ends on the report's numbers and never shows a fallen kind still standing.
+static func _a_fight_replayed(host: Node, expect: Callable) -> void:
+	var sides: Dictionary = {"you": {"trooper_squad": {"sent": 20, "lost": 7}, "bulwark_mech": {"sent": 1, "lost": 0}},
+		"them": {"swarmer": {"sent": 30, "lost": 30}, "hive_carrier": {"sent": 1, "lost": 1}}}
+	expect.call(BattleShow.pictures_of(sides["you"]), {"trooper_squad": 6, "bulwark_mech": 1}, "pictures by numbers, one at least")
+	var show := BattleShow.new()
+	host.add_child(show)
+	show.play({"id": "r1", "attacking": true, "won": true, "sides": sides}, Vector2.RIGHT, WorldArt.CHORUS, ["trooper_squad", "bulwark_mech"])
+	expect.call([show.left("you"), show.left("them")], [21, 31], "everyone is there at first")
+	var counts: Array = []
+	for i in 42:
+		show.advance(0.1)
+		counts.append(show.left("them"))
+	var falling: Array = counts.duplicate()
+	falling.sort()
+	falling.reverse()
+	expect.call(counts, falling, "the count only goes down")
+	show.advance(0.1)
+	expect.call([show.left("you"), show.left("them"), show.fighting()], [14, 0, false], "it ends on the report")
+	expect.call([BattleShow._standing(show._sides[0]).size(), BattleShow._standing(show._sides[1]).size()], [5, 0], "who's left standing")
+	show.free()
+
+
+## From a tap to an army on the road and back, on the real rules.
+static func _orders_on_the_map(host: Node, expect: Callable) -> void:
+	EmpireRun.close("user://empire_test.json")
+	EmpireRun.reset()
+	var empire: RefCounted = EmpireRun.current()
+	expect.call(EmpireRun.problem, "", "the empire starts")
+	if empire == null:
+		return
+	var scene: Node = (load("res://scenes/world.tscn") as PackedScene).instantiate()
+	scene.last_army_path = "user://last_army_test.json"
+	host.add_child(scene)
+	var mine := func() -> Array:
+		return empire.marches().filter(func(m: Dictionary) -> bool: return m["owner"] == scene._view.home_id)
+	# The nearest free spot to camp on.
+	var home: Dictionary = scene._view.sites[scene._view.home_id]
+	var tile := Vector2i(int(home["x"]), int(home["y"]))
+	for step: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 1)]:
+		if empire.preview("camp", [tile.x + step.x, tile.y + step.y], {"trooper_squad": 1})["blocked"] == "":
+			tile += step
+			break
+	scene.open_ground(tile)
+	scene.choose_army("camp")
+	(scene.find_child("trooper_squad_more", true, false) as Button).button_down.emit()
+	(scene.find_child("trooper_squad_more", true, false) as Button).button_up.emit()
+	var alone: Array = scene._risks({})
+	expect.call(alone.any(func(risk: Array) -> bool: return risk[0].contains("base")), true, "what stays at home is said before they leave")
+	(scene.find_child("Send", true, false) as Button).pressed.emit()
+	expect.call(mine.call().size(), 1, "the army left")
+	expect.call(scene._hud.card_open(), false, "and the card with it")
+	expect.call(scene._read_last_army(), {"trooper_squad": 1}, "the last army is kept")
+	EmpireRun.skip(int(mine.call()[0]["arrives"]) - EmpireRun.now())
+	EmpireRun.tick()
+	scene._refresh()
+	var camps: Array = scene._view.sites.values().filter(func(site: Dictionary) -> bool: return site["kind"] == "camp" and site["owner"] == scene._view.home_id)
+	expect.call(camps.size(), 1, "the camp stands")
+	if camps.size() == 1:
+		expect.call(scene._view.site_owner(camps[0]["id"]), WorldArt.YOURS, "and it's yours")
+		scene.open_site(camps[0]["id"])
+		(scene.find_child("recall", true, false) as Button).pressed.emit()
+		expect.call(mine.call()[0]["phase"], "back", "called back to base")
+	await host.get_tree().process_frame
+	scene.free()
+	DirAccess.remove_absolute("user://last_army_test.json")
+	EmpireRun.reset()
+	EmpireRun.close()
+
+
+## Every building has a place, the texts cover the rules, and every panel opens on the real empire.
+static func _the_base(host: Node, expect: Callable) -> void:
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.reset()
+	var empire: RefCounted = EmpireRun.current()
+	expect.call(EmpireRun.problem, "", "the empire starts")
+	for reason: String in Empire.REASONS:
+		expect.call(S.has("reason." + reason), true, "words for the refusal " + reason)
+	for why: String in Empire.WHYS:
+		expect.call(S.has("why." + why), true, "words for the reason " + why)
+	for what: Dictionary in empire.buildable():
+		var type: String = what["type"]
+		expect.call(S.has("building." + type) and S.has("building.%s.about" % type), true, "words for " + type)
+		expect.call(Plan.SPOTS.has(type) and (Plan.SPOTS[type] as Array).size() >= int(what["max"]), true, "room for every " + type)
+	EmpireRun.close(EMPIRE_SAVE)
+	expect.call(EmpireRun.current().buildings(), empire.buildings(), "the base comes back from the save")
+	expect.call(Guide.step(), "collect", "the guide starts with collecting")
+	EmpireRun.skip(600)
+	EmpireRun.tick()
+	for step: Array in [["collect", [""]], ["upgrade", ["command_nexus"]], ["train", ["trooper_squad", 2]]]:
+		var args: Array = step[1]
+		for b: Dictionary in EmpireRun.current().buildings():
+			if (step[0] == "collect" and str(b["type"]) == "alloy_extractor") or str(b["type"]) == str(args[0]):
+				args = [b["id"]]
+		expect.call(EmpireRun.command(step[0], args), "", "the guide's step works: " + str(step[0]))
+	expect.call(Guide.step(), "send_scout", "and it moves on by itself")
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.current()
+	expect.call(Guide.step(), "send_scout", "also after a restart")
+	for broken: Array in [["{\"at\"", "save_damaged"], [JSON.stringify({"at": 1, "empire": {"version": 1}, "did": ["collect"]}), "save_version"]]:
+		var file := FileAccess.open(EMPIRE_SAVE, FileAccess.WRITE)
+		file.store_string(broken[0])
+		file.close()
+		EmpireRun.close(EMPIRE_SAVE)
+		expect.call([EmpireRun.current() != null, EmpireRun.lost, Guide.step()], [true, broken[1], "collect"], "a new colony, and why: " + str(broken[1]))
+		expect.call(FileAccess.get_file_as_string(EMPIRE_SAVE + ".old"), broken[0], "the old save is kept")
+		EmpireRun.close(EMPIRE_SAVE)
+		EmpireRun.current()
+		expect.call(EmpireRun.lost, broken[1], "still to be told after a restart")
+		EmpireRun.lost_told()
+		EmpireRun.close(EMPIRE_SAVE)
+		EmpireRun.current()
+		expect.call(EmpireRun.lost, "", "told once")
+	EmpireRun.mark_done("guide_closed")
+	expect.call(Guide.step(), "", "closed, it stays closed")
+	var shell := Shell.new()
+	host.add_child(shell)
+	for sheet: String in ["army", "reports", "guild", "ranks", "more", "alarm", "away", "lost"]:
+		shell.open(sheet)
+		expect.call(shell.open_name() == sheet and shell._panel.get_child_count() > 0, true, "the %s sheet opens" % sheet)
+	for b: Dictionary in EmpireRun.current().buildings():
+		shell.open("building", str(b["id"]))
+		expect.call(shell._panel.get_child_count() > 1, true, "%s has something to do" % b["type"])
+	for what: Dictionary in EmpireRun.current().buildable():
+		shell.open("plot", str(what["type"]))
+		expect.call(shell._panel.get_child_count() > 0, true, "the plot of %s opens" % what["type"])
+	shell.toast("A word")
+	shell._place_toast()
+	expect.call(shell._toast.get_global_rect().intersects(shell._sheet.get_global_rect()), false, "a message never covers the open sheet")
+	for text: Label in shell.find_children("*", "Label", true, false):
+		if text.get_theme_font_size("font_size") < Shell.Look.MIN_TEXT:
+			expect.call(text.text, "", "text at least %d px" % Shell.Look.MIN_TEXT)
+	shell.close()
+	expect.call(shell.covered(), false, "and closing leaves the base clear")
+	shell.queue_free()
+	EmpireRun.reset()
+	EmpireRun.close()
+
+
+## A rival comes: the alarm offers only answers that work, and
+## the report counts what it cost.
+static func _the_base_at_war(host: Node, expect: Callable) -> void:
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.reset()
+	var empire: RefCounted = EmpireRun.current()
+	var shell := Shell.new()
+	host.add_child(shell)
+	expect.call([shell._alarm.is_visible_in_tree(), shell.under_attack()], [false, false], "no alarm in peace")
+	var rival: Dictionary = empire.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")[0]
+	empire._s["protected_until"] = 0
+	empire._depart(str(rival["id"]), "attack", empire._spot("home"), "home", {"trooper_squad": 60})
+	expect.call(shell.under_attack(), true, "a rival is on its way")
+	shell.refresh()
+	expect.call(shell._answers.visible, true, "the answers show with the alarm")
+	for button: Button in shell._answers.get_children():
+		var what: String = str(button.name).trim_prefix("Answer_")
+		expect.call(button.disabled, not shell._can_answer(what), "%s is offered only when it works" % what)
+	if shell._can_answer("shelter"):
+		shell._answer("shelter")
+		expect.call(shell._can_answer("shelter"), not (Shell.BuildingPanel.fitting(empire, shell._at_home()) as Dictionary).is_empty(), "sheltering takes everyone who fits")
+	for i in 400:
+		if not shell.under_attack():
+			break
+		EmpireRun.skip(30)
+		EmpireRun.tick()
+	var hits: Array = empire.reports().filter(func(r: Dictionary) -> bool: return str(r["kind"]) == "battle" and not r["attacking"])
+	expect.call(hits.is_empty(), false, "the raid leaves a report")
+	if not hits.is_empty():
+		shell.open("reports", str(hits[0]["id"]))
+		expect.call(shell._panel.find_child("Revenge", true, false) is Button, true, "with a way to strike back")
+		expect.call(Reports.headline(hits[0]).contains(str(hits[0]["them"]["name"])), true, "and it names who did it")
+	shell.queue_free()
+	EmpireRun.reset()
+	EmpireRun.close()

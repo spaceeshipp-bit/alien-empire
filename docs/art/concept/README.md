@@ -61,6 +61,7 @@ Made on 2026-12-22, after the owner saw the first sector map in the game and cal
 
 | File | What it shows |
 | --- | --- |
+| [`base_fortress.jpg`](base_fortress.jpg) | A proposed target for the home base, with the first version's twelve buildings. Not approved yet. Its trucks and containers look too much like Earth's. |
 | [`world_full.jpg`](world_full.jpg) | **The current world** at its full size (D-052). The model drew four relic gates; two more were copied in with code. |
 | [`world_full_3000_bases.jpg`](world_full_3000_bases.jpg) | The same, labeled, with 3,000 bases placed by code at true spacing: a world 600 tiles across, none closer than 6 tiles. |
 | [`world_two_thrones.jpg`](world_two_thrones.jpg) | An earlier, smaller world, still the best look at the two citadels: bigger than the first, with six regions, six relic gates and two rival citadels. |
@@ -248,3 +249,22 @@ Made in two steps with Nano Banana 3. Step 1 drew the abyss map with the Unfolde
 > Six tiny gold points of light, two near each citadel and two between them. Hundreds of minuscule isolated points of warm amber and cold white light are sprinkled thinly and evenly over all the land, single lonely settlements with vast dark wilderness between them. Never clustered into cities, no visible buildings, no roads wider than a hair.
 >
 > Low light from the north-west with long soft shadows, thin atmosphere haze at the edges. No text, no labels, no icons, no interface, no frame, no watermark.
+
+### base_fortress.jpg
+
+> Inside view of the player's fortress from the attached world, in exactly the same realistic dark style, materials, lighting and palette: the home base screen of a premium mobile sci-fi strategy war game, portrait, camera high above and tilted, the walled base filling the frame. Photorealistic 3D rendered environment art, worn armored metal, black basalt, wet ground, volumetric fog, deep shadow, hard rim light. Not cartoon, no outlines, no toy look.
+>
+> A heavy hexagonal fortress wall with gun turrets and one massive gate at the bottom, violet abyss and cliffs outside. Inside, clearly separate buildings on dark paved ground with roads between them and open space around each, every one recognizable by its silhouette:
+> - center: a tall armored command citadel with a cold cyan-white reactor heart
+> - upper center, the dramatic showpiece: a huge ring-shaped gate of dark metal clamped around a jagged violet tear in reality, crystal growing through its supports
+> - upper left: a tall watchtower with rotating radar dishes
+> - upper right: an airfield with two gunships on landing pads
+> - left: a deep drilling rig over a glowing ore shaft
+> - right: a round fusion reactor with blue plasma rings
+> - lower left: barracks bunkers with a small parade ground and tiny soldiers
+> - lower right: a vehicle factory with open doors, sparks, a heavy mech being built
+> - a resonance chamber: tall violet crystal shards held inside a cage of metal arcs, humming with light
+> - a field hospital with a small white-lit landing pad
+> - a warehouse yard stacked with containers
+> - a communications hall with a tall antenna
+> Tiny vehicles, workers, drones with small lights, steam and dust. Tense mood, a fortress expecting an attack. No text, no letters, no labels, no icons, no interface, no watermark.

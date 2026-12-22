@@ -686,6 +686,15 @@ Every design or technical decision, with its date, the options considered and th
 - **Departs from the build prompt:** 1,000 active colonies per server, and marches of at most 20 minutes. The owner's doc changes first.
 - **To prove before it ships:** a server and a phone can handle a world this size. Neither has been measured.
 
+### D-053 · 2026-12-22 · The app opens on the base
+
+- **Decision:** the base is the first screen. A shared frame (resources, navigation, alarm, sheets) sits over the base and the map, and one running empire (`client/game/empire_run.gd`) serves both, saved on the phone. The stage select and practice raids open from the Rift Gate. The phone tests (Performance test, Sim tests, Plugin Lab) moved to **gear button > Developer menu**, which can also skip time or start a new colony.
+- **Under threat, honestly:** the alarm shows only for a real march, with its real arrival time. It offers four answers, each lit only when it works: call help, shelter, Ward Note, recall. Reports open with the dead, the wounded and what was taken, then why, then a way to strike back. Nothing on these screens sells anything.
+- **Limits:**
+  - a Rift level plays its stage at the stage's own difficulty, whatever the level says, and the commander doesn't yet change the battle. Both need a sim change;
+  - time follows the phone's clock, so it can be cheated until the server keeps it (M4);
+  - the art is a stand-in, kept easy to replace (`docs/ART.md`).
+
 ### D-054 · 2026-12-22 · Rift levels and commanders in the lane battle: sim version 6
 
 - **Decision:** commander strength decides how deep a player gets in the Rift (owner). A battle spec may have a `rift` part: the level's difficulty, a damage share for towers, and one ability. Without it a battle plays as in version 5.

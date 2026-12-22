@@ -16,9 +16,11 @@ const BattleClock := preload("res://game/battle_clock.gd")
 const Stage := preload("res://sim/core/stage.gd")
 
 const Campaign := preload("res://game/campaign.gd")
+const EmpireRun := preload("res://game/empire_run.gd")
 const Autoplay := preload("res://game/autoplay.gd")
 const Hints := preload("res://game/hints.gd")
 const Matchups := preload("res://game/matchups.gd")
+const Look := preload("res://game/base/look.gd")
 const BossBar := preload("res://game/boss_bar.gd")
 
 
@@ -66,7 +68,14 @@ func _ready() -> void:
 	_hud.pause_pressed.connect(_on_pause)
 	_hud.resume_pressed.connect(_on_resume)
 	_hud.restart_pressed.connect(func() -> void: get_tree().reload_current_scene())
-	_hud.quit_pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/stage_select.tscn"))
+	_hud.quit_pressed.connect(func() -> void:
+		if EmpireRun.rift_run.is_empty():
+			get_tree().change_scene_to_file("res://scenes/stage_select.tscn")
+		else:  # back through the gate
+			EmpireRun.rift_run = {}
+			EmpireRun.open_panel = "rift_gate"
+			get_tree().change_scene_to_file(EmpireRun.BASE_SCENE)
+	)
 	_hud.next_pressed.connect(func() -> void:
 		Campaign.chosen = Campaign.next_after(_order, _stage_id)
 		get_tree().reload_current_scene()
@@ -497,6 +506,23 @@ func _on_resume() -> void:
 	_hud.hide_overlay()
 
 
+## Who got through, what stops them, and what losing cost.
+func _why_lost() -> PackedStringArray:
+	var out := PackedStringArray()
+	var worst: String = ""
+	for type: String in _map.leaks_by_type:
+		if worst.is_empty() or int(_map.leaks_by_type[type]) > int(_map.leaks_by_type[worst]):
+			worst = type
+	if not worst.is_empty():
+		out.append(S.t("end.leaked", [S.t("enemy." + worst), int(_map.leaks_by_type[worst])]))
+		var strong: Array = Matchups.by_tower(_config, worst, Array(_config.tower_ids()))["strong"]
+		if not strong.is_empty():
+			out.append(S.t("end.strong", [", ".join(strong.map(func(id: String) -> String: return S.t("tower." + id)))]))
+	if not EmpireRun.rift_run.is_empty():
+		out.append(S.t("rift.unpaid", [int(EmpireRun.rift_run["level"])]))
+	return out
+
+
 func _finish() -> void:
 	_ended = true
 	_hud.show_hint_banner("", "")
@@ -517,8 +543,14 @@ func _finish() -> void:
 			best_id = id
 	if best_id >= 0 and _map.built.has(best_id):
 		lines.append(S.t("end.best", [S.t("tower." + String(_map.built[best_id][0])), _map.kills_by_tower[best_id]]))
-	var next: String = Campaign.next_after(_order, _stage_id) if won else ""
-	_hud.show_end(won, "\n".join(lines), S.t("stage." + next) if not next.is_empty() else "")
+	if not won:
+		lines.append_array(_why_lost())
+	var next: String = Campaign.next_after(_order, _stage_id) if won and EmpireRun.rift_run.is_empty() else ""
+	if won and not EmpireRun.rift_run.is_empty():
+		var paid: Dictionary = EmpireRun.finish_rift(stars)
+		lines.append(S.t("rift.paid", [Look.words(paid["resources"]), int(paid["xp"])]))
+	_hud.show_end(won, "\n".join(lines), S.t("stage." + next) if not next.is_empty() else "",
+			"" if EmpireRun.rift_run.is_empty() else S.t("dev.back"))
 	print("Battle %s: %s at tick %d, lives %d, kills %d, credits %d, hash %s" % [
 		_stage["id"], result["outcome"], result["ticks"], result["lives"], result["kills"],
 		int(result["credits_x100"]) / 100, result["final_hash"]])

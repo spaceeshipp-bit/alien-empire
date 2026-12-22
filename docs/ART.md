@@ -86,6 +86,54 @@ The raid screen (`client/scenes/raid.gd`, D-046) and the scouting screen show al
 - **Disabled** by a Ghost: the tower's head goes dark and droops, static crawls over it, and a blue ring empties as the lockout runs out.
 - **The Core falls** (`core_view.gd`): it pulls its light in, bursts, and is left dark and burning.
 
+### The sector map
+
+The map (`client/scenes/world.gd`, `client/game/world/`, D-048) uses the same stone and abyss, seen from much higher.
+
+- **Ground** (`world_ground.gd`): islands of plates in square pieces. Pieces are made as they come near the screen, one a frame, and dropped again when far away. Each is two still meshes. Every site stands on stone, the edges fray into the abyss, and the stone turns violet toward the middle.
+- **Sites** (`client/art/world/`, drawn by `tools/art/world.py`): a colony grows through four looks at levels 1, 4, 8 and 12: outpost, settlement, walled town, citadel. Nests have two sizes (the bigger from level 6). Deposits differ by shape: ingots, orbs, shards.
+- **Whose it is shows twice:** by color and by the shape of the badge on its plaque. You are a cyan hexagon, your guild a teal shield, rivals an amber star, the Chorus a magenta shard. Cyan parts turn amber or teal by material (`world_art.gd`), like the raid art.
+- **Marches** (`march_lines.gd`, `march_mark.gd`): a round frame with the unit that leads the army, a badge with the order and the time left. The line tells the order:
+
+| Order | Line |
+| --- | --- |
+| Attack | solid, with chevrons |
+| Scout | dots |
+| Gather | short dashes |
+| Set up camp | long dash, dot |
+| Reinforce | two lines side by side |
+| Coming home | faint dashes |
+
+- **An attack on you** is never drawn like anything else: a wide red pulsing line, a red frame, rings closing in on your base, and a red arrow at the screen's edge when it's out of sight. Its frame has spikes, and the edges of the screen swell red, faster in the last 30 seconds. They never flash. An army you know nothing about shows a question mark.
+- **Fights play where they happen** (`battle_show.gd`): about four seconds of fire while the counts run down, then the result. It is a replay of the report and decides nothing. A tap opens the report. The look is a first pass.
+- **Contested ground:** a deposit someone works takes the color and badge of who holds it, with a bar on its plaque. Labels and cards have cut corners, not round ones.
+- **Risk is said out loud:** the army picker warns when a target is unscouted or its report is old, and says what is left to defend home. Warnings carry a sign as well as a color.
+- **Text thins out as you zoom out:** first names go, then levels; the badges stay.
+
+### The base
+
+The base (`client/scenes/base.gd`, `client/game/base/`, D-053) is a fortress on a plate in the abyss, seen from above at a slant. Its look is a stand-in until the owner picks a direction, so everything is built to be swapped.
+
+- **Buildings** (`client/art/buildings/`, drawn by `tools/art/buildings.py`): twelve, each told apart by its outline, with a new look at levels 1, 5, 10 and 15.
+- **To replace the art:** put `<building>_<look>.webp` or `.png` next to the `.svg`, at any size; it's used instead. Everything that depends on how a building is drawn (size, height, lights, moving parts) is in `client/game/base/dress.gd`. Set `MOVING` to false there and plain images are enough. Widths and footprints are in `client/art/buildings/info.gd`, from `tools/art/buildings.py`.
+- **Where things stand** is in `client/game/base/plan.gd`. The ground, roads and bunkers are one still mesh (`colony_ground.gd`).
+- **The wall** (`rampart.gd`) carries the towers the base really has, drawn small. At rest its light is a dim cyan. While an attack is on its way it turns red, the guns sweep and beacons turn. It swells slowly and never flashes.
+- **Text and touch:** the build prompt gives no sizes, so Android's are used, at 2 px to 1 dp on the 720 px layout. Text is at least 22 px (11 sp), and building names stay 24 px on screen at any zoom. Buttons are at least 96 px (48 dp) tall, except in the top bar and the ranking rows, which are a little shorter (`look.gd`).
+- **What it costs now**, measured on the builder's machine, which has no graphics chip. The milliseconds only compare screens with each other; draws and memory are the same everywhere.
+
+  | Screen | Frame | Draws | Video memory | Scripts |
+  | --- | --- | --- | --- | --- |
+  | Base, new | 157 ms | 146 | 40 MB | |
+  | Base, Nexus 12, under attack | 227 ms | 207 | 53 MB | 0.5 ms |
+  | Battle, before the first wave | 236 ms | 43 | 20 MB | |
+  | Sector map (opened after the base, whose textures were still loaded) | 155 ms | 147 | 61 MB | |
+
+- **Proposed budget for the new look**, to confirm on a low-end phone (the Performance test now has a base case):
+  - at most 200 draws, 64 MB of video memory and no more than today's frame cost;
+  - one 512 px image per building and look (1.4 MB in memory each), 768 px for the Nexus, the Rift Gate and the Resonance Chamber (3.1 MB each);
+  - one painted ground of about 1440 by 2670 px (15 to 20 MB). It can replace the ground mesh, and nothing else may cover the whole screen.
+- **What you see is true:** the Warehouse yard fills with the stock, the note playing colors the Resonance Chamber, and a bubble over a building always means something to do there. A yellow one is full or urgent.
+
 ### Keeping it cheap
 
 - The ground is two vertex-colored meshes (`client/game/sketch.gd`), built once: two draw calls. Only nine mists and the lane sparks move.

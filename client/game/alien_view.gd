@@ -97,6 +97,7 @@ static var _wave_material: ShaderMaterial = null
 static var _ball_material: ShaderMaterial = null
 
 var id: int = 0
+var kind: String = ""
 var color: Color = Color.WHITE
 var facing: float = 0.0
 var hp_ratio: float = 1.0
@@ -159,6 +160,7 @@ func _init() -> void:
 
 func setup(alien_id: int, type_id: String, klass: String, is_air: bool, tile_px: float, speed_mtps: int, faction: String = Art.FACTION) -> void:
 	id = alien_id
+	kind = type_id
 	air = is_air
 	_motion = CHORUS_MOTION.get(type_id, Motion.WALK) if faction == "chorus" else Motion.WALK
 	var scale_by: float = Art.alien_scale(type_id, faction)

@@ -6,6 +6,7 @@ const Ui := preload("res://ui/ui_kit.gd")
 const S := preload("res://game/strings.gd")
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
+const EmpireRun := preload("res://game/empire_run.gd")
 const Campaign := preload("res://game/campaign.gd")
 const RaidLog := preload("res://game/raid_log.gd")
 const UnitPicture := preload("res://game/unit_picture.gd")
@@ -19,6 +20,7 @@ var _open_at: int = 0
 
 func _ready() -> void:
 	_open_at = Time.get_ticks_msec() + TAP_LOCK_MS
+	EmpireRun.rift_run = {}
 	var column: VBoxContainer = Ui.screen(self, S.t("stages.title"))
 	var bundle: Dictionary = JsonFile.read_dict(Campaign.BUNDLE)
 	if bundle["ok"]:
@@ -35,7 +37,7 @@ func _ready() -> void:
 	else:
 		column.add_child(Ui.label(S.t("error.setup", [bundle["error"]]), 24, Ui.RED))
 	column.add_child(Ui.button(S.t("stages.back"), func() -> void:
-		get_tree().change_scene_to_file("res://scenes/boot.tscn")
+		get_tree().change_scene_to_file(EmpireRun.BASE_SCENE)
 	))
 
 
@@ -105,7 +107,7 @@ func _card(stages: Array, index: int, order: PackedStringArray, stars: Dictionar
 	# whenever the text wraps differently.
 	var fit := func() -> void: card.custom_minimum_size.y = margin.get_combined_minimum_size().y
 	margin.minimum_size_changed.connect(fit)
-	fit.call_deferred()
+	card.ready.connect(fit)
 	_ignore_mouse(margin)
 	return card
 

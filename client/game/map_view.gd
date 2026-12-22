@@ -90,6 +90,8 @@ var _status_linger: int = 0  # how many ticks an effect can outlast its tower
 var _status_until: int = -1  # the tick until which slows, reveals and marks may still show
 ## Kills by tower id, for the end screen.
 var kills_by_tower: Dictionary = {}
+## Alien type -> how many reached the Core.
+var leaks_by_type: Dictionary = {}
 
 
 func setup(battle: RefCounted, config: SimConfig, stage: Dictionary, tile_size: float) -> void:
@@ -302,6 +304,9 @@ func _play_events(credits_before: int) -> void:
 				_fx.ring(at, tile_px * 0.1, tile_px * 0.5, color, 3.0, 0.3)
 				kills.append(at)
 			LEAK:
+				var through: AlienView = _aliens.get(int(events[i + 1]))
+				if through != null:
+					leaks_by_type[through.kind] = int(leaks_by_type.get(through.kind, 0)) + 1
 				Input.vibrate_handheld(60)
 				_core.hit()
 				_fx.shake = 1.0

@@ -17,6 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import buildings  # noqa: E402
 import sheets  # noqa: E402
 import sprites  # noqa: E402
 
@@ -70,6 +71,7 @@ def palette_gd() -> str:
 
 def expected_files() -> dict[str, str]:
     files = dict(sprites.sprite_files())
+    files.update(buildings.files())
     files["palette.gd"] = palette_gd()
     return files
 
