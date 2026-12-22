@@ -12,7 +12,8 @@ and the same deployment are then played once with each unit filling the block
   Breacher anywhere in the army;
 - what a unit contributes: the win rate with it in the block, minus the best win
   rate any other unit reaches in its place. Above 0, it's the best pick. It's
-  measured apart for armies whose rest has a Breacher and for those without. The
+  measured apart for armies whose rest has a Breacher and for those without, where
+  the other units are compared among themselves: what to bring if not a Breacher. The
   "only one" share is of samples that no other unit in the block wins;
 - how raids go: length, towers and walls brought down, units a wall held, towers
   Ghosts turned off, and when the last of the garrison was seen;
@@ -183,14 +184,15 @@ def rate(played: list[Played]) -> float:
 
 def contributions(rows: list[tuple[dict, Played]], breacher: bool) -> dict[str, dict]:
     """Each unit's win rate in the block, that minus the best of the others', and the
-    share of samples only it wins, over those whose rest does (or doesn't) have a Breacher."""
+    share of samples only it wins, over those whose rest does (or doesn't) have a Breacher.
+    Without one, a Breacher is measured against every unit, and the others among themselves."""
     by_unit: dict[str, list[Played]] = {}
     for army, played in rows:
         if army["breacher"] == breacher:
             by_unit.setdefault(army["block"], []).append(played)
     rates = {u: rate(p) for u, p in by_unit.items()}
     winners = [[u for u, p in zip(by_unit, sample) if p.won] for sample in zip(*by_unit.values())]
-    return {u: {"win": r, "contributes": r - max(v for w, v in rates.items() if w != u),
+    return {u: {"win": r, "contributes": r - max(v for w, v in rates.items() if w != u and (w != BREACHER or breacher)),
                 "alone": sum(w == [u] for w in winners) / len(winners)} for u, r in rates.items()}
 
 

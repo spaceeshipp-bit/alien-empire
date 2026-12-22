@@ -87,6 +87,12 @@ def test_contribution_is_the_win_rate_over_the_best_swap():
     assert [v["alone"] for v in found.values()] == [0.25, 0.0, 0.0]
 
 
+def test_without_a_breacher_the_others_are_compared_among_themselves():
+    rows = [({"block": b, "breacher": False}, played("breached" if w else "repelled"))
+            for b, wins in (("a", (1, 0, 0, 0)), ("b", (1, 1, 0, 0)), (rb.BREACHER, (1, 1, 1, 0))) for w in wins]
+    assert {u: v["contributes"] for u, v in rb.contributions(rows, False).items()} == {"a": -0.25, "b": 0.25, rb.BREACHER: 0.25}
+
+
 @needs_compiler
 def test_the_core_plays_a_plan_as_the_reference_model_does(core):
     import raid_sim
