@@ -147,6 +147,19 @@ def test_what_changes_sides_is_drawn_in_cyan_only():
         assert sprites.RIVAL not in drawing, key
 
 
+def test_the_sector_map_shows_sides_twice():
+    """What belongs to a side is cyan for the game to turn, and each side has a badge with its own shape."""
+    import world
+    for name in world.SIDED:
+        drawing = world.SPRITES[name][0]()
+        assert sprites.YOU in drawing and sprites.RIVAL not in drawing, name
+    badges = [world.icon(side) for side in ("yours", "guild", "rival", "chorus", "danger")]
+    assert len(set(badges)) == len(badges)
+    # And the sides' colors stay apart from each other and from danger, though less than the classes do.
+    sides = {"you": sprites.YOU, "guild": sprites.CLAN, "rival": sprites.RIVAL, "chorus": sprites.HIVE, "danger": sprites.DANGER}
+    assert color_check.pairs(sides)[0][0] >= 10.0
+
+
 def test_light_cells_match_the_game():
     """client/game/art.gd's cells lie inside fx/light.svg at its import scale, without overlapping."""
     root = ET.fromstring((ART / "fx" / "light.svg").read_text(encoding="utf-8"))

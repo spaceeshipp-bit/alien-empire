@@ -47,6 +47,27 @@ static func by_unit(config: SimConfig, unit_id: String, facing_it: bool = false)
 	return out
 
 
+## A mixed army against each class, by what every unit in it deals and takes, weighed
+## by supply: {"strong": [classes it beats], "weak": [classes that beat it]}.
+static func by_army(config: SimConfig, army: Dictionary) -> Dictionary:
+	var out: Dictionary = {"strong": [], "weak": []}
+	var versus: PackedInt64Array = config.raid_rules["versus_bp"]
+	var classes: int = SimConfig.CLASSES.size()
+	for theirs in classes:
+		var deals: int = 0
+		var takes: int = 0
+		for id: String in army:
+			var weight: int = int(army[id]) * config.unit(id).supply
+			var mine: int = config.unit(id).class_index
+			deals += weight * versus[mine * classes + theirs]
+			takes += weight * versus[theirs * classes + mine]
+		if deals * 5 >= takes * 6 and deals > 0:
+			out["strong"].append(SimConfig.CLASSES[theirs])
+		elif takes * 5 >= deals * 6 and takes > 0:
+			out["weak"].append(SimConfig.CLASSES[theirs])
+	return out
+
+
 ## Raids: the towers by how they do against a unit's class.
 static func towers_against_unit(config: SimConfig, unit_id: String, tower_ids: Array) -> Dictionary:
 	return by_tower(config, config.unit(unit_id).alien_id, tower_ids)
