@@ -53,6 +53,8 @@ var _sheet_key: Array = []
 ## The boss each wave brings, by alien id ("" for none), and the bosses alive (BossBar.find).
 var _wave_bosses: PackedStringArray = PackedStringArray()
 var _boss: Dictionary = {}
+## The commander's ability in a Rift level, as the spec has it; {} without one.
+var _ability: Dictionary = {}
 
 
 func _ready() -> void:
@@ -93,6 +95,7 @@ func _ready() -> void:
 		_hud.set_speed(_clock.toggle_speed())
 	)
 	_hud.call_pressed.connect(_on_call)
+	_hud.ability_pressed.connect(_on_ability)
 	_hud.tower_info_pressed.connect(func(tower_id: String) -> void:
 		if not _ended:
 			_hud.show_tower_info(_config, tower_id)
@@ -126,6 +129,9 @@ func _start() -> String:
 	# Waves have no jitter in M1 (D-033), so the seed changes nothing yet; the
 	# server issues it from M4.
 	_spec_data = Stage.build_spec(_stage, 1 + (Time.get_ticks_usec() % 1000000))
+	if not EmpireRun.rift_run.is_empty():  # its real difficulty, and what the commander brings
+		_spec_data["rift"] = Stage.whole(EmpireRun.current().rift_battle(int(EmpireRun.rift_run["level"]), str(EmpireRun.rift_run["commander"]))["rift"])
+		_ability = _spec_data["rift"].get("ability", {})
 	var made: Dictionary = BattleRun.set_up(_config, _spec_data)
 	if not made["problem"].is_empty():
 		return made["problem"]
@@ -139,6 +145,15 @@ func _start() -> String:
 	add_child(_map)
 	_map.setup(_battle, _config, _stage, place["tile"])
 	_map.tile_tapped.connect(_on_tile)
+	if not _ability.is_empty():
+		_hud.add_ability(str(_ability["type"]))
+		_map.set_ability(int(_ability["radius_mt"]), int(_ability["duration_ms"]))
+		_map.aimed.connect(func(tile: Vector2i, done: bool) -> void:
+			if done:
+				_use_ability(tile))
+		_map.ability_used.connect(func(hits: int) -> void:
+			var type: String = _ability["type"]
+			_hud.toast(S.t("ability.%s.done" % type if hits > 0 or type == "rally" else "ability.missed", [hits]), "ability"))
 	_started = _autoplay
 	if not _started:
 		_hud.show_start()
@@ -146,6 +161,8 @@ func _start() -> String:
 		match kind:
 			"call_wave":
 				_hud.toast(S.t("hud.no_wave"))
+			"ability":
+				_hud.toast(S.t("ability.wait"), "ability")
 			"place", "upgrade":
 				_hud.toast(S.t("build.cant_afford"))
 	)
@@ -215,6 +232,7 @@ func _update_hud() -> void:
 	else:
 		_hud.set_next_wave([], [])
 		_hud.set_call(-1, 0, false)
+	_show_ability()
 	_hud.set_boss(_boss, _wave_bosses[next] if next >= 0 else "")
 	_refresh_sheet()
 	if _hints != null and not _ended:
@@ -255,9 +273,13 @@ func _show_hints(next: int, next_seconds: int) -> void:
 		"boss": next >= 0 and not _wave_bosses[next].is_empty(),
 		"hidden": classes.has("cloaked") and not Matchups.revealers(_config, tower_ids).is_empty(),
 		"air": classes.has("air"),
+		"ability": not _ability.is_empty() and _hud.ability.ready_now() and _map.alien_count() >= 4,
 		# Once up it stays until it's read or there's no wave left to call.
 		"call": _started and next > 0 and (_hud.banner() == "call" or (next_seconds > 5 and _field_quiet(next))),
 	})
+	if id == "ability":
+		_hud.show_hint_banner(id, S.t("ability.%s.how" % _ability["type"]))
+		return
 	var names: Array = []
 	match id:
 		"boss":
@@ -329,6 +351,50 @@ func _on_call() -> void:
 	_learned("call")
 	# The button now names the wave after; a second tap of a double tap must not call it.
 	_hud.lock_call(Hud.CALL_LOCK_MS)
+
+
+func _show_ability() -> void:
+	if _ability.is_empty():
+		return
+	var left: int = maxi(0, _battle.ability_ready_tick - _battle.tick)
+	var lasts: float = clampf((_battle.rally_until - _battle.tick) / maxf(1.0, int(_ability["duration_ms"]) / 50.0), 0.0, 1.0)
+	_hud.ability.show_state(_started and not _ended, left / (int(_ability["cooldown_ms"]) / 50.0), int(ceil(left * BattleClock.TICK)), lasts)
+
+
+## A Rally goes off at once. The others wait for a place on the map; a second tap on the button calls that off.
+func _on_ability() -> void:
+	if _ended or _paused:
+		return
+	if _hud.ability.aiming:
+		_stop_aiming()
+	elif not _started:
+		_hud.toast(S.t("ability.not_yet"), "ability")
+	elif not _hud.ability.ready_now():
+		_hud.toast(S.t("ability.wait"), "ability")
+	elif int(_ability["radius_mt"]) <= 0:
+		_use_ability(Vector2i.ZERO)
+	else:
+		_deselect()
+		_map.aim_radius = int(_ability["radius_mt"]) * _map.k
+		_hud.ability.set_aiming(true)
+		_hud.toast(S.t("ability.aim"), "ability")
+
+
+func _stop_aiming() -> void:
+	if _hud.ability != null:
+		_map.aim_radius = 0.0
+		_hud.ability.set_aiming(false)
+
+
+func _use_ability(tile: Vector2i) -> void:
+	_stop_aiming()
+	if _ended or _paused:
+		return
+	var problem: String = _battle.queue_command("ability", tile)
+	if not problem.is_empty():
+		_hud.toast(problem)
+		return
+	_learned("ability")
 
 
 ## The classes in wave index (counted from 0), in order of first appearance.
@@ -498,6 +564,7 @@ func _on_pause() -> void:
 	if _ended:
 		return
 	_paused = true
+	_stop_aiming()
 	_hud.show_pause()
 
 
@@ -525,6 +592,7 @@ func _why_lost() -> PackedStringArray:
 
 func _finish() -> void:
 	_ended = true
+	_stop_aiming()
 	_hud.show_hint_banner("", "")
 	var result: Dictionary = _battle.result()
 	# Only clearing every wave wins; running out of time with aliens left is a loss.
@@ -543,6 +611,8 @@ func _finish() -> void:
 			best_id = id
 	if best_id >= 0 and _map.built.has(best_id):
 		lines.append(S.t("end.best", [S.t("tower." + String(_map.built[best_id][0])), _map.kills_by_tower[best_id]]))
+	if _map.strike_kills > 0:
+		lines.append(S.t("end.strike", [_map.strike_kills]))
 	if not won:
 		lines.append_array(_why_lost())
 	var next: String = Campaign.next_after(_order, _stage_id) if won and EmpireRun.rift_run.is_empty() else ""

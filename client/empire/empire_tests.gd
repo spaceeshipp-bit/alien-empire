@@ -970,7 +970,15 @@ static func _invasions(expect: Callable) -> void:
 		expect.call([int(squad["home"]) + int(squad["wounded"]), int(squad["wounded"]) <= beds, e.status()["integrity"]], [30 if ready else 2, true, 100], "nobody dies")
 		expect.call(e.advance(e.clock() + 40 * 3600).filter(func(event: Dictionary) -> bool: return event["kind"] == "invasion"), [], "none while the player is away")
 		expect.call([e.call_invasion(), e.invasion()["coming"], e.invasion()["first"]], ["", true, false], "the player can call one")
-		e.advance(e.invasion()["arrives"])
+		for unit: String in e._units:
+			e._s["units"][unit]["home"] = 0
+		e._s["units"]["trooper_squad"]["home"] = 200
+		e._s["res"] = {"alloy": 0, "energy": 0, "glass": 0}
+		e._s["day"] = {"starts": e.clock(), "raids": 0, "hunts": int(e._c["taper"]["hunts_steps"][0])}
+		var told: Dictionary = e.invasion()
+		expect.call(int(told["reward"]["alloy"]) < int(e._c["invasions"]["reward"]["alloy"]), true, "the reward shows the taper")
+		e.advance(told["arrives"])
+		expect.call([e.reports()[0]["loot"], e.reports()[0]["speedup_s"]], [told["reward"], told["speedup_s"]], "and a win pays what it said")
 		expect.call(e.call_invasion(), "too_soon", "not one after another")
 		expect.call(e.invasion()["next_called_bp"], 11500, "the next one called today is bigger")
 

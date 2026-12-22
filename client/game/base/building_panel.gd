@@ -2,6 +2,8 @@ extends "res://game/base/panel.gd"
 ## One building: what it does, its upgrade, and its own controls. arg: its id.
 
 const Art := preload("res://game/art.gd")
+const AbilityText := preload("res://game/ability_text.gd")
+const AbilityButton := preload("res://game/ability_button.gd")
 const Advice := preload("res://game/base/advice.gd")
 const Stepper := preload("res://game/base/stepper.gd")
 const Campaign := preload("res://game/campaign.gd")
@@ -34,7 +36,10 @@ func build() -> void:
 	about.alignment = BoxContainer.ALIGNMENT_CENTER
 	head.add_child(about)
 	note(S.t("building.%s.about" % type), Palette.TEXT, about)
-	add_child(head)
+	if type != "rift_gate" or int(empire().rift()["best"]) == 0:  # later, the level itself needs the room
+		add_child(head)
+	else:
+		head.queue_free()
 	match type:
 		"alloy_extractor", "fusion_reactor":
 			_collect(b)
@@ -288,12 +293,22 @@ func _calls() -> void:
 	live(func() -> void:
 		var left: int = int(i["next_at"]) - EmpireRun.now()
 		next.text = S.t("swarm.next", [Clock.short(left)]) if left > 0 else S.t("swarm.next_now"))
+	note(S.t("swarm.size", [int(i["called_supply"]), int(empire().status()["army_supply"])]), Palette.TEXT)
+	if int(i["next_called_bp"]) > 10000:
+		note(S.t("swarm.bigger", [(int(i["next_called_bp"]) - 10000) / 100]), Palette.RIVAL)
+	var pays: Label = note(S.t("swarm.win", [_swarm_pay(i)]), Palette.CLAN)
+	pays.name = "SwarmPays"
 	var call: Button = Look.button(S.t("swarm.call"), func() -> void: order("call_invasion", [], S.t("news.invasion_incoming")), Palette.HIVE)
 	call.name = "CallSwarm"
 	call.disabled = not str(i["blocked"]).is_empty()
 	add_child(call)
 	if call.disabled:
 		note(S.t("reason." + str(i["blocked"])), Palette.RIVAL)
+
+
+static func _swarm_pay(i: Dictionary) -> String:
+	var out: String = Look.words(i["reward"])
+	return out if int(i["speedup_s"]) < 60 else "%s, %s" % [out, S.t("swarm.speedups", [Clock.short(int(i["speedup_s"]))])]
 
 
 func _notes() -> void:
@@ -347,12 +362,14 @@ func _rift() -> void:
 	box.add_child(row)
 	for c: Dictionary in empire().commanders():
 		row.add_child(_commander(c))
+	_what_to_expect(rift, box)
 	var enter: Button = Look.button(S.t("rift.open", [int(rift["level"])]), func() -> void:
 		EmpireRun.rift_run = {"level": int(rift["level"]), "commander": _leader()}
 		Campaign.chosen = str(rift["stage"])
 		get_tree().change_scene_to_file("res://scenes/battle.tscn"), Palette.HIVE)
 	enter.name = "EnterRift"
 	box.add_child(enter)
+	_grown(box)
 	var waiting: Dictionary = rift["waiting"]
 	if int(rift["best"]) > 0:
 		var yields: PanelContainer = Look.card()
@@ -365,6 +382,43 @@ func _rift() -> void:
 		collect.custom_minimum_size.x = 160
 		line.add_child(collect)
 	add_child(Look.button(S.t("more.stages"), func() -> void: get_tree().change_scene_to_file("res://scenes/stage_select.tscn"), Palette.MUTED, 66))
+
+
+## Before going in: how hard the level is, and what the one who leads adds.
+func _what_to_expect(rift: Dictionary, box: Control) -> void:
+	var id: String = _leader()
+	var spec: Dictionary = empire().rift_battle(int(rift["level"]), id)["rift"]
+	var harder: int = int(spec["difficulty_bp"]) - 10000
+	note(S.t("rift.harder", [AbilityText.percent(harder)]) if harder > 0 else S.t("rift.plain"), Palette.RIVAL, box)
+	for c: Dictionary in empire().commanders():
+		if str(c["id"]) != id:
+			continue
+		var level: int = int(c["level"])
+		var towers: Array = c["passive"]["towers"]
+		note(S.t("rift.adds", [S.t("commander." + id), AbilityText.bonus(AbilityText.at_level(id, level), towers)]), Palette.TEXT, box)
+		for stage: Dictionary in EmpireRun.config()["stages"]["stages"]:
+			if str(stage["id"]) == str(rift["stage"]) and not towers.any(func(t: Variant) -> bool: return stage["towers"].has(t)):
+				note(S.t("rift.no_tower", [AbilityText.names(towers)]), Palette.MUTED, box)
+		note(AbilityText.does(spec["ability"]), AbilityButton.COLORS[str(spec["ability"]["type"])], box)
+
+
+## What the same commander would add at higher levels.
+func _grown(box: Control) -> void:
+	var id: String = _leader()
+	var most: int = int(EmpireRun.rules()["commanders"]["max_level"])
+	for c: Dictionary in empire().commanders():
+		if str(c["id"]) != id:
+			continue
+		var level: int = int(c["level"])
+		var towers: Array = c["passive"]["towers"]
+		for higher: int in ([level + 1, most] if level + 1 < most else ([most] if level < most else [])):
+			var there: Dictionary = AbilityText.at_level(id, higher)
+			var text: String = S.t("rift.stronger", [higher, AbilityText.bonus(there, towers)])
+			if int(there["strike_x100"]) > 0:
+				text += " " + S.t("rift.stronger_strike", [int(there["strike_x100"]) / 100])
+			note(text, Palette.MUTED, box)
+		if level >= int(c["max_level"]) and level < most:
+			note(S.t("rift.capped", [int(c["max_level"])]), Palette.RIVAL, box)
 
 
 ## The commander picked for the next level: the first who isn't leading a march, until the player picks.

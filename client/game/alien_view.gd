@@ -320,7 +320,8 @@ func animate(_t: float, delta: float) -> void:
 		delta = _owed
 	_owed = 0.0
 	_loose = maxf(0.0, _loose - delta)
-	delta *= 1.0 - minf(0.75, _slow * 2.0)
+	var real: float = delta
+	delta *= 1.0 - minf(0.75, _slow * 2.0) if _slow < 1.0 else 0.0  # held by an EMP Pulse, it stops dead
 	_clock += delta
 	var t: float = _clock
 	var alpha: float = 1.0
@@ -366,7 +367,7 @@ func animate(_t: float, delta: float) -> void:
 	if _slow > 0.0:  # a Cathedral keeps more of its own color, and its fire
 		tint = Color(SLOW_TINT if _titan == null else SLOW_TINT.lerp(Color.WHITE, 0.6), alpha)
 	if flash > 0.0:
-		flash -= delta / (1.0 - minf(0.75, _slow * 2.0))
+		flash -= real
 		# Something this big, hit this often, only glints: full white would strobe.
 		var f: float = 1.0 + (2.0 if _titan == null else 0.45) * clampf(flash / FLASH_S, 0.0, 1.0)
 		_body.modulate = Color(f, f, f, lerpf(alpha, 1.0, (f - 1.0) / 2.0))
@@ -415,6 +416,8 @@ static func _square(size: float) -> Rect2:
 ## Bars and marks: all from the light texture, so every alien's draw together.
 func _draw() -> void:
 	var light: Texture2D = Art.light()
+	if _slow >= 1.0:
+		draw_texture_rect_region(light, _square(_radius * 3.0), Art.RING, Color(Palette.YOU, 0.95))
 	if _marked:
 		# Fainter on a swarm: a dozen bright brackets would hide the pack inside them.
 		draw_texture_rect_region(light, _square(_radius * 3.0), Art.MARK, Color(Palette.YOU, 0.35 if _motion == Motion.SPIN else 0.75))
