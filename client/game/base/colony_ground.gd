@@ -23,6 +23,7 @@ const GLASS := [Color(0.93, 0.86, 1.0), Color(0.62, 0.4, 1.0), Color(0.3, 0.16, 
 const PINK := [Color(1.0, 0.86, 0.97), Color(0.95, 0.35, 0.85), Color(0.42, 0.12, 0.6)]
 
 var _rng := RandomNumberGenerator.new()
+var edge := PackedVector2Array()
 var _mists: Array = []
 var _time: float = 0.0
 
@@ -138,14 +139,14 @@ func _draw_shards(sketch: Sketch) -> void:
 		sketch.fill(rock, STONE * 0.85)
 
 
-func _cliff(sketch: Sketch, edge: PackedVector2Array, depth: float) -> void:
-	var n: int = edge.size()
+func _cliff(sketch: Sketch, rim: PackedVector2Array, depth: float) -> void:
+	var n: int = rim.size()
 	var middle := Vector2.ZERO
-	for p: Vector2 in edge:
+	for p: Vector2 in rim:
 		middle += p / n
 	for i in n:
-		var a: Vector2 = edge[i]
-		var b: Vector2 = edge[(i + 1) % n]
+		var a: Vector2 = rim[i]
+		var b: Vector2 = rim[(i + 1) % n]
 		if ((a + b) / 2.0 - middle).y < -depth:
 			continue
 		var da: float = depth * (0.72 + 0.5 * absf(sin(a.x * 0.31 + a.y * 0.17)))
@@ -161,7 +162,7 @@ func _cliff(sketch: Sketch, edge: PackedVector2Array, depth: float) -> void:
 
 
 func _draw_plate(sketch: Sketch) -> void:
-	var edge: PackedVector2Array = _outline()
+	edge = _outline()
 	_cliff(sketch, edge, DEPTH)
 	sketch.fill(edge, SEAM)
 	# Hexagons of stone, chipped away where they'd cross the edge.
@@ -170,7 +171,7 @@ func _draw_plate(sketch: Sketch) -> void:
 	while y < Plan.SIZE.y + 80.0:
 		var x: float = -60.0 + (HEX * 1.5 if row % 2 else 0.0)
 		while x < Plan.SIZE.x + 80.0:
-			_hex(sketch, edge, Vector2(x, y))
+			_hex(sketch, Vector2(x, y))
 			x += HEX * 3.0
 		y += HEX * 0.866 * FLAT
 		row += 1
@@ -186,7 +187,7 @@ func _draw_plate(sketch: Sketch) -> void:
 			sketch.crystal(p + Vector2(_rng.randf_range(-24, 24), _rng.randf_range(-6, 10) + k), _rng.randf_range(8, 15), _rng.randf_range(16, 46), _rng.randf_range(-0.35, 0.35), tones)
 
 
-func _hex(sketch: Sketch, edge: PackedVector2Array, at: Vector2) -> void:
+func _hex(sketch: Sketch, at: Vector2) -> void:
 	var shape := PackedVector2Array()
 	var inside: int = 0
 	for k in 6:
@@ -255,9 +256,9 @@ func _draw_props(sketch: Sketch) -> void:
 			for side: float in [-23.0, 23.0]:
 				_lamp(sketch, Vector2(x + side, y))
 			y += 132.0
-	# Growing domes, tanks and pipes in the gaps between the buildings.
+	# Bunkers and tanks in the gaps between the buildings.
 	for at: Vector2 in [Vector2(52, 500), Vector2(908, 505), Vector2(50, 1040), Vector2(912, 1038), Vector2(395, 1500), Vector2(565, 1500), Vector2(56, 1300), Vector2(904, 1306)]:
-		_garden(sketch, at)
+		_bunker(sketch, at)
 	for at: Vector2 in [Vector2(270, 250), Vector2(690, 250), Vector2(480, 780), Vector2(120, 1590), Vector2(840, 1590), Vector2(480, 1130)]:
 		_tanks(sketch, at)
 
@@ -269,18 +270,25 @@ func _lamp(sketch: Sketch, at: Vector2) -> void:
 	sketch.disc(at + Vector2(0, -15), Vector2(3.4, 3.4), Color.WHITE, Palette.YOU, 0.0, 8)
 
 
-func _garden(sketch: Sketch, at: Vector2) -> void:
-	sketch.fill(Sketch.oval(at + Vector2(6, 5), Vector2(31, 23)), Color(0, 0, 0, 0.35))
-	sketch.fill(Sketch.oval(at, Vector2(30, 23)), Color(0.45, 0.56, 0.72))
-	sketch.disc(at + Vector2(0, -1), Vector2(26, 19), Color(0.20, 0.62, 0.42), Color(0.08, 0.30, 0.26))
-	for i in 9:
-		var p: Vector2 = at + Vector2.from_angle(i * 2.4) * Vector2(18, 12) * sqrt(i / 9.0)
-		sketch.disc(p, Vector2(6, 5), Color(0.55, 0.95, 0.55), Color(0.15, 0.5, 0.32), 0.0, 8)
-	var dome := PackedVector2Array()
-	for i in 17:
-		dome.append(at + Vector2(-cos(PI * i / 16), -sin(PI * i / 16) * 0.95) * 27.0)
-	sketch.line(dome, 1.6, Color(0.8, 1.0, 1.0, 0.7))
-	sketch.disc(at + Vector2(-9, -13), Vector2(10, 7), Color(1, 1, 1, 0.28), Color(1, 1, 1, 0.0), -0.6, 12)
+## A bunker dug into the plate: a low armored cap with slits, behind hazard stripes.
+func _bunker(sketch: Sketch, at: Vector2) -> void:
+	var low: PackedVector2Array = Sketch.oval(at, Vector2(31, 24), PI / 8, 8)
+	sketch.fill(Sketch.oval(at + Vector2(7, 6), Vector2(32, 24), PI / 8, 8), Color(0, 0, 0, 0.4))
+	sketch.fill(low, Color(0.17, 0.22, 0.32))
+	for i in 8:
+		if i % 2 == 0:
+			sketch.line(PackedVector2Array([low[i], low[(i + 1) % 8]]), 3.0, Color(Palette.RIVAL, 0.75))
+	var cap: PackedVector2Array = Sketch.oval(at + Vector2(0, -8), Vector2(20, 14), PI / 8, 8)
+	for i in 8:
+		var a: Vector2 = cap[i]
+		var b: Vector2 = cap[(i + 1) % 8]
+		var shade: Color = Color(0.36, 0.45, 0.6) * (0.75 if a.x + b.x > at.x * 2.0 else 1.0)
+		shade.a = 1.0
+		sketch.quad(a, b, b + (b - at) * Vector2(0.18, 0.18) + Vector2(0, 11), a + (a - at) * Vector2(0.18, 0.18) + Vector2(0, 11), shade, shade, shade * Color(0.5, 0.5, 0.55), shade * Color(0.5, 0.5, 0.55))
+	sketch.fill(cap, Color(0.60, 0.70, 0.84))
+	sketch.line(cap, 1.0, Color(1, 1, 1, 0.4), true)
+	sketch.line(PackedVector2Array([at + Vector2(-13, 8), at + Vector2(13, 8)]), 3.0, SEAM)
+	sketch.line(PackedVector2Array([at + Vector2(-9, 8), at + Vector2(9, 8)]), 1.4, Palette.HEAT)
 
 
 func _tanks(sketch: Sketch, at: Vector2) -> void:

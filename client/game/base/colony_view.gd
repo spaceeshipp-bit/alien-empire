@@ -9,6 +9,7 @@ signal plot(type: String)
 
 const Ground := preload("res://game/base/colony_ground.gd")
 const BuildingView := preload("res://game/base/building_view.gd")
+const Rampart := preload("res://game/base/rampart.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
@@ -18,12 +19,14 @@ const S := preload("res://game/strings.gd")
 const ZOOM := [0.68, 1.5]
 const START_ZOOM := 0.8
 const SLIP := 14.0  # how far a finger may move and still be tapping
-const HAULERS := 7
+const HAULERS := 5
 const HAULER_SPEED := 52.0
 
 var views: Dictionary = {}  # building id -> BuildingView
 var zoom: float = START_ZOOM
 var middle: Vector2 = Vector2(480, 640)  # the base pixel in the middle of the open area
+
+var rampart := Rampart.new()
 
 var _area := Rect2(0, 0, 720, 1280)
 var _stage := Node2D.new()  # buildings and plots, nearest in front
@@ -39,7 +42,10 @@ var _time: float = 0.0
 
 
 func _init() -> void:
-	add_child(Ground.new())
+	var ground := Ground.new()
+	add_child(ground)
+	rampart.setup(ground.edge)
+	add_child(rampart)
 	_stage.y_sort_enabled = true
 	add_child(_stage)
 	add_child(_air)
