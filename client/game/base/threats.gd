@@ -136,13 +136,13 @@ static func _supply(units: Dictionary) -> int:
 
 # --- How it looks ---------------------------------------------------------------------------
 
-## "Razor attacks your camp"; two who march together are both named.
+## "Razor attacks your camp". Two names wouldn't fit in the bar: the list has them.
 static func title(t: Dictionary) -> String:
 	if t["kind"] == "swarm":
 		return S.t("threat.swarm")
 	var by: Array = t["by"]
 	if by.size() > 1:
-		return S.t("threat.%s.both" % t["kind"], [S.t("threat.both", [owner_name(by[0]), owner_name(by[1])])])
+		return S.t("threat.%s.both" % t["kind"])
 	return S.t("threat." + str(t["kind"]), [owner_name(by[0])])
 
 

@@ -44,6 +44,8 @@ static func headline(r: Dictionary) -> String:
 	if str(r["kind"]) == "battle":
 		if Swarm.is_one(r):
 			return S.t("report.swarm.won" if r["won"] else "report.swarm.lost")
+		if not r["attacking"] and not r["won"] and str(r["site_kind"]) in ["camp", "deposit", "gate"]:
+			return S.t("report.battle.%s_lost" % r["site_kind"], [place_of(r)])
 		if str(r["site_kind"]) == "march":
 			key = "report.ambush"
 		key += (".attack" if r["attacking"] else ".defend") + (".won" if r["won"] else ".lost")
@@ -192,7 +194,7 @@ func _toll(r: Dictionary) -> void:
 	if r["overrun"] and not r["attacking"]:
 		note(S.t("report.overrun", [str(r["them"]["name"])]), Palette.DANGER)
 	elif not r["attacking"] and str(r["site_kind"]) == "camp" and not r["won"]:
-		note(S.t("report.camp_taken", [str(r["them"]["name"])]), Palette.DANGER)
+		note(S.t("report.camp_taken", [str(r["them"]["name"]), int(EmpireRun.rules()["march"]["camp_s"]) / 3600]), Palette.DANGER)
 	elif not r["attacking"] and str(r["site_kind"]) == "home" and not r["won"] and r.has("integrity"):
 		note(S.t("report.integrity", [int(r["integrity"])]), Palette.DANGER)
 
@@ -292,8 +294,25 @@ func _scouted(known: Dictionary) -> void:
 
 
 ## What to do next: go back there.
+## The camp the winner set up where yours stood, while it's there, or "".
+func _their_camp(r: Dictionary) -> String:
+	if str(r["kind"]) != "battle" or str(r["site_kind"]) != "camp" or r["attacking"] or r["won"]:
+		return ""
+	for site: Dictionary in empire().world([int(r["x"]), int(r["y"]), 1, 1])["sites"]:
+		if str(site["kind"]) == "camp" and str(site.get("owner", "")) == str(r["them"]["site"]):
+			return str(site["id"])
+	return ""
+
+
 func _act(r: Dictionary) -> void:
-	var site: String = str(r.get("site", ""))
-	if site.is_empty() or site == "home":
+	var theirs: String = _their_camp(r)
+	if not theirs.is_empty():
+		var go: Button = Look.button(S.t("report.drive_off"), func() -> void: shell.show_site(theirs), Palette.DANGER)
+		go.name = "DriveOff"
+		go.icon = Plan.icon("strike")
+		add_child(go)
 		return
+	var site: String = str(r.get("site", ""))
+	if site.is_empty() or site == "home" or empire().world()["sites"].all(func(s: Dictionary) -> bool: return str(s["id"]) != site):
+		return  # a camp that was broken up is no longer on the map
 	add_child(Look.button(S.t("report.show"), func() -> void: shell.show_site(site)))

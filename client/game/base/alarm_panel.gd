@@ -65,6 +65,8 @@ func _threat(t: Dictionary) -> void:
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(words)
 	words.add_child(Look.label(Threats.title(t), 24, Palette.TEXT, true))
+	if (t["by"] as Array).size() > 1:
+		words.add_child(Look.label(S.t("threat.both", t["by"].map(Threats.owner_name)), 20, Palette.TEXT))
 	var stake: HBoxContainer = Look.row(8)
 	stake.add_child(Look.label(S.t("threat.stake"), 19, Palette.MUTED))
 	stake.add_child(Threats.stake_row(t, 21, 4))
