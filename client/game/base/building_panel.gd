@@ -2,6 +2,7 @@ extends "res://game/base/panel.gd"
 ## One building: what it does, its upgrade, and its own controls. arg: its id.
 
 const Art := preload("res://game/art.gd")
+const Advice := preload("res://game/base/advice.gd")
 const Stepper := preload("res://game/base/stepper.gd")
 const Campaign := preload("res://game/campaign.gd")
 
@@ -76,6 +77,7 @@ func _upgrade(b: Dictionary) -> void:
 	if int(b["upgrade_ends"]) > 0:
 		box.add_child(Look.label(S.t("upgrade.going" if level > 0 else "upgrade.building", [level + 1]), 24, Palette.HEAT))
 		progress(int(b["upgrade_ends"]), int(b["upgrade_s"]), Palette.HEAT, box)
+		hurry("build", str(b["id"]), int(b["upgrade_ends"]), box)
 		return
 	if str(b["blocked"]) == "max_level":
 		note(S.t("upgrade.top"), Palette.EYE, box)
@@ -180,6 +182,7 @@ func _unit_card(t: Dictionary) -> void:
 	if int(have.get("training", 0)) > 0:
 		box.add_child(Look.label(S.t("train.going", [int(have["training"])]), 21, Palette.HEAT))
 		progress(int(have["training_ends"]), int(t["train_s"]) * int(have["training"]), Palette.HEAT, box)
+		hurry("train", unit, int(have["training_ends"]), box)
 	var reason: String = str(t["blocked"])
 	if not reason.is_empty():
 		var opens: bool = reason == "locked" and int(t["building_level"]) > int(building()["level"])
@@ -216,6 +219,9 @@ func _unit_card(t: Dictionary) -> void:
 
 func _heal() -> void:
 	var h: Dictionary = empire().hospital()
+	var short: Dictionary = Advice.for_beds(empire())
+	if not short.is_empty():
+		note(short["text"], Palette.DANGER)
 	var card: PanelContainer = Look.card()
 	add_child(card)
 	var box: VBoxContainer = Look.column(10)
@@ -232,10 +238,14 @@ func _heal() -> void:
 	box.add_child(units_row(hurt))
 	if int(h["heal_ends"]) > 0:
 		progress(int(h["heal_ends"]), int(h["heal_s"]), Palette.CLAN, box)
+		hurry("heal", "", int(h["heal_ends"]), box)
 		return
 	var row: HBoxContainer = Look.row(16)
 	box.add_child(row)
-	row.add_child(Look.price(h["heal_cost"], empire().resources()))
+	if Advice.count(h["heal_cost"]) > 0:
+		row.add_child(Look.price(h["heal_cost"], empire().resources()))
+	else:
+		row.add_child(Look.label(S.t("hospital.free", [int(EmpireRun.rules()["fight"]["heal_free_below_nexus"])]), 21, Palette.CLAN))
 	row.add_child(Look.seconds(int(h["heal_s"])))
 	var button: Button = Look.button(S.t("heal.button"), func() -> void: order("heal", [], S.t("heal.started")), Palette.CLAN)
 	button.name = "Heal"
@@ -250,6 +260,7 @@ func _watch() -> void:
 		note(S.t("watch.quiet"), Palette.CLAN)
 	else:
 		add_child(Look.button(S.t("watch.coming", [coming.size()]), func() -> void: shell.open("alarm"), Palette.DANGER))
+	_calls()
 	var status: Dictionary = empire().status()
 	if int(status["protected_until"]) > 0:
 		note(S.t("watch.protected", [Clock.short(int(status["protected_until"]) - EmpireRun.now())]))
@@ -265,6 +276,22 @@ func _watch() -> void:
 		heading(S.t("watch.spies"))
 		for r: Dictionary in spies.slice(0, 3):
 			note(S.t("watch.spy", [str(r["place"]), Clock.ago(int(r["at"]), EmpireRun.now())]))
+
+
+## The Chorus: when it comes next, and calling it early.
+func _calls() -> void:
+	var i: Dictionary = empire().invasion()
+	if bool(i["coming"]):
+		add_child(Look.button(S.t("swarm.watch"), func() -> void: shell.open("alarm"), Palette.HIVE))
+		return
+	var next: Label = note("", Palette.HIVE)
+	live(func() -> void: next.text = S.t("swarm.next", [Clock.short(maxi(0, int(i["next_at"]) - EmpireRun.now()))]))
+	var call: Button = Look.button(S.t("swarm.call"), func() -> void: order("call_invasion", [], S.t("news.invasion_incoming")), Palette.HIVE)
+	call.name = "CallSwarm"
+	call.disabled = not str(i["blocked"]).is_empty()
+	add_child(call)
+	if call.disabled:
+		note(S.t("reason." + str(i["blocked"])), Palette.RIVAL)
 
 
 func _notes() -> void:

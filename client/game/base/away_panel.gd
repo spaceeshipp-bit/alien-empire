@@ -1,6 +1,8 @@
 extends "res://game/base/panel.gd"
 ## While you were away: what the empire did, shown once when the app comes back.
 
+const Swarm := preload("res://game/base/swarm.gd")
+const Advice := preload("res://game/base/advice.gd")
 const Reports := preload("res://game/base/reports_panel.gd")
 
 
@@ -10,6 +12,7 @@ func title() -> String:
 
 func build() -> void:
 	note(S.t("away.time", [Clock.short(EmpireRun.away_seconds)]))
+	var worst: Dictionary = _losses()
 	var piled: Dictionary = {}
 	for b: Dictionary in empire().buildings():
 		if Plan.PRODUCES.has(b["type"]):
@@ -30,12 +33,12 @@ func build() -> void:
 				_line("glass", S.t("news.boost_ended"), Palette.MUTED)
 	if not trained.is_empty():
 		_line("army", S.t("away.trained", [Look.army_words(trained)]), Palette.YOU)
-	var since: int = EmpireRun.now() - EmpireRun.away_seconds
-	for r: Dictionary in empire().reports():
-		if int(r["at"]) >= since and not EmpireRun.has_read(r):
-			var id: String = str(r["id"])
-			var line: Button = Look.button(Reports.headline(r), func() -> void: shell.open("reports", id), Reports.color_of(r), 66)
-			add_child(line)
+	for r: Dictionary in _missed():
+		if r == worst:
+			continue
+		var id: String = str(r["id"])
+		var line: Button = Look.button(Reports.headline(r), func() -> void: shell.open("reports", id), Reports.color_of(r), 66)
+		add_child(line)
 	add_child(Look.button(S.t("away.ok"), func() -> void: shell.close()))
 
 
@@ -44,3 +47,62 @@ func _line(icon: String, text: String, color: Color) -> void:
 	add_child(row)
 	row.add_child(Look.picture(Plan.icon(icon), 36))
 	row.add_child(Look.label(text, 22, color, true))
+
+
+func _missed() -> Array:
+	var since: int = EmpireRun.now() - EmpireRun.away_seconds
+	return empire().reports().filter(func(r: Dictionary) -> bool: return not EmpireRun.has_read(r) \
+			and (int(r["at"]) >= since or Advice.count(r.get("no_bed", {})) > 0))  # or its wounded came home to no bed since
+
+
+## The bad news first: what raids took and who died, then the worst of them and what to do about it.
+## Returns that report, or {} after a quiet night.
+func _losses() -> Dictionary:
+	var raids: int = 0
+	var dead: int = 0
+	var hurt: int = 0
+	var taken: Dictionary = {}
+	var worst: Dictionary = {}
+	var overrun: String = ""
+	for r: Dictionary in _missed():
+		if str(r["kind"]) != "battle":
+			continue
+		var toll: Dictionary = Reports.toll(r)
+		dead += int(toll["dead"])
+		hurt += int(toll["hurt"])
+		if r["attacking"] or r["won"] or Swarm.is_one(r):
+			continue
+		raids += 1
+		for id: String in r["loot"]:
+			taken[id] = int(taken.get(id, 0)) + int(r["loot"][id])
+		if r["overrun"]:
+			overrun = str(r["them"]["name"])
+		if worst.is_empty() or r["overrun"] and not worst["overrun"] or r["overrun"] == worst["overrun"] and int(toll["dead"]) + Advice.count(r["loot"]) > int(Reports.toll(worst)["dead"]) + Advice.count(worst["loot"]):
+			worst = r
+	if raids == 0 and dead == 0:
+		return {}
+	var card: PanelContainer = Look.card(Color(Palette.DANGER, 0.12), Color(Palette.DANGER, 0.6))
+	card.name = "Losses"
+	add_child(card)
+	var box: VBoxContainer = Look.column(8)
+	card.add_child(box)
+	if raids > 0:
+		box.add_child(Look.label(S.t("away.raided" if raids == 1 else "away.raided_more", [raids]), 28, Palette.DANGER, true))
+	if not overrun.is_empty():
+		note(S.t("report.overrun", [overrun]), Palette.TEXT, box)
+	if dead + hurt > 0:
+		note(S.t("away.dead", [dead, hurt]), Palette.TEXT, box)
+	var words: String = Look.words(taken)
+	if not words.is_empty():
+		note(S.t("report.robbed", [words]), Palette.TEXT, box)
+	if not worst.is_empty():
+		if not (worst["why"] as Array).is_empty():
+			note(Reports.reason_text(worst["why"][0]), Palette.TEXT, box)
+		var id: String = str(worst["id"])
+		var open: Button = Look.button(Reports.headline(worst), func() -> void: shell.open("reports", id), Palette.DANGER)
+		open.name = "Worst"
+		box.add_child(open)
+	var step: Dictionary = Advice.after(empire(), worst) if not worst.is_empty() else Advice.for_beds(empire())
+	if not step.is_empty():
+		add_child(Advice.card(shell, step))
+	return worst

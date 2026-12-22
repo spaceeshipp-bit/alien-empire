@@ -80,7 +80,7 @@ static func learn(e: RefCounted, id: String, xp: int) -> void:
 # --- The levels -------------------------------------------------------------
 
 static func difficulty_bp(e: RefCounted, level: int) -> int:
-	return e._grow(FULL, e._c["rift"]["difficulty_growth_bp"], level - 1)
+	return FULL + int(e._c["rift"]["difficulty_step_bp"]) * (level - 1)
 
 
 ## The map a level is played on: the stages in turn, and the boss's every few levels.

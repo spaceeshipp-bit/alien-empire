@@ -9,6 +9,7 @@ signal plot(type: String)
 
 const Ground := preload("res://game/base/colony_ground.gd")
 const BuildingView := preload("res://game/base/building_view.gd")
+const WallFight := preload("res://game/base/wall_fight.gd")
 const Rampart := preload("res://game/base/rampart.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Art := preload("res://game/art.gd")
@@ -17,7 +18,7 @@ const Detail := preload("res://game/detail.gd")
 const S := preload("res://game/strings.gd")
 
 const ZOOM := [0.68, 1.5]
-const START_ZOOM := 0.8
+const START_ZOOM := 0.75  # the whole width
 const SLIP := 14.0  # how far a finger may move and still be tapping
 const HAULERS := 5
 const HAULER_SPEED := 52.0
@@ -69,6 +70,7 @@ func show_buildings(buildings: Array, buildable: Dictionary) -> void:
 			view = BuildingView.new()
 			views[b["id"]] = view
 			_stage.add_child(view)
+			view.show_zoom(zoom)
 		view.position = places[b["id"]]
 		view.show_building(b)
 	var open: Dictionary = {}
@@ -124,8 +126,9 @@ func _make_plot(type: String) -> Node2D:
 			pad.draw_circle(Vector2(0, 0), 24, Color(0.05, 0.10, 0.19))
 			pad.draw_line(Vector2(-11, 0), Vector2(11, 0), Palette.YOU, 5)
 			pad.draw_line(Vector2(0, -11), Vector2(0, 11), Palette.YOU, 5)
-		pad.draw_string_outline(ThemeDB.fallback_font, Vector2(-120, 92), S.t("building." + type), HORIZONTAL_ALIGNMENT_CENTER, 240, 18, 8, Color(0.02, 0.05, 0.1, 0.95))
-		pad.draw_string(ThemeDB.fallback_font, Vector2(-120, 92), S.t("building." + type), HORIZONTAL_ALIGNMENT_CENTER, 240, 18, Color(color, 1.0))
+		pad.draw_set_transform(Vector2(0, 80), 0.0, Vector2.ONE / zoom)
+		pad.draw_string_outline(ThemeDB.fallback_font, Vector2(-150, 22), S.t("building." + type), HORIZONTAL_ALIGNMENT_CENTER, 300, BuildingView.NAME_TEXT, 8, Color(0.02, 0.05, 0.1, 0.95))
+		pad.draw_string(ThemeDB.fallback_font, Vector2(-150, 22), S.t("building." + type), HORIZONTAL_ALIGNMENT_CENTER, 300, BuildingView.NAME_TEXT, Color(color, 1.0))
 	)
 	out.add_child(pad)
 	return out
@@ -154,7 +157,12 @@ func look_at_place(at: Vector2, share: float = 0.5, jump: bool = false) -> void:
 
 
 func _place() -> void:
-	scale = Vector2.ONE * zoom
+	if scale.x != zoom:
+		scale = Vector2.ONE * zoom
+		for view: BuildingView in views.values():
+			view.show_zoom(zoom)
+		for plot: Node2D in _plots.values():
+			(plot.get_child(0) as CanvasItem).queue_redraw()
 	var half: Vector2 = _area.size / 2.0 / zoom
 	# Over the edge a little, so the abyss shows, but the colony never leaves.
 	var least := Vector2(half.x - 60.0, half.y - 90.0)
@@ -242,6 +250,15 @@ func flash(view: BuildingView, color: Color) -> void:
 		tween.tween_property(light, "scale", Vector2(2.6, 2.1), 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 		tween.tween_property(light, "modulate:a", 0.0, 0.6)
 		tween.chain().tween_callback(light.queue_free)
+
+
+## An invasion's fight at the wall, from its report. Returns the show, which says when it's over.
+func show_fight(report: Dictionary) -> WallFight:
+	look_at_place(Vector2(480, 200), 0.4)
+	var show := WallFight.new()
+	add_child(show)
+	show.start(report, rampart.wall(), rampart.gun_spots())
+	return show
 
 
 # --- Small life --------------------------------------------------------------------

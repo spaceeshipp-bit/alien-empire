@@ -728,11 +728,25 @@ static func _the_base(host: Node, expect: Callable) -> void:
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.current()
 	expect.call(Guide.step(), "send_scout", "also after a restart")
+	for broken: Array in [["{\"at\"", "save_damaged"], [JSON.stringify({"at": 1, "empire": {"version": 1}, "did": ["collect"]}), "save_version"]]:
+		var file := FileAccess.open(EMPIRE_SAVE, FileAccess.WRITE)
+		file.store_string(broken[0])
+		file.close()
+		EmpireRun.close(EMPIRE_SAVE)
+		expect.call([EmpireRun.current() != null, EmpireRun.lost, Guide.step()], [true, broken[1], "collect"], "a new colony, and why: " + str(broken[1]))
+		expect.call(FileAccess.get_file_as_string(EMPIRE_SAVE + ".old"), broken[0], "the old save is kept")
+		EmpireRun.close(EMPIRE_SAVE)
+		EmpireRun.current()
+		expect.call(EmpireRun.lost, broken[1], "still to be told after a restart")
+		EmpireRun.lost_told()
+		EmpireRun.close(EMPIRE_SAVE)
+		EmpireRun.current()
+		expect.call(EmpireRun.lost, "", "told once")
 	EmpireRun.mark_done("guide_closed")
 	expect.call(Guide.step(), "", "closed, it stays closed")
 	var shell := Shell.new()
 	host.add_child(shell)
-	for sheet: String in ["army", "reports", "guild", "ranks", "more", "alarm", "away"]:
+	for sheet: String in ["army", "reports", "guild", "ranks", "more", "alarm", "away", "lost"]:
 		shell.open(sheet)
 		expect.call(shell.open_name() == sheet and shell._panel.get_child_count() > 0, true, "the %s sheet opens" % sheet)
 	for b: Dictionary in EmpireRun.current().buildings():
@@ -741,6 +755,12 @@ static func _the_base(host: Node, expect: Callable) -> void:
 	for what: Dictionary in EmpireRun.current().buildable():
 		shell.open("plot", str(what["type"]))
 		expect.call(shell._panel.get_child_count() > 0, true, "the plot of %s opens" % what["type"])
+	shell.toast("A word")
+	shell._place_toast()
+	expect.call(shell._toast.get_global_rect().intersects(shell._sheet.get_global_rect()), false, "a message never covers the open sheet")
+	for text: Label in shell.find_children("*", "Label", true, false):
+		if text.get_theme_font_size("font_size") < Shell.Look.MIN_TEXT:
+			expect.call(text.text, "", "text at least %d px" % Shell.Look.MIN_TEXT)
 	shell.close()
 	expect.call(shell.covered(), false, "and closing leaves the base clear")
 	shell.queue_free()

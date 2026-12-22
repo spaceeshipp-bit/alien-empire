@@ -22,6 +22,8 @@ static var focus_site: String = ""
 static var open_panel: String = ""
 ## The Rift level the battle screen is playing, {"level", "commander"}, or {} for a plain stage.
 static var rift_run: Dictionary = {}
+## Why the colony saved before couldn't be used ("save_version", "save_damaged"), until the player was told; else "".
+static var lost: String = ""
 ## Why there is no empire, when current() is null.
 static var problem: String = ""
 ## The events of the last tick() that had any.
@@ -37,6 +39,7 @@ static var skew: int = 0
 
 static var _empire: RefCounted
 static var _rules: Dictionary = {}
+static var _config: Dictionary = {}
 static var _supply: Dictionary = {}
 static var _last: int = 0
 static var _path: String = SAVE
@@ -108,10 +111,17 @@ static func rules() -> Dictionary:
 		var file: Dictionary = JsonFile.read_dict(BUNDLE)
 		if file["ok"]:
 			var data: Dictionary = file["data"]["data"]
+			_config = data
 			_rules = data["empire"]
 			for unit: Dictionary in data["raids"]["units"]:
 				_supply[unit["id"]] = int(unit["supply"])
 	return _rules
+
+
+## Every balance table, by file name: "enemies", "raids", "counters".
+static func config() -> Dictionary:
+	rules()
+	return _config
 
 
 static func has_read(report: Dictionary) -> bool:
@@ -131,16 +141,22 @@ static func skip(seconds: int) -> void:
 static func save() -> void:
 	if _empire == null:
 		return
-	var failed: String = SaveFile.write(_path, {"at": now(), "skew": skew, "empire": _empire.save(), "did": did.keys()})
+	var failed: String = SaveFile.write(_path, {"at": now(), "skew": skew, "empire": _empire.save(), "did": did.keys(), "lost": lost})
 	if not failed.is_empty():
 		push_warning("empire: can't save: " + failed)
+
+
+## The player has read that the old colony is gone.
+static func lost_told() -> void:
+	lost = ""
+	save()
 
 
 ## Starts again from nothing. The next current() makes a new game.
 static func reset() -> void:
 	var path: String = _path
 	close(path)
-	for file: String in [path, path + ".new"]:
+	for file: String in [path, path + ".new", path + ".old"]:
 		if FileAccess.file_exists(file):
 			DirAccess.remove_absolute(file)
 
@@ -153,6 +169,7 @@ static func close(path: String = SAVE) -> void:
 	_last = 0
 	skew = 0
 	problem = ""
+	lost = ""
 	focus_site = ""
 	open_panel = ""
 	news = []
@@ -172,6 +189,7 @@ static func _open() -> void:
 		problem = RULES + " is missing or doesn't compile"
 		return
 	var made: RefCounted = rules.new()
+	var was_there: bool = FileAccess.file_exists(_path)
 	var saved: Dictionary = SaveFile.read(_path)
 	if typeof(saved.get("empire")) == TYPE_DICTIONARY:
 		skew = maxi(0, int(saved.get("skew", 0)))
@@ -182,12 +200,19 @@ static func _open() -> void:
 		var failed: String = made.restore(saved["empire"], now())
 		if failed.is_empty():
 			_empire = made
+			lost = str(saved.get("lost", ""))
 			away_seconds = now() - before
 			away_events = made.advance(now())
 			save()
 			return
 		push_warning("empire: the save can't be used, starting over: " + failed)
 		made = rules.new()
+		lost = failed
+		did = {}
+	elif was_there:
+		lost = "save_damaged"
+	if not lost.is_empty():
+		DirAccess.copy_absolute(_path, _path + ".old")  # kept, in case it can be repaired
 	made.new_game(file["data"], int(Time.get_ticks_usec()) % 1000000 + 1, now())
 	_empire = made
 	save()

@@ -39,7 +39,10 @@ static func fill(e: RefCounted) -> void:
 			at += 1
 			var center: Array = clusters[at % clusters.size()] if kind != "guild" else home  # the guild settles together
 			var spot: Array = _near(e, center, 0 if kind != "guild" else 4, int(map["cluster_tiles"]) if kind != "guild" else int(map["guild_tiles"]), BASES.has(kind))
-			_add(e, kind, spot, _tier_at(e, spot, kind))
+			var tier: int = _tier_at(e, spot, kind)
+			if e._distance(spot, home) <= near * 200:  # nothing at the door that crushes a beginner
+				tier = mini(tier, 2)
+			_add(e, kind, spot, tier)
 	# A few marches are out already, so the map moves from the first minute.
 	for id: String in e._index.around(home, 30):
 		var site: Dictionary = e._s["sites"][id]
@@ -89,7 +92,7 @@ static func _add(e: RefCounted, kind: String, spot: Array, level: int, resource:
 				site["respawns_at"] = 0
 		"deposit":
 			site["resource"] = resource if resource != "" else ["alloy", "energy"][e._roll(2)]
-			site["amount"] = _amount(e, level)
+			site["amount"] = _amount(e, site)
 			site["respawns"] = 0
 	e._index.site(id)
 	return id
@@ -100,8 +103,13 @@ static func power_bp(e: RefCounted, level: int) -> int:
 	return e._grow(FULL, e._c["map"]["alien_growth_bp"], level - 1)
 
 
-static func _amount(e: RefCounted, level: int) -> int:
-	return e._grow(e._c["map"]["deposit_amount"], e._c["map"]["reward_growth_bp"], level - 1)
+static func _amount(e: RefCounted, site: Dictionary) -> int:
+	return far_pay(e, e._grow(e._c["map"]["deposit_amount"], e._c["map"]["reward_growth_bp"], int(site["level"]) - 1), site)
+
+
+## The middle and inner land pay more than the outer for the same tier: a long march keeps an army away for up to an hour.
+static func far_pay(e: RefCounted, amount: int, site: Dictionary) -> int:
+	return amount * int(e._c["map"]["pay_by_ring_bp"][Roads.ring(e, [site["x"], site["y"]])]) / FULL
 
 
 ## The aliens at a nest (two kinds) or in a pack (one kind). A tier adds numbers and a little strength.
@@ -189,7 +197,7 @@ static func respawn(e: RefCounted, site: Dictionary) -> void:
 				tier = maxi(tier, mini(e.nexus() + int(e._today()["hunts"]) / int(map["hunts_per_tier"]) - 1, e.nexus() + int(map["tier_above_nexus"])))
 		site["level"] = clampi(tier, 1, 6 if site["kind"] == "deposit" else 10)
 	if site["kind"] == "deposit":
-		site["amount"] = _amount(e, site["level"])
+		site["amount"] = _amount(e, site)
 		site["respawns"] = 0
 	else:
 		stock_aliens(e, site)

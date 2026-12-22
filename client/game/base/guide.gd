@@ -5,6 +5,7 @@ extends PanelContainer
 
 const EmpireRun := preload("res://game/empire_run.gd")
 const Look := preload("res://game/base/look.gd")
+const Swarm := preload("res://game/base/swarm.gd")
 const Palette := preload("res://art/palette.gd")
 const S := preload("res://game/strings.gd")
 
@@ -47,7 +48,7 @@ func _ready() -> void:
 	show_me.name = "ShowMe"
 	row.add_child(show_me)
 	var shut: Button = Look.button("×", func() -> void:
-		EmpireRun.mark_done("guide_closed")
+		EmpireRun.mark_done("swarm_seen" if _step == "swarm" else "guide_closed")
 		refresh(), Palette.MUTED, 68)
 	shut.name = "CloseGuide"
 	shut.custom_minimum_size.x = 56
@@ -57,14 +58,19 @@ func _ready() -> void:
 
 func refresh() -> void:
 	_step = step()
+	var swarm: Dictionary = Swarm.coming()
+	if not swarm.is_empty() and bool(swarm["first"]) and not EmpireRun.did.has("swarm_seen"):
+		_step = "swarm"
 	visible = not _step.is_empty() and not shell.covered() and not shell.quiet
 	if not _step.is_empty():
-		_count.text = S.t("guide.count", [STEPS.find(_step) + 1, STEPS.size()])
+		_count.text = S.t("guide.first_swarm") if _step == "swarm" else S.t("guide.count", [STEPS.find(_step) + 1, STEPS.size()])
 		_text.text = S.t("guide." + _step)
 
 
 func _go() -> void:
 	match _step:
+		"swarm":
+			shell.open("alarm")
 		"collect":
 			shell.show_building.emit("alloy_extractor")
 		"upgrade":

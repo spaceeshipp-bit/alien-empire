@@ -11,6 +11,12 @@ const RESOURCES := ["alloy", "energy", "glass"]
 const RESOURCE_COLORS := {"alloy": Palette.METAL, "energy": Palette.YOU, "glass": Palette.HIVE}
 
 
+## The smallest text and touch target, in pixels of the 720 wide layout. A phone is about
+## 360 dp across, so 2 px is 1 dp: 11 sp, Android's smallest label, and its 48 dp to touch.
+const MIN_TEXT := 22
+const MIN_TOUCH := 96.0
+
+
 static func box(color: Color, radius: int = 14, border: Color = Color.TRANSPARENT, width: int = 0, pad: int = 14) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
@@ -27,7 +33,7 @@ static func box(color: Color, radius: int = 14, border: Color = Color.TRANSPAREN
 static func label(text: String, size: int = 22, color: Color = Palette.TEXT, wrap: bool = false) -> Label:
 	var out := Label.new()
 	out.text = text
-	out.add_theme_font_size_override("font_size", size)
+	out.add_theme_font_size_override("font_size", maxi(size, MIN_TEXT))
 	out.add_theme_color_override("font_color", color)
 	out.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if wrap:
@@ -36,10 +42,10 @@ static func label(text: String, size: int = 22, color: Color = Palette.TEXT, wra
 	return out
 
 
-static func button(text: String, on_press: Callable, accent: Color = Palette.YOU, height: float = 76.0) -> Button:
+static func button(text: String, on_press: Callable, accent: Color = Palette.YOU, height: float = MIN_TOUCH) -> Button:
 	var out := Button.new()
 	out.text = text
-	out.custom_minimum_size = Vector2(0, height)
+	out.custom_minimum_size = Vector2(0, maxf(height, MIN_TOUCH))
 	out.add_theme_font_size_override("font_size", 24)
 	out.add_theme_stylebox_override("normal", box(Color(accent, 0.18), 14, Color(accent, 0.8), 2))
 	out.add_theme_stylebox_override("hover", box(Color(accent, 0.18), 14, Color(accent, 0.8), 2))
