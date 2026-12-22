@@ -21,14 +21,25 @@ the sim, D-028) with the builder the battle screen's --autoplay uses: the
 reference layout in order, then upgrades in the same order, one command a tick
 whenever the credits allow.
 
-    python3 tools/wave_pressure.py             # report every stage
-    python3 tools/wave_pressure.py --check     # exit 1 if a wave misses its target or the playthrough loses
-    python3 tools/wave_pressure.py --tune      # search starting credits and a kill-credit scale for the targets
+The gates for every stage (D-035, D-043): the early waves are in their target,
+the reference builder clears with 10 to 16 of 20 lives, a build of Pulse Turrets
+only loses, and every tower the stage introduces (one no earlier stage allows)
+matters: the best build without it loses, or keeps at least 5 lives fewer.
+A stage that needs a tower the sim can't run yet reports its pressure only.
+
+    python3 tools/wave_pressure.py                 # report every stage
+    python3 tools/wave_pressure.py --check         # exit 1 if a stage misses a gate
+    python3 tools/wave_pressure.py --robust        # also play each stage with credits, bonus and pack size nudged
+    python3 tools/wave_pressure.py --stage ID      # one stage only
+    python3 tools/wave_pressure.py --draft FILE    # a draft stage outside the config (docs/drafts/), after the shipped ones
+    python3 tools/wave_pressure.py --tune          # search starting credits and a kill-credit scale for the targets
 """
 from __future__ import annotations
 
 import argparse
+import copy
 import dataclasses
+import json
 import math
 import sys
 from pathlib import Path
@@ -45,6 +56,13 @@ LAST_TARGET = (0.8, 1.0)
 # many lives left, and a builder with only Pulse Turrets loses, so counters matter.
 REFERENCE_LIVES = (10, 16)
 ONLY_TOWER = "pulse_turret"
+# A new tower matters when the best build without it keeps at least this many
+# lives fewer than the reference builder, or loses (D-043).
+NEW_TOWER_LIVES = 5
+# --robust: every combination of these nudges must clear.
+ROBUST_CREDITS = (-25, 0, 25)
+ROBUST_CLEAN = (0, 15, 30)
+ROBUST_PACKS = (90, 100, 110)  # percent
 
 
 @dataclasses.dataclass
@@ -89,8 +107,14 @@ def _context(data: dict, stage: dict, kill_scale: float = 1.0):
     return bundle, enemies, resolved, resolved_enemies, upgrades, rules
 
 
-def _hittable(tower: sim_cases.Tower, enemy: sim_cases.Enemy) -> bool:
-    return tower.rating_bp[enemy.class_index] > 0 and (enemy.class_index != sim_model.CLOAKED or tower.unrevealed_bp > 0)
+def _hittable(tower: sim_cases.Tower, enemy: sim_cases.Enemy, revealed: bool = False) -> bool:
+    hidden = enemy.class_index == sim_model.CLOAKED and not revealed
+    return tower.rating_bp[enemy.class_index] > 0 and (not hidden or tower.unrevealed_bp > 0)
+
+
+def revealers(data: dict) -> set[str]:
+    """The towers that reveal cloaked aliens."""
+    return {t["id"] for t in data["towers"]["towers"] if any(a["type"] == "reveal" for a in t["abilities"])}
 
 
 def pressure(data: dict, stage: dict, credits: int | None = None, kill_scale: float = 1.0) -> list[WaveReport]:
@@ -116,6 +140,8 @@ def pressure(data: dict, stage: dict, credits: int | None = None, kill_scale: fl
             if spent > banked:
                 break
             built.append((tid, tile))
+        # Once the layout has a tower that reveals, cloaked aliens count as revealed.
+        revealed = any(tid in revealers(data) for tid, _tile in built)
         for group in wave["groups"]:
             enemy, resolved = enemies[group["enemy"]], resolved_enemies[group["enemy"]]
             hp = (max(1, enemy["hp_x100"] * hp_bp // 10000) + enemy["shield_x100"]) / 100.0 * group["count"]
@@ -123,15 +149,16 @@ def pressure(data: dict, stage: dict, credits: int | None = None, kill_scale: fl
             spawn_end = max(spawn_end, (group["offset_ms"] + (group["count"] - 1) * group["interval_ms"]) / 1000.0)
             route = lanes[group["lane"]]["air" if enemy["movement"] == "air" else "ground"]
             reach = [(tile[0] * 1000 + 500, tile[1] * 1000 + 500, sim_model.level_range(towers[tid], upgrades, 1))
-                     for tid, tile in built if _hittable(towers[tid], resolved)]
+                     for tid, tile in built if _hittable(towers[tid], resolved, revealed)]
             zone_s = _covered_length(route, reach) / enemy["speed_mtps"]
             weighted_zone += zone_s * hp
             best = 0.0
             for tower in towers.values():
-                if not _hittable(tower, resolved):
+                if not _hittable(tower, resolved, revealed):
                     continue
                 _, hull = sim_model.hit_result(tower.damage_x100, tower.rating_bp[resolved.class_index],
-                                               resolved.class_index == sim_model.CLOAKED, tower.unrevealed_bp, 0,
+                                               resolved.class_index == sim_model.CLOAKED and not revealed,
+                                               tower.unrevealed_bp, 0,
                                                tower.shield_mult_bp, enemy["armor"], tower.pierce_bp, rules)
                 best = max(best, hull / 100.0 * tower.shots_per_s_x100 / 100.0 / tower.cost_credits)
             credit_seconds += hp / best if best > 0 else math.inf
@@ -152,15 +179,17 @@ def pressure(data: dict, stage: dict, credits: int | None = None, kill_scale: fl
     return reports
 
 
-def playthrough(data: dict, stage: dict, seed: int = 1, only: str = "") -> tuple[sim_model.Result, list[dict]]:
+def playthrough(data: dict, stage: dict, seed: int = 1, only: str = "",
+                order: list[dict] | None = None) -> tuple[sim_model.Result, list[dict]]:
     """The stage played by the battle screen's --autoplay builder, through the
     reference model. Returns the result and the commands it sent. With only,
-    every tower in the layout is that tower instead."""
+    every tower in the layout is that tower instead; with order, that layout is
+    built instead of the stage's."""
     bundle = config_tool.make_bundle(data)
     spec = stages.build_spec(stage, seed)
     towers = {t["id"]: t for t in data["towers"]["towers"]}
     fu = data["towers"]["field_upgrades"]
-    layout = [(place["tile"], only or place["tower"]) for place in stage["reference_layout"]]
+    layout = [(place["tile"], only or place["tower"]) for place in (stage["reference_layout"] if order is None else order)]
     plan: list[tuple[str, list[int], str]] = [("place", tile, tower) for tile, tower in layout]
     for tile, tower in layout:
         for _ in range(fu["max_level"] - 1):
@@ -193,8 +222,61 @@ def playthrough(data: dict, stage: dict, seed: int = 1, only: str = "") -> tuple
     return result, commands
 
 
-def report(data: dict, stage: dict, strict_last: bool = False) -> bool:
+def new_towers(stage: dict, earlier: list[dict]) -> list[str]:
+    """The towers this stage introduces: those no earlier stage allows. The
+    first stage teaches the basics, so it introduces none."""
+    known = {tid for other in earlier for tid in other["towers"]}
+    return [tid for tid in stage["towers"] if tid not in known] if earlier else []
+
+
+def unsupported(data: dict, stage: dict) -> list[str]:
+    """The towers and aliens in this stage that the sim can't run yet."""
+    _bundle, enemies, towers, resolved_enemies, _upgrades, _rules = _context(data, stage)
+    used = {g["enemy"] for wave in stage["waves"] for g in wave["groups"]}
+    return sorted([tid for tid, t in towers.items() if not t.supported]
+                  + [eid for eid in used if not resolved_enemies[eid].supported])
+
+
+def without(stage: dict, tower: str) -> dict[str, list[dict]]:
+    """The reference layout without one tower: its places skipped, or given to
+    each other tower the stage allows. Every variant spends what it saves on
+    the rest of the plan sooner."""
+    layout = stage["reference_layout"]
+    out = {"skipped": [p for p in layout if p["tower"] != tower]}
+    for other in stage["towers"]:
+        if other != tower:
+            out[f"as {other}"] = [{**p, "tower": other} if p["tower"] == tower else p for p in layout]
+    return out
+
+
+def nudged(stage: dict, credits: int, clean: int, pack_pct: int) -> dict:
+    """The stage with its starting credits moved, another clean-wave bonus, and
+    every group of two or more scaled (rounded half up)."""
+    out = copy.deepcopy(stage)
+    out["credits"] += credits
+    out["clean_wave_credits"] = clean
+    for wave in out["waves"]:
+        for group in wave["groups"]:
+            if group["count"] > 1:
+                group["count"] = max(1, (group["count"] * pack_pct + 50) // 100)
+    return out
+
+
+def robustness(data: dict, stage: dict) -> list[tuple[tuple[int, int, int], sim_model.Result]]:
+    """The reference builder's result on every nudged version of the stage."""
+    keys = [(c, b, p) for c in ROBUST_CREDITS for b in ROBUST_CLEAN for p in ROBUST_PACKS]
+    return [(key, playthrough(data, nudged(stage, *key))[0]) for key in keys]
+
+
+def _ending(stage: dict, result: sim_model.Result) -> str:
+    return (f"{result.outcome} at {result.ticks / 20:.0f} s, {result.lives} of {stage['lives']} lives, "
+            f"{result.kills} kills, {result.leaked} leaks")
+
+
+def report(data: dict, stage: dict, strict_last: bool = False, earlier: list[dict] | None = None,
+           robust: bool = False) -> bool:
     ok = True
+    missing = unsupported(data, stage)
     print(f"Stage {stage['id']}: {stage['credits']} starting credits, {len(stage['waves'])} waves")
     print(" wave      HP  spawn s  zone s  needs dps   credits  dps/credit  ratio  target")
     for r in pressure(data, stage):
@@ -204,19 +286,40 @@ def report(data: dict, stage: dict, strict_last: bool = False) -> bool:
         ok = ok and (r.ok or (last and not strict_last))
         print(f" {r.number:4d} {r.hp:7.0f} {r.spawn_s:8.1f} {r.kill_zone_s:7.1f} {r.required_dps:10.1f} "
               f"{r.credits:9.0f} {r.dps_per_credit:11.3f} {r.ratio:6.2f}  {target}{flag}")
+    if missing:
+        print(f"Waiting on the sim to run {', '.join(missing)}: no playthrough yet")
+        return ok
     result, commands = playthrough(data, stage)
     upgrades = sum(1 for c in commands if c["type"] == "upgrade")
-    print(f"Reference playthrough: {result.outcome} at {result.ticks / 20:.0f} s, {result.lives} of {stage['lives']} lives, "
-          f"{result.kills} kills, {result.leaked} leaks; {len(commands) - upgrades} towers and {upgrades} upgrades")
+    print(f"Reference playthrough: {_ending(stage, result)}; {len(commands) - upgrades} towers and {upgrades} upgrades")
     low, high = REFERENCE_LIVES
     if result.outcome != "cleared" or not low <= result.lives <= high:
         print(f"  << the reference builder should clear with {low} to {high} lives left")
         ok = False
     only, _ = playthrough(data, stage, only=ONLY_TOWER)
-    print(f"{ONLY_TOWER} only: {only.outcome} at {only.ticks / 20:.0f} s, {only.lives} lives, {only.kills} kills")
+    print(f"{ONLY_TOWER} only: {_ending(stage, only)}")
     if only.outcome == "cleared":
         print(f"  << {ONLY_TOWER} alone shouldn't clear the stage: counters must matter")
         ok = False
+    for tower in new_towers(stage, earlier or []):
+        best = -1
+        for name, order in without(stage, tower).items():
+            other, _ = playthrough(data, stage, order=order)
+            print(f"Without {tower} ({name}): {_ending(stage, other)}")
+            best = max(best, other.lives if other.outcome == "cleared" else 0)
+        if best > result.lives - NEW_TOWER_LIVES:
+            print(f"  << {tower} is new here and should matter: the best build without it keeps {best} lives")
+            ok = False
+    if robust:
+        runs = robustness(data, stage)
+        cleared = [r for _key, r in runs if r.outcome == "cleared"]
+        in_band = [r for r in cleared if low <= r.lives <= high]
+        print(f"Robustness: {len(cleared)} of {len(runs)} nudged versions clear, {len(in_band)} with {low} to {high} lives; "
+              f"lives from {min(r.lives for _k, r in runs)} to {max(r.lives for _k, r in runs)}")
+        for key, r in runs:
+            if r.outcome != "cleared":
+                print("  << {:+d} credits, clean bonus {}, packs at {}%: ".format(*key) + _ending(stage, r))
+                ok = False
     return ok
 
 
@@ -245,15 +348,24 @@ def tune(data: dict, stage: dict) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="exit 1 if a wave misses its target or the playthrough loses")
+    parser.add_argument("--robust", action="store_true", help="also play nudged versions of each stage; every one must clear")
+    parser.add_argument("--stage", default="", help="only this stage")
+    parser.add_argument("--draft", type=Path, action="append", default=[], help="a draft stage file, checked after the shipped stages")
     parser.add_argument("--tune", action="store_true", help="search credits that meet the targets")
     args = parser.parse_args(argv)
     data = config_tool.load_balance()
+    all_stages = list(data["stages"]["stages"])
+    all_stages += [json.loads(path.read_text(encoding="utf-8"))["stage"] for path in args.draft]
+    if args.stage and args.stage not in [s["id"] for s in all_stages]:
+        parser.error(f"no stage {args.stage}")
     ok = True
-    for stage in data["stages"]["stages"]:
+    for i, stage in enumerate(all_stages):
+        if args.stage and stage["id"] != args.stage:
+            continue
         if args.tune:
             tune(data, stage)
             continue
-        ok = report(data, stage) and ok
+        ok = report(data, stage, earlier=all_stages[:i], robust=args.robust) and ok
     if args.check:
         print("RESULT: " + ("PASS" if ok else "FAIL"))
         return 0 if ok else 1

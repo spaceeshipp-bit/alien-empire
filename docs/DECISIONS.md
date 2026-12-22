@@ -430,6 +430,47 @@ Every design or technical decision, with its date, the options considered and th
   - These are references, not assets: nothing from them ships until it is redrawn or cleared.
   - They were made with Higgsfield on the owner's plan. Before any of this art, or anything traced from it, ships, the plan's commercial-use terms must be confirmed and the shipped files logged in `docs/ASSET_LOG.md`.
 
+### D-043 · 2026-12-22 · More stages, their gates, the balance simulator and the stage select
+
+- **Decision:**
+  - **Landfall 02, "Broken Ridge"** (11 waves, 13 pads, 325 starting credits) introduces the Shield Drone and the Flak Battery.
+    - **Map:** the west lane folds into two vertical hairpins at the top, then runs straight down the middle; the east lane folds at the bottom. The two fronts sit at different heights, and both air routes cross the middle.
+    - **Waves:** Skimmers now fly in packs of 3 to 8, which is what makes the Flak Battery's splash pay. Shield Drones come one to three at a time.
+  - **Landfall 03, "The Narrows"** (12 waves, 13 pads) is a draft in `docs/drafts/landfall_03.json`, outside the config the game ships. It needs the Sensor Beacon and the Ion Disruptor, which sim version 3 can't run. Both lanes cross one neck in the middle of a figure eight, so one well-placed beacon matters. A tool test keeps the draft valid against the schema and the map rules.
+  - **The gates of `tools/wave_pressure.py --check` hold for every stage:**
+    - waves 1 to 3 at 0.4 to 0.6 by the formula;
+    - the reference builder clears with 10 to 16 lives;
+    - Pulse Turrets alone lose;
+    - every tower a stage introduces matters: the best build without it (its places skipped, or given to any other tower) loses or keeps at least 5 lives fewer.
+  - **`--robust`** plays 27 nudged versions of each stage (starting credits -25, 0 and +25; clean bonus 0, 15 and 30; packs at 90, 100 and 110%), and every one must clear. It isn't in CI.
+  - **`tools/balance_sim.py`, balance simulator v1:** a tower's value is the strongest stream of a class that 1,200 credits of it hold on a test lane, killing at least 80%, as HP per second per 100 credits. A tower the sim can't run shows as "waiting on the sim" and is measured once the sim runs it. `--check` asks each tower to win the classes it's Strong against. The Pulse Turret is Strong against nothing, so it's checked where no tower is Strong: Cloaked.
+  - **The client:**
+    - Play opens a stage select. A stage opens when the one before it is cleared, and the best stars are saved in `user://campaign.json` until the server keeps them (M4).
+    - Autoplay never saves stars.
+    - The tower sheet's targeting button shows once the sim has more than two rules.
+    - Commands given before "Start wave 1" now run at once. Before, a tower built there stayed invisible, and its credits unspent, until Start.
+    - Buttons that appear by themselves (the end screen, Start after a build) stay off for 0.6 s.
+    - In the game's text, the aliens are the Chorus: Chime, Geode, Bell, Ribbon, Lens and Cathedral. Config ids don't change.
+  - **`tools/ci/battle_check.sh`** plays every stage, and also fails if the autoplay builder doesn't clear one.
+- **Results** (reference model, 2026-12-22):
+
+  | | Landfall 01 | Landfall 02 | Landfall 03 (draft) |
+  | --- | --- | --- | --- |
+  | Waves 1 to 3 | 0.48, 0.51, 0.54 | 0.42, 0.43, 0.49 | 0.46, 0.44, 0.49 |
+  | Reference builder | 14 lives | 14 lives | 12 lives |
+  | Pulse Turrets only | lost at 206 s | lost at 277 s | lost at 334 s |
+  | Best build without a new tower | none is new | no Flak: lost at 343 s | no Ion: 2 lives; no Beacon: lost |
+  | Nudged versions that clear | 27 of 27 (9 to 16 lives) | 27 of 27 (4 to 18 lives) | 23 of 27 |
+
+  Landfall 03's playthroughs used the version 4 model before it was merged, so they must be run again after the merge.
+
+  Value per 100 credits, on sim version 3: against Swarmers the Plasma Torch holds over 133, the Pulse Turret 22 and the Railgun 7. Against Skimmers the Flak Battery holds over 167 and the Pulse Turret 20. The Railgun leads on Brutes (18 against 4) and is the only one that stops a Hive Carrier. Every measurable matchup passes.
+- **Options:**
+  - ship landfall_03 now, with towers that do nothing;
+  - measure value as kills in one oversaturated stream: it overstates splash and scores single-target towers near zero, because their fire spreads over aliens that then leak;
+  - let the new-tower gate compare only with the build that skips the tower. Swapping it for another tower is the stronger test: on an early draft of landfall_03, Pulse Turrets in the Ion Disruptors' places did just as well.
+- **Finding for the owner:** on the version 4 model, with a Sensor Beacon standing by, the Railgun holds slightly more Phasers per credit than the Pulse Turret (17.9 against 16.7), so `--check` fails there for the Pulse Turret alone. The build prompt gives neither tower an edge on Cloaked. Either accept that the generalist wins nothing outright, or give it a small edge.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

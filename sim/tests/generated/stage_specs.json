@@ -1314,6 +1314,1473 @@
     ],
     "commands": []
    }
+  },
+  {
+   "stage": {
+    "id": "landfall_02",
+    "width": 9,
+    "height": 16,
+    "core": [
+     4,
+     14
+    ],
+    "lanes": [
+     {
+      "id": "west",
+      "ground": [
+       [
+        500,
+        0
+       ],
+       [
+        500,
+        4500
+       ],
+       [
+        2500,
+        4500
+       ],
+       [
+        2500,
+        1500
+       ],
+       [
+        4500,
+        1500
+       ],
+       [
+        4500,
+        13500
+       ]
+      ],
+      "air": [
+       [
+        500,
+        0
+       ],
+       [
+        4500,
+        13500
+       ]
+      ]
+     },
+     {
+      "id": "east",
+      "ground": [
+       [
+        8500,
+        0
+       ],
+       [
+        8500,
+        6500
+       ],
+       [
+        6500,
+        6500
+       ],
+       [
+        6500,
+        10500
+       ],
+       [
+        8500,
+        10500
+       ],
+       [
+        8500,
+        12500
+       ],
+       [
+        4500,
+        12500
+       ],
+       [
+        4500,
+        13500
+       ]
+      ],
+      "air": [
+       [
+        6500,
+        0
+       ],
+       [
+        4500,
+        13500
+       ]
+      ]
+     }
+    ],
+    "build_tiles": [
+     [
+      1,
+      3
+     ],
+     [
+      3,
+      3
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      3,
+      6
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      7,
+      4
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      5,
+      8
+     ],
+     [
+      3,
+      9
+     ],
+     [
+      7,
+      11
+     ],
+     [
+      5,
+      11
+     ],
+     [
+      3,
+      12
+     ],
+     [
+      5,
+      13
+     ]
+    ],
+    "lives": 20,
+    "credits": 325,
+    "towers": [
+     "pulse_turret",
+     "plasma_torch",
+     "railgun",
+     "flak_battery"
+    ],
+    "hp_growth_bp": 10900,
+    "credit_growth_bp": 10300,
+    "call_credits_per_s": 1,
+    "call_credits_max": 15,
+    "clean_wave_credits": 15,
+    "max_ms": 660000,
+    "waves": [
+     {
+      "start_ms": 10000,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 4,
+        "offset_ms": 0,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 4,
+        "offset_ms": 6000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 4,
+        "offset_ms": 12000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 4,
+        "offset_ms": 18000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 46000,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 5,
+        "offset_ms": 0,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 5,
+        "offset_ms": 6000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 5,
+        "offset_ms": 12000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 5,
+        "offset_ms": 18000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 82000,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 6,
+        "offset_ms": 0,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 6,
+        "offset_ms": 5000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 6,
+        "offset_ms": 10000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 6,
+        "offset_ms": 15000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 5,
+        "offset_ms": 20000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 118000,
+      "groups": [
+       {
+        "enemy": "skimmer",
+        "lane": "west",
+        "count": 3,
+        "offset_ms": 0,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 6,
+        "offset_ms": 6000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 6,
+        "offset_ms": 12000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 6,
+        "offset_ms": 18000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 6,
+        "offset_ms": 22000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 154000,
+      "groups": [
+       {
+        "enemy": "shield_drone",
+        "lane": "east",
+        "count": 1,
+        "offset_ms": 0,
+        "interval_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 8,
+        "offset_ms": 4000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 8,
+        "offset_ms": 10000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 8,
+        "offset_ms": 16000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 6,
+        "offset_ms": 22000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "east",
+        "count": 1,
+        "offset_ms": 20000,
+        "interval_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 190000,
+      "groups": [
+       {
+        "enemy": "skimmer",
+        "lane": "west",
+        "count": 4,
+        "offset_ms": 0,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "east",
+        "count": 4,
+        "offset_ms": 8000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 9,
+        "offset_ms": 4000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 9,
+        "offset_ms": 12000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 9,
+        "offset_ms": 18000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 226000,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 9,
+        "offset_ms": 0,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 9,
+        "offset_ms": 6000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "east",
+        "count": 2,
+        "offset_ms": 8000,
+        "interval_ms": 1000
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 9,
+        "offset_ms": 14000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "carapace_brute",
+        "lane": "east",
+        "count": 1,
+        "offset_ms": 20000,
+        "interval_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 262000,
+      "groups": [
+       {
+        "enemy": "skimmer",
+        "lane": "east",
+        "count": 6,
+        "offset_ms": 0,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 10,
+        "offset_ms": 4000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "west",
+        "count": 1,
+        "offset_ms": 8000,
+        "interval_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 10,
+        "offset_ms": 12000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "west",
+        "count": 6,
+        "offset_ms": 18000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 10,
+        "offset_ms": 22000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 298000,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 12,
+        "offset_ms": 0,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 12,
+        "offset_ms": 6000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "carapace_brute",
+        "lane": "west",
+        "count": 1,
+        "offset_ms": 8000,
+        "interval_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 12,
+        "offset_ms": 16000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "west",
+        "count": 2,
+        "offset_ms": 18000,
+        "interval_ms": 1000
+       }
+      ]
+     },
+     {
+      "start_ms": 334000,
+      "groups": [
+       {
+        "enemy": "skimmer",
+        "lane": "west",
+        "count": 6,
+        "offset_ms": 0,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "east",
+        "count": 6,
+        "offset_ms": 6000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 12,
+        "offset_ms": 8000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 12,
+        "offset_ms": 14000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "east",
+        "count": 2,
+        "offset_ms": 16000,
+        "interval_ms": 1000
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "west",
+        "count": 5,
+        "offset_ms": 22000,
+        "interval_ms": 150
+       }
+      ]
+     },
+     {
+      "start_ms": 370000,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 14,
+        "offset_ms": 0,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 14,
+        "offset_ms": 2000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "west",
+        "count": 7,
+        "offset_ms": 8000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 14,
+        "offset_ms": 12000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 14,
+        "offset_ms": 14000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "east",
+        "count": 3,
+        "offset_ms": 16000,
+        "interval_ms": 1000
+       },
+       {
+        "enemy": "carapace_brute",
+        "lane": "west",
+        "count": 1,
+        "offset_ms": 18000,
+        "interval_ms": 0
+       },
+       {
+        "enemy": "carapace_brute",
+        "lane": "east",
+        "count": 1,
+        "offset_ms": 20000,
+        "interval_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "east",
+        "count": 8,
+        "offset_ms": 24000,
+        "interval_ms": 150
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 14,
+        "offset_ms": 28000,
+        "interval_ms": 150
+       }
+      ]
+     }
+    ],
+    "reference_layout": [
+     {
+      "tower": "plasma_torch",
+      "tile": [
+       3,
+       3
+      ]
+     },
+     {
+      "tower": "plasma_torch",
+      "tile": [
+       7,
+       8
+      ]
+     },
+     {
+      "tower": "pulse_turret",
+      "tile": [
+       5,
+       11
+      ]
+     },
+     {
+      "tower": "flak_battery",
+      "tile": [
+       3,
+       6
+      ]
+     },
+     {
+      "tower": "railgun",
+      "tile": [
+       5,
+       4
+      ]
+     },
+     {
+      "tower": "flak_battery",
+      "tile": [
+       3,
+       9
+      ]
+     },
+     {
+      "tower": "plasma_torch",
+      "tile": [
+       1,
+       3
+      ]
+     },
+     {
+      "tower": "railgun",
+      "tile": [
+       7,
+       4
+      ]
+     },
+     {
+      "tower": "plasma_torch",
+      "tile": [
+       7,
+       11
+      ]
+     },
+     {
+      "tower": "flak_battery",
+      "tile": [
+       5,
+       8
+      ]
+     },
+     {
+      "tower": "railgun",
+      "tile": [
+       5,
+       13
+      ]
+     },
+     {
+      "tower": "flak_battery",
+      "tile": [
+       3,
+       12
+      ]
+     }
+    ]
+   },
+   "seed": 20261123,
+   "spec": {
+    "battle_id": "landfall_02",
+    "mode": "pve",
+    "seed": 20261123,
+    "max_ms": 660000,
+    "lives": 20,
+    "credits": 325,
+    "towers": [
+     "pulse_turret",
+     "plasma_torch",
+     "railgun",
+     "flak_battery"
+    ],
+    "call_credits_per_s": 1,
+    "call_credits_max": 15,
+    "clean_wave_credits": 15,
+    "map": {
+     "lanes": [
+      {
+       "id": "west",
+       "ground": [
+        [
+         500,
+         0
+        ],
+        [
+         500,
+         4500
+        ],
+        [
+         2500,
+         4500
+        ],
+        [
+         2500,
+         1500
+        ],
+        [
+         4500,
+         1500
+        ],
+        [
+         4500,
+         13500
+        ]
+       ],
+       "air": [
+        [
+         500,
+         0
+        ],
+        [
+         4500,
+         13500
+        ]
+       ]
+      },
+      {
+       "id": "east",
+       "ground": [
+        [
+         8500,
+         0
+        ],
+        [
+         8500,
+         6500
+        ],
+        [
+         6500,
+         6500
+        ],
+        [
+         6500,
+         10500
+        ],
+        [
+         8500,
+         10500
+        ],
+        [
+         8500,
+         12500
+        ],
+        [
+         4500,
+         12500
+        ],
+        [
+         4500,
+         13500
+        ]
+       ],
+       "air": [
+        [
+         6500,
+         0
+        ],
+        [
+         4500,
+         13500
+        ]
+       ]
+      }
+     ],
+     "build_tiles": [
+      [
+       1,
+       3
+      ],
+      [
+       3,
+       3
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       3,
+       6
+      ],
+      [
+       5,
+       4
+      ],
+      [
+       7,
+       4
+      ],
+      [
+       7,
+       8
+      ],
+      [
+       5,
+       8
+      ],
+      [
+       3,
+       9
+      ],
+      [
+       7,
+       11
+      ],
+      [
+       5,
+       11
+      ],
+      [
+       3,
+       12
+      ],
+      [
+       5,
+       13
+      ]
+     ]
+    },
+    "waves": [
+     {
+      "start_ms": 10000,
+      "hp_bp": 10000,
+      "credits_bp": 10000,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 4,
+        "offset_ms": 0,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 4,
+        "offset_ms": 6000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 4,
+        "offset_ms": 12000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 4,
+        "offset_ms": 18000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 46000,
+      "hp_bp": 10900,
+      "credits_bp": 10300,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 5,
+        "offset_ms": 0,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 5,
+        "offset_ms": 6000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 5,
+        "offset_ms": 12000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 5,
+        "offset_ms": 18000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 82000,
+      "hp_bp": 11881,
+      "credits_bp": 10609,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 6,
+        "offset_ms": 0,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 6,
+        "offset_ms": 5000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 6,
+        "offset_ms": 10000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 6,
+        "offset_ms": 15000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 5,
+        "offset_ms": 20000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 118000,
+      "hp_bp": 12950,
+      "credits_bp": 10927,
+      "groups": [
+       {
+        "enemy": "skimmer",
+        "lane": "west",
+        "count": 3,
+        "offset_ms": 0,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 6,
+        "offset_ms": 6000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 6,
+        "offset_ms": 12000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 6,
+        "offset_ms": 18000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 6,
+        "offset_ms": 22000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 154000,
+      "hp_bp": 14115,
+      "credits_bp": 11254,
+      "groups": [
+       {
+        "enemy": "shield_drone",
+        "lane": "east",
+        "count": 1,
+        "offset_ms": 0,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 8,
+        "offset_ms": 4000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 8,
+        "offset_ms": 10000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 8,
+        "offset_ms": 16000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 6,
+        "offset_ms": 22000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "east",
+        "count": 1,
+        "offset_ms": 20000,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 190000,
+      "hp_bp": 15385,
+      "credits_bp": 11591,
+      "groups": [
+       {
+        "enemy": "skimmer",
+        "lane": "west",
+        "count": 4,
+        "offset_ms": 0,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "east",
+        "count": 4,
+        "offset_ms": 8000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 9,
+        "offset_ms": 4000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 9,
+        "offset_ms": 12000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 9,
+        "offset_ms": 18000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 226000,
+      "hp_bp": 16769,
+      "credits_bp": 11938,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 9,
+        "offset_ms": 0,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 9,
+        "offset_ms": 6000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "east",
+        "count": 2,
+        "offset_ms": 8000,
+        "interval_ms": 1000,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 9,
+        "offset_ms": 14000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "carapace_brute",
+        "lane": "east",
+        "count": 1,
+        "offset_ms": 20000,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 262000,
+      "hp_bp": 18278,
+      "credits_bp": 12296,
+      "groups": [
+       {
+        "enemy": "skimmer",
+        "lane": "east",
+        "count": 6,
+        "offset_ms": 0,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 10,
+        "offset_ms": 4000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "west",
+        "count": 1,
+        "offset_ms": 8000,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 10,
+        "offset_ms": 12000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "west",
+        "count": 6,
+        "offset_ms": 18000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 10,
+        "offset_ms": 22000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 298000,
+      "hp_bp": 19923,
+      "credits_bp": 12664,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 12,
+        "offset_ms": 0,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 12,
+        "offset_ms": 6000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "carapace_brute",
+        "lane": "west",
+        "count": 1,
+        "offset_ms": 8000,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 12,
+        "offset_ms": 16000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "west",
+        "count": 2,
+        "offset_ms": 18000,
+        "interval_ms": 1000,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 334000,
+      "hp_bp": 21716,
+      "credits_bp": 13043,
+      "groups": [
+       {
+        "enemy": "skimmer",
+        "lane": "west",
+        "count": 6,
+        "offset_ms": 0,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "east",
+        "count": 6,
+        "offset_ms": 6000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 12,
+        "offset_ms": 8000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 12,
+        "offset_ms": 14000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "east",
+        "count": 2,
+        "offset_ms": 16000,
+        "interval_ms": 1000,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "west",
+        "count": 5,
+        "offset_ms": 22000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     },
+     {
+      "start_ms": 370000,
+      "hp_bp": 23670,
+      "credits_bp": 13434,
+      "groups": [
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 14,
+        "offset_ms": 0,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 14,
+        "offset_ms": 2000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "west",
+        "count": 7,
+        "offset_ms": 8000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 14,
+        "offset_ms": 12000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "east",
+        "count": 14,
+        "offset_ms": 14000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "shield_drone",
+        "lane": "east",
+        "count": 3,
+        "offset_ms": 16000,
+        "interval_ms": 1000,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "carapace_brute",
+        "lane": "west",
+        "count": 1,
+        "offset_ms": 18000,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "carapace_brute",
+        "lane": "east",
+        "count": 1,
+        "offset_ms": 20000,
+        "interval_ms": 0,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "skimmer",
+        "lane": "east",
+        "count": 8,
+        "offset_ms": 24000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       },
+       {
+        "enemy": "swarmer",
+        "lane": "west",
+        "count": 14,
+        "offset_ms": 28000,
+        "interval_ms": 150,
+        "jitter_ms": 0
+       }
+      ]
+     }
+    ],
+    "commands": []
+   }
   }
  ]
 }

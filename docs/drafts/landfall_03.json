@@ -1,0 +1,206 @@
+{
+  "about": "Draft of stage landfall_03 (D-043). Not in the game: it needs the Sensor Beacon and the Ion Disruptor, which the shipped sim can't run yet. Check it with: python3 tools/wave_pressure.py --stage landfall_03 --draft docs/drafts/landfall_03.json --robust. To ship it, move the object under stage into config/balance/stages.json, run tools/gen_battles.py and delete this file.",
+  "stage": {
+    "id": "landfall_03",
+    "width": 9,
+    "height": 16,
+    "core": [4, 14],
+    "lanes": [
+      {
+        "id": "west",
+        "ground": [
+          [4500, 0],
+          [4500, 1500],
+          [1500, 1500],
+          [1500, 5500],
+          [4500, 5500],
+          [4500, 8500],
+          [6500, 8500],
+          [6500, 11500],
+          [4500, 11500],
+          [4500, 13500]
+        ],
+        "air": [[4500, 0], [4500, 13500]]
+      },
+      {
+        "id": "east",
+        "ground": [
+          [4500, 0],
+          [4500, 1500],
+          [6500, 1500],
+          [6500, 5500],
+          [4500, 5500],
+          [4500, 8500],
+          [1500, 8500],
+          [1500, 11500],
+          [4500, 11500],
+          [4500, 13500]
+        ],
+        "air": [[4500, 0], [4500, 13500]]
+      }
+    ],
+    "build_tiles": [
+      [2, 3],
+      [4, 3],
+      [5, 3],
+      [7, 3],
+      [3, 7],
+      [5, 7],
+      [1, 7],
+      [7, 7],
+      [2, 10],
+      [4, 10],
+      [7, 10],
+      [3, 13],
+      [5, 13]
+    ],
+    "lives": 20,
+    "credits": 350,
+    "towers": ["pulse_turret", "plasma_torch", "railgun", "ion_disruptor", "sensor_beacon"],
+    "hp_growth_bp": 10900,
+    "credit_growth_bp": 10300,
+    "call_credits_per_s": 1,
+    "call_credits_max": 15,
+    "clean_wave_credits": 15,
+    "max_ms": 720000,
+    "waves": [
+      {
+        "start_ms": 10000,
+        "groups": [
+          {"enemy": "swarmer", "lane": "west", "count": 5, "offset_ms": 0, "interval_ms": 150},
+          {"enemy": "swarmer", "lane": "east", "count": 5, "offset_ms": 6000, "interval_ms": 150},
+          {"enemy": "swarmer", "lane": "west", "count": 5, "offset_ms": 12000, "interval_ms": 150},
+          {"enemy": "swarmer", "lane": "east", "count": 5, "offset_ms": 18000, "interval_ms": 150}
+        ]
+      },
+      {
+        "start_ms": 46000,
+        "groups": [
+          {"enemy": "swarmer", "lane": "west", "count": 6, "offset_ms": 0, "interval_ms": 150},
+          {"enemy": "swarmer", "lane": "east", "count": 6, "offset_ms": 6000, "interval_ms": 150},
+          {"enemy": "swarmer", "lane": "west", "count": 6, "offset_ms": 12000, "interval_ms": 150},
+          {"enemy": "swarmer", "lane": "east", "count": 6, "offset_ms": 18000, "interval_ms": 150}
+        ]
+      },
+      {
+        "start_ms": 82000,
+        "groups": [
+          {"enemy": "swarmer", "lane": "west", "count": 6, "offset_ms": 0, "interval_ms": 150},
+          {"enemy": "swarmer", "lane": "east", "count": 6, "offset_ms": 5000, "interval_ms": 150},
+          {"enemy": "shield_drone", "lane": "west", "count": 1, "offset_ms": 8000, "interval_ms": 0},
+          {"enemy": "swarmer", "lane": "west", "count": 6, "offset_ms": 12000, "interval_ms": 150},
+          {"enemy": "swarmer", "lane": "east", "count": 6, "offset_ms": 18000, "interval_ms": 150}
+        ]
+      },
+      {
+        "start_ms": 118000,
+        "groups": [
+          {"enemy": "phaser", "lane": "west", "count": 2, "offset_ms": 0, "interval_ms": 800},
+          {"enemy": "swarmer", "lane": "east", "count": 7, "offset_ms": 6000, "interval_ms": 150},
+          {"enemy": "swarmer", "lane": "west", "count": 7, "offset_ms": 12000, "interval_ms": 150},
+          {"enemy": "swarmer", "lane": "east", "count": 7, "offset_ms": 18000, "interval_ms": 150}
+        ]
+      },
+      {
+        "start_ms": 154000,
+        "groups": [
+          {"enemy": "shield_drone", "lane": "east", "count": 2, "offset_ms": 0, "interval_ms": 1000},
+          {"enemy": "swarmer", "lane": "west", "count": 8, "offset_ms": 6000, "interval_ms": 150},
+          {"enemy": "swarmer", "lane": "east", "count": 8, "offset_ms": 12000, "interval_ms": 150},
+          {"enemy": "swarmer", "lane": "west", "count": 8, "offset_ms": 18000, "interval_ms": 150},
+          {"enemy": "phaser", "lane": "east", "count": 1, "offset_ms": 16000, "interval_ms": 0}
+        ]
+      },
+      {
+        "start_ms": 190000,
+        "groups": [
+          {"enemy": "phaser", "lane": "west", "count": 2, "offset_ms": 0, "interval_ms": 800},
+          {"enemy": "swarmer", "lane": "east", "count": 9, "offset_ms": 5000, "interval_ms": 150},
+          {"enemy": "swarmer", "lane": "west", "count": 9, "offset_ms": 10000, "interval_ms": 150},
+          {"enemy": "phaser", "lane": "east", "count": 2, "offset_ms": 14000, "interval_ms": 800},
+          {"enemy": "swarmer", "lane": "west", "count": 9, "offset_ms": 18000, "interval_ms": 150}
+        ]
+      },
+      {
+        "start_ms": 226000,
+        "groups": [
+          {"enemy": "shield_drone", "lane": "west", "count": 3, "offset_ms": 0, "interval_ms": 1000},
+          {"enemy": "swarmer", "lane": "east", "count": 9, "offset_ms": 6000, "interval_ms": 150},
+          {"enemy": "shield_drone", "lane": "east", "count": 2, "offset_ms": 12000, "interval_ms": 1000},
+          {"enemy": "swarmer", "lane": "west", "count": 9, "offset_ms": 16000, "interval_ms": 150},
+          {"enemy": "carapace_brute", "lane": "west", "count": 1, "offset_ms": 22000, "interval_ms": 0}
+        ]
+      },
+      {
+        "start_ms": 262000,
+        "groups": [
+          {"enemy": "phaser", "lane": "east", "count": 3, "offset_ms": 0, "interval_ms": 800},
+          {"enemy": "swarmer", "lane": "west", "count": 10, "offset_ms": 5000, "interval_ms": 150},
+          {"enemy": "swarmer", "lane": "east", "count": 10, "offset_ms": 10000, "interval_ms": 150},
+          {"enemy": "phaser", "lane": "west", "count": 2, "offset_ms": 14000, "interval_ms": 800},
+          {"enemy": "swarmer", "lane": "east", "count": 10, "offset_ms": 20000, "interval_ms": 150}
+        ]
+      },
+      {
+        "start_ms": 298000,
+        "groups": [
+          {"enemy": "shield_drone", "lane": "west", "count": 3, "offset_ms": 0, "interval_ms": 1000},
+          {"enemy": "swarmer", "lane": "east", "count": 10, "offset_ms": 4000, "interval_ms": 150},
+          {"enemy": "carapace_brute", "lane": "west", "count": 1, "offset_ms": 8000, "interval_ms": 0},
+          {"enemy": "shield_drone", "lane": "east", "count": 3, "offset_ms": 14000, "interval_ms": 1000},
+          {"enemy": "phaser", "lane": "east", "count": 2, "offset_ms": 18000, "interval_ms": 800},
+          {"enemy": "swarmer", "lane": "east", "count": 10, "offset_ms": 22000, "interval_ms": 150}
+        ]
+      },
+      {
+        "start_ms": 334000,
+        "groups": [
+          {"enemy": "phaser", "lane": "west", "count": 3, "offset_ms": 0, "interval_ms": 800},
+          {"enemy": "swarmer", "lane": "east", "count": 11, "offset_ms": 4000, "interval_ms": 150},
+          {"enemy": "shield_drone", "lane": "east", "count": 3, "offset_ms": 8000, "interval_ms": 1000},
+          {"enemy": "swarmer", "lane": "west", "count": 11, "offset_ms": 12000, "interval_ms": 150},
+          {"enemy": "phaser", "lane": "west", "count": 2, "offset_ms": 16000, "interval_ms": 800},
+          {"enemy": "swarmer", "lane": "east", "count": 11, "offset_ms": 22000, "interval_ms": 150}
+        ]
+      },
+      {
+        "start_ms": 370000,
+        "groups": [
+          {"enemy": "swarmer", "lane": "west", "count": 12, "offset_ms": 0, "interval_ms": 150},
+          {"enemy": "carapace_brute", "lane": "east", "count": 1, "offset_ms": 4000, "interval_ms": 0},
+          {"enemy": "shield_drone", "lane": "east", "count": 4, "offset_ms": 8000, "interval_ms": 1000},
+          {"enemy": "shield_drone", "lane": "west", "count": 3, "offset_ms": 14000, "interval_ms": 1000},
+          {"enemy": "swarmer", "lane": "east", "count": 12, "offset_ms": 18000, "interval_ms": 150},
+          {"enemy": "carapace_brute", "lane": "west", "count": 1, "offset_ms": 20000, "interval_ms": 0}
+        ]
+      },
+      {
+        "start_ms": 406000,
+        "groups": [
+          {"enemy": "swarmer", "lane": "west", "count": 13, "offset_ms": 0, "interval_ms": 150},
+          {"enemy": "phaser", "lane": "east", "count": 4, "offset_ms": 4000, "interval_ms": 800},
+          {"enemy": "shield_drone", "lane": "west", "count": 5, "offset_ms": 8000, "interval_ms": 1000},
+          {"enemy": "swarmer", "lane": "east", "count": 13, "offset_ms": 13000, "interval_ms": 150},
+          {"enemy": "phaser", "lane": "west", "count": 3, "offset_ms": 17000, "interval_ms": 800},
+          {"enemy": "carapace_brute", "lane": "east", "count": 1, "offset_ms": 18000, "interval_ms": 0},
+          {"enemy": "shield_drone", "lane": "east", "count": 5, "offset_ms": 21000, "interval_ms": 1000},
+          {"enemy": "swarmer", "lane": "west", "count": 13, "offset_ms": 27000, "interval_ms": 150}
+        ]
+      }
+    ],
+    "reference_layout": [
+      {"tower": "pulse_turret", "tile": [4, 10]},
+      {"tower": "plasma_torch", "tile": [4, 3]},
+      {"tower": "ion_disruptor", "tile": [5, 7]},
+      {"tower": "sensor_beacon", "tile": [5, 3]},
+      {"tower": "railgun", "tile": [2, 3]},
+      {"tower": "plasma_torch", "tile": [3, 7]},
+      {"tower": "railgun", "tile": [7, 7]},
+      {"tower": "sensor_beacon", "tile": [2, 10]},
+      {"tower": "pulse_turret", "tile": [5, 13]},
+      {"tower": "railgun", "tile": [1, 7]},
+      {"tower": "ion_disruptor", "tile": [3, 13]},
+      {"tower": "railgun", "tile": [7, 10]}
+    ]
+  }
+}

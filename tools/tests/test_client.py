@@ -28,3 +28,20 @@ def test_targeting_names_cover_the_schema():
     schema = json.loads((REPO / "config" / "schema" / "towers.schema.json").read_text(encoding="utf-8"))
     rules = schema["$defs"]["tower"]["properties"]["targeting"]["enum"]
     assert rules and [r for r in rules if f"targeting.{r}" not in table] == []
+
+
+def test_alien_and_stage_names_cover_the_config():
+    table = json.loads((CLIENT / "strings" / "en.json").read_text(encoding="utf-8"))["strings"]
+    balance = REPO / "config" / "balance"
+    enemies = json.loads((balance / "enemies.json").read_text(encoding="utf-8"))["enemies"]
+    stages = json.loads((balance / "stages.json").read_text(encoding="utf-8"))["stages"]
+    assert [e["id"] for e in enemies if f"enemy.{e['id']}" not in table] == []
+    wanted = [f"stage.{s['id']}{part}" for s in stages for part in ("", ".hint")]
+    assert [key for key in wanted if key not in table] == []
+
+
+def test_every_targeting_rule_has_a_short_name():
+    table = json.loads((CLIENT / "strings" / "en.json").read_text(encoding="utf-8"))["strings"]
+    rules = {key.split(".")[1] for key in table if key.startswith("targeting.")}
+    assert rules >= {"first", "strongest", "weakest", "fastest"}
+    assert [r for r in sorted(rules) if f"targeting.{r}.short" not in table] == []

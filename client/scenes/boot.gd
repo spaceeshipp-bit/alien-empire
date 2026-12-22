@@ -1,7 +1,7 @@
 extends Control
-## Test build home screen: the M1 battle, and M0's checks. Started with the user argument
+## Test build home screen: the battles, through the stage select, and M0's checks. Started with the user argument
 ## --run-tests-and-quit (desktop CI), it runs the sim tests, checks that the
-## Plugin Lab builds, prints the report and exits with 0 only if all passed.
+## Plugin Lab builds, runs the client's own tests, prints the report and exits with 0 only if all passed.
 ## Nothing here needs the sim library (SimLibrary), so the Plugin Lab opens
 ## even on a phone where it failed to load.
 
@@ -15,14 +15,15 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--run-tests-and-quit"):
 		var sim_ok: bool = _run_sim_tests()
 		var lab_ok: bool = _plugin_lab_builds()
-		get_tree().quit(0 if sim_ok and lab_ok else 1)
+		var client_ok: bool = _client_tests()
+		get_tree().quit(0 if sim_ok and lab_ok and client_ok else 1)
 		return
 	var column: VBoxContainer = Ui.screen(self, "Alien Empire TD")
 	column.add_child(Ui.label("M1 test build · %s · %s · Godot %s" % [
 		BuildInfo.label(), SimLibrary.label(), Engine.get_version_info()["string"],
 	], 22, Ui.MUTED))
 	column.add_child(Ui.button(Strings.t("menu.play"), func() -> void:
-		get_tree().change_scene_to_file("res://scenes/battle.tscn")
+		get_tree().change_scene_to_file("res://scenes/stage_select.tscn")
 	))
 	column.add_child(Ui.label(Strings.t("menu.play_hint"), 22, Ui.MUTED))
 	column.add_child(Ui.button("Performance test", func() -> void:
@@ -54,6 +55,19 @@ func _run_sim_tests() -> bool:
 	var report: Dictionary = report_script.run()
 	print(report_script.as_text(report))
 	return report["ok"]
+
+
+## Desktop CI only: the stage save and unlocks, the stage select and the tower sheet.
+func _client_tests() -> bool:
+	var script: GDScript = load("res://ui/client_tests.gd")
+	if script == null or not script.can_instantiate():
+		printerr("client tests: res://ui/client_tests.gd or something it uses doesn't compile")
+		return false
+	var failures: PackedStringArray = script.run(self)
+	for failure: String in failures:
+		printerr("client tests: " + failure)
+	print("Client tests: %s" % ("PASS" if failures.is_empty() else "FAIL, %d problem(s)" % failures.size()))
+	return failures.is_empty()
 
 
 ## Desktop CI only: the Plugin Lab and every check in it must compile and build
