@@ -161,12 +161,12 @@ func _start() -> String:
 				_hud.toast(S.t("build.cant_afford"))
 	)
 	_map.wave_called.connect(func(wave: int, bonus_x100: int) -> void:
-		_hud.toast(S.t("hud.called", [wave + 1, bonus_x100 / 100]))
+		_hud.toast(S.t("hud.called", [wave + 1, bonus_x100 / 100]), "called")
 	)
 	_map.wave_done.connect(func(wave: int, clean: bool) -> void:
 		if clean:
 			_clean_waves += 1
-			_hud.toast(S.t("hud.clean", [wave + 1, int(_spec_data["clean_wave_credits"])]))
+			_hud.toast(S.t("hud.clean", [wave + 1, int(_spec_data["clean_wave_credits"])]), "held")
 	)
 	_update_hud()
 	return ""
@@ -227,7 +227,7 @@ func _update_hud() -> void:
 		_hud.set_next_wave([], [])
 		_hud.set_call(-1, 0, false)
 	_refresh_sheet()
-	if _hints != null:
+	if _hints != null and not _ended:
 		_show_hints(next, next_seconds)
 
 
@@ -260,7 +260,7 @@ func _show_hints(next: int, next_seconds: int) -> void:
 	var tower_ids: Array = Array(_spec.tower_ids)
 	var picked_empty: bool = _map.selected.x >= 0 and _map.tower_at(_map.selected).is_empty()
 	var id: String = _hints.due({
-		"pad": not picked_empty and _battle.towers.is_empty(),
+		"pad": not picked_empty and _map.towers().is_empty(),
 		"card": picked_empty,
 		"hidden": classes.has("cloaked") and not Matchups.revealers(_config, tower_ids).is_empty(),
 		"air": classes.has("air"),
@@ -282,7 +282,9 @@ func _field_quiet(next: int) -> bool:
 	for w in next:
 		for group: Dictionary in _spec_data["waves"][w]["groups"]:
 			planned += int(group["count"])
-	return _battle.aliens.is_empty() and _battle.spawned_count >= planned
+	# Counted, not read from battle.aliens, which builds a Dictionary for each.
+	var left: int = _battle.spawned_count - _battle.kills - _battle.leaked_count
+	return left == 0 and _battle.spawned_count >= planned
 
 
 ## all: the player wants no more hints.
@@ -348,7 +350,7 @@ func _wave_classes(index: int) -> Array:
 
 ## Which of these classes no tower on the map can hit (before anything is built, none).
 func _uncovered(classes: Array) -> Array:
-	var built: Array = _battle.towers
+	var built: Array = _map.towers()
 	if built.is_empty():
 		return []
 	var ids: Array = built.map(func(t: Dictionary) -> String: return _config.tower_ids()[int(t.type_index)])

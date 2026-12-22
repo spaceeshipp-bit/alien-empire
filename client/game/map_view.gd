@@ -24,11 +24,9 @@ const SimConfig := preload("res://sim/core/sim_config.gd")
 const STRIDE := 10
 const CORE_SCALE := 1.05
 ## Slows, reveals and marks come from battle.aliens, which builds a Dictionary for
-## every alien: read only while a tower that causes them stands, or for STATUS_LINGER
-## ticks after, and only every STATUS_EVERY ticks.
-const STATUS_TOWERS := ["ion_disruptor", "sensor_beacon"]
+## every alien: read only while a tower that causes them stands, or for as long
+## after as the config lets them last, and only every STATUS_EVERY ticks.
 const STATUS_EVERY := 3
-const STATUS_LINGER := 80
 ## Event kinds, as sim/core/battle.gd's Event: not preloaded here, so this
 ## script loads even where the sim library didn't.
 const SHOT := 1
@@ -85,6 +83,8 @@ var _time: float = 0.0
 var _core_hit: float = 0.0
 var _origin: Vector2 = Vector2.ZERO
 var _ticks: int = 0
+var _status_towers: Dictionary = {}  # ids of the towers that slow, reveal or mark
+var _status_linger: int = 0  # how many ticks an effect can outlast its tower
 var _status_until: int = -1  # the tick until which slows, reveals and marks may still show
 ## Kills by tower id, for the end screen.
 var kills_by_tower: Dictionary = {}
@@ -98,6 +98,14 @@ func setup(battle: RefCounted, config: SimConfig, stage: Dictionary, tile_size: 
 	k = tile_size / 1000.0
 	_enemy_ids = config.enemy_ids()
 	_tower_ids = config.tower_ids()
+	_status_towers.clear()
+	_status_linger = config.reveal_ticks
+	for id: String in _tower_ids:
+		var type: SimConfig.TowerType = config.tower(id)
+		if type.slow_bp > 0 or type.reveals or type.marks:
+			_status_towers[id] = true
+			_status_linger = maxi(_status_linger, type.slow_ticks)
+	_status_linger += STATUS_EVERY + 1  # and one more look after the last of them ends
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for child in get_children():
 		child.queue_free()
@@ -181,15 +189,16 @@ func on_tick(credits_before: int) -> void:
 func _sync_status() -> void:
 	_ticks += 1
 	for tower: TowerView in _towers.values():
-		if tower.tower_id in STATUS_TOWERS:
-			_status_until = _ticks + STATUS_LINGER
+		if _status_towers.has(tower.tower_id):
+			_status_until = _ticks + _status_linger
 			break
 	if _ticks > _status_until or _ticks % STATUS_EVERY != 0:
 		return
 	for a: Dictionary in _battle.aliens:
 		var alien: AlienView = _aliens.get(int(a.id))
 		if alien != null and alien.set_status(int(a.slow_bp), bool(a.revealed), bool(a.marked)):
-			_fx.ring(alien.position, tile_px * 0.2, tile_px * 0.75, Palette.YOU, 4.0, 0.4)
+			# Not alien.position: a view fresh from the pool still stands where its last alien died.
+			_fx.ring(_cur[int(a.id)] + alien.stray(), tile_px * 0.2, tile_px * 0.75, Palette.YOU, 4.0, 0.4)
 
 
 func _take_view(id: int, type_index: int, class_index: int, air: bool) -> AlienView:
@@ -237,6 +246,12 @@ func _sync_towers() -> void:
 	_tower_state = now
 	if changed:
 		_redraw_pads()
+
+
+## Every tower, as the sim had it after the last tick. battle.towers builds these
+## anew each time it's asked, so what draws every frame reads them here.
+func towers() -> Array:
+	return _tower_state.values()
 
 
 func tower_at(tile: Vector2i) -> Dictionary:

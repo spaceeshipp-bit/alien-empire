@@ -5,12 +5,34 @@ extends RefCounted
 const Campaign := preload("res://game/campaign.gd")
 const Hud := preload("res://game/hud.gd")
 const JsonFile := preload("res://sim/core/json_file.gd")
+const MapView := preload("res://game/map_view.gd")
 const Hints := preload("res://game/hints.gd")
 const Matchups := preload("res://game/matchups.gd")
 const SimConfig := preload("res://sim/core/sim_config.gd")
 const S := preload("res://game/strings.gd")
 const SAVE := "user://campaign_test.json"
 const HINT_SAVE := "user://hints_test.json"
+
+
+## Stands in for the sim, so a test can put one alien and one tower where it wants them.
+class FakeBattle:
+	extends RefCounted
+	var tick: int = 0
+	var credits_x100: int = 0
+	var aliens: Array = []
+	var towers: Array = []
+
+	func alien_view() -> PackedInt64Array:
+		var out := PackedInt64Array()
+		for a: Dictionary in aliens:
+			out.append_array(PackedInt64Array([a.id, a.type_index, a.class_index, 0, a.x, a.y, 100, 100, 0, 0]))
+		return out
+
+	func events() -> PackedInt64Array:
+		return PackedInt64Array()
+
+	func command_log() -> Array:
+		return []
 
 
 ## Runs every check with host as the parent for screens. Returns what failed.
@@ -96,7 +118,82 @@ static func run(host: Node) -> PackedStringArray:
 	hud.show_hint()
 	hud.set_targeting("first")  # the sheet is gone: must do nothing
 	hud.free()
+	_toasts(host, expect)
+	_statuses(host, bundle, expect)
+	_a_lost_battle(host, expect)
 	return failures
+
+
+## News about waves replaces older news instead of queueing up behind the battle.
+static func _toasts(host: Node, expect: Callable) -> void:
+	var hud := Hud.new()
+	host.add_child(hud)
+	hud.toast("wave 1 held", "wave")
+	hud.toast("wave 2 called", "call")
+	hud.toast("wave 3 called", "call")
+	hud.toast("wave 2 held", "wave")
+	expect.call(hud._toast.text, "wave 2 held", "a newer wave's news replaces the one showing")
+	hud.toast("not enough credits")
+	hud.toast("not enough credits")
+	expect.call(hud._toast_queue.map(func(t: Array) -> String: return t[0]), ["wave 3 called", "not enough credits"], "one of each waits")
+	hud.free()
+
+
+## Slows, reveals and marks show where the alien is, and go when the sim says so.
+static func _statuses(host: Node, bundle: Dictionary, expect: Callable) -> void:
+	var long: Dictionary = bundle.duplicate(true)
+	long["data"]["status_effects"]["reveal"]["linger_ms"] = 6000  # longer than any effect today
+	var config := SimConfig.new()
+	expect.call(config.load_bundle(long), true, "the long reveal loads")
+	var stage: Dictionary = Campaign.stages(bundle)[0]
+	var battle := FakeBattle.new()
+	var map := MapView.new()
+	host.add_child(map)
+	map.setup(battle, config, stage, 60.0)
+	var beacon: int = config.tower("sensor_beacon").index
+	battle.towers = [{"id": 1, "type_index": beacon, "level": 1, "col": 4, "row": 1, "range_mt": 3000}]
+	var step := func() -> void:
+		battle.tick += 1
+		map.on_tick(0)
+	for i in 2:
+		step.call()
+	# It spawns on a tick that reads the statuses, already revealed.
+	var alien := {"id": 1, "type_index": config.enemy("phaser").index, "class_index": SimConfig.CLASSES.find("cloaked"),
+			"x": 4500, "y": 2000, "slow_bp": 0, "revealed": true, "marked": true}
+	battle.aliens = [alien]
+	step.call()
+	var fx: Node2D = map._fx
+	expect.call(fx._count, 1, "one ring for the reveal")
+	expect.call(Vector2(fx._bits[fx.X], fx._bits[fx.Y]).distance_to(Vector2(270, 120)) < 1.0, true, "and it's where the alien is")
+	battle.towers = []
+	alien.marked = false
+	for i in config.reveal_ticks:
+		step.call()
+	alien.revealed = false
+	for i in 4:
+		step.call()
+	expect.call(map._aliens[1]._revealed, false, "a reveal ends on screen when it ends in the sim, long after the beacon went")
+	map.free()
+
+
+## The end screen isn't covered by a hint, and the top bar shows the final lives.
+static func _a_lost_battle(host: Node, expect: Callable) -> void:
+	var chosen: String = Campaign.chosen
+	Campaign.chosen = "landfall_02"
+	var battle: Node = (load("res://scenes/battle.tscn") as PackedScene).instantiate()
+	host.add_child(battle)
+	battle._hints = Hints.new(HINT_SAVE)
+	battle._started = true
+	var ticks: int = 0
+	while not battle._ended and ticks < 10000:
+		battle._process(0.05)
+		ticks += 1
+	expect.call(battle._battle.lives, 0, "nobody defends, so the colony falls")
+	expect.call(battle._hud._lives_label.text, "0", "the top bar says so")
+	expect.call(battle._hud.banner(), "", "no hint over the end screen")
+	battle.free()
+	Campaign.chosen = chosen
+	_remove_save()
 
 
 static func _remove_save() -> void:
