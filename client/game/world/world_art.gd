@@ -64,7 +64,8 @@ static func icon(id: String) -> Texture2D:
 	return Art.texture(DIR + "icons/%s.svg" % id)
 
 
-## Whose a site is. owners: site id -> "yours", "guild" or "rival", for camps.
+## Whose a site is. owners: site id of a base -> "yours", "guild" or "rival", for camps
+## and for deposits someone is gathering at.
 static func whose_site(site: Dictionary, owners: Dictionary) -> String:
 	match String(site["kind"]):
 		"home":
@@ -77,6 +78,8 @@ static func whose_site(site: Dictionary, owners: Dictionary) -> String:
 			return CHORUS
 		"camp":
 			return owners.get(String(site.get("owner", "")), YOURS)
+		"deposit":
+			return owners.get(String(site.get("owner", "")), NOBODY)
 	return NOBODY
 
 

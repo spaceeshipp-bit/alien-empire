@@ -137,11 +137,12 @@ func _point() -> void:
 	for id: Variant in _view.incoming:
 		var march: Dictionary = _view.find_march(id)
 		var at: Vector2 = _view.where(march, _clock)
-		spots.append([at, _view.to_screen(at), Palette.DANGER, "danger", Clock.ticking(maxi(0, int(march["arrives"]) - now))])
+		spots.append([at, _view.to_screen(at), Palette.DANGER, "danger", Clock.ticking(maxi(0, int(march["arrives"]) - now)), int(march["arrives"]) - now])
 	if _view.sites.has(_view.home_id):
 		var home: Vector2 = _view.spot_of(_view.home_id)
 		spots.append([home, _view.to_screen(home), Palette.YOU, "home", ""])
 	_hud.point_to(spots)
+	_hud.set_alarm(not _view.incoming.is_empty(), spots[0][5] if not _view.incoming.is_empty() else 0)
 
 
 # --- Cards ---------------------------------------------------------------------------------
@@ -237,6 +238,38 @@ func _preview() -> void:
 	var said: Dictionary = _empire.preview(_order, _target(), _hud.army, _hud.commander)
 	var why: String = String(said.get("blocked", ""))
 	_hud.show_preview(said, EmpireRun.now(), S.t("reason." + why) if not why.is_empty() else "")
+	_hud.show_risks(_risks(said) if not _hud.army.is_empty() else [])
+
+
+## The honest warnings about sending this army: what waits for it, and what home is left with.
+func _risks(said: Dictionary) -> Array:
+	var out: Array = []
+	var now: int = EmpireRun.now()
+	if _order == "attack":
+		var known: Dictionary = _view.sites[_site].get("known", {}) if _view.sites.has(_site) else {}
+		var odds: int = int(said.get("odds_bp", -1))
+		if known.is_empty() and odds < 0:
+			out.append([S.t("world.risk.unscouted"), Palette.RIVAL])
+		elif WorldHud._is_stale(known, now):
+			out.append([S.t("world.stale", [(now - int(known["at"])) / 60]), Palette.RIVAL])
+		if odds >= 0:
+			var grade: int = 0 if odds >= 15000 else 1 if odds >= 9000 else 2 if odds >= 6000 else 3
+			out.append([S.t("world.odds." + ["strong", "even", "against", "crushed"][grade]), [Palette.YOU, Palette.TEXT, Palette.RIVAL, Palette.DANGER][grade]])
+	var left: int = 0
+	var troops: Dictionary = _empire.troops()
+	for id: String in _config.unit_ids():
+		left += (int(troops.get(id, {}).get("home", 0)) - int(_hud.army.get(id, 0))) * _config.unit(id).supply
+	var soonest: int = 0
+	for id: Variant in _view.incoming:
+		var lands: int = int(_view.find_march(id)["arrives"])
+		soonest = lands if soonest == 0 else mini(soonest, lands)
+	if soonest > 0:
+		out.append([S.t("world.risk.attacked", [Clock.ticking(maxi(0, soonest - now)), left]), Palette.DANGER])
+	elif left <= 0:
+		out.append([S.t("world.risk.empty_home"), Palette.DANGER])
+	else:
+		out.append([S.t("world.risk.home", [left]), Palette.MUTED])
+	return out
 
 
 func _send(army: Dictionary) -> void:

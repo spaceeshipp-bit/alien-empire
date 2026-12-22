@@ -45,6 +45,8 @@ var _limit: int = 0
 var _supply: Label
 var _bar: Control
 var _facts: Label
+var _risks: VBoxContainer
+var _risks_shown: Array = []
 var _matchup: HBoxContainer
 var _go: Button
 var _hold: Array = []  # [unit id, +1 or -1] while a finger holds the button
@@ -57,6 +59,9 @@ var _places := PackedVector2Array()  # where each pointer is drawn
 var _pointers: Array = []  # [map spot, screen spot, color, icon, text]
 var top: float = TOP  # what the shared frame takes above, with its alarm
 var low: float = BOTTOM  # what the shared frame takes at the bottom just now
+var _alarm := Control.new()
+var _alarm_beat: float = 3.2
+var _alarm_t: float = 0.0
 var _timers: Array = []  # [Label, string key, unix end]
 
 
@@ -64,6 +69,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fit()
 	get_viewport().size_changed.connect(_fit)
+	_alarm.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_alarm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_alarm.visible = false
+	_alarm.draw.connect(_draw_alarm)
+	_alarm.resized.connect(_alarm.queue_redraw)
+	add_child(_alarm)
 	_arrows.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_arrows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_arrows.draw.connect(_draw_arrows)
@@ -100,6 +111,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	(get_node("sides") as Control).offset_bottom = -low - 16.0
 	_armies.position.y = top + 14.0
+	if _alarm.visible:
+		_alarm_t += delta * _alarm_beat
+		_alarm.modulate.a = 0.55 + 0.45 * sin(_alarm_t)  # a slow swell, never a flash
 	if _card != null:
 		_slide = minf(1.0, _slide + delta * 7.0)
 		_place_card()
@@ -108,6 +122,23 @@ func _process(delta: float) -> void:
 		while not _hold.is_empty() and _hold_t > _hold_next:
 			_hold_next += 0.09 if _hold_t < 1.4 else 0.03
 			_change(_hold[0], _hold[1])
+
+
+## While someone is coming for you the edges of the screen burn red, faster as they get close.
+func set_alarm(on: bool, seconds_left: int) -> void:
+	_alarm.visible = on
+	if on:
+		_alarm_beat = 7.0 if seconds_left < 30 else 3.2
+
+
+func _draw_alarm() -> void:
+	var deep: float = 70.0
+	var clear := Color(Palette.DANGER, 0.0)
+	var red := Color(Palette.DANGER, 0.36)
+	var a := Vector2(0, TOP)
+	var b := Vector2(size.x, size.y - BOTTOM)
+	for side: Array in [[a, Vector2(a.x, b.y), Vector2(deep, 0)], [Vector2(b.x, a.y), b, Vector2(-deep, 0)], [a, Vector2(b.x, a.y), Vector2(0, deep)], [Vector2(a.x, b.y), b, Vector2(0, -deep)]]:
+		_alarm.draw_polygon(PackedVector2Array([side[0], side[1], side[1] + side[2], side[0] + side[2]]), PackedColorArray([red, red, clear, clear]))
 
 
 # --- The card -------------------------------------------------------------------------------
@@ -138,8 +169,9 @@ func _open_card(icon: Texture2D, title: String, about: String, accent: Color) ->
 	close_card()
 	_card = PanelContainer.new()
 	var style := _panel_style(Color(Palette.PANEL, 0.97), 0)
-	style.corner_radius_top_left = 18
-	style.corner_radius_top_right = 18
+	style.corner_radius_top_left = 16
+	style.corner_radius_top_right = 16
+	style.corner_detail = 1
 	style.border_color = Color(accent, 0.75)
 	style.border_width_top = 3
 	style.content_margin_bottom = 14
@@ -293,7 +325,8 @@ func _add_orders(column: VBoxContainer, orders: Array, refused: Dictionary = {})
 ## A scout's report: how old it is, the army, the towers and what there is to take.
 func _add_report(column: VBoxContainer, known: Dictionary, whose: String, now: int) -> void:
 	var minutes: int = maxi(0, now - int(known.get("at", now))) / 60
-	column.add_child(_label(S.t("world.scouted_now") if minutes < 1 else S.t("world.scouted_ago", [minutes]) if minutes < 120 else S.t("world.scouted_hours", [minutes / 60]), 19, Palette.MUTED))
+	var stale: bool = _is_stale(known, now)
+	column.add_child(_warning(S.t("world.stale", [minutes])) if stale else _label(S.t("world.scouted_now") if minutes < 1 else S.t("world.scouted_ago", [minutes]) if minutes < 120 else S.t("world.scouted_hours", [minutes / 60]), 19, Palette.MUTED))
 	var there: Dictionary = known.get("army", {})
 	column.add_child(_army_chips(there, whose) if not there.is_empty() else _label(S.t("world.no_army"), 21))
 	var row := _flow()
@@ -308,6 +341,24 @@ func _add_report(column: VBoxContainer, known: Dictionary, whose: String, now: i
 		column.add_child(row)
 	else:
 		row.free()
+
+
+## Whether a scout's report is too old to trust.
+static func _is_stale(known: Dictionary, now: int) -> bool:
+	return now >= int(known.get("stale_at", now + 1))
+
+
+## A line with a warning sign before it.
+func _warning(text: String, color: Color = Palette.RIVAL) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var sign := _icon(WorldArt.icon("danger"), 24)
+	sign.modulate = color
+	row.add_child(sign)
+	var words := _wrapped(text, 20, color)
+	words.custom_minimum_size.x = size.x - 72.0
+	row.add_child(words)
+	return row
 
 
 ## Towers come as a list or as counts; either way, as counts.
@@ -416,6 +467,10 @@ func show_army(order: String, target_name: String, troops: Dictionary, last: Dic
 	column.add_child(_matchup)
 	_facts = _label("", 22)
 	column.add_child(_facts)
+	_risks = VBoxContainer.new()
+	_risks.add_theme_constant_override("separation", 4)
+	column.add_child(_risks)
+	_risks_shown = []
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 12)
 	column.add_child(buttons)
@@ -483,6 +538,17 @@ func _show_leader() -> void:
 		if one["id"] == commander:
 			_leader.icon = Art.icon(one["passive"]["class"])
 			_leader.text = S.t("world.leader", [S.t("commander." + commander), int(one["level"])])
+
+
+## What could go wrong, said before it does: [[text, color], ...].
+func show_risks(risks: Array) -> void:
+	if _order.is_empty() or _rows.is_empty() or risks == _risks_shown:
+		return
+	_risks_shown = risks
+	for child in _risks.get_children():
+		child.queue_free()
+	for risk: Array in risks:
+		_risks.add_child(_warning(risk[0], risk[1]))
 
 
 func set_army(new_army: Dictionary) -> void:

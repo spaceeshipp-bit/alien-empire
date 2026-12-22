@@ -39,7 +39,7 @@ func show_site(new_site: Dictionary, side: String, shown_name: String) -> void:
 	position = (Vector2(float(site["x"]), float(site["y"])) + Vector2(0.5, 0.5)) * TILE
 	_picture.texture = WorldArt.site_texture(site)
 	_picture.scale = Vector2.ONE * WorldArt.site_scale(site, TILE)
-	_picture.material = WorldArt.material(whose)
+	_picture.material = null if site["kind"] == "deposit" else WorldArt.material(whose)  # ore stays ore, whoever digs
 	_plaque.queue_redraw()
 
 
@@ -82,8 +82,12 @@ func _draw_plaque() -> void:
 		box.bg_color = Color(0.03, 0.05, 0.1, 0.78)
 		box.border_color = Color(color, 0.65)
 		box.set_border_width_all(1)
-		box.set_corner_radius_all(13)
-		_plaque.draw_style_box(box, Rect2(at - Vector2(5, 13), Vector2(wide + 12, 27)))
+		box.set_corner_radius_all(8)
+		box.corner_detail = 1  # cut, not rounded: hard country
+		var frame := Rect2(at - Vector2(5, 13), Vector2(wide + 12, 27))
+		_plaque.draw_style_box(box, frame)
+		if site["kind"] == "deposit" and not whose.is_empty():  # held: a bar in the holder's color on top
+			_plaque.draw_rect(Rect2(frame.position + Vector2(8, -5), Vector2(frame.size.x - 16, 4)), color)
 	_plaque.draw_texture_rect(badge, Rect2(at + Vector2(0, -10), Vector2(20, 20)), false, color)
 	at += Vector2(25, 7)
 	if not level.is_empty():
