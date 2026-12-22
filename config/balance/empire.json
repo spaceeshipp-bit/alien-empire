@@ -500,10 +500,11 @@
     "xp_growth_bp": 13500,
     "xp_per_enemy_supply": 2,
     "rift_tower_bp_per_level": 300,
+    "passive_step_levels": 5,
     "abilities": {
-      "orbital_strike": { "cooldown_ms": 45000, "radius_mt": 2500, "damage_x100": 20000, "duration_ms": 0, "rate_bp": 0 },
-      "emp_pulse": { "cooldown_ms": 45000, "radius_mt": 4000, "damage_x100": 0, "duration_ms": 3000, "rate_bp": 0 },
-      "rally": { "cooldown_ms": 45000, "radius_mt": 0, "damage_x100": 0, "duration_ms": 8000, "rate_bp": 5000 }
+      "orbital_strike": { "cooldown_ms": 45000, "radius_mt": 2500, "damage_x100": 35000, "duration_ms": 0, "rate_bp": 0 },
+      "emp_pulse": { "cooldown_ms": 30000, "radius_mt": 7000, "damage_x100": 0, "duration_ms": 8000, "rate_bp": 0 },
+      "rally": { "cooldown_ms": 45000, "radius_mt": 0, "damage_x100": 0, "duration_ms": 8000, "rate_bp": 2500 }
     },
     "list": [
       {
@@ -511,6 +512,8 @@
         "passive": {
           "class": "armored",
           "towers": [ "railgun" ],
+          "first_bp": 500,
+          "step_bp": 100,
           "max_bp": 800
         },
         "ability": "orbital_strike"
@@ -519,7 +522,9 @@
         "id": "tempest",
         "passive": {
           "class": "air",
-          "towers": [ "flak_battery" ],
+          "towers": [ "flak_battery", "ion_disruptor" ],
+          "first_bp": 500,
+          "step_bp": 100,
           "max_bp": 800
         },
         "ability": "emp_pulse"
@@ -529,6 +534,8 @@
         "passive": {
           "class": "swarm",
           "towers": [ "pulse_turret" ],
+          "first_bp": 500,
+          "step_bp": 100,
           "max_bp": 800
         },
         "ability": "rally"

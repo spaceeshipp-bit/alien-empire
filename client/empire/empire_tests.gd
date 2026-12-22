@@ -654,9 +654,9 @@ static func _rift(expect: Callable) -> void:
 	expect.call(e.finish_rift(3, "bastion", {"cleared": true})["blocked"], "too_deep", "no skipping")
 	e._s["commanders"]["bastion"]["level"] = 11
 	var lane: Dictionary = e.rift_battle(6, "bastion")
-	expect.call([lane["stage"], lane["rift"]["difficulty_bp"], lane["rift"]["all_towers_bp"], lane["rift"]["tower_bonus_bp"]], ["landfall_03", 11000, 3000, {"railgun": 586}],
+	expect.call([lane["stage"], lane["rift"]["difficulty_bp"], lane["rift"]["all_towers_bp"], lane["rift"]["tower_bonus_bp"]], ["landfall_03", 11000, 3000, {"railgun": 700}],
 		"level 6 with a level 11 commander")
-	expect.call([lane["rift"]["ability"]["type"], lane["rift"]["ability"]["damage_x100"]], ["orbital_strike", 26000], "whose strike grows too")
+	expect.call([lane["rift"]["ability"]["type"], lane["rift"]["ability"]["damage_x100"]], ["orbital_strike", 45500], "whose strike grows too")
 	expect.call(e.rift_battle(1, "")["rift"], {"difficulty_bp": 10000, "all_towers_bp": 0, "tower_bonus_bp": {}}, "nobody commands")
 	e._s["commanders"]["bastion"]["level"] = 1
 	expect.call(e.finish_rift(1, "bastion", {"cleared": false})["resources"], {}, "a loss pays nothing")
