@@ -121,6 +121,9 @@ public:
 	// type_index, class_index, air, x, y, hp_x100, max_hp_x100, shield_x100,
 	// max_shield_x100.
 	godot::PackedInt64Array get_alien_view() const;
+	// The same aliens' effects, 4 values each in the same order: id, slow_bp,
+	// revealed, marked, as get_aliens() gives them.
+	godot::PackedInt64Array get_status_view() const;
 	// A raid's units of both sides, 14 values each (sim/core/battle.gd names them).
 	godot::PackedInt64Array get_unit_view() const;
 	godot::Array get_walls() const;
@@ -137,6 +140,8 @@ public:
 	godot::Array get_commands() const;
 
 private:
+	bool was_revealed(const sim::Alien &a) const;
+
 	sim::Battle battle;
 	bool ready = false;
 };

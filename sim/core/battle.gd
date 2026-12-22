@@ -38,6 +38,8 @@ enum Event { SHOT = 1, KILL = 2, LEAK = 3, PLACED = 4, UPGRADED = 5, SOLD = 6, R
 	FELL = 17, TOWER_DOWN = 18, WALL_DOWN = 19, TOWER_DISABLED = 20 }
 ## Values per unit in unit_view().
 const UNIT_VIEW_STRIDE: int = 14
+## Values per alien in status_view().
+const STATUS_VIEW_STRIDE: int = 4
 
 var tick: int:
 	get:
@@ -238,6 +240,13 @@ func command_log() -> Array:
 ## shield_x100, max_shield_x100.
 func alien_view() -> PackedInt64Array:
 	return _native.get_alien_view()
+
+
+## The effects on the live aliens for drawing, STATUS_VIEW_STRIDE values each, in
+## the same order as alien_view(): id, slow_bp, revealed and marked (1 or 0). The
+## same as in `aliens`, without a Dictionary for each, so it can be read every tick.
+func status_view() -> PackedInt64Array:
+	return _native.get_status_view()
 
 
 ## The last tick's events, 5 values each: kind (Event), a, b, x, y.

@@ -621,6 +621,27 @@ func test_a_tower_drops_its_target_when_the_reveal_lapses() -> bool:
 	return true
 
 
+func test_the_status_view_is_the_aliens_effects() -> bool:
+	# Phasers and Swarmers pass an Ion Disruptor and a Sensor Beacon, so each effect comes and goes.
+	var config: SimConfig = _config({"phaser": 1000, "swarmer": 1000})
+	var commands: Array = [_command(0, "place", [2, 6], "sensor_beacon"), _command(0, "place", [2, 9], "ion_disruptor")]
+	var battle: Battle = _battle(_effects([_group("phaser", 2), _group("swarmer", 2)], commands), config)
+	expect_eq(battle.status_view().size(), 0, "nobody on the lane yet")
+	var seen: Dictionary = {}  # each set of effects some alien had
+	for i in 300:
+		battle.advance()
+		var expected := PackedInt64Array()
+		for alien: Dictionary in battle.aliens:
+			expected.append_array(PackedInt64Array([alien.id, alien.slow_bp, int(alien.revealed), int(alien.marked)]))
+			seen[[alien.slow_bp > 0, alien.revealed, alien.marked]] = true
+		expect_eq(battle.status_view(), expected, "tick %d" % battle.tick)
+		expect_eq(expected.size(), battle.aliens.size() * Battle.STATUS_VIEW_STRIDE, "one entry an alien")
+	for effect in 3:
+		expect_true(seen.keys().any(func(s: Array) -> bool: return s[effect]), "effect %d was seen" % effect)
+		expect_true(seen.keys().any(func(s: Array) -> bool: return not s[effect]), "and so was an alien without it")
+	return true
+
+
 func test_a_mark_adds_its_share_once() -> bool:
 	var config: SimConfig = _config({"swarmer": 1000})
 	var beacons: Array = [_command(0, "place", [2, 4], "sensor_beacon"), _command(0, "place", [2, 3], "sensor_beacon")]

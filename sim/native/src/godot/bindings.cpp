@@ -91,6 +91,7 @@ struct Reader {
 const char *OUTCOME_NAMES[] = { "running", "cleared", "timed_out", "lost", "breached", "repelled" };
 constexpr int64_t ALIEN_VIEW_STRIDE = 10;
 constexpr int64_t UNIT_VIEW_STRIDE = 14;
+constexpr int64_t STATUS_VIEW_STRIDE = 4;
 
 sim::Command read_command(Reader &r, const Dictionary &d, const std::string &where) {
 	sim::Command c;
@@ -342,6 +343,7 @@ void SimNativeBattle::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_wave_starts"), &SimNativeBattle::get_wave_starts);
 	ClassDB::bind_method(D_METHOD("get_towers"), &SimNativeBattle::get_towers);
 	ClassDB::bind_method(D_METHOD("get_alien_view"), &SimNativeBattle::get_alien_view);
+	ClassDB::bind_method(D_METHOD("get_status_view"), &SimNativeBattle::get_status_view);
 	ClassDB::bind_method(D_METHOD("get_unit_view"), &SimNativeBattle::get_unit_view);
 	ClassDB::bind_method(D_METHOD("get_walls"), &SimNativeBattle::get_walls);
 	ClassDB::bind_method(D_METHOD("get_army_left"), &SimNativeBattle::get_army_left);
@@ -566,6 +568,11 @@ PackedStringArray SimNativeBattle::get_errors() const {
 	return out;
 }
 
+// A cloaked alien revealed in the tick that just ran, as Alien::marked is.
+bool SimNativeBattle::was_revealed(const sim::Alien &a) const {
+	return a.class_index == sim::CLOAKED && a.revealed_until >= battle.tick - 1;
+}
+
 Array SimNativeBattle::get_aliens() const {
 	Array out;
 	for (const sim::Alien &a : battle.aliens) {
@@ -586,8 +593,7 @@ Array SimNativeBattle::get_aliens() const {
 		d["max_shield_x100"] = a.max_shield_x100;
 		d["kill_credits_x100"] = a.kill_credits_x100;
 		d["slow_bp"] = a.slow_bp;
-		// Revealed in the tick that just ran, as marked is.
-		d["revealed"] = a.class_index == sim::CLOAKED && a.revealed_until >= battle.tick - 1;
+		d["revealed"] = was_revealed(a);
 		d["marked"] = a.marked;
 		out.push_back(d);
 	}
@@ -638,6 +644,19 @@ PackedInt64Array SimNativeBattle::get_alien_view() const {
 		*w++ = a.max_hp_x100;
 		*w++ = a.shield_x100;
 		*w++ = a.max_shield_x100;
+	}
+	return out;
+}
+
+PackedInt64Array SimNativeBattle::get_status_view() const {
+	PackedInt64Array out;
+	out.resize(int64_t(battle.aliens.size()) * STATUS_VIEW_STRIDE);
+	int64_t *w = out.ptrw();
+	for (const sim::Alien &a : battle.aliens) {
+		*w++ = a.id;
+		*w++ = a.slow_bp;
+		*w++ = was_revealed(a) ? 1 : 0;
+		*w++ = a.marked ? 1 : 0;
 	}
 	return out;
 }
