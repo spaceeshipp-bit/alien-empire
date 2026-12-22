@@ -678,9 +678,9 @@ Every design or technical decision, with its date, the options considered and th
 - **Decision (owner):** the map must be much bigger still, "maybe twice the size", to fit thousands of players without bases crowded side by side.
 - **Builder's numbers, provisional:**
   - The phone version's map is 240 by 240 tiles, twice as wide as D-050's 120.
-  - The online world is 480 by 480, for about 3,000 players. With 60% of it land, each has about 46 tiles, so neighbors are about 7 tiles apart, a 3-minute march. At 5,000 players that falls to about 5 tiles.
-  - No base may be placed or moved within 4 tiles of another, except a camp.
-  - The edge to a citadel takes about 28 minutes on the phone version's map and just under an hour online, so guilds move forward with camps and bases.
+  - The online world is 600 by 600, for about 3,000 players, and no base may be placed or moved within 6 tiles of another, except a camp.
+  - Checked by placing 3,000 bases at random on the concept map (56% land): all fit, and the typical nearest neighbor is 6.6 tiles away, a 3-minute march. A first idea, 480 by 480 with a 4-tile rule, gave only 4.7 tiles. About 3,000 is close to full, so more players need another world.
+  - The edge to a citadel takes about 28 minutes on the phone version's map and about 70 online, so guilds move forward with camps and bases.
   - Provinces open as players arrive, so a new world isn't empty either.
 - **Reason:** at 120 by 120, 3,000 bases would stand less than 2 tiles apart.
 - **Departs from the build prompt:** 1,000 active colonies per server, and marches of at most 20 minutes. The owner's doc changes first.
