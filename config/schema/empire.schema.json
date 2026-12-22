@@ -1,0 +1,1521 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.alien-empire-td.invalid/empire.schema.json",
+  "title": "The empire game",
+  "description": "Rules of the map and the base (D-048, docs/milestones/EMPIRE.md). Numbers the build prompt gives are its own; the rest are provisional. Times end in _s and are whole seconds.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "buildings",
+    "start",
+    "slots",
+    "builders",
+    "max_level",
+    "growth",
+    "economy",
+    "army",
+    "units",
+    "fight",
+    "base_defense",
+    "modifiers",
+    "fairness",
+    "march",
+    "relay",
+    "gather",
+    "boosts",
+    "boost_rules",
+    "map",
+    "rivals",
+    "commanders",
+    "rift"
+  ],
+  "properties": {
+    "buildings": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "cost",
+          "build_s",
+          "max_count",
+          "unlock_nexus"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "cost": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "alloy",
+              "energy",
+              "glass"
+            ],
+            "properties": {
+              "alloy": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "energy": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "glass": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            }
+          },
+          "build_s": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31536000
+          },
+          "max_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "unlock_nexus": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      }
+    },
+    "start": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "waiting_s",
+        "buildings",
+        "resources",
+        "units"
+      ],
+      "properties": {
+        "waiting_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "buildings": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          }
+        },
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "alloy",
+            "energy",
+            "glass"
+          ],
+          "properties": {
+            "alloy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "energy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "glass": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        },
+        "units": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      }
+    },
+    "slots": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000
+    },
+    "builders": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000
+    },
+    "max_level": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "growth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cost_bp",
+        "build_time_bp",
+        "production_bp",
+        "storage_bp",
+        "secured_bp",
+        "beds_bp",
+        "load_bp",
+        "nexus_multiplier_bp",
+        "early_time_bp"
+      ],
+      "properties": {
+        "cost_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "build_time_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "production_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "storage_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "secured_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "beds_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "load_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "nexus_multiplier_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "early_time_bp": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.schema.json#/$defs/bp"
+          }
+        }
+      }
+    },
+    "economy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "alloy_per_hour",
+        "energy_per_hour",
+        "storage",
+        "secured",
+        "glass_cap",
+        "hospital_beds",
+        "held_s"
+      ],
+      "properties": {
+        "alloy_per_hour": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "energy_per_hour": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "storage": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "secured": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "glass_cap": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "hospital_beds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "held_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        }
+      }
+    },
+    "army": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "limit_supply",
+        "limit_supply_per_barracks_level",
+        "limit_supply_per_nexus_level",
+        "train_speed_per_level_bp",
+        "shelter_supply",
+        "shelter_supply_per_nexus_level",
+        "max_batch_supply",
+        "max_batch_supply_per_level"
+      ],
+      "properties": {
+        "limit_supply": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "limit_supply_per_barracks_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "limit_supply_per_nexus_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "train_speed_per_level_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "shelter_supply": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "shelter_supply_per_nexus_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "max_batch_supply": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "max_batch_supply_per_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      }
+    },
+    "units": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "building",
+          "building_level",
+          "cost",
+          "train_s",
+          "load",
+          "hp_x100",
+          "attack_x100",
+          "threat_bp",
+          "speed_bp"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "building": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "building_level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "cost": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "alloy",
+              "energy"
+            ],
+            "properties": {
+              "alloy": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "energy": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            }
+          },
+          "train_s": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31536000
+          },
+          "load": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "hp_x100": {
+            "$ref": "common.schema.json#/$defs/x100"
+          },
+          "attack_x100": {
+            "$ref": "common.schema.json#/$defs/x100"
+          },
+          "threat_bp": {
+            "$ref": "common.schema.json#/$defs/bp"
+          },
+          "speed_bp": {
+            "$ref": "common.schema.json#/$defs/bp"
+          }
+        }
+      }
+    },
+    "fight": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_rounds",
+        "focus_bp",
+        "wall_threat_bp",
+        "tower_threat_bp",
+        "core_threat_bp",
+        "siege_focus_bp",
+        "breach",
+        "attacker_wounded_bp",
+        "defender_wounded_bp",
+        "heal_cost_bp",
+        "heal_time_bp"
+      ],
+      "properties": {
+        "max_rounds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "focus_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "wall_threat_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "tower_threat_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "core_threat_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "siege_focus_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "breach": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "partial",
+            "major",
+            "total"
+          ],
+          "properties": {
+            "partial": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "damage_bp",
+                "loot_bp",
+                "integrity"
+              ],
+              "properties": {
+                "damage_bp": {
+                  "$ref": "common.schema.json#/$defs/bp"
+                },
+                "loot_bp": {
+                  "$ref": "common.schema.json#/$defs/bp"
+                },
+                "integrity": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                }
+              }
+            },
+            "major": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "damage_bp",
+                "loot_bp",
+                "integrity"
+              ],
+              "properties": {
+                "damage_bp": {
+                  "$ref": "common.schema.json#/$defs/bp"
+                },
+                "loot_bp": {
+                  "$ref": "common.schema.json#/$defs/bp"
+                },
+                "integrity": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                }
+              }
+            },
+            "total": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "damage_bp",
+                "loot_bp",
+                "integrity"
+              ],
+              "properties": {
+                "damage_bp": {
+                  "$ref": "common.schema.json#/$defs/bp"
+                },
+                "loot_bp": {
+                  "$ref": "common.schema.json#/$defs/bp"
+                },
+                "integrity": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                }
+              }
+            }
+          }
+        },
+        "attacker_wounded_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "defender_wounded_bp": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "even",
+            "slope",
+            "min",
+            "max"
+          ],
+          "properties": {
+            "even": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "slope": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "min": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        },
+        "heal_cost_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "heal_time_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        }
+      }
+    },
+    "base_defense": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "slots",
+        "nexus_levels_per_slot",
+        "towers_at_level_1",
+        "towers_per_level",
+        "level_growth_bp",
+        "tower_hp_x100",
+        "tower_attack_x100",
+        "wall_hp_x100",
+        "core_hp_x100",
+        "order"
+      ],
+      "properties": {
+        "slots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "nexus_levels_per_slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "towers_at_level_1": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "towers_per_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "level_growth_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "tower_hp_x100": {
+          "$ref": "common.schema.json#/$defs/x100"
+        },
+        "tower_attack_x100": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "additionalProperties": {
+            "$ref": "common.schema.json#/$defs/x100"
+          }
+        },
+        "wall_hp_x100": {
+          "$ref": "common.schema.json#/$defs/x100"
+        },
+        "core_hp_x100": {
+          "$ref": "common.schema.json#/$defs/x100"
+        },
+        "order": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          }
+        }
+      }
+    },
+    "modifiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "underdog_per_level_bp",
+        "underdog_max_bp",
+        "revenge_damage_bp",
+        "attacker_max_bp",
+        "pool_full_bp",
+        "pool_half_until_bp",
+        "dig_in_per_hit_bp",
+        "dig_in_max_bp",
+        "dig_in_s",
+        "loot_up_per_level_bp",
+        "loot_up_max_bp",
+        "loot_down_per_level_bp",
+        "loot_down_free_levels",
+        "loot_min_bp",
+        "loot_revenge_bp",
+        "loot_bonus_max_bp",
+        "repeat_loot_bp",
+        "revenge_s"
+      ],
+      "properties": {
+        "underdog_per_level_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "underdog_max_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "revenge_damage_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "attacker_max_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "pool_full_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "pool_half_until_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "dig_in_per_hit_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "dig_in_max_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "dig_in_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "loot_up_per_level_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "loot_up_max_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "loot_down_per_level_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "loot_down_free_levels": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "loot_min_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "loot_revenge_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "loot_bonus_max_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "repeat_loot_bp": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.schema.json#/$defs/bp"
+          }
+        },
+        "revenge_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        }
+      }
+    },
+    "fairness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protected_until_nexus",
+        "protected_s",
+        "stronger_by_levels",
+        "hits_per_attacker",
+        "hits_per_attacker_s",
+        "hits_total",
+        "hits_total_s",
+        "ai_raids_per_day",
+        "overrun_rest_s",
+        "integrity_per_hour",
+        "gatherer_loss_max_bp"
+      ],
+      "properties": {
+        "protected_until_nexus": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "protected_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "stronger_by_levels": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "hits_per_attacker": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "hits_per_attacker_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "hits_total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "hits_total_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "ai_raids_per_day": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "overrun_rest_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "integrity_per_hour": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "gatherer_loss_max_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        }
+      }
+    },
+    "march": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base_s",
+        "per_tile_s",
+        "min_s",
+        "max_s",
+        "slots",
+        "extra_slot_nexus",
+        "scout_speed_bp",
+        "scout_slots",
+        "watchtower_levels_per_scout",
+        "scout_energy",
+        "report_stale_s",
+        "camp_reach_tiles",
+        "camp_speed_bp",
+        "camp_s",
+        "reinforce_s",
+        "notice_army_level"
+      ],
+      "properties": {
+        "base_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "per_tile_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "min_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "max_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "slots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "extra_slot_nexus": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "scout_speed_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "scout_slots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "watchtower_levels_per_scout": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "scout_energy": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "report_stale_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "camp_reach_tiles": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "camp_speed_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "camp_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "reinforce_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "notice_army_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      }
+    },
+    "relay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "supply",
+        "supply_per_level"
+      ],
+      "properties": {
+        "supply": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "supply_per_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      }
+    },
+    "gather": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min_s",
+        "max_s",
+        "per_hour"
+      ],
+      "properties": {
+        "min_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "max_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "per_hour": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      }
+    },
+    "boosts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "attack_bp",
+          "defense_bp",
+          "glass"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "attack_bp": {
+            "$ref": "common.schema.json#/$defs/bp"
+          },
+          "defense_bp": {
+            "$ref": "common.schema.json#/$defs/bp"
+          },
+          "glass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      }
+    },
+    "boost_rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "switch_s",
+        "plays_s",
+        "per_level_bp"
+      ],
+      "properties": {
+        "switch_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "plays_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "per_level_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        }
+      }
+    },
+    "map": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "width",
+        "height",
+        "near_tiles",
+        "rivals",
+        "guildmates",
+        "nests",
+        "monsters",
+        "deposits",
+        "rifts",
+        "tier_above_nexus",
+        "tier_below_nexus",
+        "nest_respawn_s",
+        "monster_respawn_s",
+        "deposit_respawn_s",
+        "monster_supply",
+        "monster_supply_per_tier",
+        "nest_supply",
+        "nest_supply_per_tier",
+        "alien_growth_bp",
+        "monster_reward",
+        "nest_reward",
+        "deposit_amount",
+        "reward_growth_bp"
+      ],
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "near_tiles": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "rivals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "guildmates": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "nests": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "monsters": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "deposits": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "rifts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "tier_above_nexus": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "tier_below_nexus": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "nest_respawn_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "monster_respawn_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "deposit_respawn_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "monster_supply": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "monster_supply_per_tier": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "nest_supply": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "nest_supply_per_tier": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "alien_growth_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "monster_reward": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "alloy",
+            "energy"
+          ],
+          "properties": {
+            "alloy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "energy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        },
+        "nest_reward": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "alloy",
+            "energy",
+            "glass"
+          ],
+          "properties": {
+            "alloy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "energy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "glass": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        },
+        "deposit_amount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "reward_growth_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        }
+      }
+    },
+    "rivals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "think_min_s",
+        "think_max_s",
+        "garrison_supply",
+        "garrison_supply_per_level",
+        "regrow_bp",
+        "level_up_s",
+        "level_up_growth_bp",
+        "temperaments",
+        "vengeful_grudge",
+        "wildcard_switch_s",
+        "reckless_bp",
+        "dare_ratio_bp",
+        "help_bp",
+        "guild_gift_reinforce",
+        "names"
+      ],
+      "properties": {
+        "think_min_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "think_max_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "garrison_supply": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "garrison_supply_per_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "regrow_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "level_up_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "level_up_growth_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "temperaments": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "weight",
+              "attack_player",
+              "attack_others",
+              "gather",
+              "note_bp"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "weight": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "attack_player": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "attack_others": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "gather": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "note_bp": {
+                "$ref": "common.schema.json#/$defs/bp"
+              }
+            }
+          }
+        },
+        "vengeful_grudge": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "wildcard_switch_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "reckless_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "dare_ratio_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "help_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "guild_gift_reinforce": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "names": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rival",
+            "guild"
+          ],
+          "properties": {
+            "rival": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24
+              }
+            },
+            "guild": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24
+              }
+            }
+          }
+        }
+      }
+    },
+    "commanders": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_level",
+        "levels_per_nexus",
+        "xp_base",
+        "xp_growth_bp",
+        "xp_per_enemy_supply",
+        "list"
+      ],
+      "properties": {
+        "max_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "levels_per_nexus": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "xp_base": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "xp_growth_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "xp_per_enemy_supply": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "list": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "passive",
+              "ability"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "passive": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "class",
+                  "towers",
+                  "max_bp"
+                ],
+                "properties": {
+                  "class": {
+                    "$ref": "common.schema.json#/$defs/id"
+                  },
+                  "towers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "items": {
+                      "$ref": "common.schema.json#/$defs/id"
+                    }
+                  },
+                  "max_bp": {
+                    "$ref": "common.schema.json#/$defs/bp"
+                  }
+                }
+              },
+              "ability": {
+                "$ref": "common.schema.json#/$defs/id"
+              }
+            }
+          }
+        }
+      }
+    },
+    "rift": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "difficulty_growth_bp",
+        "boss_every",
+        "stages",
+        "boss_stage",
+        "first_clear",
+        "first_clear_growth_bp",
+        "first_clear_growth_levels",
+        "repeat_bp",
+        "repeats_per_day",
+        "yield_per_level",
+        "yield_levels_max",
+        "yield_hours_max"
+      ],
+      "properties": {
+        "difficulty_growth_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "boss_every": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "stages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          }
+        },
+        "boss_stage": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "first_clear": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "alloy",
+            "energy",
+            "glass",
+            "xp"
+          ],
+          "properties": {
+            "alloy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "energy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "glass": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "xp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        },
+        "first_clear_growth_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "first_clear_growth_levels": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "repeat_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "repeats_per_day": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "yield_per_level": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "alloy",
+            "energy"
+          ],
+          "properties": {
+            "alloy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "energy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        },
+        "yield_levels_max": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "yield_hours_max": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      }
+    }
+  }
+}

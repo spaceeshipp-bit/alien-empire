@@ -34,6 +34,10 @@
         "raids": {
           "$ref": "raids.schema.json",
           "description": "Raid units and rules (D-045). A bundle without them runs PvE only."
+        },
+        "empire": {
+          "$ref": "empire.schema.json",
+          "description": "The map and the base (D-048). The sim ignores it."
         }
       }
     }

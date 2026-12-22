@@ -25,8 +25,31 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
   - `world() -> {"width", "height", "sites": [{"id", "kind", "x", "y", "level", "owner", "name", "known"}]}`; kinds: `home`, `rival`, `guild`, `nest`, `monster`, `deposit`, `camp`, `rift`
   - `marches() -> [{"id", "owner", "order", "from", "to", "x", "y", "departs", "arrives", "army", "phase"}]`; phases: `out`, `busy`, `back`
   - `reports() -> Array`, newest first; `boosts() -> [{"id", "active", "ends", "ready_at"}]`; `guild() -> Array`
+- Reads the map needs:
+  - `preview(order, target, army) -> {"seconds", "supply", "supply_limit", "carry", "blocked"}`: what `send` would do, without sending
+  - `march_slots() -> {"used", "max"}`
+  - a site's `known` is its last scout report: `{}` or `{"at", "army", "towers", "resources", "boosts"}`; deposits also have `resource`, monsters `alien`
+  - site `x`, `y` are whole tiles; a march's `from` and `to` are `[x, y]` tiles, with `from_site` and `to_site` ids ("" for bare ground), and its own `x`, `y` are thousandths of a tile
+  - `marches()` includes others' marches, with the owner's site id in `owner`; the army of one that isn't yours stays hidden unless your scouts or Watchtower would know it
+- Reads the base needs:
+  - tap to collect: each producer in `buildings()` has `waiting` and `waiting_cap` (it stops there, about 8 hours of production); the command `collect(building_id)` moves it to resources, up to the storage cap. A new game starts with some waiting. Raiders can take what is waiting, so it isn't a safe store
+  - `buildable() -> [{"type", "cost", "build_s", "blocked"}]`
+  - `trainable() -> [{"unit", "building", "cost", "train_s", "max", "blocked"}]`: `max` is the most `train` would accept now
+  - `hospital() -> {"beds", "wounded", "heal_cost", "heal_s", "heal_ends", "blocked"}`
+- Added while building the rules:
+  - `REASONS` lists every reason key, `WHYS` every key in a battle report's `why` with its arguments
+  - every report has `id`, `at`, `kind` (`battle`, `scout`, `scouted_by`, `gather`), `site`, `site_kind`, `place` and `read` (`read_report(id)` sets it). A battle adds `attacking`, `won`, `them` {`site`, `name`, `level`}, `sides` {`you`, `them`: {unit or tower id: {`sent`, `lost`, `wounded`, `damage`}}}, `strength`, `breach`, `base_damage_bp`, `loot` (taken from you when `attacking` is false), `overrun`, `revenge` and `why`: [{`key`, `args`}], one to three, most important first. A scout report adds `known`
+  - a march also has `hostile` (on its way to attack you), `army_known`, `load`, `wounded`, `commander`, and `ends` for one that gathers, camps or reinforces
+  - `status()` has the Nexus level, Integrity, protection, builders, army size and towers; `shelter_room() -> {"supply", "limit"}`
+  - more events: `boost_started`, `overrun`, `guild_attacked` (a guildmate needs help); `attack_incoming` has `march`, `from_name`, `target`, `arrives` and the known part of `army`
+  - boosts are `war_note` and `ward_note`; `set_boost("")` stops the note. Glass is a third resource, `glass`
 - Commands, each returning "" or a reason key: `upgrade(id)`, `build(type, slot)`, `train(unit, count)`, `heal()`, `send(order, target, army)`, `recall(march_id)`, `shelter(army)`, `unshelter()`, `set_boost(id)`
 - Orders for `send`: `attack`, `scout`, `gather`, `camp` (target is a tile), `reinforce`. Recalling a camp or a reinforcement brings it home.
+
+- The Rift and commanders (`docs/GAME_DIRECTION.md`), after the rest of the contract works:
+  - `commanders() -> [{"id", "level", "xp", "xp_next", "passive", "ability", "busy"}]`; `send` takes one as an optional last argument
+  - `rift() -> {"level", "best", "stage", "difficulty_bp", "first_clear", "repeat", "yield_per_hour", "waiting"}`
+  - `finish_rift(level, commander, result) -> Dictionary` of what was earned; `collect_rift()`
 
 A fight resolves by itself from unit types (the build prompt's cycle), numbers, towers, walls and boosts, and returns a report a player can learn from. The special enemy on the map (`rift`) and the Rift Gate building open the existing lane stages.
 
