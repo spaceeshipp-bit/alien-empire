@@ -1,5 +1,5 @@
 {
- "config_hash": "3eb709e39d9d027dbb188a30ca8dcb810cf8cd8d0931821ed9f931f445bd0fab",
+ "config_hash": "c154fcd97b5c37d03739ac5e16c903b47dab4db397baa4115ac055f8fce8c153",
  "data": {
   "counters": {
    "counters": {
@@ -414,7 +414,7 @@
     "storage": 5000
    },
    "fairness": {
-    "ai_field_raids_per_day": 16,
+    "ai_field_raids_per_day": 24,
     "ai_raids_per_day": 2,
     "gatherer_loss_max_bp": 6000,
     "hit_garrison_bp": 2500,
@@ -752,6 +752,16 @@
     "underdog_max_bp": 2500,
     "underdog_per_level_bp": 500
    },
+   "prowl": {
+    "army_percent": 70,
+    "around_s": 1800,
+    "from_nexus": 4,
+    "march_bp": 4000,
+    "notice_s": 75,
+    "per_hour": 3,
+    "site_bp": 8000,
+    "tiles": 24
+   },
    "relay": {
     "supply": 15,
     "supply_per_level": 4
@@ -791,6 +801,9 @@
     "grudge_per_hit": 10,
     "guild_gift_reinforce": 3,
     "help_bp": 2000,
+    "joint_bp": 9000,
+    "joint_gap_s": 30,
+    "joint_supply_bp": 11500,
     "level_up_growth_bp": 12500,
     "level_up_s": 43200,
     "look_again_s": 900,

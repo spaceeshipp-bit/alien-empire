@@ -27,6 +27,9 @@ var _built: Array = []
 var _rift_free_at: int = 0
 var _playing_until: int = 0
 var _raids: Dictionary = {}
+var _threats: Dictionary = {}  # hostile marches seen, by id
+var _hits: Array = []  # fights at the base: [second, fell, looted, production in an hour, strength of theirs in % of ours]
+var _met: Array = [0, 0]  # threats to the base, and to what the player has out there, while playing
 
 
 func _init() -> void:
@@ -46,6 +49,9 @@ func _play(seed: int, days: int, active: int) -> void:
 	_done = []
 	_built = []
 	_raids = {"won": 0, "lost": 0, "held": 0, "fell": 0, "ground": 0, "guild": 0, "beaten": 0, "lost to": 0}
+	_threats = {}
+	_met = [0, 0]
+	_hits = []
 	_rift_free_at = 300
 	_playing_until = 0
 	print("\n== seed %d ==" % seed)
@@ -58,6 +64,7 @@ func _play(seed: int, days: int, active: int) -> void:
 			if day == 0:
 				_first_hour()
 		_day(day, sittings, from, before)
+	_base_raids(days, active)
 
 
 func _sit(t: int, end: int) -> void:
@@ -103,6 +110,7 @@ func _day(day: int, sittings: Array, from: int, before: Dictionary) -> void:
 	var split: PackedStringArray = []
 	for source: String in now:
 		split.append("%s %d%%" % [source, (int(now[source]) - int(before[source])) * 100 / maxi(sum, 1)])
+	print("    marches against the base seen %d, against what is out there %d" % _met)
 	print("    earned %d alloy and energy: %s" % [sum, ", ".join(split)])
 
 
@@ -115,6 +123,11 @@ func _visit(t: int) -> void:
 			for report: Dictionary in _e.reports():
 				if report["id"] == event["report"]:
 					kind = report["site_kind"]
+					if kind == "home":
+						var hour: int = 0
+						for resource: String in _e.RAIDED:
+							hour += int(_e.resources()[resource]["per_hour"])
+						_hits.append([int(event["at"]) - START, not event["won"], int(report["loot"].get("alloy", 0)) + int(report["loot"].get("energy", 0)), hour, int(report["strength"]["them"]) * 100 / maxi(int(report["strength"]["you"]), 1)])
 			if event["attacking"]:
 				_raids["won" if event["won"] else "lost"] += 1
 			elif kind != "home":
@@ -132,6 +145,7 @@ func _visit(t: int) -> void:
 		_did(t, "collect")
 	if _e.help()["blocked"] == "" and _e.call_help() == "":
 		_did(t, "call help")
+	_answer(t)
 	var weak: bool = int(_e.status()["army_supply"]) * 10 < int(_e.status()["army_limit"]) * 7
 	if weak and t > 180:  # an army first: without one there's nothing to win
 		_train(t)
@@ -147,6 +161,48 @@ func _visit(t: int) -> void:
 		_train(t)
 	_rift(t)
 	_march(t)
+
+
+## Raids on the base: two marches that land together are one, which falls if either breaks in.
+func _base_raids(days: int, active: int) -> void:
+	var count: Array = [0, 0, 0, 0]  # alone, fell; together, fell
+	var awake: Array = [0, 0, 0, 0]  # awake, fell; asleep, fell
+	var worst: int = 0
+	var i: int = 0
+	while i < _hits.size():
+		var pair: bool = i + 1 < _hits.size() and int(_hits[i + 1][0]) - int(_hits[i][0]) <= 60
+		var fell: bool = _hits[i][1] or (pair and _hits[i + 1][1])
+		var at: int = int(_hits[i][0])
+		var on: bool = at < active if at < DAY else at % DAY < active / 2 or (at % DAY >= 11 * HOUR and at % DAY < 11 * HOUR + active / 2)
+		for place: Array in [[count, 2 if pair else 0], [awake, 0 if on else 2]]:
+			place[0][place[1]] += 1
+			place[0][int(place[1]) + 1] += 1 if fell else 0
+		i += 2 if pair else 1
+	for day in days:  # from one evening to the next morning
+		var night: int = 0
+		for hit: Array in _hits:
+			if int(hit[0]) >= day * DAY + 11 * HOUR + active / 2 and int(hit[0]) < (day + 1) * DAY:
+				night += int(hit[2]) * 10 / maxi(int(hit[3]), 1)
+		worst = maxi(worst, night)
+	print("raids on the base: alone %d, fell %d; two marches %d, fell %d; awake %d, fell %d; away %d, fell %d; the worst night took %d.%d hours of production" % (count + awake + [worst / 10, worst % 10]))
+	print("    their strength in %% of ours: %s" % str(_hits.map(func(hit: Array) -> int: return hit[4])))
+
+
+## A threat to troops of ours: meet it on its way if we can, bring them home if they carry much, or let it come.
+func _answer(t: int) -> void:
+	for march: Dictionary in _e.marches():
+		if not march["hostile"] or _threats.has(march["id"]):
+			continue
+		_threats[march["id"]] = true
+		var at_base: bool = march["to_site"] == "home"
+		_met[0 if at_base else 1] += 1
+		if _e.send("ambush", march["id"], _army(80)) == "":
+			_did(t, "ambush")
+		elif not at_base and int(march["at_stake"]["alloy"]) + int(march["at_stake"]["energy"]) > 200:
+			for mine: Dictionary in _e.marches():
+				if mine["owner"] == "home" and (mine["id"] == march["to_march"] or mine["to_site"] == march["to_site"]) and _e.recall(mine["id"]) == "":
+					_did(t, "recall")
+					break
 
 
 func _did(t: int, what: String) -> void:

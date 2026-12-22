@@ -24,6 +24,7 @@
     "gather",
     "gates",
     "invasions",
+    "prowl",
     "speedups",
     "boosts",
     "boost_rules",
@@ -1237,6 +1238,58 @@
         }
       }
     },
+    "prowl": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_nexus",
+        "around_s",
+        "tiles",
+        "per_hour",
+        "site_bp",
+        "march_bp",
+        "army_percent",
+        "notice_s"
+      ],
+      "properties": {
+        "from_nexus": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "around_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "tiles": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "per_hour": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "site_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "march_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "army_percent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "notice_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        }
+      }
+    },
     "speedups": {
       "type": "object",
       "additionalProperties": false,
@@ -1762,6 +1815,9 @@
         "reckless_odds_bp",
         "musters",
         "dare_odds_bp",
+        "joint_bp",
+        "joint_gap_s",
+        "joint_supply_bp",
         "look_again_s",
         "memory_s",
         "raid_tiles",
@@ -1873,6 +1929,17 @@
           "maximum": 1000000
         },
         "dare_odds_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "joint_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "joint_gap_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "joint_supply_bp": {
           "$ref": "common.schema.json#/$defs/bp"
         },
         "look_again_s": {

@@ -725,9 +725,11 @@ Every design or technical decision, with its date, the options considered and th
   - A lost attack's report shows only what it fought.
   - Marches take half as long at Nexus 1 and 2, and three quarters at 3.
   - Hitting down cuts loot 29% per level beyond 2, to the 10% floor. **Departs from the build prompt**, which has 20%: with that, farming far weaker colonies still paid too well.
-  - No invasion arrives once the player has been away for an hour. Computer raids on a base stay at 2 a day. The rest of the danger is on the map, where rivals may attack the player's camps and gathering teams up to 16 times a day.
+  - No invasion arrives once the player has been away for an hour. Computer raids on a base stay at 2 a day. The rest of the danger is on the map, where rivals may attack the player's camps, gathering teams, gates and loaded marches up to 24 times a day.
   - From Nexus 5, the next Nexus level needs every other building at the Nexus's level. Without that a player could rush the Nexus alone and reach 15 in about three weeks; the build prompt wants nobody there before day 70. Build time also grows 1.44 times a level instead of 1.4.
   - Camps, gathering teams and gates cost a little alloy to hold.
+  - Two rivals of one region may raid together, each with 15% more troops than one march of the player's may have. That bends the rule that rivals march like the player. Without it 9 to 15% of raids broke in, whatever else changed. It never starts once the player has been away for half an hour.
+- **Evidence** (`tools/empire_pace.gd`, 8 seeds, 10 days of 4 hours, a player who meets every threat they can): 29 of 104 raids on the base broke in (28%), the worst night took 7.3 hours of production, and rivals came for what the player had on the map 1.2 times an hour of play, none of it in the three protected days.
 
 ### D-056 · 2026-12-22 · The commander's ability on screen, and touch runs that can't pass by skipping
 
