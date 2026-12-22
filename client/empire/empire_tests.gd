@@ -31,6 +31,7 @@ static func run(expect: Callable) -> void:
 	_world_roads(expect)
 	_gates(expect)
 	_speedups(expect)
+	_losses_told(expect)
 	_index(expect)
 
 
@@ -925,6 +926,25 @@ static func _speedups(expect: Callable) -> void:
 	e._s["speedup_s"] = 1000 * DAY
 	expect.call(e.speed_up("build", id, 1000 * DAY), "", "all of it")
 	expect.call([_kinds(e.advance(e.clock())), int(e.speedups()["seconds"]) > 0], [["built"], true], "done now, the rest is kept")
+
+
+static func _losses_told(expect: Callable) -> void:
+	var e: RefCounted = _grown(3)
+	_quiet(e)
+	e._s["units"]["trooper_squad"]["home"] = 24
+	e._s["units"]["ghost_infiltrator"]["wounded"] = e._beds()  # every bed taken
+	var monster: String = _site(e, "monster")["id"]
+	e._site(monster)["units"] = {e._aliens.find_key("trooper_squad"): 14}
+	expect.call(e.send("attack", monster, {"trooper_squad": 20}), "", "a costly fight")
+	while e.reports().is_empty():
+		e.advance(e._next_moment())
+	var report: Dictionary = e.reports()[0]
+	expect.call([report["no_bed"], report["scouted"], report.has("integrity")], [{}, false, false], "nobody home yet, nobody scouted")
+	e.read_report(report["id"])
+	var hurt: Dictionary = e.marches()[0]["wounded"]
+	expect.call(hurt.is_empty(), false, "some are wounded")
+	e.advance(int(e.marches()[0]["arrives"]))
+	expect.call([e.reports()[0]["no_bed"], e.reports()[0]["read"]], [hurt, false], "they die at the door, and the report says so")
 
 
 static func _sum_of(units: Dictionary) -> int:

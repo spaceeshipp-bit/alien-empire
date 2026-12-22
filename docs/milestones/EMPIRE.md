@@ -46,6 +46,8 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
   - `help() -> {"blocked", "coming": [march ids]}` and the command `call_help()`: asks guildmates who can be there in time to reinforce the base against the attack on its way
   - `ranking() -> {"boards": [{"id": "power" | "raids" | "rift", "rows": [{"rank", "site", "name", "kind", "level", "score"}]}]}`: the player, rivals and guildmates, best first
   - a battle report on your base has `loot_waiting`: the part of `loot` that was still in the producers
+  - a lost attack that did too little to count as a hit tells only of those it killed: `sides.them` has those alone, and `towers` is `{}`
+  - every battle report has `no_bed` {unit: n}: wounded of yours who died because the Hospital was full. For an army away from home it fills in when that army is back, and the report is unread again. Your attacks have `scouted`: whether you had a fresh report on the place when the army left. Attacks on your base have `integrity`: what is left after it, 0 if it was overrun
   - who wins an attack on a deposit works it: the march's order becomes `gather`
   - speed-ups are earned by winning fights and work on anything: `speedups() -> {"seconds"}` and the command `speed_up(what, id, seconds)`: `build` with a building id, `train` with a unit id, `heal` with "". It takes no more than the work needs. A battle report has the `speedup_s` it won
   - boosts are `war_note` and `ward_note`; `set_boost("")` stops the note. Glass is a third resource, `glass`
