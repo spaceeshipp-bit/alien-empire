@@ -57,16 +57,20 @@ Both were made with Higgsfield on the owner's account; the same license check ap
 
 ## The world: a proposed higher target for the look
 
-Made on 2026-12-22, after the owner saw the first sector map in the game and called it "cheap and cheesy". Realistic, dark and grounded instead of flat and outlined. Not approved yet.
+Made on 2026-12-22, after the owner saw the first sector map in the game and called it "cheap and cheesy". Realistic, dark and grounded instead of flat and outlined. The owner liked the renders and asked for a bigger, more spread-out world (D-050), then for two rival citadels instead of one center (D-051).
 
 | File | What it shows |
 | --- | --- |
-| [`world_map.jpg`](world_map.jpg) | The whole world: three rings divided by canyons, six relic gates, and the center. |
+| [`world_two_thrones.jpg`](world_two_thrones.jpg) | **The current world:** bigger, with six regions, six relic gates and two rival citadels. |
+| [`world_two_thrones_labeled.jpg`](world_two_thrones_labeled.jpg) | The same, with the main points of interest named. |
+| [`world_thrones_battle.jpg`](world_thrones_battle.jpg) | The late game: the War Voice and the Ward Voice, held by rival guilds. |
+| [`world_region_wide.jpg`](world_region_wide.jpg) | **The current target for the playing view:** farther out and more spread out. |
+| [`world_map.jpg`](world_map.jpg) | First version, one center: three rings divided by canyons, six relic gates, and the center. |
 | [`world_map_labeled.jpg`](world_map_labeled.jpg) | The same, with the main points of interest named. The names are working names. |
 | [`world_center_siege.jpg`](world_center_siege.jpg) | The late-game goal: two alliances fighting over the First Voice. |
 | [`world_region.jpg`](world_region.jpg) | The area around a player's base, as it could look while playing. |
 
-All were made with Higgsfield (Nano Banana 3) on the owner's account, from text alone; the same license check applies. Labels were added in code.
+All were made with Higgsfield (Nano Banana 3) on the owner's account; the later ones used the earlier ones as references. The same license check applies. Labels were added in code.
 
 ## How they were made
 
@@ -192,3 +196,41 @@ Made in two steps with Nano Banana 3. Step 1 drew the abyss map with the Unfolde
 > In the lower middle: the player's fortress colony, an armored hexagonal human base with thick walls, gun turrets, landing pads, a reactor core with cold cyan-white light. To the upper right: a larger hostile rival fortress with amber lights and smoke. To the left: an allied fortress with pale green lights. Between them: an open-pit mine with extraction rigs around glowing white ore, a contested outpost with barricades, a violent nest of tall violet crystal organ-pipe spires with a golden glow at its heart, and a small forward camp of tents and vehicles. A column of armored walkers and heavy mechs crosses a land bridge with headlights and dust, casting long shadows; gunships fly escort. On the far horizon at the very top, half lost in fog, rises a colossal violet crystal citadel with a golden heart and a column of light.
 >
 > Mood: tense, contested, dangerous, serious war. Restrained palette: near-black blue-grey stone, violet abyss, small sharp lights. Clear silhouettes with empty terrain between places. No text, no letters, no labels, no icons, no interface, no watermark.
+
+### world_two_thrones.jpg, first step (one citadel)
+
+> Redesign the world in the attached image as a MUCH LARGER, far more spread-out world map. Keep exactly its style, realism, materials, lighting and palette: near-black basalt, violet abyss, crystal, gold relic gates, golden-white heart in the central citadel. The camera is now far higher, almost straight down, like a satellite view of a whole continent, and everything on it is therefore MUCH SMALLER, with vast empty wilderness between places. The entire world fits inside the square frame with dark void around all of its edge; nothing is cropped.
+>
+> The shape is no longer a neat disc: a huge irregular shattered supercontinent with ragged coastlines, peninsulas, big bays of violet abyss and dozens of outlying floating islands of many sizes. Three broad natural zones instead of perfect circles: a very wide outer land, a wide middle land, a scorched inner land, divided by long meandering violet canyons crossed by only a few thin land bridges.
+>
+> Varied regions, each with its own terrain: long mountain ranges, wide ash plains, black glass deserts, fields of craters, canyon mazes, dark forests of violet crystal, storm belts with lightning, a frozen pale crystal waste, a magenta-cracked volcanic area.
+>
+> Many tiny far-apart human settlements, like small clusters of lights seen from orbit, most in the outer land, few further in, thin faint roads between some. Six small gold ring-shaped relic gates placed far apart across the middle land. A handful of walled strongholds. At the center, still the clear focal point but occupying only about 6 percent of the image width, the violet crystal citadel in its circular chasm with a golden heart, a column of light and faint wide sound rings.
+>
+> The feeling is immense scale: a world that takes hours to cross. No text, no labels, no icons, no interface, no frame, no watermark.
+
+### world_region_wide.jpg
+
+> Same world, same realistic dark style, materials, lighting and palette as the attached in-game view, but the camera is pulled much higher and further out, tilted view, so it shows a MUCH BIGGER, more spread-out region for a premium mobile strategy war game. The player's hexagonal fortress with its cold cyan reactor is now small, in the lower middle. Everything is far apart with wide stretches of empty wilderness between: ridges, ash plains, ravines, long violet canyons, crater fields, a storm belt. Two allied fortresses with green lights far to the left, three rival fortresses with amber lights spread out to the right and beyond, two open-pit mines with bright white ore, two violet crystal nests with golden glow, one small forward camp, one golden ring-shaped relic gate standing alone in the distance on the far side of a narrow land bridge. Two separate long army columns with dust trails cross the empty land on winding dirt roads, tiny against the terrain. On the far horizon at the top, very distant and hazy, the violet crystal citadel with its golden heart and thin column of light. Immense distance, lonely, tense, dangerous. Clear silhouettes. No text, no letters, no labels, no icons, no interface, no watermark.
+
+### world_two_thrones.jpg
+
+> Redesign the attached world map, keeping its exact style, realism, near-straight-down satellite view, materials, lighting, dark palette, starry void border, ragged continent, floating islands and varied regions (frozen pale crystal waste, canyon maze, violet crystal forest, magenta volcanic wound, ash plains, crater fields, storms, far-apart tiny settlements, thin roads). The entire world stays fully inside the frame.
+>
+> BIG CHANGE: remove the single citadel in the center. Instead there are now exactly TWO rival alien citadels of equal size and equal importance, far apart: one in the WEST-CENTER of the continent, one in the EAST-CENTER, the same distance from the middle and from the coasts, balanced like two opposing thrones. Each stands in its own circular chasm with its own ring canyon of glowing abyss, crossed by a few narrow land bridges, on its own scorched black glass ground, with its own thin column of light.
+>
+> WEST citadel: aggressive, a crown of jagged blade-like black and deep crimson crystal spires, a burning red-orange heart, red cracks spreading through the ground, sharp shockwave rings.
+> EAST citadel: guarding, a tall smooth fortress of pale blue-white and violet crystal organ pipes, a calm cold white-blue heart, soft wide dome-like sound rings, frost-pale cracks.
+>
+> The exact middle of the continent between the two citadels is a broad, scarred, open no man's land: a huge old battlefield of craters, wrecks and trenches, crossed by one great north-south violet canyon with three land bridges. Six small gold ring-shaped relic gates: three guard the approaches to the west citadel and three guard the approaches to the east citadel, placed symmetrically.
+>
+> Both citadels must read clearly at first glance as the two most important places, each about 9 percent of the image width. Everything else small and spread out. No third citadel. No text, no labels, no icons, no interface, no frame, no watermark.
+
+### world_thrones_battle.jpg
+
+> Cinematic wide key art in exactly the realistic dark style, materials and lighting of the attached image, for a premium sci-fi strategy war game: TWO rival alien citadels of equal height facing each other across a vast scarred battlefield. High aerial view.
+>
+> LEFT: the citadel of war, a crown of jagged blade-like black and deep crimson crystal spires with a burning red-orange heart, sharp shockwave rings, red cracks in the ground around its chasm. It is held by an army with amber lights: heavy siege mechs, artillery, gunships.
+> RIGHT: the citadel of warding, a tall smooth fortress of pale blue-white and violet crystal organ pipes with a calm cold white-blue heart, wide soft dome-like rings of sound, frost-pale cracks around its chasm. It is held by an army with cold cyan lights, shield domes and walls.
+>
+> BETWEEN them: a huge no man's land of craters, trenches, wrecks and a violet glowing canyon with three narrow land bridges, where both armies clash, tracer fire and explosions, tiny against the citadels. Balanced symmetrical composition, both citadels fully visible, neither dominant. Heavy storm clouds, volumetric fog, deep shadow, awe and dread. No insects, no animals. No text, no letters, no logo, no interface, no watermark.
