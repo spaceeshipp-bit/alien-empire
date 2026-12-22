@@ -101,6 +101,11 @@ func _later(ok: Callable, step: int = 60, most: int = 40) -> bool:
 	return ok.call()
 
 
+## No army of ours is out. One coming home mid-battle would add its loot to what a Rift level pays.
+func _all_home() -> bool:
+	return not _empire().marches().any(func(m: Dictionary) -> bool: return str(m["owner"]) == "home")
+
+
 func _amount(id: String) -> int:
 	return int(_empire().resources()[id]["amount"])
 
@@ -329,7 +334,7 @@ func _rift() -> void:
 	_expect(_rift_worth() == had, "leaving midway pays nothing and opens nothing")
 	await _news_under_a_finger()
 	for leader: String in ["harrier", "tempest", "bastion"]:
-		_expect(await _later(func() -> bool: return str(_commander(leader)["busy"]).is_empty()), "%s is home to lead" % leader)
+		_expect(await _later(func() -> bool: return str(_commander(leader)["busy"]).is_empty() and _all_home()), "%s is home to lead, and so is every army" % leader)
 		_shell.reopen()
 		await _lose_the_rift(leader)
 		await _win_the_rift(leader)
