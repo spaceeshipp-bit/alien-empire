@@ -19,6 +19,8 @@ const WorldMap := preload("res://empire/world_map.gd")
 const Rivals := preload("res://empire/rivals.gd")
 const Rift := preload("res://empire/rift.gd")
 const Field := preload("res://empire/field.gd")
+const Wrecks := preload("res://empire/wrecks.gd")
+const Goals := preload("res://empire/goals.gd")
 const Invasion := preload("res://empire/invasion.gd")
 const Roads := preload("res://empire/roads.gd")
 const Index := preload("res://empire/index.gd")
@@ -36,7 +38,7 @@ const REPORTS_KEPT := 50
 ## Every reason a command or a "blocked" field can give, besides "" for fine.
 const REASONS: Array[String] = ["already_back", "already_called", "already_off", "already_on", "army_full", "attack_coming", "bad_slot", "bad_target", "batch_too_big", "builders_busy",
 	"cannot_carry", "commander_busy", "deposit_taken", "empty_army", "entrenched", "gone", "guildmate", "just_overrun", "locked", "max_count", "max_level",
-	"need_tile", "nexus_level", "no_ground", "no_way", "sealed", "too_many_gates", "no_march_slots", "no_room", "no_scouts", "no_troops", "no_wounded", "no_attack", "nobody_free", "nobody_there", "no_speedups", "nothing_running", "not_enough_alloy", "not_enough_energy",
+	"need_tile", "nexus_level", "no_ground", "no_way", "sealed", "too_many_gates", "no_march_slots", "no_room", "no_scouts", "no_troops", "no_wounded", "not_open", "no_attack", "nobody_free", "nobody_there", "no_speedups", "nothing_running", "not_enough_alloy", "not_enough_energy",
 	"not_enough_glass", "nothing_waiting", "one_per_army", "others_first", "protected", "queue_busy", "rift", "save_damaged", "save_version", "shelter_full", "slot_taken", "storage_full",
 	"tier_too_high", "tier_too_low", "tile_taken", "too_deep", "too_late", "too_many_troops", "too_soon", "unknown", "upgrading"]
 ## Every key a battle report's "why" can have, and its args. Percentages compare you with them: 150 is half as much again.
@@ -49,7 +51,7 @@ const WHYS: Array[String] = ["more_strength", "less_strength",  # {0} percent
 	"unit_beat"]  # your {0} beat their {1}
 ## State fields that hold a moment, for a phone whose clock went back.
 const TIMES: Array[String] = ["clock", "started", "at", "ends", "starts", "departs", "arrives", "res_at", "integrity_at", "next_act",
-	"next_level", "next_mood", "respawns", "respawns_at", "next_glass", "protected_until", "rested_until", "ready_at", "plays_until", "yield_at", "day_start", "stale_at", "next_spawn", "next_at", "called_at", "calls_from", "acted_at", "to_arrives"]
+	"next_level", "next_mood", "respawns", "respawns_at", "next_glass", "protected_until", "rested_until", "ready_at", "plays_until", "yield_at", "day_start", "stale_at", "next_spawn", "next_at", "called_at", "calls_from", "acted_at", "to_arrives", "opens_at", "closes_at", "leaves_at"]
 
 var _c: Dictionary = {}  # data.empire
 var _units: Dictionary = {}  # unit id -> its raids.json and empire.json entries together
@@ -93,6 +95,8 @@ func new_game(config: Dictionary, seed: int, now: int) -> void:
 		_s["units"][id] = {"home": int(start["units"].get(id, 0)), "wounded": 0, "sheltered": 0}
 	Rift.start(self)
 	Invasion.start(self, now)
+	Wrecks.start(self, now)
+	Goals.start(self, now)
 	_index.rebuild(_s)
 	WorldMap.fill(self)
 
@@ -115,6 +119,9 @@ func restore(saved: Dictionary, now: int) -> String:
 		return "save_damaged"
 	_s = state
 	_events = []
+	if not _s.has("wrecks"):  # added since the save
+		Wrecks.start(self, _s["clock"])
+		Goals.start(self, _s["clock"])
 	_index.rebuild(_s)
 	for id: String in _units:  # units added since the save
 		if not _s["units"].has(id):
@@ -231,6 +238,7 @@ func _next_moment() -> int:
 	if String(_s["boost"]["id"]) != "":
 		next = mini(next, _s["boost"]["ready_at"] if int(_s["boost"]["ready_at"]) > 0 else _s["boost"]["plays_until"])
 	next = mini(next, Invasion.next_moment(self))
+	next = mini(next, Wrecks.next_moment(self))
 	next = mini(next, _index.next_due())
 	return next
 
@@ -265,6 +273,8 @@ func _step(now: int) -> void:
 		var site: Dictionary = _s["sites"][id]
 		if site.has("next_act"):
 			Rivals.act(self, site, now)
+		elif site["kind"] == "wreck":
+			Wrecks.tick(self, id, site, now)
 		elif int(site.get("respawns", 0)) > 0:
 			WorldMap.respawn(self, site)
 		else:
@@ -273,6 +283,7 @@ func _step(now: int) -> void:
 				WorldMap.stock_aliens(self, site)
 		_index.site(id)
 	Invasion.step(self, now)
+	Wrecks.step(self, now)
 	if int(_s["next_spawn"]) <= now:
 		_s["next_spawn"] = int(_s["next_spawn"]) + HOUR
 		WorldMap.hourly(self)
@@ -595,6 +606,8 @@ func world(area: Array = []) -> Dictionary:
 		elif site["kind"] == "gate":
 			row["owner"] = _holder(id).get("owner", "")
 			row["held_since"] = _holder(id).get("starts", 0)
+		elif site["kind"] == "wreck":
+			row.merge(Wrecks.row(self, id, site), true)
 		elif site["kind"] == "citadel":
 			row["sealed"] = true
 			for voice: Dictionary in _c["map"]["citadels"]:
@@ -647,7 +660,7 @@ func _army_known(march: Dictionary) -> bool:
 		return true
 	if _hostile(march) and _level_of("watchtower") >= int(_c["march"]["notice_army_level"]):
 		return true
-	return march["phase"] == "busy" and int(march.get("seen", 0)) == 1
+	return march["phase"] != "out" and int(march.get("seen", 0)) == 1
 
 
 ## On its way to attack your base, or troops of yours at a camp, a deposit, a gate or on a march.
@@ -705,6 +718,16 @@ func guild() -> Array:
 				row["attacked_at"] = march["arrives"] if int(row["attacked_at"]) == 0 else mini(row["attacked_at"], march["arrives"])
 		out.append(row)
 	return out
+
+
+## The guild's goal: {"blocked", "id" ("" when none is picked), "done", "need", "finished" (today), "options": [{"id", "need", "reward", "speedup_s"}]}.
+func guild_goal() -> Dictionary:
+	return Goals.status(self)
+
+
+func pick_goal(id: String) -> String:
+	Invasion.acted(self)
+	return Goals.pick(self, id)
 
 
 ## The guild's answer to an attack on the base: whether calling makes sense, and the marches of theirs on the way.
@@ -1338,12 +1361,12 @@ func _order_blocked(order: String, target: Variant, army: Dictionary, commander:
 			if why == "" and not _holder(id).is_empty():
 				why = "deposit_taken"
 		"reinforce":
-			if kind != "guild" and not (kind in ["gate", "camp", "deposit"] and _friends(HOME, _holder(id).get("owner", ""))):
+			if kind != "guild" and not (kind in ["gate", "camp", "deposit", "wreck"] and _friends(HOME, _holder(id).get("owner", ""))):
 				return "bad_target"
 			if _supply_of(army) > _room_at(id):
 				why = "no_room"
 		"scout":
-			if kind == "guild" or site["owner"] == HOME or (kind == "gate" and _friends(HOME, _holder(id).get("owner", ""))):
+			if kind == "guild" or site["owner"] == HOME or (kind in ["gate", "wreck"] and _friends(HOME, _holder(id).get("owner", ""))):
 				return "bad_target"
 			why = _lacks({"energy": _c["march"]["scout_energy"]})
 	if why != "" or order == "scout":
@@ -1374,8 +1397,10 @@ func _march_blocked(army: Dictionary, commander: String) -> String:
 
 func _ambush_blocked(target: Variant, army: Dictionary, commander: String) -> String:
 	var prey: Dictionary = _march(String(target)) if typeof(target) == TYPE_STRING else {}
-	if prey.is_empty() or not _hostile(prey):
+	if prey.is_empty() or not (_hostile(prey) or Field.is_convoy(self, prey)):
 		return "bad_target"
+	if not _hostile(prey) and nexus() - _owner_level(prey["owner"]) >= int(_c["fairness"]["stronger_by_levels"]):
+		return "tier_too_low"
 	var why: String = _march_blocked(army, commander)
 	if why != "":
 		return why
@@ -1414,6 +1439,10 @@ func _attack_blocked(owner: String, level: int, id: String) -> String:
 	match String(site.get("kind", "")):
 		"nest", "monster":
 			return _band_blocked(site) if owner == HOME else ""
+		"wreck":
+			if now < int(site["opens_at"]):
+				return "not_open"
+			return "guildmate" if _friends(owner, _holder(id).get("owner", "")) else ""
 		"deposit", "camp":
 			var holder: Dictionary = _holder(id)
 			if holder.is_empty():
@@ -1492,7 +1521,7 @@ func _known_odds(target: String, army: Dictionary, commander: String) -> int:
 		if known["boosts"].has(boost["id"]):
 			ward = int(boost["defense_bp"])
 	return _odds(_attack_stacks(HOME, army, who, int(site["level"]) if is_base else 0, is_base and _grudge(HOME, target)),
-		_seen_stacks(known, site["level"], is_base, FULL + ward, FULL if is_base or not (site["kind"] in ["nest", "monster", "gate"]) else WorldMap.power_bp(self, site["level"]), not (site["kind"] in ["nest", "monster", "gate"])))
+		_seen_stacks(known, site["level"], is_base, FULL + ward, FULL if is_base or not (site["kind"] in ["nest", "monster", "gate"] or (site["kind"] == "wreck" and not known.has("holder"))) else WorldMap.power_bp(self, site["level"]), not (site["kind"] in ["nest", "monster", "gate"] or (site["kind"] == "wreck" and not known.has("holder")))))
 
 
 ## The defenders in a scout report, as stacks for the resolver.
@@ -1553,6 +1582,8 @@ func send(order: String, target: Variant, army: Dictionary, commander: String = 
 	for id: String in army:
 		_s["units"][id]["home"] -= int(army[id])
 	if order == "ambush":
+		if not _hostile(_march(to_site)):
+			_end_protection()
 		_ambush(HOME, _march(to_site), army, commander, Field.meeting(self, HOME, _march(to_site), army))
 		return ""
 	if order == "attack" and _kind(to_site) == "rival":
@@ -1645,8 +1676,13 @@ func _leave(march: Dictionary) -> void:
 		var site: Dictionary = _site(id)
 		site["amount"] = int(site["amount"]) - _sum(got)
 		march["load"] = _plus(march["load"], got)
+	elif march["order"] == "hold":
+		if _kind(id) == "wreck":
+			march["load"] = _plus(march["load"], Wrecks.stripped(self, march, _s["clock"]))
+		if march["owner"] == HOME:
+			Goals.count(self, "hold", (int(_s["clock"]) - int(march["starts"])) / 60, HOME)
 	_go_home(march)
-	if march["order"] == "hold":
+	if march["order"] == "hold" and _kind(id) == "gate":
 		_site(id)["respawns_at"] = int(_s["clock"]) + int(_c["gates"]["regrow_s"])
 	if march["order"] == "camp":
 		_s["sites"].erase(id)
@@ -1655,7 +1691,7 @@ func _leave(march: Dictionary) -> void:
 		_site(id)["respawns"] = int(_s["clock"]) + int(_c["map"]["deposit_respawn_s"])
 	if id != "":
 		_index.site(id)
-	if march["order"] in ["camp", "gather"]:  # nothing left there to help with
+	if march["order"] in ["camp", "gather", "hold"]:  # nothing left there to help with
 		for helper: Dictionary in _index.marches_to(id):
 			if helper["order"] == "reinforce" and helper["phase"] == "busy":
 				_go_home(helper)
@@ -1816,7 +1852,7 @@ func _defenders(id: String) -> Array:
 			out.append({"owner": id, "march": null, "units": _clean(site["units"])})
 		"nest", "monster":
 			out.append({"owner": "", "march": null, "units": site["units"].duplicate()})
-		"gate":
+		"gate", "wreck":
 			if _holder(id).is_empty():
 				out.append({"owner": "", "march": null, "units": site["units"].duplicate()})
 	for march: Dictionary in _index.marches_to(id):
@@ -1860,6 +1896,11 @@ func _sight(id: String) -> Dictionary:
 			out["resources"] = _reward(site)
 		"deposit":
 			out["resources"] = {site["resource"]: site["amount"]}
+	if site["kind"] in ["deposit", "wreck"] and not _holder(id).is_empty():  # who works it, what they have so far and when they leave
+		var holder: Dictionary = _holder(id)
+		out["holder"] = holder["owner"]
+		out["leaves_at"] = holder["ends"]
+		out["load"] = Field.carried(self, holder, now)
 	return out
 
 
@@ -1992,6 +2033,9 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 	if is_base:
 		_tower_stacks(their_level, _towers_of(their_level, _c["base_defense"]["order"] if id == HOME else site["towers"]), stand, defenders)
 
+	# What a team here has gathered, before any of those who carry it fall
+	var cargo: Dictionary = Field.carried(self, _holder(id), now) if kind in ["deposit", "wreck"] and not _holder(id).is_empty() else {}
+
 	var strength_a: int = Fight.strength(attackers)
 	var strength_d: int = maxi(Fight.strength(defenders), 1)
 	var result: Dictionary = Fight.resolve(_c["fight"], attackers, defenders)
@@ -2063,10 +2107,12 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 				site["known"] = {}
 			"deposit":
 				var victim: Dictionary = _holder(id)
-				var carried: Dictionary = _gathered(victim, now)
 				_leave(victim)
-				loot = _fit(_scale(carried, _c["fairness"]["gatherer_loss_max_bp"]), _carry_of(march["army"], level))
-				victim["load"] = _minus(victim["load"], loot)
+				site["amount"] = maxi(int(site["amount"]) - (_sum(cargo) - _sum(victim["load"])), 0)
+				if int(site["amount"]) == 0 and int(site.get("respawns", 0)) == 0:
+					site["respawns"] = now + int(_c["map"]["deposit_respawn_s"])
+				loot = _fit(_scale(cargo, _c["fairness"]["gatherer_loss_max_bp"]), _carry_of(march["army"], level))
+				victim["load"] = _minus(cargo, loot)
 				taken_over = int(site.get("respawns", 0)) == 0 and _carry_of(march["army"], level) > _sum(loot)
 			"camp":
 				_leave(_holder(id))
@@ -2083,9 +2129,22 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 				march["ends"] = now + int(_c["gates"]["hold_s"])
 				Field.tempt(self, march)
 				_emit("gate_taken", {"site": id, "by": owner, "name": site["name"]})
-	elif kind == "gate" and other == "":  # the Chorus's dead stay dead, so a gate can be worn down
+			"wreck":
+				var victim: Dictionary = _holder(id)
+				if not victim.is_empty():
+					_leave(victim)
+					loot = _fit(_scale(cargo, _c["fairness"]["gatherer_loss_max_bp"]), _carry_of(march["army"], level))
+					victim["load"] = _minus(cargo, loot)
+				site["units"] = {}
+				march["order"] = "hold"
+				march["phase"] = "busy"
+				march["starts"] = now
+				march["ends"] = site["closes_at"]
+				_emit("wreck_taken", {"site": id, "piece": site["piece"], "by": owner, "name": _site(owner).get("name", "")})
+	elif kind in ["gate", "wreck"] and other == "":  # the Chorus's dead stay dead, so a gate can be worn down
 		site["units"] = _minus(site["units"], their_fallen)
-		site["respawns_at"] = now + int(_c["gates"]["regrow_s"])
+		if kind == "gate":
+			site["respawns_at"] = now + int(_c["gates"]["regrow_s"])
 	for group: Dictionary in groups:  # helpers with nobody left go home to heal
 		if group["march"] != null and group["march"]["phase"] == "busy" and group["march"]["army"].is_empty():
 			_leave(group["march"])
@@ -2094,6 +2153,8 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 	if owner == HOME and result["won"] and _c["speedups"]["per_level_s"].has(kind):
 		speedup = int(_c["speedups"]["per_level_s"][kind]) * their_level * _taper_now("raids" if kind == "rival" else "hunts") / FULL
 		_win_speedup(speedup)
+	if owner == HOME and result["won"] and (kind == "rival" or (kind in ["nest", "monster"] and their_level >= nexus() - 3)):
+		Goals.count(self, "raid" if kind == "rival" else "hunt", 1, HOME)
 	if owner == HOME and march["commander"] != "":
 		Rift.learn(self, march["commander"], _alien_supply(their_fallen) * int(_c["commanders"]["xp_per_enemy_supply"]))
 	_index.site(id)

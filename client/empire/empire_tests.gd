@@ -30,6 +30,9 @@ static func run(expect: Callable) -> void:
 	_rivals(expect)
 	_field(expect)
 	_joint_raids(expect)
+	_wrecks(expect)
+	_convoys(expect)
+	_goals(expect)
 	_random_player(expect)
 	_world_roads(expect)
 	_gates(expect)
@@ -727,7 +730,7 @@ static func _field(expect: Callable) -> void:
 		var met: Dictionary = e.Field.meeting(e, id, mine, {"trooper_squad": 30})
 		e._ambush(id, mine, {"trooper_squad": 30}, "", met)
 		var threat: Dictionary = e.marches().filter(func(march: Dictionary) -> bool: return march["hostile"])[0]
-		expect.call([threat["to_march"], threat["at_stake"]], [mine["id"], {"alloy": 600, "energy": 0, "troops": 4, "site": false}], "what's at stake")
+		expect.call([threat["to_march"], threat["at_stake"]], [mine["id"], {"alloy": 600, "energy": 0, "glass": 0, "troops": 4, "site": false}], "what's at stake")
 		if recalled:
 			e.recall(mine["id"])
 		e.advance(int(met["at"]))
@@ -776,6 +779,107 @@ static func _joint_raids(expect: Callable) -> void:
 	expect.call(int(pair[1]["arrives"]) - int(pair[0]["arrives"]), e._c["rivals"]["joint_gap_s"], "and land one after the other")
 	e.advance(int(pair[1]["arrives"]))
 	expect.call(e.reports().filter(func(row: Dictionary) -> bool: return row["kind"] == "battle").size(), 2, "two fights, two reports")
+
+
+## A wreck opens in two places after a notice, pays more the longer it's held, and closes.
+static func _wrecks(expect: Callable) -> void:
+	var e: RefCounted = _grown(6)
+	_quiet(e)
+	e._c["wrecks"]["contest_bp"] = 0
+	e._c["prowl"]["site_bp"] = 0
+	e._c["prowl"]["march_bp"] = 0
+	e._s["units"]["trooper_squad"]["home"] = 60
+	e._s["wrecks"] = {"next_at": NOW + 60, "waits": 0}
+	e.Invasion.acted(e)
+	expect.call(_kinds(e.advance(NOW + 60)).count("wreck_down"), 2, "two pieces come down")
+	var hull: Dictionary = _site(e, "wreck")
+	expect.call([hull["piece"], hull["owner"], int(hull["opens_at"]) - e.clock()], ["hull", "", e._c["wrecks"]["notice_s"]], "the hull, not open yet")
+	expect.call(e.preview("attack", hull["id"], {"trooper_squad": 25})["blocked"], "not_open", "nobody gets in early")
+	expect.call(_kinds(e.advance(int(hull["opens_at"]))).count("wreck_open"), 2, "both open")
+	expect.call(e.restore(JSON.parse_string(JSON.stringify(e.save())), e.clock()), "", "saved while open")
+	e._site(hull["id"])["units"] = {}
+	e._s["units"]["trooper_squad"]["home"] = 30
+	expect.call(e.send("attack", hull["id"], {"trooper_squad": 25}), "", "our army goes")
+	e.advance(int(e.marches()[0]["arrives"]))
+	expect.call(_site(e, "wreck")["owner"], "home", "and holds it")
+	var from: int = e.clock()
+	e.advance(from + 1200)
+	var early: int = _site(e, "wreck")["stripped"]["alloy"]
+	e.advance(from + 2400)
+	var later: int = _site(e, "wreck")["stripped"]["alloy"]
+	expect.call([early > 0, later >= early * 39 / 10 or later == e._carry_of({"trooper_squad": 25}, 6)], [true, true], "twice the time pays four times as much, up to the carry")
+	e.recall(e.marches()[0]["id"])
+	expect.call([e.marches()[0]["load"].get("alloy", 0) > 0, _site(e, "wreck")["owner"]], [true, ""], "it leaves with what it has, and the piece is free")
+	e.advance(int(hull["closes_at"]))
+	expect.call(e.world()["sites"].filter(func(site: Dictionary) -> bool: return site["kind"] == "wreck"), [], "closed and gone")
+
+	# A rival who takes it takes most of what was stripped.
+	e = _grown(6)
+	_quiet(e)
+	e._c["wrecks"]["contest_bp"] = 0
+	e._s["protected_until"] = NOW
+	e._s["wrecks"] = {"next_at": NOW + 60, "waits": 0}
+	e.Invasion.acted(e)
+	e.advance(NOW + 60)
+	hull = _site(e, "wreck")
+	e.advance(int(hull["opens_at"]))
+	e._site(hull["id"])["units"] = {}
+	e._s["units"]["trooper_squad"]["home"] = 5
+	e.send("attack", hull["id"], {"trooper_squad": 5})
+	e.advance(int(e.marches()[0]["arrives"]) + 1800)
+	var id: String = _site(e, "rival")["id"]
+	e._site(id)["level"] = 6
+	e._depart(id, "attack", e._spot(hull["id"]), hull["id"], {"trooper_squad": 30}, "", {"arrives": e.clock() + 60})
+	var threat: Dictionary = e.marches().filter(func(march: Dictionary) -> bool: return march["hostile"])[0]
+	expect.call([int(threat["at_stake"]["alloy"]) > 0, threat["at_stake"]["site"]], [true, true], "the threat says what it would take")
+	e.advance(e.clock() + 60)
+	expect.call([e.reports()[0]["loot"].get("alloy", 0), _site(e, "wreck")["owner"]], [threat["at_stake"]["alloy"], id], "and takes just that, and the piece")
+
+	# None comes down while the player is away, and one does soon after they're back.
+	e = _grown(6)
+	_quiet(e)
+	expect.call(_kinds(e.advance(NOW + 3 * DAY)).has("wreck_down"), false, "none for nobody")
+	e.recall("")  # anything they do
+	expect.call(_kinds(e.advance(e.clock() + int(e._c["wrecks"]["back_s"]))).has("wreck_down"), true, "one for who's back")
+
+
+## A rival's gathering team that our scout saw can be met on its way home.
+static func _convoys(expect: Callable) -> void:
+	var e: RefCounted = _grown(6)
+	var id: String = _raider(e, {})
+	e._s["units"]["trooper_squad"]["home"] = 40
+	var march: Dictionary = e._depart(id, "gather", e._spot(id), "", {"trooper_squad": 3})
+	march["load"] = {"alloy": 500}
+	march["phase"] = "back"
+	march["to"] = e._spot(id)
+	march["path"] = [e._spot("home").map(func(at: int) -> int: return at * 1000), e._spot(id).map(func(at: int) -> int: return at * 1000)]
+	march["arrives"] = e.clock() + 3600
+	e._index.march(march["id"])
+	expect.call(e.preview("ambush", march["id"], {"trooper_squad": 25})["blocked"], "bad_target", "nobody knows what an unseen march has")
+	march["seen"] = 1
+	expect.call(e.marches()[0]["load"], {"alloy": 500}, "seen while it gathered, its load is known")
+	expect.call(e.send("ambush", march["id"], {"trooper_squad": 25}), "", "so we go")
+	e.advance(int(e.marches()[1]["arrives"]))
+	expect.call([e.reports()[0]["won"], e.reports()[0]["loot"]], [true, {"alloy": 300}], "and take most of it")
+
+
+## One goal at a time, picked by the player; the next is there at once and asks for more.
+static func _goals(expect: Callable) -> void:
+	var e: RefCounted = _grown(3)
+	expect.call(e.pick_goal("hunt"), "locked", "not for beginners")
+	e = _grown(6)
+	_quiet(e)
+	expect.call([e.pick_goal("dance"), e.pick_goal("hold"), e.pick_goal("hold")], ["unknown", "", "already_on"], "picking")
+	var goal: Dictionary = e.guild_goal()
+	e.Goals.count(e, "hunt", 5, "home")
+	expect.call(e.guild_goal()["done"], 0, "only what the goal asks for counts")
+	var before: int = e.speedups()["seconds"]
+	e.Goals.count(e, "hold", int(goal["need"]), "home")
+	expect.call([_kinds(e.advance(e.clock())), e.guild_goal()["id"], int(e.speedups()["seconds"]) > before], [["goal_done"], "", true], "done and paid")
+	e.pick_goal("hold")
+	expect.call(e.guild_goal()["need"], int(goal["need"]) * 3 / 2, "the next asks for half as much again")
+	e.advance(e.clock() + DAY)
+	expect.call(e.guild_goal()["options"][2]["need"], goal["need"], "until a day has passed")
 
 
 ## Rivals know only what their scouts saw, bring counters to it, and fight over ground. The guild answers a call.
