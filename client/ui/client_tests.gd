@@ -18,6 +18,9 @@ const WorldView := preload("res://game/world/world_view.gd")
 const WorldHud := preload("res://game/world/world_hud.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
 const EmpireRun := preload("res://game/empire_run.gd")
+const Lens := preload("res://game/region/lens.gd")
+const LandPlan := preload("res://game/region/land_plan.gd")
+const Region := preload("res://scenes/region.gd")
 const BattleShow := preload("res://game/world/battle_show.gd")
 const MarchLines := preload("res://game/world/march_lines.gd")
 const Empire := preload("res://empire/empire.gd")
@@ -169,6 +172,7 @@ static func run(host: Node) -> PackedStringArray:
 	_the_sector_map(host, bundle, expect)
 	_choosing_an_army(host, bundle, expect)
 	_a_fight_replayed(host, expect)
+	_the_region(expect)
 	await _orders_on_the_map(host, expect)
 	return failures
 
@@ -580,6 +584,49 @@ static func _choosing_an_army(host: Node, bundle: Dictionary, expect: Callable) 
 	expect.call(facing["strong"].any(func(klass: String) -> bool: return facing["weak"].has(klass)), false, "a class is never both")
 	expect.call(facing["strong"].is_empty() or facing["weak"].is_empty(), false, "one kind of unit beats some and loses to some")
 	hud.free()
+
+
+## The region's lens can be turned around, its land pieces exist and fit, and roads cross ravines only at bridges.
+static func _the_region(expect: Callable) -> void:
+	var lens := Lens.new()
+	lens.eye = Vector2(5000, 9000)
+	for zoom: float in [0.3, 0.5, 1.1]:
+		lens.set_zoom(zoom)
+		var off: float = 0.0
+		for at: Vector2 in [Vector2(360, 800), Vector2(30, 420), Vector2(700, 1150)]:
+			off = maxf(off, lens.to_screen(lens.to_land(at)).distance_to(at))
+		expect.call(off < 0.5, true, "the lens and back, at zoom %s" % zoom)
+		expect.call(lens.nearness(Vector2(0, 5000)) < 1.0 and lens.nearness(Vector2(0, 9300)) > 1.0, true, "far land is smaller")
+	for way: String in LandPlan.KINDS:
+		for i in int(LandPlan.KINDS[way]):
+			for size: String in ["land", "far"]:
+				var path: String = "res://art/region/%s/%s_%d.webp" % [size, way, i + 1]
+				expect.call(ResourceLoader.exists(path), true, path)
+	var plan := LandPlan.new(Region.CORNERS, [], Region.BRIDGES)
+	var torn: Array = []
+	var missing: Array = []
+	for y in range(-2, 13):
+		for x in range(-2, 11):
+			var way: String = plan.ravine(Vector2i(x, y))
+			if way.contains("e") != plan.ravine(Vector2i(x + 1, y)).contains("w") or way.contains("s") != plan.ravine(Vector2i(x, y + 1)).contains("n"):
+				torn.append(Vector2i(x, y))
+			if not way.is_empty() and not LandPlan.KINDS.has(way):
+				missing.append(way)
+	expect.call([torn, missing], [[], []], "ravines go on from piece to piece, and every kind has a picture")
+	for at: Vector2i in Region.BRIDGES:
+		expect.call(plan.ravine(at) in ["ns", "ew"], true, "a bridge crosses a straight ravine: %s" % at)
+	for name: String in Region.ROADS:
+		for at: Vector2 in Region.ROADS[name]:
+			var piece := Vector2i(at.floor())
+			expect.call(plan.ravine(piece).is_empty() or Region.BRIDGES.has(piece) or _off_ravine(at - Vector2(piece), plan.ravine(piece)), true, "road %s at %s has ground under it" % [name, at])
+
+
+## Whether a spot in a piece (0 to 1) stays clear of its ravine.
+static func _off_ravine(at: Vector2, way: String) -> bool:
+	for arm: Array in [["n", Rect2(0.36, -1, 0.28, 1.6)], ["s", Rect2(0.36, 0.4, 0.28, 1.6)], ["w", Rect2(-1, 0.36, 1.6, 0.28)], ["e", Rect2(0.4, 0.36, 1.6, 0.28)]]:
+		if way.contains(arm[0]) and (arm[1] as Rect2).has_point(at):
+			return false
+	return true
 
 
 ## The replay ends on the report's numbers and never shows a fallen kind still standing.

@@ -35,12 +35,16 @@ var _speed: Vector2 = Vector2.ZERO
 func _init() -> void:
 	lens = land.lens
 	var night := ColorRect.new()
-	night.color = Color(0.10, 0.095, 0.13)
+	night.color = Land.HAZE
 	night.size = Vector2(720, 1600)
 	night.z_index = -400
 	add_child(night)
 	_sky.texture = load(Land.DIR + "horizon.webp")
 	_sky.z_index = -399
+	var fade := Shader.new()
+	fade.code = "shader_type canvas_item;\nvoid fragment() { COLOR.a = 1.0 - smoothstep(0.66, 0.97, UV.y); }"
+	_sky.material = ShaderMaterial.new()
+	(_sky.material as ShaderMaterial).shader = fade
 	add_child(_sky)
 	add_child(land)
 	add_child(_roads)
@@ -90,8 +94,8 @@ func _process(delta: float) -> void:
 	columns.queue_redraw()
 	marks.queue_redraw()
 	# The horizon stands still while the land moves under it, and turns a little with the eye
-	_sky.position = Vector2(window.x / 2.0 + 150.0 - (lens.eye.x - bounds.get_center().x) * 0.03, lens.middle.y - lens.horizon - 74.0)
-	_sky.scale = Vector2.ONE * 0.72
+	_sky.position = Vector2(window.x / 2.0 + 90.0 - (lens.eye.x - bounds.get_center().x) * 0.03, lens.middle.y - lens.horizon - 40.0)
+	_sky.scale = Vector2.ONE * 0.6
 
 
 func _drag(by: Vector2) -> void:

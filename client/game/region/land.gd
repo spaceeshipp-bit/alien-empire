@@ -12,8 +12,8 @@ const PIECE := LandPlan.PIECE
 const MARGIN := 64.0  # picture around a piece, in its pixels (tools/art/region/pieces.py)
 const SIZE := Vector2(PIECE + 2.0 * MARGIN, 724.0 + 2.0 * MARGIN)
 const NEAR := 0.52  # pieces seen bigger than this get the full picture
-const KEPT := 12  # full pictures kept
-const HAZE := Color(0.235, 0.22, 0.285)
+const KEPT := 14  # full pictures kept
+const HAZE := Color(0.262, 0.247, 0.285)
 
 ## The lens, for shaders. Works on a point in the ground's picture (land x, land y * SQUASH).
 const PROJECT := """
@@ -45,24 +45,59 @@ vec3 air(vec3 color, float near, vec2 at) {
 	return mix(color, haze * (0.85 + 0.35 * bank), thick);
 }
 """
-const GROUND := PROJECT + """
+const ROCK := """
+// Brings out what lies in shadow, and lets light drift in the abyss.
+vec3 rock(vec3 color, vec2 at) {
+	float deep = clamp((color.b - max(color.r, color.g) * 1.3) * 5.0, 0.0, 1.0);
+	float light = dot(color, vec3(0.35, 0.45, 0.2));
+	color = color * (mix(2.5, 0.88, smoothstep(0.0, 0.15, light)) + 0.75 * smoothstep(0.17, 0.42, light));
+	color = mix(vec3(dot(color, vec3(0.35, 0.45, 0.2))), color, 0.8) * vec3(1.0, 0.97, 1.0);
+	float drift = texture(mist, at * vec2(0.0011, 0.0016) + vec2(clock * -0.004, clock * 0.009)).r;
+	return mix(color, color * vec3(0.95, 0.85, 0.8) * (0.4 + 0.9 * drift) + vec3(0.21, 0.13, 0.31) * smoothstep(0.42, 0.95, drift), deep);
+}
+"""
+const GROUND := PROJECT + ROCK + """
 void vertex() {
 	spot = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 	VERTEX = lens(spot);
 	nearness = near_at(spot);
 }
 void fragment() {
-	COLOR.rgb = air(texture(TEXTURE, UV).rgb * 1.12, nearness, spot);
+	COLOR.rgb = air(rock(texture(TEXTURE, UV).rgb, spot), nearness, spot);
 	// Each piece fades in over the ones before it, at its left and far side
 	vec2 edge = clamp(UV * vec2(%f, %f) / 110.0, 0.0, 1.0);
 	COLOR.a = edge.x * edge.y * smoothstep(0.21, 0.34, nearness);
 }
 """ % [SIZE.x, SIZE.y]
 
+## A landform cut from a piece, to stand elsewhere. Its alpha is in the corners' colors.
+const STAMP := PROJECT + ROCK + """
+varying float strength;
+void vertex() {
+	spot = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+	VERTEX = lens(spot);
+	nearness = near_at(spot);
+	strength = COLOR.a;
+}
+void fragment() {
+	COLOR = vec4(air(rock(texture(TEXTURE, UV).rgb, spot), nearness, spot), strength * smoothstep(0.21, 0.34, nearness));
+}
+"""
+## Ridges, craters and broken shelves worth standing elsewhere: [piece, middle and reach in its picture].
+const FORMS: Array = [["open_6", Vector2(460, 210), Vector2(170, 130)], ["open_6", Vector2(740, 520), Vector2(280, 200)], ["open_4", Vector2(660, 330), Vector2(450, 290)],
+	["open_9", Vector2(600, 420), Vector2(470, 350)], ["open_3", Vector2(570, 550), Vector2(420, 210)], ["open_11", Vector2(420, 540), Vector2(380, 230)],
+	["open_5", Vector2(780, 300), Vector2(180, 140)], ["open_7", Vector2(570, 440), Vector2(350, 300)], ["open_8", Vector2(730, 270), Vector2(380, 280)], ["open_8", Vector2(440, 550), Vector2(170, 130)]]
+## Where they may stand in a piece, clear of any ravine's arms.
+const CORNERS: Array = [Vector2(0.17, 0.2), Vector2(0.83, 0.18), Vector2(0.19, 0.82), Vector2(0.82, 0.8)]
+
+## Whether ground at a spot is free, with this much room: func(at: Vector2, room: float) -> bool.
+var is_free: Callable
 var lens := Lens.new()
 var plan: LandPlan
 var _pieces: Dictionary = {}  # Vector2i -> MeshInstance2D
 var _mesh: ArrayMesh
+var _stamp_material: ShaderMaterial
+var _stamp_meshes: Array = []
 var _materials: Array = []  # every material that uses the lens
 var _full: Dictionary = {}  # name -> Texture2D
 var _used: Array = []  # names, the last used last
@@ -72,6 +107,7 @@ var _loading: Dictionary = {}
 func _init() -> void:
 	_mesh = _grid(8, 6)
 	material = lens_material(GROUND)
+	_stamp_material = lens_material(STAMP)
 
 
 ## A material that sees through the lens. Its shader starts with PROJECT.
@@ -116,6 +152,9 @@ func see(window: Vector2, clock: float) -> void:
 			var name: String = _pieces[at].get_meta("name")
 			var near: float = lens.nearness(Vector2(x + 0.5, y + 1.0) * PIECE) * lens.zoom
 			_pieces[at].texture = _picture(name, near > NEAR and not Detail.low)
+			for stamp: MeshInstance2D in _pieces[at].get_meta("stamps"):
+				stamp.visible = near > 0.15
+				stamp.texture = _picture(stamp.get_meta("name"), near * 0.6 > NEAR and not Detail.low)
 
 
 ## Pieces in the corners of the seen rectangle are mostly beside the screen: far land is wide.
@@ -137,12 +176,42 @@ func _piece(at: Vector2i) -> MeshInstance2D:
 	out.z_index = clampi(at.y, -100, 100) - 200  # nearer rows cover farther ones
 	RenderingServer.canvas_item_set_custom_rect(out.get_canvas_item(), true, Rect2(-1e7, -1e7, 2e7, 2e7))
 	add_child(out)
+	out.set_meta("stamps", _stamps(out, at))
 	# Within a row, the later covers the earlier: keep them in order from the left.
 	var order: int = 0
 	for other: Node in get_children():
 		if other != out and (other as Node2D).position.x < out.position.x:
 			order = maxi(order, other.get_index() + 1)
 	move_child(out, mini(order, get_child_count() - 1))
+	return out
+
+
+## Up to three landforms on a piece, always the same ones, where no road or place wants the room.
+func _stamps(piece: Node2D, at: Vector2i) -> Array:
+	var out: Array = []
+	if _stamp_meshes.is_empty():
+		for form: Array in FORMS:
+			_stamp_meshes.append(_grid(8, 6, form[1], form[2]))
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash(at)
+	for corner: Vector2 in CORNERS:
+		var pick: int = luck.randi() % FORMS.size()
+		var size: float = luck.randf_range(0.8, 1.15) * (130.0 if FORMS[pick][2].x < 200.0 else 230.0)
+		var spot: Vector2 = (Vector2(at) + corner + Vector2(luck.randf_range(-0.07, 0.07), luck.randf_range(-0.07, 0.07))) * PIECE
+		if luck.randf() < 0.25 or is_free.is_valid() and not is_free.call(spot, size * 0.8):
+			continue
+		var stamp := MeshInstance2D.new()
+		stamp.mesh = _stamp_meshes[pick]
+		stamp.material = _stamp_material
+		stamp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		stamp.scale = Vector2.ONE * size / FORMS[pick][2].x
+		stamp.position = Vector2(spot.x, spot.y * Lens.SQUASH) - piece.position
+		stamp.z_as_relative = false
+		stamp.z_index = -90
+		stamp.set_meta("name", FORMS[pick][0])
+		RenderingServer.canvas_item_set_custom_rect(stamp.get_canvas_item(), true, Rect2(-1e7, -1e7, 2e7, 2e7))
+		piece.add_child(stamp)
+		out.append(stamp)
 	return out
 
 
@@ -175,14 +244,23 @@ func waiting() -> bool:
 	return not _loading.is_empty()
 
 
-static func _grid(across: int, down: int) -> ArrayMesh:
+## A piece's mesh, or, with a middle and reach, a cut from its picture that fades out at its rim.
+static func _grid(across: int, down: int, middle: Vector2 = Vector2.ZERO, reach: Vector2 = Vector2.ZERO) -> ArrayMesh:
 	var points := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	var order := PackedInt32Array()
+	var colors := PackedColorArray()
 	for y in down + 1:
 		for x in across + 1:
-			uvs.append(Vector2(float(x) / across, float(y) / down))
-			points.append(uvs[-1] * SIZE)
+			var share := Vector2(float(x) / across, float(y) / down)
+			if reach == Vector2.ZERO:
+				uvs.append(share)
+				points.append(share * SIZE)
+				colors.append(Color.WHITE)
+			else:
+				points.append((share * 2.0 - Vector2.ONE) * reach)
+				uvs.append((middle + points[-1]) / SIZE)
+				colors.append(Color(1, 1, 1, 1.0 - smoothstep(0.55, 0.98, (share * 2.0 - Vector2.ONE).length())))
 			if x < across and y < down:
 				var i: int = y * (across + 1) + x
 				order.append_array([i, i + 1, i + across + 1, i + 1, i + across + 2, i + across + 1])
@@ -191,6 +269,7 @@ static func _grid(across: int, down: int) -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = order
+	arrays[Mesh.ARRAY_COLOR] = colors
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return out

@@ -11,7 +11,7 @@ const TURNS := 16
 const LONG := 92.0  # land units a cell shows
 const GAP := 74.0  # from one vehicle to the next
 const MOST := 9
-const DUST := Color(0.62, 0.52, 0.43)
+const DUST := Color(0.74, 0.65, 0.56)
 const HAZE := Land.HAZE
 
 var lens: Lens
@@ -57,7 +57,7 @@ func _draw() -> void:
 			var life: float = fposmod(clock * 0.55 + one[4] + k / 3.0, 1.0)
 			var at: Vector2 = one[0] + back * (18.0 + 95.0 * life) + Vector2(sin(one[4] * 9.0 + k) * 10.0, -16.0 * life) * one[1]
 			var size: float = (56.0 + 120.0 * life) * one[1]
-			var alpha: float = 0.62 * (1.0 - life) * minf(1.0, life * 5.0) * smoothstep(0.24, 0.5, one[5])
+			var alpha: float = 0.8 * (1.0 - life) * minf(1.0, life * 5.0) * smoothstep(0.24, 0.5, one[5])
 			draw_texture_rect_region(_sheet, Rect2(at - Vector2.ONE * size / 2.0, Vector2.ONE * size), Rect2(0, CELL * 3.0, CELL, CELL), Color(DUST, alpha))
 	for one: Array in seen:
 		var turn: int = posmod(roundi((one[2] as Vector2).angle() / TAU * TURNS), TURNS)

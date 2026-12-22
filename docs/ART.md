@@ -110,6 +110,19 @@ The map (`client/scenes/world.gd`, `client/game/world/`, D-048) uses the same st
 - **Risk is said out loud:** the army picker warns when a target is unscouted or its report is old, and says what is left to defend home. Warnings carry a sign as well as a color.
 - **Text thins out as you zoom out:** first names go, then levels; the badges stay.
 
+### The region
+
+The new look of the world map (D-050 to D-052), built as one region to judge before the game's map moves over to it: `godot --path client res://scenes/region.tscn`. Its places and armies are made up. The target is `docs/art/concept/world_region_wide.jpg`.
+
+- **Ground from pieces, never a picture of the world.** The land is a grid of 8 by 8 tile pieces. Each corner of the grid belongs to a plateau, and a ravine runs between corners that belong to different ones (`land_plan.gd`). So a world of any size is a few letters. Near its edges, every piece is the same plain and a ravine always crosses an edge in the middle, so any two pieces fit.
+- **Streamed.** `land.gd` keeps only the pieces in sight, each picture once, with small versions for far land. What it holds depends on the screen, not on the world.
+- **One eye, one sun.** Everything is drawn from 45 degrees up, with the sun in the upper left. `lens.gd` makes far land shrink toward the horizon. The ground's shader does the same sum, so places stand exactly on it.
+- **Light and air:** relief and shadows are baked into the pieces. Haze, drifting banks of mist, dust behind armies and flickering lamps are added while playing.
+- **Signs** (`marks.gd`) are thin: a shape and a color for each side, a level, a name and a rule under them. Hexagon: you. Shield: guild. Star: rival. Shard: Chorus. Red triangle: an attack on you.
+- **Three ranges:** a fortress close up, the region with its horizon, and the world from orbit (`world_picture.gd`), which shows only the citadels, gates, regions and you.
+
+To rebuild the art: `pip install bpy scipy pillow`, then in `tools/art/region/` run `bake.py` (about a minute a piece), `vehicles.py` and `finish.py`. `pieces.py` lists the pieces; `land_plan.gd` must count the same ones. The places are AI-made and listed in the [asset log](ASSET_LOG.md).
+
 ### The base
 
 The base (`client/scenes/base.gd`, `client/game/base/`, D-053) is a fortress on a plate in the abyss, seen from above at a slant. Its look is a stand-in until the owner picks a direction, so everything is built to be swapped.

@@ -27,15 +27,16 @@ def noise(size: int, cells: int, octaves: int, rng) -> np.ndarray:
 
 def road(rng) -> Image.Image:
     """A dusty track, running left to right, that fades out at its sides."""
-    wide, tall = 512, 128
-    n = noise(512, 8, 6, rng)
-    a, b = n[:tall], n[200 : 200 + tall]
+    wide, tall = 1024, 256
+    n = noise(1024, 8, 8, rng)
+    fine = noise(1024, 96, 3, rng)[:tall]
+    a, b = n[:tall], n[400 : 400 + tall]
     y = np.abs(np.linspace(-1, 1, tall))[:, None] + (a - 0.5) * 0.55
     alpha = np.clip((0.92 - y) / 0.55, 0, 1) ** 1.2 * (0.55 + 0.45 * b)
-    ruts = sum(np.exp(-(((np.linspace(-1, 1, tall)[:, None] - at + (n[100 : 100 + tall] - 0.5) * 0.06) / 0.055) ** 2)) for at in (-0.36, -0.13, 0.13, 0.36))
-    light = 0.80 + 0.45 * b - 0.34 * ruts * (0.4 + 0.6 * a)
-    rgb = np.array([116, 97, 82])[None, None] * light[..., None]
-    return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha * 235]).astype(np.uint8)).resize((wide, tall))
+    ruts = sum(np.exp(-(((np.linspace(-1, 1, tall)[:, None] - at + (n[300 : 300 + tall] - 0.5) * 0.06) / 0.045) ** 2)) for at in (-0.36, -0.13, 0.13, 0.36))
+    light = 0.62 + 0.42 * b + 0.42 * fine - 0.40 * ruts * (0.35 + 0.65 * a)
+    rgb = np.array([146, 120, 96])[None, None] * light[..., None]
+    return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha * 235]).astype(np.uint8))
 
 
 def main(baked: Path, places: Path, vehicles: Path, world: Path) -> None:

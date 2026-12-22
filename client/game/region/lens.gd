@@ -9,7 +9,7 @@ const SQUASH := 0.70710678  # what the slanted view leaves of depth
 const FARTHEST := 0.21
 ## [zoom, how far the horizon is above the middle, in pixels]. In the region view it shows;
 ## closer in it would only take room from the battle, and from far up you look down.
-const HORIZONS: Array = [[0.2, 1500.0], [0.3, 950.0], [0.42, 640.0], [0.6, 640.0], [0.85, 1150.0], [1.2, 1300.0]]
+const HORIZONS: Array = [[0.2, 1600.0], [0.33, 1120.0], [0.42, 700.0], [0.6, 700.0], [0.85, 1150.0], [1.2, 1300.0]]
 
 var eye: Vector2 = Vector2.ZERO  # the land at the middle
 var middle: Vector2 = Vector2(360, 800)

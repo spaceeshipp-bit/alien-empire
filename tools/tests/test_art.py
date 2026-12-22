@@ -190,3 +190,18 @@ def test_color_vision_simulation_keeps_greys_grey():
     for vision in color_check.VISION:
         out = color_check.simulate([0.5, 0.5, 0.5], vision)
         assert out == pytest.approx([0.5, 0.5, 0.5], abs=0.01), vision
+
+
+def test_the_region_counts_the_pieces_that_were_baked():
+    """The game picks land by number, so its count must be the generator's."""
+    sys.path.insert(0, str(REPO / "tools/art/region"))
+    import pieces
+
+    code = (REPO / "client/game/region/land_plan.gd").read_text()
+    counted = {kind: int(n) for kind, n in re.findall(r'"(\w+)": (\d+)', re.search(r"KINDS: Dictionary = \{(.*?)\}", code).group(1))}
+    made: dict = {}
+    for name in pieces.PIECES:
+        made[name.rsplit("_", 1)[0]] = made.get(name.rsplit("_", 1)[0], 0) + 1
+    assert counted == made
+    log = (REPO / "docs/ASSET_LOG.md").read_text()
+    assert "client/art/region/places/" in log
