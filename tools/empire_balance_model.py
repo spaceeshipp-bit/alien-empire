@@ -70,8 +70,12 @@ class Rules:
 
     def cost_of_army(self, army: dict[str, int], level: int = 1) -> int:
         """Alloy and Energy together, one for one (the game has no exchange rate: provisional), for a colony of a Nexus level."""
-        growth = self.c["army"].get("cost_growth_bp", FULL)
-        return sum(n * sum(grow(v, growth, level - 1) for v in self.units[u]["cost"].values()) for u, n in army.items())
+        growth, early = self.c["army"].get("cost_growth_bp", FULL), self.c["army"].get("early_cost_bp", [])
+
+        def one(base: int) -> int:
+            cost = grow(base, growth, level - 1)
+            return max(cost * early[level - 1] // FULL, 1) if level <= len(early) else cost
+        return sum(n * sum(one(v) for v in self.units[u]["cost"].values()) for u, n in army.items())
 
     def train_s(self, army: dict[str, int]) -> int:
         return sum(n * self.units[u]["train_s"] for u, n in army.items())

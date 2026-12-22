@@ -64,7 +64,7 @@ def model_answers(rules: Rules, cases: list[dict[str, Any]], levels: int) -> dic
         economy.append({"level": level, "cost": {k: rules.building_cost(k, level) for k in rules.buildings}, "seconds": {k: rules.building_s(k, level) for k in rules.buildings},
                         "supply_limit": rules.supply_limit(level), "alloy": rules.per_hour("alloy", level), "energy": rules.per_hour("energy", level),
                         "storage": rules.storage("alloy", level, level), "secured": rules.secured(level), "carry": rules.carry_of({"trooper_squad": 7, "bulwark_mech": 3}, level),
-                        "towers": rules.towers_of(level), "pool": rules.pool(level * 900)})
+                        "towers": rules.towers_of(level), "pool": rules.pool(level * 900), "units_cost": rules.cost_of_army({u: 1 for u in rules.unit_ids}, level)})
     return {"fights": fights, "economy": economy}
 
 

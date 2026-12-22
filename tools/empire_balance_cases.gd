@@ -36,7 +36,11 @@ func _init() -> void:
 	for level: int in range(1, int(cases["levels"]) + 1):
 		var row: Dictionary = {"level": level, "cost": {}, "seconds": {}, "supply_limit": e.supply_limit(level), "alloy": e._yield("alloy", level), "energy": e._yield("energy", level),
 			"storage": e._cap("alloy", level, level), "secured": e._secured("alloy", level), "carry": e._carry_of({"trooper_squad": 7, "bulwark_mech": 3}, level),
-			"towers": e._towers_of(level, e._c["base_defense"]["order"]), "pool": e._pool(level * 900)}
+			"towers": e._towers_of(level, e._c["base_defense"]["order"]), "pool": e._pool(level * 900), "units_cost": 0}
+		for unit: String in e._units:
+			var one: Dictionary = e._unit_cost(unit, level)
+			for resource: String in one:
+				row["units_cost"] += int(one[resource])
 		for kind: String in kinds:
 			row["cost"][kind] = e._cost_of(kind, level)
 			row["seconds"][kind] = e._seconds_of(kind, level)
