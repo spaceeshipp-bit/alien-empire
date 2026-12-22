@@ -42,6 +42,11 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
   - a march also has `hostile` (on its way to attack you), `army_known`, `load`, `wounded`, `commander`, and `ends` for one that gathers, camps or reinforces
   - `status()` has the Nexus level, Integrity, protection, builders, army size and towers; `shelter_room() -> {"supply", "limit"}`
   - more events: `boost_started`, `overrun`, `guild_attacked` (a guildmate needs help); `attack_incoming` has `march`, `from_name`, `target`, `arrives` and the known part of `army`
+  - `preview` of an attack also has `odds_bp`: the army against the last scout report and nothing newer (10000 is even, more is better, -1 without a report or an army)
+  - `help() -> {"blocked", "coming": [march ids]}` and the command `call_help()`: asks guildmates who can be there in time to reinforce the base against the attack on its way
+  - `ranking() -> {"boards": [{"id": "power" | "raids" | "rift", "rows": [{"rank", "site", "name", "kind", "level", "score"}]}]}`: the player, rivals and guildmates, best first
+  - a battle report on your base has `loot_waiting`: the part of `loot` that was still in the producers
+  - who wins an attack on a deposit works it: the march's order becomes `gather`
   - boosts are `war_note` and `ward_note`; `set_boost("")` stops the note. Glass is a third resource, `glass`
 - Commands, each returning "" or a reason key: `upgrade(id)`, `build(type, slot)`, `train(unit, count)`, `heal()`, `send(order, target, army)`, `recall(march_id)`, `shelter(army)`, `unshelter()`, `set_boost(id)`
 - Orders for `send`: `attack`, `scout`, `gather`, `camp` (target is a tile), `reinforce`. Recalling a camp or a reinforcement brings it home.

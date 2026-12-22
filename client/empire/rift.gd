@@ -101,9 +101,7 @@ static func _first(e: RefCounted, level: int) -> Dictionary:
 
 
 static func _repeat(e: RefCounted, level: int) -> Dictionary:
-	var out: Dictionary = e._scale(_first(e, level), e._c["rift"]["repeat_bp"])
-	if _repeats_left(e) <= 0:
-		return {"xp": out["xp"]}
+	var out: Dictionary = e._scale(_first(e, level), e._c["rift"]["repeat_bp"] if _repeats_left(e) > 0 else e._c["rift"]["tired_repeat_bp"])
 	out.erase("glass")
 	return out
 
@@ -133,7 +131,8 @@ static func _waiting(e: RefCounted) -> Dictionary:
 	return out
 
 
-## The next level to clear: "level" is best + 1. "repeat" is what clearing the best level again pays now.
+## The next level to clear: "level" is best + 1. "repeat" is what clearing the best level again pays now: the first few a day
+## pay more ("repeats_left"), and later ones little, but never nothing.
 static func status(e: RefCounted) -> Dictionary:
 	var best: int = e._s["rift"]["best"]
 	var level: int = best + 1
@@ -163,11 +162,10 @@ static func finish(e: RefCounted, level: int, commander: String, result: Diction
 		rift["best"] = level
 	else:
 		pay = _repeat(e, level)
-		if _repeats_left(e) > 0:
-			if int(e._s["clock"]) - int(rift["day_start"]) >= DAY:
-				rift["day_start"] = e._s["clock"]
-				rift["repeats"] = 0
-			rift["repeats"] = int(rift["repeats"]) + 1
+		if int(e._s["clock"]) - int(rift["day_start"]) >= DAY:
+			rift["day_start"] = e._s["clock"]
+			rift["repeats"] = 0
+		rift["repeats"] = int(rift["repeats"]) + 1
 	out["xp"] = pay["xp"]
 	pay.erase("xp")
 	out["resources"] = e._gain(pay, "rift")

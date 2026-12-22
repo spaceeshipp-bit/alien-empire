@@ -17,7 +17,7 @@ static func fill(e: RefCounted) -> void:
 	var home: Array = corners[e._roll(4)]
 	e._s["sites"][HOME] = {"kind": "home", "x": home[0], "y": home[1], "level": 1, "owner": HOME, "name": "", "known": {}}
 	var near: int = map["near_tiles"]
-	for what: Array in [["monster", 1], ["deposit", 1, "alloy"], ["guild", 2], ["rival", 1], ["nest", 1], ["deposit", 1, "energy"], ["rift", 1], ["monster", 1], ["monster", 1], ["monster", 2], ["nest", 2], ["rival", 2]]:
+	for what: Array in [["monster", 1], ["deposit", 1, "alloy"], ["guild", 3], ["rival", 2], ["nest", 1], ["deposit", 1, "energy"], ["rift", 1], ["monster", 1], ["monster", 1], ["monster", 2], ["nest", 2], ["rival", 3]]:
 		_add(e, what[0], _near(e, home, 3, near), what[1], what[2] if what.size() > 2 else "")
 	for kind: String in ["rival", "guild", "nest", "monster", "deposit", "rift"]:
 		var wanted: int = map[{"rival": "rivals", "guild": "guildmates", "nest": "nests", "monster": "monsters", "deposit": "deposits", "rift": "rifts"}[kind]]
@@ -60,6 +60,11 @@ static func _add(e: RefCounted, kind: String, spot: Array, level: int, resource:
 	return id
 
 
+## How strong each alien of a tier is, against tier 1.
+static func power_bp(e: RefCounted, level: int) -> int:
+	return e._grow(FULL, e._c["map"]["alien_growth_bp"], level - 1)
+
+
 static func _amount(e: RefCounted, level: int) -> int:
 	return e._grow(e._c["map"]["deposit_amount"], e._c["map"]["reward_growth_bp"], level - 1)
 
@@ -72,7 +77,7 @@ static func stock_aliens(e: RefCounted, site: Dictionary) -> void:
 	var supply: int = int(map[kind + "_supply"]) + int(map[kind + "_supply_per_tier"]) * (int(site["level"]) - 1)
 	var first: String = kinds[e._roll(kinds.size())]
 	site["units"] = {}
-	site["power_bp"] = e._grow(FULL, map["alien_growth_bp"], int(site["level"]) - 1)
+	site["power_bp"] = power_bp(e, site["level"])
 	site["respawns"] = 0
 	if kind == "monster":
 		site["alien"] = first
@@ -134,14 +139,20 @@ static func _tier_at(e: RefCounted, spot: Array, kind: String) -> int:
 
 ## Something cleared or emptied comes back: a nest where it was, a pack or a deposit somewhere new.
 static func respawn(e: RefCounted, site: Dictionary) -> void:
+	var map: Dictionary = e._c["map"]
 	site["known"] = {}
 	if site["kind"] != "nest":
 		var home: Array = e._spot(HOME)
-		var spot: Array = _near(e, home, 3, int(e._c["map"]["near_tiles"]) * 2) if e._roll(3) > 0 else free_spot(e, home, 0)
+		var spot: Array = _near(e, home, 3, int(map["near_tiles"]) * 2) if e._roll(3) > 0 else free_spot(e, home, 0)
 		site["x"] = spot[0]
 		site["y"] = spot[1]
 		# near the player, as strong as the player can use
-		site["level"] = maxi(_tier_at(e, spot, site["kind"]), mini(e.nexus() - 1 + e._roll(2), 6)) if e._distance(spot, home) < 1300 else _tier_at(e, spot, site["kind"])
+		var tier: int = _tier_at(e, spot, site["kind"])
+		if e._distance(spot, home) < 1300:
+			tier = maxi(tier, e.nexus() - 1 + e._roll(2))
+			if site["kind"] == "monster":  # the more you hunt today, the bigger what comes
+				tier = maxi(tier, mini(e.nexus() + int(e._today()["hunts"]) / int(map["hunts_per_tier"]) - 1, e.nexus() + int(map["tier_above_nexus"])))
+		site["level"] = clampi(tier, 1, 6 if site["kind"] == "deposit" else 10)
 	if site["kind"] == "deposit":
 		site["amount"] = _amount(e, site["level"])
 		site["respawns"] = 0
