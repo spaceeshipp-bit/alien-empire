@@ -34,6 +34,24 @@ static func by_tower(config: SimConfig, enemy_id: String, tower_ids: Array) -> D
 	return out
 
 
+## Raids: the other unit types by how a unit does against them (PvP has ratings of
+## its own, D-045), or with facing_it by how they do against it.
+static func by_unit(config: SimConfig, unit_id: String, facing_it: bool = false) -> Dictionary:
+	var out: Dictionary = {"strong": [], "neutral": [], "weak": [], "cant_hit": []}
+	var versus: PackedInt64Array = config.raid_rules["versus_bp"]
+	var mine: int = config.unit(unit_id).class_index
+	for id: String in config.unit_ids():
+		var theirs: int = config.unit(id).class_index
+		var at: int = theirs * SimConfig.CLASSES.size() + mine if facing_it else mine * SimConfig.CLASSES.size() + theirs
+		out[grade(versus[at])].append(id)
+	return out
+
+
+## Raids: the towers by how they do against a unit's class.
+static func towers_against_unit(config: SimConfig, unit_id: String, tower_ids: Array) -> Dictionary:
+	return by_tower(config, config.unit(unit_id).alien_id, tower_ids)
+
+
 static func revealers(config: SimConfig, tower_ids: Array) -> Array:
 	return tower_ids.filter(func(id: String) -> bool: return config.tower(id).reveals)
 
@@ -53,7 +71,7 @@ static func tower_traits(config: SimConfig, id: String) -> PackedStringArray:
 	var t: SimConfig.TowerType = config.tower(id)
 	var out := PackedStringArray()
 	if t.damage_x100 > 0:
-		out.append(S.t("info.damage", [_number(t.damage_x100, 100), _number(t.shots_per_s_x100, 100), _number(t.range_mt, 1000)]))
+		out.append(S.t("info.damage", [_number(t.damage_x100, 100), _number(10000 / maxi(1, t.shots_per_s_x100), 100), _number(t.range_mt, 1000)]))
 	else:
 		out.append(S.t("info.range", [_number(t.range_mt, 1000)]))
 	if t.splash_mt > 0:
@@ -73,6 +91,29 @@ static func tower_traits(config: SimConfig, id: String) -> PackedStringArray:
 			out.append(S.t("info.needs_reveal"))
 		elif t.unrevealed_bp < FULL_BP:
 			out.append(S.t("info.unrevealed", [_number(t.unrevealed_bp, 100)]))
+	return out
+
+
+static func unit_traits(config: SimConfig, id: String) -> PackedStringArray:
+	var u: SimConfig.UnitType = config.unit(id)
+	var out := PackedStringArray([S.t("info.health", [_number(u.hp_x100, 100), _number(u.speed_mtps, 1000)]),
+			S.t("info.damage", [_number(u.damage_x100, 100), _number(10000 / maxi(1, u.attacks_per_s_x100), 100), _number(u.range_mt, 1000)])])
+	if u.shield_x100 > 0:
+		out.append(S.t("info.shield", [_number(u.shield_x100, 100), _number(config.regen_delay_ticks, 20)]))
+	if u.armor > 0:
+		out.append(S.t("info.armor", [roundi(mini(u.armor * FULL_BP / (u.armor + config.armor_constant), config.max_reduction_bp) / 100.0)]))
+	if u.siege:
+		out.append(S.t("info.siege", [_number(u.structure_bp, FULL_BP)]))
+	if u.air:
+		out.append(S.t("info.unit_flies"))
+	if u.unit_class == "cloaked":
+		out.append(S.t("info.unit_cloaked"))
+	if u.aura_shield_x100 > 0:
+		out.append(S.t("info.aura", [_number(u.aura_shield_x100, 100), _number(u.aura_radius_mt, 1000)]))
+	if u.disable_ticks > 0:
+		out.append(S.t("info.disable", [_number(u.disable_reach_mt, 1000), _number(u.disable_ticks, 20)]))
+	if u.max_per_army > 0:
+		out.append(S.t("info.max_per_army", [u.max_per_army]))
 	return out
 
 

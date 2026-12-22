@@ -19,6 +19,8 @@ const AlienView := preload("res://game/alien_view.gd")
 const TowerView := preload("res://game/tower_view.gd")
 const CoreView := preload("res://game/core_view.gd")
 const FxLayer := preload("res://game/fx_layer.gd")
+const ShotFx := preload("res://game/shot_fx.gd")
+const Glide := preload("res://game/glide.gd")
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 const SimConfig := preload("res://sim/core/sim_config.gd")
@@ -68,8 +70,7 @@ var _fx: FxLayer
 var _core: CoreView
 var _aliens: Dictionary = {}  # alien id -> AlienView
 var _pool: Array = []
-var _prev: Dictionary = {}  # alien id -> Vector2, before the last tick
-var _cur: Dictionary = {}  # alien id -> Vector2, after it
+var _glide := Glide.new()  # where each alien was before the last tick, and is after it
 var _towers: Dictionary = {}  # tower id -> TowerView
 var _tower_state: Dictionary = {}  # tower id -> the tower's Dictionary from the sim
 var _sold: Dictionary = {}  # tower ids sold, so the end screen can still name them
@@ -109,8 +110,7 @@ func setup(battle: RefCounted, config: SimConfig, stage: Dictionary, tile_size: 
 		child.queue_free()
 	_aliens.clear()
 	_pool.clear()
-	_prev.clear()
-	_cur.clear()
+	_glide = Glide.new()
 	_towers.clear()
 	_tower_state.clear()
 	_build_tiles.clear()
@@ -162,10 +162,7 @@ func on_tick(credits_before: int) -> void:
 		var alien: Variant = _aliens.get(id)
 		if alien == null:
 			alien = _take_view(id, view[i + 1], view[i + 2], view[i + 3] != 0)
-			_prev[id] = at
-		else:
-			_prev[id] = _cur[id]
-		_cur[id] = at
+		_glide.move(id, at)
 		var max_hp: float = maxf(1.0, float(view[i + 7]))
 		var max_shield: int = view[i + 9]
 		alien.set_health(float(view[i + 6]) / max_hp, float(view[i + 8]) / maxf(1.0, float(max_shield)), max_shield > 0)
@@ -189,7 +186,7 @@ func _sync_status() -> void:
 		var alien: AlienView = _aliens.get(int(a.id))
 		if alien != null and alien.set_status(int(a.slow_bp), bool(a.revealed), bool(a.marked)):
 			# Not alien.position: a view fresh from the pool still stands where its last alien died.
-			_fx.ring(_cur[int(a.id)] + alien.stray(), tile_px * 0.2, tile_px * 0.75, Palette.YOU, 4.0, 0.4)
+			_fx.ring(_glide.now(int(a.id)) + alien.stray(), tile_px * 0.2, tile_px * 0.75, Palette.YOU, 4.0, 0.4)
 
 
 func _take_view(id: int, type_index: int, class_index: int, air: bool) -> AlienView:
@@ -208,8 +205,7 @@ func _release(id: int) -> void:
 	alien.visible = false
 	_pool.append(alien)
 	_aliens.erase(id)
-	_prev.erase(id)
-	_cur.erase(id)
+	_glide.drop(id)
 
 
 func _sync_towers() -> void:
@@ -342,29 +338,10 @@ func _shot(tower_id: int, target_id: int, impact: Vector2) -> void:
 	var from: Vector2 = tower.muzzle()
 	if target != null:
 		target.hit()
-	match tower.tower_id:
-		"railgun":
-			_fx.tracer(from, impact, Palette.YOU, tile_px * 0.16, 0.22)
-			_fx.ring(impact, tile_px * 0.05, tile_px * 0.35, Palette.YOU, 3.0, 0.25)
-		"plasma_torch":
-			var splash: float = float(_config.tower("plasma_torch").splash_mt) * k
-			_fx.jet(from, impact, Palette.HEAT, 9, tile_px * 0.13, 0.26)
-			_fx.ring(impact, tile_px * 0.1, splash, Palette.HEAT, 4.0, 0.3)
-			_fx.burst(impact, Palette.HEAT, 6, tile_px * 1.2, tile_px * 0.07, 0.25)
-			_flash_splash(impact, splash, false)
-		"ion_disruptor":
-			_fx.bolt(from, impact, Palette.ION, tile_px * 0.1, 0.2)
-			_fx.ring(impact, tile_px * 0.1, tile_px * 0.45, Palette.ION, 4.0, 0.28)
-			_fx.burst(impact, Palette.ION, 4, tile_px * 1.4, tile_px * 0.05, 0.22)
-		"flak_battery":
-			var spread: float = float(_config.tower("flak_battery").splash_mt) * k
-			_fx.jet(from, impact, Palette.HEAT, 4, tile_px * 0.07, 0.16)
-			_fx.flak(impact, spread, Palette.HEAT, 0.42)
-			_fx.ring(impact, spread * 0.3, spread, Palette.HEAT, 3.0, 0.3)
-			_flash_splash(impact, spread, true)
-		_:
-			_fx.tracer(from, impact, Palette.YOU, tile_px * 0.06, 0.09)
-			_fx.burst(impact, Palette.YOU, 3, tile_px * 0.8, tile_px * 0.04, 0.15)
+	var splash: float = float(_config.tower(tower.tower_id).splash_mt) * k
+	ShotFx.tower(_fx, tower.tower_id, from, impact, splash, tile_px, Palette.YOU)
+	if splash > 0.0:
+		_flash_splash(impact, splash, tower.tower_id == "flak_battery")
 
 
 func _flash_splash(impact: Vector2, radius: float, air: bool) -> void:
@@ -377,10 +354,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	for id: int in _aliens:
 		var alien: AlienView = _aliens[id]
-		var from: Vector2 = _prev[id]
-		var to: Vector2 = _cur[id]
-		alien.position = from.lerp(to, alpha) + alien.stray()
-		var step: Vector2 = to - from
+		alien.position = _glide.at(id, alpha) + alien.stray()
+		var step: Vector2 = _glide.step(id)
 		if step.length_squared() > 0.01:
 			alien.facing = lerp_angle(alien.facing, step.angle() - PI / 2.0, minf(1.0, delta * 12.0))
 		alien.animate(_time, delta)

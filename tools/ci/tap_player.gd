@@ -1,0 +1,87 @@
+extends SceneTree
+## What the scripts that play by touch share (tap_battle.gd, tap_raid.gd): fingers,
+## looking for buttons, screenshots, and counting what went wrong. _ui is the
+## interface on screen, where buttons are looked for.
+
+var _failures: int = 0
+var _shots: String = ""
+var _ui: Control
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _expect(ok: bool, what: String) -> void:
+	print("%s %s" % ["ok  " if ok else "FAIL", what])
+	if not ok:
+		_failures += 1
+
+
+func _arg(flag: String) -> String:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var at: int = args.find(flag)
+	return args[at + 1] if at >= 0 and at + 1 < args.size() else ""
+
+
+func _wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func _press(at: Vector2, down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = down
+	event.position = at
+	event.global_position = at
+	root.push_input(event, true)
+
+
+func _hold(at: Vector2, seconds: float) -> void:
+	_press(at, true)
+	await _wait(seconds)
+	_press(at, false)
+	await process_frame
+	await process_frame
+
+
+func _tap(at: Vector2) -> void:
+	await _hold(at, 0.05)
+
+
+func _shot(name: String) -> void:
+	if _shots.is_empty():
+		return
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s/%s.png" % [_shots, name])
+
+
+## The button in the open screen whose text, or whose label, contains text.
+func _button(text: String) -> Button:
+	for button: Button in _ui.find_children("*", "Button", true, false):
+		if button.is_queued_for_deletion():
+			continue
+		if button.text.contains(text):
+			return button
+		for label: Label in button.find_children("*", "Label", true, false):
+			if label.text.contains(text):
+				return button
+	return null
+
+
+func _tap_button(text: String) -> void:
+	var button: Button = _button(text)
+	_expect(button != null, "there's a %s button" % text)
+	if button != null:
+		await _tap(button.get_global_rect().get_center())
+
+
+## Prints the verdict and quits with it.
+func _done() -> void:
+	print("RESULT: %s" % ("PASS" if _failures == 0 else "FAIL, %d problem(s)" % _failures))
+	quit(0 if _failures == 0 else 1)
+
+
+func _run() -> void:
+	pass

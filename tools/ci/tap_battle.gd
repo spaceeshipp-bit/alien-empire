@@ -1,4 +1,4 @@
-extends SceneTree
+extends "tap_player.gd"
 ## Plays the start of a stage by touch, the way a player would, and checks what
 ## the taps did: building, the long-press info panels, the hints, retargeting,
 ## speed and pause. Then it finishes the battle fast and writes its replay, for
@@ -13,82 +13,11 @@ const STAGE := "landfall_03"
 const PAD := Vector2i(4, 3)
 const SECOND_PAD := Vector2i(5, 3)
 
-var _failures: int = 0
-var _shots: String = ""
 var _battle: Node
-
-
-func _initialize() -> void:
-	_run.call_deferred()
-
-
-func _expect(ok: bool, what: String) -> void:
-	print("%s %s" % ["ok  " if ok else "FAIL", what])
-	if not ok:
-		_failures += 1
-
-
-func _arg(flag: String) -> String:
-	var args: PackedStringArray = OS.get_cmdline_user_args()
-	var at: int = args.find(flag)
-	return args[at + 1] if at >= 0 and at + 1 < args.size() else ""
-
-
-func _wait(seconds: float) -> void:
-	await create_timer(seconds).timeout
-
-
-func _press(at: Vector2, down: bool) -> void:
-	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
-	event.pressed = down
-	event.position = at
-	event.global_position = at
-	root.push_input(event, true)
-
-
-func _hold(at: Vector2, seconds: float) -> void:
-	_press(at, true)
-	await _wait(seconds)
-	_press(at, false)
-	await process_frame
-	await process_frame
-
-
-func _tap(at: Vector2) -> void:
-	await _hold(at, 0.05)
-
-
-func _shot(name: String) -> void:
-	if _shots.is_empty():
-		return
-	await process_frame
-	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("%s/%s.png" % [_shots, name])
 
 
 func _pad(tile: Vector2i) -> Vector2:
 	return _battle._map.position + (Vector2(tile) + Vector2(0.5, 0.5)) * _battle._map.tile_px
-
-
-## The button in the open screen whose text, or whose label, contains text.
-func _button(text: String) -> Button:
-	for button: Button in _battle._hud.find_children("*", "Button", true, false):
-		if button.is_queued_for_deletion():
-			continue
-		if button.text.contains(text):
-			return button
-		for label: Label in button.find_children("*", "Label", true, false):
-			if label.text.contains(text):
-				return button
-	return null
-
-
-func _tap_button(text: String) -> void:
-	var button: Button = _button(text)
-	_expect(button != null, "there's a %s button" % text)
-	if button != null:
-		await _tap(button.get_global_rect().get_center())
 
 
 func _run() -> void:
@@ -97,6 +26,7 @@ func _run() -> void:
 	change_scene_to_file("res://scenes/battle.tscn")
 	await _wait(0.8)
 	_battle = current_scene
+	_ui = _battle._hud
 	var hud: Control = _battle._hud
 	var sim: RefCounted = _battle._battle
 	_expect(hud._banner_key == "pad", "the first hint points at a pad")
@@ -167,7 +97,7 @@ func _run() -> void:
 	_expect(sim.tick == from, "pause holds the battle")
 	await _tap_button("Resume")
 	await _wait(0.2)
-	_expect(sim.tick > from and _battle._speed == 2, "resume goes on at 2x")
+	_expect(sim.tick > from and _battle._clock.speed == 2, "resume goes on at 2x")
 
 	# On to each later hint, with the autoplay builder on, then to the end.
 	_battle._deselect()
@@ -195,7 +125,7 @@ func _run() -> void:
 			await _tap_button("Got it")
 			_expect(hud._banner_key != id, "Got it closes the %s hint" % id)
 		if sim.tick == 2000:
-			_battle._replay_out = _arg("--replay-out")
+			_battle._run.replay_out = _arg("--replay-out")
 	_expect(met.has("hidden") and met.has("call"), "the hidden-wave and early-call hints came up (%s)" % ", ".join(met.keys()))
 	var retargets: Array = sim.command_log().filter(func(c: Dictionary) -> bool: return c["type"] == "retarget")
 	_expect(retargets.size() > 6, "%d retargets are in the command log" % retargets.size())
@@ -204,5 +134,4 @@ func _run() -> void:
 	_expect(_battle._hints.due({"hidden": true, "call": true, "pad": true, "card": true}).is_empty(), "each hint shows once")
 	await _wait(0.8)
 	await _shot("end")
-	print("RESULT: %s" % ("PASS" if _failures == 0 else "FAIL, %d problem(s)" % _failures))
-	quit(0 if _failures == 0 else 1)
+	_done()

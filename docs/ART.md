@@ -58,7 +58,7 @@ Slows, reveals and marks come from `battle.aliens`, which builds a Dictionary fo
 
 ### Raids
 
-Raid art is ready for a raid view; nothing in the game shows it yet.
+The raid screen (`client/scenes/raid.gd`, D-046) and the scouting screen show all of it.
 
 - **Two liveries, one drawing.** Units, towers, pads, walls and the Core are drawn in cyan. `Art.livery("rival")` is a shared material that turns the cyan to amber. Never draw amber into one of these sprites (a tool test checks).
 - **Units** (`client/art/units/`, `client/game/unit_view.gd`) walk by how far they are moved, so a unit that stops stands still:

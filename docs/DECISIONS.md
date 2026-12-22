@@ -592,6 +592,21 @@ Every design or technical decision, with its date, the options considered and th
   - 24 planted bugs, each caught: 23 by 900 fuzz cases, and an unchecked supply limit only by the new misuse list. It breaks every raid input and misuses every command once per run, so a short run can't skip one.
   - **Speed**, on the builder's x86-64 workspace, process start included: the three plans take about 5 ms each. 40 units against 20 with 100 times the HP, fighting the full 180 s, take about 20 ms. 200 against 100 take 46 ms with normal HP; with 100 times the HP, about 107 ms, which is just past the 100 ms target but several times the size of any army the supply limit allows.
 
+### D-046 · 2026-12-22 · The raid on screen
+
+- **Decision:** raids are playable offline, from a card under the stages.
+  - **Scouting** (`client/scenes/raid_prep.gd`): pick a base, see it as it stands with its towers and garrison, and build an army within the supply limit. "Recommended" fills in the base's attack plan. The attacker's Nexus level is the base's own. The Breacher's limit of one holds here too. Holding anything shows what beats what, read from the config.
+  - **The raid** (`client/scenes/raid.gd`): pick a unit's card, then tap a lane; one tap sends one unit. The clock waits for the first one. A tap where lanes run together sends nothing and says so.
+  - **Auto-deploy** sends what's left by the base's plan, then anything the plan doesn't have down its main lane, one a second. Pressing it again takes over by hand.
+  - **The result:** breached, repelled or out of time; towers destroyed, garrison beaten, units lost and what killed them. The best result per base is kept in `user://raids.json` until the server keeps it (M5): a breach beats none, then the quickest, then the least Core left.
+  - **Hints:** scouting, building an army, deploying, and the first time a Ghost, a wall or the garrison acts.
+- **Shared with the battle screen,** rather than copied: the interface's frame (`hud_base.gd`), ticks from frame time (`battle_clock.gd`), arguments, setup and replays (`battle_run.gd`), sliding between ticks (`glide.gd`), tower shots (`shot_fx.gd`) and saves (`save_file.gd`).
+- **CI:** `tools/ci/battle_check.sh` raids every base with auto-deploy, which must breach it, and plays one raid by touch (`tools/ci/tap_raid.gd`). The worker replays each to the same hash.
+- **Options:**
+  - the clock running from the start: the player would lose time reading the base;
+  - swiping units onto a lane: slower one-handed, and easy to drop on the wrong lane;
+  - undoing a deploy: the sim has no such command.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

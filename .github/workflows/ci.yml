@@ -160,7 +160,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q xvfb libgl1-mesa-dri
           xvfb-run -a tools/ci/run_godot.sh 600 godot --path client --rendering-driver opengl3 -- --run-tests-and-quit
-      - name: A battle of every stage, played through the screen, replays to the same hash; a video of the first
+      - name: A battle of every stage and a raid on every base, played through the screen, replays to the same hash; a video of the first
         run: |
           sudo apt-get install -y -q ffmpeg
           tools/ci/battle_check.sh --video
@@ -171,7 +171,7 @@ jobs:
           path: |
             build/battle-check/battle.mp4
             build/battle-check/*/client.json
-            build/battle-check/taps/*.png
+            build/battle-check/tap_*/*.png
           if-no-files-found: ignore
 
   android:

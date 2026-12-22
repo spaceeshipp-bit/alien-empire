@@ -5,6 +5,8 @@ extends RefCounted
 const Campaign := preload("res://game/campaign.gd")
 const Hud := preload("res://game/hud.gd")
 const JsonFile := preload("res://sim/core/json_file.gd")
+const RaidLog := preload("res://game/raid_log.gd")
+const Raid := preload("res://sim/core/raid.gd")
 const MapView := preload("res://game/map_view.gd")
 const Hints := preload("res://game/hints.gd")
 const Matchups := preload("res://game/matchups.gd")
@@ -12,6 +14,7 @@ const SimConfig := preload("res://sim/core/sim_config.gd")
 const S := preload("res://game/strings.gd")
 const SAVE := "user://campaign_test.json"
 const HINT_SAVE := "user://hints_test.json"
+const RAID_SAVE := "user://raids_test.json"
 
 
 ## Stands in for the sim, so a test can put one alien and one tower where it wants them.
@@ -121,7 +124,68 @@ static func run(host: Node) -> PackedStringArray:
 	_toasts(host, expect)
 	_statuses(host, bundle, expect)
 	_a_lost_battle(host, expect)
+	_raids(host, bundle, expect)
 	return failures
+
+
+## Building an army, auto-deploy's order, the best results, and the text raids need.
+static func _raids(host: Node, bundle: Dictionary, expect: Callable) -> void:
+	var config := SimConfig.new()
+	config.load_bundle(bundle)
+	expect.call(RaidLog.can_add(config, {}, "breacher_titan", 3), true, "a first Breacher fits")
+	expect.call(RaidLog.can_add(config, {"breacher_titan": 1}, "breacher_titan", 30), false, "a second never does")
+	var full := {"trooper_squad": config.supply_limit(3) / config.unit("trooper_squad").supply}
+	expect.call(RaidLog.can_add(config, full, "trooper_squad", 3), false, "the supply limit holds")
+	expect.call(RaidLog.can_add(config, full, "trooper_squad", 4), true, "and grows with the Nexus")
+	for base: Dictionary in RaidLog.bases(bundle):
+		var plan: Dictionary = RaidLog.plan_for(bundle, base["id"])
+		var army: Dictionary = {}
+		for entry: Dictionary in Raid.plan_army(plan)["units"]:
+			army[entry["unit"]] = int(entry["count"])
+		var commands: Array = Raid.plan_commands(plan)
+		var sent: Array = RaidLog.schedule(config, commands, army, 0, "")
+		expect.call(sent.map(func(d: Dictionary) -> Array: return [d["tick"], d["unit"], d["lane"]]),
+				commands.map(func(c: Dictionary) -> Array: return [c["tick"], c["args"]["unit"], c["args"]["lane"]]),
+				"auto-deploy plays the plan of %s" % base["id"])
+		expect.call(S.has("base." + String(base["id"])), true, "a name for %s" % base["id"])
+	var forks: Array = Raid.plan_commands(RaidLog.plan_for(bundle, "twin_forks"))
+	var odd: Array = RaidLog.schedule(config, forks, {"aegis_walker": 1, "hornet_gunship": 2}, 100, "east")
+	expect.call(odd.map(func(d: Dictionary) -> Array: return [d["tick"], d["unit"], d["lane"]]),
+			[[100, "aegis_walker", "west"], [120, "hornet_gunship", "west"], [140, "hornet_gunship", "west"]],
+			"what the plan has goes at once, and the rest follows it")
+	expect.call(RaidLog.schedule(config, [], {"trooper_squad": 1}, 7, "east"), [{"tick": 7, "unit": "trooper_squad", "lane": "east"}],
+			"without a plan, the last lane used")
+	var slow := {"breached": true, "seconds": 100, "core_left": 0, "towers": 5, "lost": 6}
+	var quick := {"breached": true, "seconds": 90, "core_left": 0, "towers": 4, "lost": 8}
+	var near := {"breached": false, "seconds": 180, "core_left": 3, "towers": 9, "lost": 2}
+	expect.call(RaidLog.record("a", near, RAID_SAVE), {"best": true, "problem": ""}, "a first result is the best")
+	expect.call(RaidLog.record("a", slow, RAID_SAVE)["best"], true, "a breach beats none")
+	expect.call(RaidLog.record("a", near, RAID_SAVE)["best"], false, "and stays")
+	expect.call(RaidLog.record("a", quick, RAID_SAVE)["best"], true, "a quicker one beats it")
+	expect.call(RaidLog.load_best(RAID_SAVE), {"a": quick}, "and is saved")
+	for id: String in config.unit_ids():
+		for key: String in ["unit." + id, "unit.%s.short" % id]:
+			expect.call(S.has(key), true, "text for " + key)
+	for outcome: String in ["breached", "repelled", "timed_out"]:
+		expect.call(S.has("raid.end." + outcome), true, "text for a raid that's " + outcome)
+	var versus: Dictionary = bundle["data"]["raids"]["versus"]
+	for id: String in config.unit_ids():
+		var beats: Dictionary = Matchups.by_unit(config, id)
+		var fears: Dictionary = Matchups.by_unit(config, id, true)
+		for other: String in config.unit_ids():
+			var mine: String = config.unit(id).unit_class
+			var theirs: String = config.unit(other).unit_class
+			expect.call((beats[versus[mine][theirs]] as Array).has(other), true, "%s against %s" % [id, other])
+			expect.call((fears[versus[theirs][mine]] as Array).has(other), true, "%s facing %s" % [id, other])
+	var prep: Control = (load("res://scenes/raid_prep.tscn") as PackedScene).instantiate()
+	host.add_child(prep)
+	expect.call(prep._attack.disabled, true, "no attack without an army")
+	prep._recommend()
+	expect.call(prep._attack.disabled, false, "the recommended army can attack")
+	prep.queue_free()
+	RaidLog.armies.clear()
+	RaidLog.chosen = ""
+	_remove_save()
 
 
 ## News about waves replaces older news instead of queueing up behind the battle.
@@ -197,6 +261,6 @@ static func _a_lost_battle(host: Node, expect: Callable) -> void:
 
 
 static func _remove_save() -> void:
-	for path: String in [SAVE, SAVE + ".new", HINT_SAVE]:
+	for path: String in [SAVE, SAVE + ".new", HINT_SAVE, RAID_SAVE]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
