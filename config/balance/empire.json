@@ -2,84 +2,84 @@
   "buildings": [
     {
       "id": "command_nexus",
-      "cost": { "alloy": 200, "energy": 100, "glass": 0 },
+      "cost": { "alloy": 320, "energy": 160, "glass": 0 },
       "build_s": 900,
       "max_count": 1,
       "unlock_nexus": 1
     },
     {
       "id": "alloy_extractor",
-      "cost": { "alloy": 110, "energy": 40, "glass": 0 },
+      "cost": { "alloy": 180, "energy": 60, "glass": 0 },
       "build_s": 600,
       "max_count": 3,
       "unlock_nexus": 1
     },
     {
       "id": "fusion_reactor",
-      "cost": { "alloy": 120, "energy": 30, "glass": 0 },
+      "cost": { "alloy": 190, "energy": 50, "glass": 0 },
       "build_s": 600,
       "max_count": 3,
       "unlock_nexus": 1
     },
     {
       "id": "warehouse",
-      "cost": { "alloy": 150, "energy": 40, "glass": 0 },
+      "cost": { "alloy": 240, "energy": 60, "glass": 0 },
       "build_s": 600,
       "max_count": 1,
       "unlock_nexus": 1
     },
     {
       "id": "barracks",
-      "cost": { "alloy": 140, "energy": 60, "glass": 0 },
+      "cost": { "alloy": 220, "energy": 100, "glass": 0 },
       "build_s": 700,
       "max_count": 1,
       "unlock_nexus": 1
     },
     {
       "id": "watchtower",
-      "cost": { "alloy": 100, "energy": 80, "glass": 0 },
+      "cost": { "alloy": 160, "energy": 130, "glass": 0 },
       "build_s": 600,
       "max_count": 1,
       "unlock_nexus": 1
     },
     {
       "id": "hospital",
-      "cost": { "alloy": 140, "energy": 80, "glass": 0 },
+      "cost": { "alloy": 220, "energy": 130, "glass": 0 },
       "build_s": 700,
       "max_count": 1,
       "unlock_nexus": 2
     },
     {
       "id": "rift_gate",
-      "cost": { "alloy": 160, "energy": 120, "glass": 0 },
+      "cost": { "alloy": 260, "energy": 190, "glass": 0 },
       "build_s": 800,
       "max_count": 1,
       "unlock_nexus": 1
     },
     {
       "id": "vehicle_factory",
-      "cost": { "alloy": 220, "energy": 120, "glass": 0 },
+      "cost": { "alloy": 350, "energy": 190, "glass": 0 },
       "build_s": 900,
       "max_count": 1,
       "unlock_nexus": 3
     },
     {
       "id": "relay_hall",
-      "cost": { "alloy": 150, "energy": 120, "glass": 0 },
+      "cost": { "alloy": 240, "energy": 190, "glass": 0 },
       "build_s": 800,
       "max_count": 1,
       "unlock_nexus": 3
     },
     {
       "id": "airfield",
-      "cost": { "alloy": 200, "energy": 180, "glass": 0 },
+      "cost": { "alloy": 320, "energy": 290, "glass": 0 },
       "build_s": 900,
       "max_count": 1,
       "unlock_nexus": 4
     },
     {
       "id": "resonance_chamber",
-      "cost": { "alloy": 180, "energy": 180, "glass": 5 },
+      "cost": { "alloy": 290, "energy": 290, "glass": 5 },
       "build_s": 900,
       "max_count": 1,
       "unlock_nexus": 4
@@ -88,7 +88,7 @@
   "start": {
     "waiting_s": 3600,
     "buildings": [ "command_nexus", "alloy_extractor", "fusion_reactor", "warehouse", "barracks", "watchtower", "rift_gate" ],
-    "resources": { "alloy": 2200, "energy": 1300, "glass": 20 },
+    "resources": { "alloy": 4600, "energy": 2000, "glass": 20 },
     "units": { "trooper_squad": 16 }
   },
   "slots": 18,
@@ -103,13 +103,13 @@
     "beds_bp": 13000,
     "load_bp": 14200,
     "nexus_multiplier_bp": 20000,
-    "early_time_bp": [ 300, 400, 1000, 2500, 5000, 7500 ]
+    "early_time_bp": [ 300, 220, 900, 1800, 3000, 4500, 6500, 8500 ]
   },
-  "economy": { "alloy_per_hour": 70, "energy_per_hour": 50, "storage": 3000, "secured": 600, "glass_cap": 1000, "hospital_beds": 30, "held_s": 28800 },
+  "economy": { "alloy_per_hour": 64, "energy_per_hour": 42, "storage": 5000, "secured": 1000, "glass_cap": 1000, "hospital_beds": 30, "held_s": 28800 },
   "army": {
-    "limit_supply": 60,
-    "limit_supply_per_barracks_level": 20,
-    "limit_supply_per_nexus_level": 10,
+    "limit_supply": 40,
+    "limit_supply_per_barracks_level": 4,
+    "limit_supply_per_nexus_level": 5,
     "train_speed_per_level_bp": 800,
     "shelter_supply": 30,
     "shelter_supply_per_nexus_level": 10,
@@ -137,8 +137,8 @@
       "train_s": 22,
       "load": 15,
       "hp_x100": 17000,
-      "attack_x100": 3800,
-      "threat_bp": 5000,
+      "attack_x100": 3700,
+      "threat_bp": 6000,
       "speed_bp": 11000
     },
     {
@@ -172,8 +172,8 @@
       "cost": { "alloy": 18, "energy": 18 },
       "train_s": 18,
       "load": 10,
-      "hp_x100": 12000,
-      "attack_x100": 3300,
+      "hp_x100": 14000,
+      "attack_x100": 3800,
       "threat_bp": 6000,
       "speed_bp": 13000
     },
@@ -211,8 +211,8 @@
     "slots": 10,
     "nexus_levels_per_slot": 3,
     "towers_at_level_1": 1,
-    "towers_per_level": 1,
-    "level_growth_bp": 10800,
+    "levels_per_tower": 3,
+    "level_growth_bp": 10300,
     "tower_hp_x100": 26000,
     "tower_attack_x100": { "pulse_turret": 1500, "plasma_torch": 1700, "railgun": 2000, "ion_disruptor": 1500, "flak_battery": 2600 },
     "wall_hp_x100": 40000,
@@ -271,7 +271,7 @@
     "notice_army_level": 4
   },
   "relay": { "supply": 40, "supply_per_level": 20 },
-  "gather": { "min_s": 900, "max_s": 14400, "per_hour": 260 },
+  "gather": { "min_s": 900, "max_s": 14400, "per_hour": 400 },
   "boosts": [
     { "id": "war_note", "attack_bp": 1500, "defense_bp": 0, "glass": 4 },
     { "id": "ward_note", "attack_bp": 0, "defense_bp": 1500, "glass": 4 }
@@ -297,19 +297,20 @@
     "nest_supply": 24,
     "nest_supply_per_tier": 3,
     "alien_growth_bp": 10200,
-    "monster_reward": { "alloy": 90, "energy": 50 },
-    "nest_reward": { "alloy": 170, "energy": 110, "glass": 1 },
-    "deposit_amount": 900,
+    "monster_reward": { "alloy": 260, "energy": 120 },
+    "nest_reward": { "alloy": 460, "energy": 240, "glass": 1 },
+    "deposit_amount": 1500,
     "reward_growth_bp": 14200
   },
   "rivals": {
     "think_min_s": 1500,
     "think_max_s": 3600,
-    "garrison_supply": 10,
-    "garrison_supply_per_level": 4,
+    "garrison_supply": 18,
+    "garrison_supply_per_level": 2,
+    "muster_bp": 20000,
     "regrow_bp": 2500,
-    "level_up_s": 86400,
-    "level_up_growth_bp": 13000,
+    "level_up_s": 43200,
+    "level_up_growth_bp": 12500,
     "temperaments": [
       { "id": "raider", "weight": 25, "attack_player": 45, "attack_others": 25, "gather": 20, "note_bp": 2500 },
       { "id": "even", "weight": 30, "attack_player": 15, "attack_others": 15, "gather": 35, "note_bp": 2000 },
@@ -382,7 +383,7 @@
     "boss_every": 5,
     "stages": [ "landfall_01", "landfall_02", "landfall_03" ],
     "boss_stage": "landfall_04",
-    "first_clear": { "alloy": 120, "energy": 80, "glass": 3, "xp": 60 },
+    "first_clear": { "alloy": 160, "energy": 100, "glass": 3, "xp": 60 },
     "first_clear_growth_bp": 10800,
     "first_clear_growth_levels": 30,
     "repeat_bp": 2500,

@@ -54,6 +54,7 @@ static func run(host: Node) -> PackedStringArray:
 		if got != wanted:
 			failures.append("%s: got %s, expected %s" % [what, got, wanted])
 
+	preload("res://empire/empire_tests.gd").run(expect)
 	_remove_save()
 	var order := PackedStringArray(["a", "b", "c"])
 	expect.call(Campaign.load_stars(SAVE), {}, "no save")

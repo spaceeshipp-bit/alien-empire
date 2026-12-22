@@ -156,18 +156,18 @@
     },
     "slots": {
       "type": "integer",
-      "minimum": 0,
+      "minimum": 1,
       "maximum": 1000000
     },
     "builders": {
       "type": "integer",
-      "minimum": 0,
+      "minimum": 1,
       "maximum": 1000000
     },
     "max_level": {
       "type": "integer",
-      "minimum": 1,
-      "maximum": 1000000
+      "minimum": 2,
+      "maximum": 40
     },
     "growth": {
       "type": "object",
@@ -185,28 +185,44 @@
       ],
       "properties": {
         "cost_bp": {
-          "$ref": "common.schema.json#/$defs/bp"
+          "$ref": "common.schema.json#/$defs/bp",
+          "minimum": 10000,
+          "maximum": 30000
         },
         "build_time_bp": {
-          "$ref": "common.schema.json#/$defs/bp"
+          "$ref": "common.schema.json#/$defs/bp",
+          "minimum": 10000,
+          "maximum": 30000
         },
         "production_bp": {
-          "$ref": "common.schema.json#/$defs/bp"
+          "$ref": "common.schema.json#/$defs/bp",
+          "minimum": 10000,
+          "maximum": 30000
         },
         "storage_bp": {
-          "$ref": "common.schema.json#/$defs/bp"
+          "$ref": "common.schema.json#/$defs/bp",
+          "minimum": 10000,
+          "maximum": 30000
         },
         "secured_bp": {
-          "$ref": "common.schema.json#/$defs/bp"
+          "$ref": "common.schema.json#/$defs/bp",
+          "minimum": 10000,
+          "maximum": 30000
         },
         "beds_bp": {
-          "$ref": "common.schema.json#/$defs/bp"
+          "$ref": "common.schema.json#/$defs/bp",
+          "minimum": 10000,
+          "maximum": 30000
         },
         "load_bp": {
-          "$ref": "common.schema.json#/$defs/bp"
+          "$ref": "common.schema.json#/$defs/bp",
+          "minimum": 10000,
+          "maximum": 30000
         },
         "nexus_multiplier_bp": {
-          "$ref": "common.schema.json#/$defs/bp"
+          "$ref": "common.schema.json#/$defs/bp",
+          "minimum": 10000,
+          "maximum": 30000
         },
         "early_time_bp": {
           "type": "array",
@@ -350,7 +366,7 @@
           },
           "building_level": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": 1,
             "maximum": 1000000
           },
           "cost": {
@@ -375,7 +391,7 @@
           },
           "train_s": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": 1,
             "maximum": 31536000
           },
           "load": {
@@ -384,16 +400,24 @@
             "maximum": 1000000
           },
           "hp_x100": {
-            "$ref": "common.schema.json#/$defs/x100"
+            "$ref": "common.schema.json#/$defs/x100",
+            "minimum": 100,
+            "maximum": 10000000
           },
           "attack_x100": {
-            "$ref": "common.schema.json#/$defs/x100"
+            "$ref": "common.schema.json#/$defs/x100",
+            "minimum": 100,
+            "maximum": 10000000
           },
           "threat_bp": {
-            "$ref": "common.schema.json#/$defs/bp"
+            "$ref": "common.schema.json#/$defs/bp",
+            "minimum": 1000,
+            "maximum": 100000
           },
           "speed_bp": {
-            "$ref": "common.schema.json#/$defs/bp"
+            "$ref": "common.schema.json#/$defs/bp",
+            "minimum": 1000,
+            "maximum": 100000
           }
         }
       }
@@ -417,8 +441,8 @@
       "properties": {
         "max_rounds": {
           "type": "integer",
-          "minimum": 0,
-          "maximum": 1000000
+          "minimum": 1,
+          "maximum": 200
         },
         "focus_bp": {
           "$ref": "common.schema.json#/$defs/bp"
@@ -562,7 +586,7 @@
         "slots",
         "nexus_levels_per_slot",
         "towers_at_level_1",
-        "towers_per_level",
+        "levels_per_tower",
         "level_growth_bp",
         "tower_hp_x100",
         "tower_attack_x100",
@@ -578,7 +602,7 @@
         },
         "nexus_levels_per_slot": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 1000000
         },
         "towers_at_level_1": {
@@ -586,16 +610,18 @@
           "minimum": 0,
           "maximum": 1000000
         },
-        "towers_per_level": {
+        "levels_per_tower": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 1000000
         },
         "level_growth_bp": {
           "$ref": "common.schema.json#/$defs/bp"
         },
         "tower_hp_x100": {
-          "$ref": "common.schema.json#/$defs/x100"
+          "$ref": "common.schema.json#/$defs/x100",
+          "minimum": 100,
+          "maximum": 10000000
         },
         "tower_attack_x100": {
           "type": "object",
@@ -608,10 +634,14 @@
           }
         },
         "wall_hp_x100": {
-          "$ref": "common.schema.json#/$defs/x100"
+          "$ref": "common.schema.json#/$defs/x100",
+          "minimum": 100,
+          "maximum": 10000000
         },
         "core_hp_x100": {
-          "$ref": "common.schema.json#/$defs/x100"
+          "$ref": "common.schema.json#/$defs/x100",
+          "minimum": 100,
+          "maximum": 10000000
         },
         "order": {
           "type": "array",
@@ -815,12 +845,12 @@
         },
         "per_tile_s": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 31536000
         },
         "min_s": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 31536000
         },
         "max_s": {
@@ -839,7 +869,9 @@
           "maximum": 1000000
         },
         "scout_speed_bp": {
-          "$ref": "common.schema.json#/$defs/bp"
+          "$ref": "common.schema.json#/$defs/bp",
+          "minimum": 1000,
+          "maximum": 100000
         },
         "scout_slots": {
           "type": "integer",
@@ -848,7 +880,7 @@
         },
         "watchtower_levels_per_scout": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 1000000
         },
         "scout_energy": {
@@ -867,7 +899,9 @@
           "maximum": 1000000
         },
         "camp_speed_bp": {
-          "$ref": "common.schema.json#/$defs/bp"
+          "$ref": "common.schema.json#/$defs/bp",
+          "minimum": 1000,
+          "maximum": 100000
         },
         "camp_s": {
           "type": "integer",
@@ -917,7 +951,7 @@
       "properties": {
         "min_s": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 31536000
         },
         "max_s": {
@@ -927,7 +961,7 @@
         },
         "per_hour": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 1000000
         }
       }
@@ -974,7 +1008,7 @@
       "properties": {
         "switch_s": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 31536000
         },
         "plays_s": {
@@ -1018,17 +1052,17 @@
       "properties": {
         "width": {
           "type": "integer",
-          "minimum": 0,
-          "maximum": 1000000
+          "minimum": 24,
+          "maximum": 200
         },
         "height": {
           "type": "integer",
-          "minimum": 0,
-          "maximum": 1000000
+          "minimum": 24,
+          "maximum": 200
         },
         "near_tiles": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 1000000
         },
         "rivals": {
@@ -1073,17 +1107,17 @@
         },
         "nest_respawn_s": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 31536000
         },
         "monster_respawn_s": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 31536000
         },
         "deposit_respawn_s": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 31536000
         },
         "monster_supply": {
@@ -1107,7 +1141,9 @@
           "maximum": 1000000
         },
         "alien_growth_bp": {
-          "$ref": "common.schema.json#/$defs/bp"
+          "$ref": "common.schema.json#/$defs/bp",
+          "minimum": 10000,
+          "maximum": 20000
         },
         "monster_reward": {
           "type": "object",
@@ -1161,7 +1197,9 @@
           "maximum": 1000000
         },
         "reward_growth_bp": {
-          "$ref": "common.schema.json#/$defs/bp"
+          "$ref": "common.schema.json#/$defs/bp",
+          "minimum": 10000,
+          "maximum": 20000
         }
       }
     },
@@ -1173,6 +1211,7 @@
         "think_max_s",
         "garrison_supply",
         "garrison_supply_per_level",
+        "muster_bp",
         "regrow_bp",
         "level_up_s",
         "level_up_growth_bp",
@@ -1188,7 +1227,7 @@
       "properties": {
         "think_min_s": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 31536000
         },
         "think_max_s": {
@@ -1205,6 +1244,9 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
+        },
+        "muster_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
         },
         "regrow_bp": {
           "$ref": "common.schema.json#/$defs/bp"
@@ -1330,12 +1372,12 @@
       "properties": {
         "max_level": {
           "type": "integer",
-          "minimum": 0,
-          "maximum": 1000000
+          "minimum": 1,
+          "maximum": 100
         },
         "levels_per_nexus": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 1000000
         },
         "xp_base": {
@@ -1419,11 +1461,13 @@
       ],
       "properties": {
         "difficulty_growth_bp": {
-          "$ref": "common.schema.json#/$defs/bp"
+          "$ref": "common.schema.json#/$defs/bp",
+          "minimum": 10000,
+          "maximum": 15000
         },
         "boss_every": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 1000000
         },
         "stages": {
@@ -1507,8 +1551,8 @@
         },
         "yield_levels_max": {
           "type": "integer",
-          "minimum": 0,
-          "maximum": 1000000
+          "minimum": 1,
+          "maximum": 1000
         },
         "yield_hours_max": {
           "type": "integer",

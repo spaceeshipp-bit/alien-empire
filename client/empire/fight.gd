@@ -104,7 +104,7 @@ static func _fire(rules: Dictionary, shooters: Array, targets: Array, walls_up: 
 			var target: Dictionary = targets[i]
 			var weight: int = 0
 			if int(target["hp"]) > 0:
-				weight = int(target["hp"]) / 100 * int(target["threat_bp"]) / FULL
+				weight = maxi(int(target["hp"]) * int(target["threat_bp"]) / FULL, 1)  # never 0, or the last scrap of a wall would stop everyone
 				if target["kind"] == "unit":
 					var rating: int = row[target["class"]]
 					weight = weight * rating / FULL * rating / FULL
