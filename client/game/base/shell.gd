@@ -20,6 +20,7 @@ const Palette := preload("res://art/palette.gd")
 const S := preload("res://game/strings.gd")
 const Panel_ := preload("res://game/base/panel.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
+const Advice := preload("res://game/base/advice.gd")
 const Guide := preload("res://game/base/guide.gd")
 const PANELS := {
 	"away": "res://game/base/away_panel.gd",
@@ -203,7 +204,11 @@ func _tell(events: Array) -> void:
 				toast(S.t(key, [_owner_name({"owner": e["by"]}), e["name"]]))
 			"guild_attacked":
 				toast(S.t(key, [e["name"]]))
-			"march_home", "march_arrived", "attack_incoming", "boost_started":
+			"march_home":
+				var died: int = Advice.count(e.get("died", {}))
+				if died > 0:
+					toast(S.t("news.no_bed", [died]))
+			"march_arrived", "attack_incoming", "boost_started":
 				pass  # the map and the alarm show these
 			_:
 				if S.has(key):
@@ -551,6 +556,17 @@ func open_type(type: String) -> void:
 				go("base")
 			return
 	toast(S.t("base.not_built", [S.t("building." + type)]))
+
+
+## Opens an empty plot of the base, or its building if it stands by now.
+func open_plot(type: String) -> void:
+	if EmpireRun.current().buildings().any(func(b: Dictionary) -> bool: return str(b["type"]) == type):
+		open_type(type)
+	elif current == "base":
+		open("plot", type)
+	else:
+		EmpireRun.open_panel = "plot:" + type
+		go("base")
 
 
 func unread_reports() -> int:

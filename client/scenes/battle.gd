@@ -506,6 +506,23 @@ func _on_resume() -> void:
 	_hud.hide_overlay()
 
 
+## Who got through, what stops them, and what losing cost.
+func _why_lost() -> PackedStringArray:
+	var out := PackedStringArray()
+	var worst: String = ""
+	for type: String in _map.leaks_by_type:
+		if worst.is_empty() or int(_map.leaks_by_type[type]) > int(_map.leaks_by_type[worst]):
+			worst = type
+	if not worst.is_empty():
+		out.append(S.t("end.leaked", [S.t("enemy." + worst), int(_map.leaks_by_type[worst])]))
+		var strong: Array = Matchups.by_tower(_config, worst, Array(_config.tower_ids()))["strong"]
+		if not strong.is_empty():
+			out.append(S.t("end.strong", [", ".join(strong.map(func(id: String) -> String: return S.t("tower." + id)))]))
+	if not EmpireRun.rift_run.is_empty():
+		out.append(S.t("rift.unpaid", [int(EmpireRun.rift_run["level"])]))
+	return out
+
+
 func _finish() -> void:
 	_ended = true
 	_hud.show_hint_banner("", "")
@@ -526,6 +543,8 @@ func _finish() -> void:
 			best_id = id
 	if best_id >= 0 and _map.built.has(best_id):
 		lines.append(S.t("end.best", [S.t("tower." + String(_map.built[best_id][0])), _map.kills_by_tower[best_id]]))
+	if not won:
+		lines.append_array(_why_lost())
 	var next: String = Campaign.next_after(_order, _stage_id) if won and EmpireRun.rift_run.is_empty() else ""
 	if won and not EmpireRun.rift_run.is_empty():
 		var paid: Dictionary = EmpireRun.finish_rift(stars)

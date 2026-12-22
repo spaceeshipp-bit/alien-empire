@@ -75,7 +75,9 @@ func _open_first() -> void:
 	EmpireRun.open_panel = ""
 	if colony.view_of(wanted) != null:  # a building's type
 		wanted = colony.view_of(wanted).id
-	if Shell.PANELS.has(wanted):
+	if wanted.begins_with("plot:"):
+		shell.open_plot(wanted.trim_prefix("plot:"))
+	elif Shell.PANELS.has(wanted):
 		shell.open(wanted)
 	elif colony.views.has(wanted):
 		_show(colony.views[wanted])

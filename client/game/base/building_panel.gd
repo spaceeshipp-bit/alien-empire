@@ -2,6 +2,7 @@ extends "res://game/base/panel.gd"
 ## One building: what it does, its upgrade, and its own controls. arg: its id.
 
 const Art := preload("res://game/art.gd")
+const Advice := preload("res://game/base/advice.gd")
 const Stepper := preload("res://game/base/stepper.gd")
 const Campaign := preload("res://game/campaign.gd")
 
@@ -218,6 +219,9 @@ func _unit_card(t: Dictionary) -> void:
 
 func _heal() -> void:
 	var h: Dictionary = empire().hospital()
+	var short: Dictionary = Advice.for_beds(empire())
+	if not short.is_empty():
+		note(short["text"], Palette.DANGER)
 	var card: PanelContainer = Look.card()
 	add_child(card)
 	var box: VBoxContainer = Look.column(10)

@@ -39,6 +39,7 @@ static var skew: int = 0
 
 static var _empire: RefCounted
 static var _rules: Dictionary = {}
+static var _config: Dictionary = {}
 static var _supply: Dictionary = {}
 static var _last: int = 0
 static var _path: String = SAVE
@@ -110,10 +111,17 @@ static func rules() -> Dictionary:
 		var file: Dictionary = JsonFile.read_dict(BUNDLE)
 		if file["ok"]:
 			var data: Dictionary = file["data"]["data"]
+			_config = data
 			_rules = data["empire"]
 			for unit: Dictionary in data["raids"]["units"]:
 				_supply[unit["id"]] = int(unit["supply"])
 	return _rules
+
+
+## Every balance table, by file name: "enemies", "raids", "counters".
+static func config() -> Dictionary:
+	rules()
+	return _config
 
 
 static func has_read(report: Dictionary) -> bool:

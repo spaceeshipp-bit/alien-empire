@@ -3,6 +3,7 @@ extends "res://game/base/panel.gd"
 ## scouted you. arg: a report's id, to open that one.
 
 const BuildingPanel := preload("res://game/base/building_panel.gd")
+const Advice := preload("res://game/base/advice.gd")
 const FILTERS := ["all", "battles", "scouting"]
 const ICONS := {"battle": "army", "scout": "map", "scouted_by": "alert", "gather": "alloy"}
 
@@ -122,22 +123,37 @@ func _battle(r: Dictionary) -> void:
 		box.add_child(Look.label(S.t("report.why_won" if r["won"] else "report.why_lost"), 23, color_of(r)))
 		for w: Dictionary in r["why"]:
 			note("•  " + reason_text(w), Palette.TEXT, box)
+	var step: Dictionary = Advice.after(empire(), r)
+	if not step.is_empty():
+		add_child(Advice.card(shell, step))
 	for side: String in ["you", "them"]:
 		_side(S.t("report.side." + side), r["sides"].get(side, {}), side == "them")
 	_act(r)
 
 
-## What it cost, in numbers, before anything else.
-func _toll(r: Dictionary) -> void:
+## {"dead", "hurt"}: units only, since towers rebuild themselves.
+static func toll(r: Dictionary) -> Dictionary:
 	var dead: int = 0
 	var hurt: int = 0
 	for id: String in r["sides"]["you"]:
-		if S.has("unit." + id):  # towers rebuild themselves
+		if S.has("unit." + id):
 			var stack: Dictionary = r["sides"]["you"][id]
 			hurt += int(stack["wounded"])
 			dead += maxi(0, int(stack["lost"]) - int(stack["wounded"]))
+	if r["attacking"]:  # who found no bed was among the wounded until the army came home
+		dead += Advice.count(r.get("no_bed", {}))
+		hurt -= Advice.count(r.get("no_bed", {}))
+	return {"dead": dead, "hurt": hurt}
+
+
+## What it cost, in numbers, before anything else.
+func _toll(r: Dictionary) -> void:
+	var cost: Dictionary = toll(r)
+	var dead: int = cost["dead"]
+	var hurt: int = cost["hurt"]
 	var row: HBoxContainer = Look.row(10)
 	add_child(row)
+	var no_bed: int = Advice.count(r.get("no_bed", {}))
 	var taken: int = 0
 	for id: String in r["loot"]:
 		taken += int(r["loot"][id])
@@ -154,6 +170,8 @@ func _toll(r: Dictionary) -> void:
 		var what: Label = Look.label(S.t(cell[0]), 18, Palette.MUTED)
 		what.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(what)
+	if no_bed > 0:
+		note(S.t("report.no_bed", [no_bed]), Palette.DANGER)
 	var words: String = Look.words(r["loot"])
 	if not words.is_empty():
 		note(S.t("report.loot" if gained else "report.robbed", [words]), Palette.CLAN if gained else Palette.DANGER)
@@ -163,7 +181,9 @@ func _toll(r: Dictionary) -> void:
 	if not gained and not lying.is_empty():
 		note(S.t("report.uncollected", [lying]), Palette.RIVAL)
 	if r["overrun"] and not r["attacking"]:
-		note(S.t("news.overrun"), Palette.DANGER)
+		note(S.t("report.overrun", [str(r["them"]["name"])]), Palette.DANGER)
+	elif not r["attacking"] and str(r["site_kind"]) == "home" and not r["won"] and r.has("integrity"):
+		note(S.t("report.integrity", [int(r["integrity"])]), Palette.DANGER)
 	_strike_back(r)
 
 
