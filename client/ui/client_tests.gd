@@ -34,6 +34,12 @@ class FakeBattle:
 			out.append_array(PackedInt64Array([a.id, a.type_index, a.class_index, 0, a.x, a.y, a.get("hp", 100), 100, 0, 0]))
 		return out
 
+	func status_view() -> PackedInt64Array:
+		var out := PackedInt64Array()
+		for a: Dictionary in aliens:
+			out.append_array(PackedInt64Array([a.id, a.get("slow_bp", 0), int(a.get("revealed", false)), int(a.get("marked", false))]))
+		return out
+
 	func events() -> PackedInt64Array:
 		return happened
 
@@ -448,6 +454,17 @@ static func _statuses(host: Node, bundle: Dictionary, expect: Callable) -> void:
 	for i in 4:
 		step.call()
 	expect.call(map._aliens[1]._revealed, false, "a reveal ends on screen when it ends in the sim, long after the beacon went")
+	# In a crowd too, a reveal shows on the tick it happens.
+	battle.towers = [{"id": 2, "type_index": beacon, "level": 1, "col": 4, "row": 1, "range_mt": 3000}]
+	battle.aliens = range(10, 290).map(func(id: int) -> Dictionary: return alien.merged({"id": id}, true))
+	for i in 3:
+		step.call()
+	battle.aliens[200].revealed = true
+	step.call()
+	expect.call(map._aliens[210]._revealed, true, "a reveal in a crowd of 280 shows at once")
+	battle.aliens[200].revealed = false
+	step.call()
+	expect.call(map._aliens[210]._revealed, false, "and ends at once")
 	map.free()
 
 

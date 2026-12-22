@@ -28,12 +28,10 @@ const TITAN_VIOLET := Color(0.72, 0.55, 1.0)
 ## How far in from the edge a Cathedral rises to its full height, in tiles: any nearer and its crown would be cut off.
 const TITAN_RISES_AT := 0.8
 const STRIDE := 10
-## Slows, reveals and marks come from battle.aliens, which builds a Dictionary for
-## every alien: read only while a tower that causes them stands, or for as long
-## after as the config lets them last, and only every STATUS_EVERY ticks, less often in a crowd.
-const STATUS_EVERY := 3
-## With 280 aliens a read costs as much as a whole frame's other scripts, so it comes twice a second.
-const STATUS_EVERY_CROWDED := 10
+## Values an alien in battle.status_view(): id, slow_bp, revealed, marked. It's read
+## every tick, so what the player sees never lags the sim, but only while a tower that
+## causes a status stands, or for as long after as the config lets one last.
+const STATUS_STRIDE := 4
 ## Event kinds, as sim/core/battle.gd's Event: not preloaded here, so this
 ## script loads even where the sim library didn't.
 const SHOT := 1
@@ -109,7 +107,7 @@ func setup(battle: RefCounted, config: SimConfig, stage: Dictionary, tile_size: 
 		if type.slow_bp > 0 or type.reveals or type.marks:
 			_status_towers[id] = true
 			_status_linger = maxi(_status_linger, type.slow_ticks)
-	_status_linger += STATUS_EVERY_CROWDED + 1  # and one more look after the last of them ends
+	_status_linger += 1  # and one more look after the last of them ends
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for child in get_children():
 		child.queue_free()
@@ -204,11 +202,12 @@ func _sync_status() -> void:
 		if _status_towers.has(tower.tower_id):
 			_status_until = _ticks + _status_linger
 			break
-	if _ticks > _status_until or _ticks % clampi(_aliens.size() / 28, STATUS_EVERY, STATUS_EVERY_CROWDED) != 0:
+	if _ticks > _status_until:
 		return
-	for a: Dictionary in _battle.aliens:
-		var alien: AlienView = _aliens.get(int(a.id))
-		if alien != null and alien.set_status(int(a.slow_bp), bool(a.revealed), bool(a.marked)):
+	var status: PackedInt64Array = _battle.status_view()
+	for i in range(0, status.size(), STATUS_STRIDE):
+		var alien: AlienView = _aliens.get(status[i])
+		if alien != null and alien.set_status(status[i + 1], status[i + 2] != 0, status[i + 3] != 0):
 			# Not alien.position: a view fresh from the pool still stands where its last alien died.
 			_fx.ring(alien.to + alien.stray(), tile_px * 0.2, tile_px * 0.75, Palette.YOU, 4.0, 0.4)
 
