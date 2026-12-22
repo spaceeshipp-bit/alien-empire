@@ -36,6 +36,13 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
   - `buildable() -> [{"type", "cost", "build_s", "blocked"}]`
   - `trainable() -> [{"unit", "building", "cost", "train_s", "max", "blocked"}]`: `max` is the most `train` would accept now
   - `hospital() -> {"beds", "wounded", "heal_cost", "heal_s", "heal_ends", "blocked"}`
+- Added while building the rules:
+  - `REASONS` lists every reason key, `WHYS` every key in a battle report's `why` with its arguments
+  - every report has `id`, `at`, `kind` (`battle`, `scout`, `scouted_by`, `gather`), `site`, `site_kind`, `place` and `read` (`read_report(id)` sets it). A battle adds `attacking`, `won`, `them` {`site`, `name`, `level`}, `sides` {`you`, `them`: {unit or tower id: {`sent`, `lost`, `wounded`, `damage`}}}, `strength`, `breach`, `base_damage_bp`, `loot` (taken from you when `attacking` is false), `overrun`, `revenge` and `why`: [{`key`, `args`}], one to three, most important first. A scout report adds `known`
+  - a march also has `hostile` (on its way to attack you), `army_known`, `load`, `wounded`, `commander`, and `ends` for one that gathers, camps or reinforces
+  - `status()` has the Nexus level, Integrity, protection, builders, army size and towers; `shelter_room() -> {"supply", "limit"}`
+  - more events: `boost_started`, `overrun`, `guild_attacked` (a guildmate needs help); `attack_incoming` has `march`, `from_name`, `target`, `arrives` and the known part of `army`
+  - boosts are `war_note` and `ward_note`; `set_boost("")` stops the note. Glass is a third resource, `glass`
 - Commands, each returning "" or a reason key: `upgrade(id)`, `build(type, slot)`, `train(unit, count)`, `heal()`, `send(order, target, army)`, `recall(march_id)`, `shelter(army)`, `unshelter()`, `set_boost(id)`
 - Orders for `send`: `attack`, `scout`, `gather`, `camp` (target is a tile), `reinforce`. Recalling a camp or a reinforcement brings it home.
 

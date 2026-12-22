@@ -1,0 +1,394 @@
+{
+  "buildings": [
+    {
+      "id": "command_nexus",
+      "cost": { "alloy": 200, "energy": 100, "glass": 0 },
+      "build_s": 900,
+      "max_count": 1,
+      "unlock_nexus": 1
+    },
+    {
+      "id": "alloy_extractor",
+      "cost": { "alloy": 110, "energy": 40, "glass": 0 },
+      "build_s": 600,
+      "max_count": 3,
+      "unlock_nexus": 1
+    },
+    {
+      "id": "fusion_reactor",
+      "cost": { "alloy": 120, "energy": 30, "glass": 0 },
+      "build_s": 600,
+      "max_count": 3,
+      "unlock_nexus": 1
+    },
+    {
+      "id": "warehouse",
+      "cost": { "alloy": 150, "energy": 40, "glass": 0 },
+      "build_s": 600,
+      "max_count": 1,
+      "unlock_nexus": 1
+    },
+    {
+      "id": "barracks",
+      "cost": { "alloy": 140, "energy": 60, "glass": 0 },
+      "build_s": 700,
+      "max_count": 1,
+      "unlock_nexus": 1
+    },
+    {
+      "id": "watchtower",
+      "cost": { "alloy": 100, "energy": 80, "glass": 0 },
+      "build_s": 600,
+      "max_count": 1,
+      "unlock_nexus": 1
+    },
+    {
+      "id": "hospital",
+      "cost": { "alloy": 140, "energy": 80, "glass": 0 },
+      "build_s": 700,
+      "max_count": 1,
+      "unlock_nexus": 2
+    },
+    {
+      "id": "rift_gate",
+      "cost": { "alloy": 160, "energy": 120, "glass": 0 },
+      "build_s": 800,
+      "max_count": 1,
+      "unlock_nexus": 1
+    },
+    {
+      "id": "vehicle_factory",
+      "cost": { "alloy": 220, "energy": 120, "glass": 0 },
+      "build_s": 900,
+      "max_count": 1,
+      "unlock_nexus": 3
+    },
+    {
+      "id": "relay_hall",
+      "cost": { "alloy": 150, "energy": 120, "glass": 0 },
+      "build_s": 800,
+      "max_count": 1,
+      "unlock_nexus": 3
+    },
+    {
+      "id": "airfield",
+      "cost": { "alloy": 200, "energy": 180, "glass": 0 },
+      "build_s": 900,
+      "max_count": 1,
+      "unlock_nexus": 4
+    },
+    {
+      "id": "resonance_chamber",
+      "cost": { "alloy": 180, "energy": 180, "glass": 5 },
+      "build_s": 900,
+      "max_count": 1,
+      "unlock_nexus": 4
+    }
+  ],
+  "start": {
+    "waiting_s": 3600,
+    "buildings": [ "command_nexus", "alloy_extractor", "fusion_reactor", "warehouse", "barracks", "watchtower", "rift_gate" ],
+    "resources": { "alloy": 2200, "energy": 1300, "glass": 20 },
+    "units": { "trooper_squad": 16 }
+  },
+  "slots": 18,
+  "builders": 2,
+  "max_level": 15,
+  "growth": {
+    "cost_bp": 14200,
+    "build_time_bp": 14000,
+    "production_bp": 12500,
+    "storage_bp": 14500,
+    "secured_bp": 13500,
+    "beds_bp": 13000,
+    "load_bp": 14200,
+    "nexus_multiplier_bp": 20000,
+    "early_time_bp": [ 300, 400, 1000, 2500, 5000, 7500 ]
+  },
+  "economy": { "alloy_per_hour": 70, "energy_per_hour": 50, "storage": 3000, "secured": 600, "glass_cap": 1000, "hospital_beds": 30, "held_s": 28800 },
+  "army": {
+    "limit_supply": 60,
+    "limit_supply_per_barracks_level": 20,
+    "limit_supply_per_nexus_level": 10,
+    "train_speed_per_level_bp": 800,
+    "shelter_supply": 30,
+    "shelter_supply_per_nexus_level": 10,
+    "max_batch_supply": 40,
+    "max_batch_supply_per_level": 10
+  },
+  "units": [
+    {
+      "id": "trooper_squad",
+      "building": "barracks",
+      "building_level": 1,
+      "cost": { "alloy": 13, "energy": 5 },
+      "train_s": 8,
+      "load": 20,
+      "hp_x100": 10000,
+      "attack_x100": 1000,
+      "threat_bp": 10000,
+      "speed_bp": 10000
+    },
+    {
+      "id": "ghost_infiltrator",
+      "building": "barracks",
+      "building_level": 3,
+      "cost": { "alloy": 26, "energy": 19 },
+      "train_s": 22,
+      "load": 15,
+      "hp_x100": 17000,
+      "attack_x100": 3800,
+      "threat_bp": 5000,
+      "speed_bp": 11000
+    },
+    {
+      "id": "aegis_walker",
+      "building": "vehicle_factory",
+      "building_level": 1,
+      "cost": { "alloy": 28, "energy": 17 },
+      "train_s": 22,
+      "load": 30,
+      "hp_x100": 35000,
+      "attack_x100": 1800,
+      "threat_bp": 20000,
+      "speed_bp": 9000
+    },
+    {
+      "id": "bulwark_mech",
+      "building": "vehicle_factory",
+      "building_level": 2,
+      "cost": { "alloy": 40, "energy": 14 },
+      "train_s": 26,
+      "load": 60,
+      "hp_x100": 44000,
+      "attack_x100": 2100,
+      "threat_bp": 20000,
+      "speed_bp": 8000
+    },
+    {
+      "id": "hornet_gunship",
+      "building": "airfield",
+      "building_level": 1,
+      "cost": { "alloy": 18, "energy": 18 },
+      "train_s": 18,
+      "load": 10,
+      "hp_x100": 12000,
+      "attack_x100": 3300,
+      "threat_bp": 6000,
+      "speed_bp": 13000
+    },
+    {
+      "id": "breacher_titan",
+      "building": "vehicle_factory",
+      "building_level": 5,
+      "cost": { "alloy": 110, "energy": 60 },
+      "train_s": 90,
+      "load": 0,
+      "hp_x100": 90000,
+      "attack_x100": 6000,
+      "threat_bp": 15000,
+      "speed_bp": 7000
+    }
+  ],
+  "fight": {
+    "max_rounds": 60,
+    "focus_bp": 10000,
+    "wall_threat_bp": 6000,
+    "tower_threat_bp": 8000,
+    "core_threat_bp": 4000,
+    "siege_focus_bp": 90000,
+    "breach": {
+      "partial": { "damage_bp": 4000, "loot_bp": 3000, "integrity": 10 },
+      "major": { "damage_bp": 7000, "loot_bp": 6000, "integrity": 25 },
+      "total": { "damage_bp": 10000, "loot_bp": 10000, "integrity": 40 }
+    },
+    "attacker_wounded_bp": 8000,
+    "defender_wounded_bp": { "even": 7000, "slope": 2000, "min": 6000, "max": 9000 },
+    "heal_cost_bp": 1000,
+    "heal_time_bp": 2500
+  },
+  "base_defense": {
+    "slots": 10,
+    "nexus_levels_per_slot": 3,
+    "towers_at_level_1": 1,
+    "towers_per_level": 1,
+    "level_growth_bp": 10800,
+    "tower_hp_x100": 26000,
+    "tower_attack_x100": { "pulse_turret": 1500, "plasma_torch": 1700, "railgun": 2000, "ion_disruptor": 1500, "flak_battery": 2600 },
+    "wall_hp_x100": 40000,
+    "core_hp_x100": 60000,
+    "order": [ "pulse_turret", "plasma_torch", "flak_battery", "ion_disruptor", "railgun" ]
+  },
+  "modifiers": {
+    "underdog_per_level_bp": 500,
+    "underdog_max_bp": 2500,
+    "revenge_damage_bp": 1000,
+    "attacker_max_bp": 3500,
+    "pool_full_bp": 3000,
+    "pool_half_until_bp": 9000,
+    "dig_in_per_hit_bp": 500,
+    "dig_in_max_bp": 2500,
+    "dig_in_s": 43200,
+    "loot_up_per_level_bp": 1000,
+    "loot_up_max_bp": 5000,
+    "loot_down_per_level_bp": 2000,
+    "loot_down_free_levels": 2,
+    "loot_min_bp": 1000,
+    "loot_revenge_bp": 2500,
+    "loot_bonus_max_bp": 7500,
+    "repeat_loot_bp": [ 10000, 6000, 3000 ],
+    "revenge_s": 259200
+  },
+  "fairness": {
+    "protected_until_nexus": 6,
+    "protected_s": 259200,
+    "stronger_by_levels": 3,
+    "hits_per_attacker": 3,
+    "hits_per_attacker_s": 43200,
+    "hits_total": 6,
+    "hits_total_s": 86400,
+    "ai_raids_per_day": 2,
+    "overrun_rest_s": 21600,
+    "integrity_per_hour": 10,
+    "gatherer_loss_max_bp": 3000
+  },
+  "march": {
+    "base_s": 20,
+    "per_tile_s": 24,
+    "min_s": 60,
+    "max_s": 1200,
+    "slots": 2,
+    "extra_slot_nexus": 15,
+    "scout_speed_bp": 20000,
+    "scout_slots": 1,
+    "watchtower_levels_per_scout": 4,
+    "scout_energy": 15,
+    "report_stale_s": 1800,
+    "camp_reach_tiles": 6,
+    "camp_speed_bp": 15000,
+    "camp_s": 43200,
+    "reinforce_s": 43200,
+    "notice_army_level": 4
+  },
+  "relay": { "supply": 40, "supply_per_level": 20 },
+  "gather": { "min_s": 900, "max_s": 14400, "per_hour": 260 },
+  "boosts": [
+    { "id": "war_note", "attack_bp": 1500, "defense_bp": 0, "glass": 4 },
+    { "id": "ward_note", "attack_bp": 0, "defense_bp": 1500, "glass": 4 }
+  ],
+  "boost_rules": { "switch_s": 300, "plays_s": 14400, "per_level_bp": 100 },
+  "map": {
+    "width": 40,
+    "height": 40,
+    "near_tiles": 6,
+    "rivals": 10,
+    "guildmates": 4,
+    "nests": 12,
+    "monsters": 12,
+    "deposits": 14,
+    "rifts": 2,
+    "tier_above_nexus": 2,
+    "tier_below_nexus": 5,
+    "nest_respawn_s": 1800,
+    "monster_respawn_s": 3600,
+    "deposit_respawn_s": 1800,
+    "monster_supply": 14,
+    "monster_supply_per_tier": 2,
+    "nest_supply": 24,
+    "nest_supply_per_tier": 3,
+    "alien_growth_bp": 10200,
+    "monster_reward": { "alloy": 90, "energy": 50 },
+    "nest_reward": { "alloy": 170, "energy": 110, "glass": 1 },
+    "deposit_amount": 900,
+    "reward_growth_bp": 14200
+  },
+  "rivals": {
+    "think_min_s": 1500,
+    "think_max_s": 3600,
+    "garrison_supply": 10,
+    "garrison_supply_per_level": 4,
+    "regrow_bp": 2500,
+    "level_up_s": 86400,
+    "level_up_growth_bp": 13000,
+    "temperaments": [
+      { "id": "raider", "weight": 25, "attack_player": 45, "attack_others": 25, "gather": 20, "note_bp": 2500 },
+      { "id": "even", "weight": 30, "attack_player": 15, "attack_others": 15, "gather": 35, "note_bp": 2000 },
+      { "id": "turtle", "weight": 15, "attack_player": 4, "attack_others": 4, "gather": 45, "note_bp": 5000 },
+      { "id": "vengeful", "weight": 15, "attack_player": 8, "attack_others": 15, "gather": 30, "note_bp": 2500 },
+      { "id": "wildcard", "weight": 15, "attack_player": 25, "attack_others": 25, "gather": 25, "note_bp": 3000 }
+    ],
+    "vengeful_grudge": 70,
+    "wildcard_switch_s": 259200,
+    "reckless_bp": 2500,
+    "dare_ratio_bp": 8000,
+    "help_bp": 6000,
+    "guild_gift_reinforce": 25,
+    "names": {
+      "rival": [
+        "Ashfall",
+        "Korrin's Rest",
+        "Blackspire",
+        "Redwater",
+        "Hollow Crown",
+        "Ironmoor",
+        "Dusk Harbor",
+        "Vantage",
+        "Saltgrave",
+        "Cinder Hold",
+        "Farrow",
+        "Nightglass"
+      ],
+      "guild": [ "Lowlight", "Emberfield", "Stillwater", "Highmark", "Oakrend", "Palehaven" ]
+    }
+  },
+  "commanders": {
+    "max_level": 15,
+    "levels_per_nexus": 2,
+    "xp_base": 100,
+    "xp_growth_bp": 13500,
+    "xp_per_enemy_supply": 2,
+    "list": [
+      {
+        "id": "bastion",
+        "passive": {
+          "class": "armored",
+          "towers": [ "railgun" ],
+          "max_bp": 800
+        },
+        "ability": "orbital_strike"
+      },
+      {
+        "id": "tempest",
+        "passive": {
+          "class": "air",
+          "towers": [ "flak_battery" ],
+          "max_bp": 800
+        },
+        "ability": "emp_pulse"
+      },
+      {
+        "id": "harrier",
+        "passive": {
+          "class": "swarm",
+          "towers": [ "pulse_turret" ],
+          "max_bp": 800
+        },
+        "ability": "rally"
+      }
+    ]
+  },
+  "rift": {
+    "difficulty_growth_bp": 10900,
+    "boss_every": 5,
+    "stages": [ "landfall_01", "landfall_02", "landfall_03" ],
+    "boss_stage": "landfall_04",
+    "first_clear": { "alloy": 120, "energy": 80, "glass": 3, "xp": 60 },
+    "first_clear_growth_bp": 10800,
+    "first_clear_growth_levels": 30,
+    "repeat_bp": 2500,
+    "repeats_per_day": 4,
+    "yield_per_level": { "alloy": 4, "energy": 3 },
+    "yield_levels_max": 40,
+    "yield_hours_max": 8
+  }
+}
