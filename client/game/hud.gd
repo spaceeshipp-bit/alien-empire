@@ -12,15 +12,19 @@ signal sheet_closed
 signal start_pressed
 signal call_pressed
 signal next_pressed
+## The commander's ability was tapped (Rift levels).
+signal ability_pressed
 ## A long press on the next wave in the top bar.
 signal wave_info_pressed
 
 ## How long the call button stays off after the sheet changes or a wave is called.
 const CALL_LOCK_MS := 600
 
+const AbilityButton := preload("res://game/ability_button.gd")
 const BossBar := preload("res://game/boss_bar.gd")
 
 var _boss_bar: BossBar
+var ability: AbilityButton  # null when the battle has none
 var _wave_label: Label
 var _countdown_label: Label
 var _lives_label: Label
@@ -58,6 +62,21 @@ func _ready() -> void:
 	_boss_bar.offset_top = TOP_HEIGHT + 4
 	_boss_bar.offset_bottom = TOP_HEIGHT + 4 + BossBar.HEIGHT
 	show_hint()
+
+
+## The commander's button, in the corner beside the Core, where no map has a pad.
+func add_ability(kind: String) -> void:
+	ability = AbilityButton.new()
+	ability.setup(kind)
+	add_child(ability)
+	move_child(ability, _toast.get_index())  # under the pause and end screens
+	ability.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	ability.offset_left = -AbilityButton.SIZE.x - 10
+	ability.offset_right = -10
+	ability.offset_top = -SHEET_HEIGHT - AbilityButton.SIZE.y - 4
+	ability.offset_bottom = -SHEET_HEIGHT - 4
+	banner_right = AbilityButton.SIZE.x + 20
+	ability.pressed.connect(func() -> void: ability_pressed.emit())
 
 
 func _build_top_bar() -> void:

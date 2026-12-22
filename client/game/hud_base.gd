@@ -46,6 +46,8 @@ var _banner_key: String = ""
 var _speed_button: Button
 ## How much higher than just above the sheet the hint banner sits.
 var banner_lift: float = 0.0
+## Room it leaves at the right for a button that is there.
+var banner_right: float = 12.0
 
 
 func _ready() -> void:
@@ -255,13 +257,13 @@ func show_hint_banner(id: String, detail: String) -> void:
 	move_child(_banner, _toast.get_index())  # under the toasts and every panel
 	_banner.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_banner.offset_left = 12
-	_banner.offset_right = -12
+	_banner.offset_right = -banner_right
 	_banner.offset_top = -SHEET_HEIGHT - BANNER_HEIGHT - 4 - banner_lift
 	_banner.offset_bottom = -SHEET_HEIGHT - 4 - banner_lift
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	_banner.add_child(row)
-	var text := _label(S.t("hint." + id, [detail]), 21)
+	var text := _label(S.t("hint." + id, [detail]), 21 if banner_right < 20.0 else 18)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL

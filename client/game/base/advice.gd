@@ -118,6 +118,26 @@ static func _has(e: RefCounted, type: String) -> bool:
 	return e.buildings().any(func(b: Dictionary) -> bool: return str(b["type"]) == type and int(b["level"]) > 0)
 
 
+## Nothing left to order: the builders and the army are at work or can't start anything, nothing
+## waits to be collected, and nobody is coming. Then the Rift is what's open.
+static func all_waits(shell: Control) -> bool:
+	var e: RefCounted = EmpireRun.current()
+	if not _has(e, "rift_gate") or not shell.attacks().is_empty() or not Swarm.coming().is_empty() or str(e.hospital()["blocked"]).is_empty():
+		return false
+	for b: Dictionary in e.buildings():
+		if str(b["blocked"]).is_empty() or (int(b["waiting"]) > 0 and int(b["waiting"]) * 4 >= int(b["waiting_cap"])):
+			return false
+	if e.buildable().any(func(o: Dictionary) -> bool: return str(o["blocked"]).is_empty()):
+		return false
+	# A handful of recruits is no reason to stay: a tenth of the army limit is.
+	var limit: int = int(e.status()["army_limit"])
+	if e.trainable().any(func(t: Dictionary) -> bool: return str(t["blocked"]).is_empty() and int(t["max"]) * int(t["supply"]) * 10 >= limit):
+		return false
+	if shell.own_marches().any(func(m: Dictionary) -> bool: return str(m["order"]) != "scout"):
+		return true
+	return e.troops().values().all(func(row: Dictionary) -> bool: return int(row["home"]) == 0)
+
+
 static func count(units: Dictionary) -> int:
 	var n: int = 0
 	for id: String in units:

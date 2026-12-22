@@ -5,12 +5,18 @@ extends PanelContainer
 
 const EmpireRun := preload("res://game/empire_run.gd")
 const Look := preload("res://game/base/look.gd")
+const Advice := preload("res://game/base/advice.gd")
 const Swarm := preload("res://game/base/swarm.gd")
 const Palette := preload("res://art/palette.gd")
 const S := preload("res://game/strings.gd")
 
 ## What each step waits for: the commands of EmpireRun.did that finish it.
 const STEPS := ["collect", "upgrade", "train", "send_scout", "send_attack"]
+
+## Told no, it doesn't point at the Rift again for this long.
+const RIFT_REST_S := 900
+
+static var _rift_after: int = 0
 
 var shell: Control
 var _step: String = ""
@@ -48,7 +54,10 @@ func _ready() -> void:
 	show_me.name = "ShowMe"
 	row.add_child(show_me)
 	var shut: Button = Look.button("×", func() -> void:
-		EmpireRun.mark_done("swarm_seen" if _step == "swarm" else "guide_closed")
+		if _step == "rift":
+			_rift_after = EmpireRun.now() + RIFT_REST_S
+		else:
+			EmpireRun.mark_done("swarm_seen" if _step == "swarm" else "guide_closed")
 		refresh(), Palette.MUTED, 68)
 	shut.name = "CloseGuide"
 	shut.custom_minimum_size.x = 56
@@ -61,14 +70,19 @@ func refresh() -> void:
 	var swarm: Dictionary = Swarm.coming()
 	if not swarm.is_empty() and bool(swarm["first"]) and not EmpireRun.did.has("swarm_seen"):
 		_step = "swarm"
+	elif _step.is_empty() and EmpireRun.now() >= _rift_after and Advice.all_waits(shell):
+		_step = "rift"
 	visible = not _step.is_empty() and not shell.covered() and not shell.quiet
 	if not _step.is_empty():
-		_count.text = S.t("guide.first_swarm") if _step == "swarm" else S.t("guide.count", [STEPS.find(_step) + 1, STEPS.size()])
-		_text.text = S.t("guide." + _step)
+		_count.text = S.t("guide.next") if _step == "rift" else S.t("guide.first_swarm") if _step == "swarm" else S.t("guide.count", [STEPS.find(_step) + 1, STEPS.size()])
+		var gate: Dictionary = EmpireRun.current().rift()
+		_text.text = S.t("guide." + _step, [int(gate["level"]), Look.words(gate["first_clear"])])
 
 
 func _go() -> void:
 	match _step:
+		"rift":
+			shell.open_type("rift_gate")
 		"swarm":
 			shell.open("alarm")
 		"collect":
