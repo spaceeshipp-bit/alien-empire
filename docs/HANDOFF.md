@@ -63,6 +63,10 @@ The plan is `docs/milestones/M1.md`: scope, the questions with the recommendatio
 4. If the owner changes an answer, record it in `docs/DECISIONS.md` and update M1.md and the config.
 5. Once M0 has merged into `main`, branch `m1-pve-slice` from `main` (with the owner's go-ahead to push it) and bring the M1 commits across.
 
+### Now: the empire game on the phone (D-048)
+
+The owner put the map and the base ahead of more lane battles. Follow `docs/milestones/EMPIRE.md`. Step 4's open items wait.
+
 ### Step 4. M2 full combat (in progress)
 
 Follow `docs/milestones/M2.md`. Next:

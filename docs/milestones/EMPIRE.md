@@ -1,0 +1,33 @@
+# The empire game on the phone: plan
+
+Started 2026-12-22 (D-048). The map and the base come before more lane battles. `docs/GAME_DIRECTION.md` has what the owner asked for. Where that is silent, `docs/BUILD_PROMPT.md` decides ("Base, buildings and progression", "PvP raids", "Sector map", "Servers, clans and chat").
+
+**Done when** the owner can, on a phone with no server: open to their base, collect, upgrade, train, scout a rival on the map, attack it, recall a march, set up a camp, reinforce a guildmate, be attacked, heal, and switch a boost; close the app and come back to the right state.
+
+## Pieces
+
+| Piece | Files | Owner |
+| --- | --- | --- |
+| Rules: state, time, fights, rivals and guildmates | `client/empire/`, `config/balance/empire.json` and its schema, tests | Rules agent |
+| Map: the screen, its art, marches moving, orders | `client/scenes/world.*`, `client/game/world/`, `client/art/world/` | Map agent |
+| Base: the screen, its art, building panels, training, reports, navigation, `en.json` | `client/scenes/base.*`, `client/game/base/`, `client/art/buildings/` | Base agent |
+
+## The contract: `client/empire/empire.gd`
+
+Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as whole seconds, never read from a clock, so tests and catch-up after the app was closed are the same code. The same state, commands and times always give the same result. It moves behind the server later (build prompt pillar 6), so screens only read state and send commands.
+
+- `new_game(config: Dictionary, seed: int, now: int)`, `restore(saved: Dictionary, now: int) -> String`, `save() -> Dictionary`
+- `advance(now: int) -> Array`: events since the last call, each `{"at", "kind", ...}`: `built`, `trained`, `healed`, `march_arrived`, `march_home`, `battle`, `scouted`, `scouted_by`, `attack_incoming`, `reinforced`, `camp_set`, `boost_ended`
+- Reads, all plain Dictionaries and Arrays:
+  - `resources() -> {id: {"amount", "cap", "per_hour", "safe"}}`
+  - `buildings() -> [{"id", "type", "level", "slot", "upgrade_ends", "upgrade_cost", "upgrade_s", "blocked"}]` (`blocked` is "" or a reason key)
+  - `troops() -> {unit_id: {"home", "away", "wounded", "sheltered", "training", "training_ends"}}`
+  - `world() -> {"width", "height", "sites": [{"id", "kind", "x", "y", "level", "owner", "name", "known"}]}`; kinds: `home`, `rival`, `guild`, `nest`, `monster`, `deposit`, `camp`, `rift`
+  - `marches() -> [{"id", "owner", "order", "from", "to", "x", "y", "departs", "arrives", "army", "phase"}]`; phases: `out`, `busy`, `back`
+  - `reports() -> Array`, newest first; `boosts() -> [{"id", "active", "ends", "ready_at"}]`; `guild() -> Array`
+- Commands, each returning "" or a reason key: `upgrade(id)`, `build(type, slot)`, `train(unit, count)`, `heal()`, `send(order, target, army)`, `recall(march_id)`, `shelter(army)`, `unshelter()`, `set_boost(id)`
+- Orders for `send`: `attack`, `scout`, `gather`, `camp` (target is a tile), `reinforce`. Recalling a camp or a reinforcement brings it home.
+
+A fight resolves by itself from unit types (the build prompt's cycle), numbers, towers, walls and boosts, and returns a report a player can learn from. The special enemy on the map (`rift`) and the Rift Gate building open the existing lane stages.
+
+First version: the twelve buildings listed in `docs/GAME_DIRECTION.md`. Numbers come from the build prompt where it has them; the rest are knobs in config, marked provisional.

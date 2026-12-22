@@ -1,6 +1,6 @@
 # Game direction: map and base first (draft)
 
-Status: draft, 2026-12-22. The first section is what the owner said. Everything after it is the builder's proposal and isn't approved yet. It changes the order of work in `docs/BUILD_PROMPT.md`, whose source is the owner's own doc; that copy changes when the doc does.
+Status: draft, 2026-12-22. The first section is what the owner said. Everything after it is the builder's proposal; the owner can change any of it. The build prompt already had the map, scouting, marches, garrisons, reinforcements and AI rivals, only later in its order (D-048). It changes the order of work in `docs/BUILD_PROMPT.md`, whose source is the owner's own doc; that copy changes when the doc does.
 
 ## What the owner said
 

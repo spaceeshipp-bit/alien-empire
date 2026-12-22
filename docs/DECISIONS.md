@@ -643,6 +643,14 @@ Every design or technical decision, with its date, the options considered and th
   - freeze the battle for the boss's arrival: it interrupts, and the notice comes a wave ahead.
 - **Limits:** like D-044, the group sizes and layout came from a search over the reference builder. Versions it never saw (credits up to 40 either way, packs at 85 to 115%, HP 5% either way) also cleared, with 4 to 15 lives.
 
+### D-048 · 2026-12-22 · The map and the base come next, and lane battles become a side mode
+
+- **Decision:** the builder starts the map and the base now, on the phone only (`docs/milestones/EMPIRE.md`). Lane battles stay as built and become a side mode, opened from the Rift Gate or by a special enemy on the map. Fights on the map resolve on their own.
+- **Options:** keep the build prompt's order (M2, then M3 to M7).
+- **Reason:** the owner said the lane battles should be a mini-game inside a 4X map game, and that this was always the game. The build prompt already has the map, scouting, marches, garrisons, reinforcements, rallies, clans and AI rival colonies, but its milestones put them in M3 to M7.
+- **Departs from the build prompt:** the order of milestones; raids fought in lanes with units deployed by hand; camps and the new buildings in `docs/GAME_DIRECTION.md`. The owner's doc changes first, so `docs/BUILD_PROMPT.md` stays as it is until then.
+- **On hold:** raid balance version B, the boss's leak cost (Q1) and more lane stages.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |
