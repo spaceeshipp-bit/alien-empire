@@ -1,6 +1,6 @@
 # Competitive balance: what is measured, what fails, what the owner decides
 
-This is the balance record for the empire game (D-048 to D-052). It says what was measured, with what, how sure the result is, and what is still wrong. Sections 2 to 10 are for `config/balance/empire.json` at wt-sim commit `a2e91a7`; section 0 is for `df88395`. Rerun the checks after any change to that file.
+This is the balance record for the empire game (D-048 to D-052). It says what was measured, with what, how sure the result is, and what is still wrong. Sections 2 to 10 are for `config/balance/empire.json` at wt-sim commit `a2e91a7`; section 0 is for `df88395` and section 0a, the latest, for `545d8f8`. Rerun the checks after any change to that file.
 
 **The game is not balanced yet.** At the latest commit measured, two of the eleven checkable fairness targets fail, level pace is at risk, invasions are a free farm, and raids on the player almost never succeed. Section 0 has the current state; section 2 has the state before the fixes. Nothing here should be read as "balanced" because one check passes.
 
@@ -60,6 +60,41 @@ The aim is about one raid in four succeeding against a careful player. Two thing
 10. Items 2 and 3 have been applied by the rules agent as recommended: hitting down shrinks the carry, and a lost attack is a hit only at 40% base damage or a quarter of the garrison. The owner can still say no.
 
 **Not measured at this commit:** Nexus 15 against day 70 (a 12-hour, 30-day, 2-seed run was started), the hour-by-hour activity table, the gates and long marches in play, and anything beyond 12 days at 4 hours.
+
+## 0a. Latest: wt-sim `545d8f8`
+
+Three more commits went in after section 0 was written, on the coordinator's provisional decisions: invasions at 125% of a march that grow 15% with each call in a day and never arrive after the player has been away an hour; the hitting-down cut at 29% a level (D-055, a logged departure from the build prompt's 20%); rivals contesting camps and deposits 16 times a day with 60% of a beaten team's cargo at stake; upkeep on held sites and gates; from Nexus 5 the Nexus needs every other building at its level; build time growing 1.44 a level; speed-ups counted by the game itself.
+
+Real game, 4 hours a day, 12 days, **6 seeds**:
+
+| Measure | Result |
+| --- | --- |
+| Raids on the base | 74, of which 8 fell (11%). Awake: 3 of 62. Asleep: 5 of 12 |
+| Worst night | 6.9 hours of production (limit 8). By seed: 0.2, 6.9, 4.3, 0.6, 4.8, 0.5 |
+| Invasions | 145, of which 4 lost |
+| Fights for the player's ground | 79, of which 45 lost. 0.3 to 0.8 threats per hour of play |
+| Building time skipped by speed-ups | 25% to 27% (the build prompt asks for at least a quarter) |
+| Nexus on day 12 | 9, in every seed |
+
+At 12 hours a day (14 days, 2 seeds): raids 49, 1 fell; invasions 138, 15 lost, because calling them makes them grow; 29% to 32% of building time skipped; Nexus 10 on day 14.
+
+**Raids are below the aim of one in four, and no single number fixes it.** Tried in the real game, 4 seeds each: a smaller home army (1 supply per Nexus level, from 2) gave 4 of 41; a larger invasion (135%) gave 6 of 55. The 21% to 31% measured earlier came from swarms that arrived at night and left the base open, which can no longer happen. A raider brings one march against about one and a half at home plus towers worth half a march, and a player who is awake has its armies back within minutes. What is left to try is a rule, not a number: raiders that come as more than one march.
+
+**Each hour of play** (one seed; choices per 10 minutes, by hour of the day's play):
+
+| Player and day | Choices per 10 minutes | Kinds of choice in the hour | Longest wait |
+| --- | --- | --- | --- |
+| 4 hours, day 1 | 16, 6, 7, 6 | 9 to 10 | 5 to 9 min |
+| 4 hours, day 7 | 7, 7, 5, 3 | 7 to 11 | 8 to 15 min |
+| 12 hours, day 1 | 16, then 4.5 to 6.7 for hours 2 to 12 | 8 to 10 | 5 to 13 min |
+| 12 hours, day 7 | 4.5 to 6.8 in every hour | 7 to 11 | 5 to 15 min |
+| 12 hours, day 14 | 1.7 to 4.3 | 2 to 8 | 6 to 15 min |
+
+Hours 5 to 12 are as full as hours 2 to 4 in the first week. By day 14 play thins to about 3 choices per 10 minutes with fewer kinds. Not measured: 1 and 8 hours a day, days 30 and 60. The "choices" are the pace player's, which is one simple player.
+
+**Nexus 15 and day 70.** Not yet measured in play; the rules agent's 60-day runs will say. From build times alone, with both builders always busy and resources never short, Nexus 15 comes on day 87 with nothing skipped and day 61 with 30% skipped. The real player is far behind that bound (Nexus 10 on day 14 against a bound of day 3.4). If it fails, the one number to change is `growth.build_time_bp`, 14400 to 14550.
+
+**Proposed, not built:** a guild works fund where alloy extends gate and citadel bonuses. It needs screens and the owner's say.
 
 ## 1. How it is measured
 
