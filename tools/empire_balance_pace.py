@@ -43,6 +43,10 @@ func _init() -> void:
 		elif parts.size() == 3 and parts[0] == "set":
 			_changes.append([parts[1], int(parts[2])])
 	_play(args["seed"], args["days"], int(args["hours"]) * HOUR)
+	var build_s: int = 0
+	for built: Array in _built:
+		build_s += _e._seconds_of(built[1], built[2])
+	_log.append({"summary": true, "sped_s": _sped, "build_s": build_s})
 	print("BALANCE " + JSON.stringify(_log))
 	quit()
 
@@ -78,7 +82,7 @@ func _visit(t: int) -> void:
 				lost += (int(row["lost"]) - int(row["wounded"])) * (int(one.get("alloy", 0)) + int(one.get("energy", 0)))
 				sent += int(row["sent"])
 		_log.append({"at": int(report["at"]) - START, "seen": t, "attacking": report["attacking"], "kind": report["site_kind"], "won": report["won"], "loot": loot,
-			"dead_cost": lost, "sent": sent, "made": made, "nexus": _e.nexus(), "upgrades": _built.size(), "strength": report["strength"]})
+			"dead_cost": lost, "sent": sent, "made": made, "nexus": _e.nexus(), "upgrades": _built.size(), "strength": report["strength"], "invasion": report.get("invasion", false)})
 '''
 
 
@@ -101,8 +105,11 @@ def asleep(at: int, hours: int) -> bool:
 
 
 def measure(run: dict[str, Any], days: int, hours: int) -> dict[str, Any]:
-    battles = run["battles"]
+    summary = next((b for b in run["battles"] if b.get("summary")), {"sped_s": 0, "build_s": 1})
+    battles = [b for b in run["battles"] if not b.get("summary")]
     ours = [b for b in battles if b["attacking"]]
+    swarms = [b for b in battles if b.get("invasion")]
+    battles = [b for b in battles if not b.get("invasion")]
     home = [b for b in battles if not b["attacking"] and b["kind"] == "home"]
     ground = [b for b in battles if not b["attacking"] and b["kind"] != "home"]
     # A night runs from the evening sitting's end to the next morning: charge each loss at home to the night (or day gap) it fell in.
@@ -114,11 +121,18 @@ def measure(run: dict[str, Any], days: int, hours: int) -> dict[str, Any]:
     worst = max(nights.values(), default=0.0)
     close = [b for b in ours if b["strength"]["them"] * 100 >= b["strength"]["you"] * 70]
     return {"seed": run["seed"], "nexus": battles[-1]["nexus"] if battles else 1, "upgrades": battles[-1]["upgrades"] if battles else 0,
+            "nexus_by_day": {day: max((b["nexus"] for b in battles if b["at"] < day * DAY), default=1) for day in (7, 14, 21, 30, 45, 60) if day <= days},
             "our_attacks": len(ours), "our_attacks_lost": sum(1 for b in ours if not b["won"]), "our_attacks_against_70_percent_or_more_of_our_strength": len(close),
             "raids_on_home": len(home), "raids_on_home_fell": sum(1 for b in home if not b["won"]),
             "raids_on_home_asleep": sum(1 for b in home if asleep(b["at"], hours)), "raids_on_home_asleep_fell": sum(1 for b in home if asleep(b["at"], hours) and not b["won"]),
             "raiders_strength_percent_of_ours_median": round(statistics.median([b["strength"]["them"] * 100 / max(b["strength"]["you"], 1) for b in home]), 0) if home else None,
-            "raid_days": len({b["at"] // DAY for b in home}), "fights_for_our_ground": len(ground), "fights_for_our_ground_lost": sum(1 for b in ground if not b["won"]),
+            "raid_days": len({b["at"] // DAY for b in home}), "speed_ups_share_of_build_time": round(summary["sped_s"] / max(summary["build_s"], 1), 2), "invasions": len(swarms), "invasions_lost": sum(1 for b in swarms if not b["won"]),
+            "invasions_loot_hours_of_production": round(sum(b["loot"] / max(b["made"], 1) for b in swarms if b["won"]), 1),
+            "our_attacks_loot_hours_of_production": round(sum(b["loot"] / max(b["made"], 1) for b in ours), 1),
+            "our_attacks_dead_hours_of_production": round(sum(b["dead_cost"] / max(b["made"], 1) for b in ours), 1),
+            "rival_raids": sum(1 for b in ours if b["kind"] == "rival"), "rival_raids_lost": sum(1 for b in ours if b["kind"] == "rival" and not b["won"]),
+            "rival_raids_loot_over_dead": round(sum(b["loot"] for b in ours if b["kind"] == "rival") / max(sum(b["dead_cost"] for b in ours if b["kind"] == "rival"), 1), 1),
+            "fights_for_our_ground": len(ground), "fights_for_our_ground_lost": sum(1 for b in ground if not b["won"]),
             "threats_per_active_hour": round((len(home) + len(ground)) / max(days * hours, 1), 2),
             "threats_that_succeeded_per_day": round(sum(1 for b in home + ground if not b["won"]) / days, 2),
             "nights_with_a_loss": len([v for v in nights.values() if v > 0]), "worst_night_hours_of_production": round(worst, 1),
