@@ -1,57 +1,63 @@
 # Competitive balance: what is measured, what fails, what the owner decides
 
-This is the balance record for the empire game (D-048 to D-052). It says what was measured, with what, how sure the result is, and what is still wrong. Sections 2 to 10 are for `config/balance/empire.json` at wt-sim commit `a2e91a7`; section 0 is for `5213fe4`. Rerun the checks after any change to that file.
+This is the balance record for the empire game (D-048 to D-052). It says what was measured, with what, how sure the result is, and what is still wrong. Sections 2 to 10 are for `config/balance/empire.json` at wt-sim commit `a2e91a7`; section 0 is for `df88395`. Rerun the checks after any change to that file.
 
-**The game is not balanced yet.** At the latest commit measured, three of the eleven checkable fairness targets fail, and raids on the player almost never succeed. Section 0 has the current state; section 2 has the state before the fixes. Nothing here should be read as "balanced" because one check passes.
+**The game is not balanced yet.** At the latest commit measured, two of the eleven checkable fairness targets fail, level pace is at risk, invasions are a free farm, and raids on the player almost never succeed. Section 0 has the current state; section 2 has the state before the fixes. Nothing here should be read as "balanced" because one check passes.
 
 Every number the build prompt does not give is **provisional**: it is a starting point from a model, not from players.
 
-## 0. Where it stands now (wt-sim `5213fe4`)
+## 0. Where it stands now (wt-sim `df88395`)
 
-Sections 2 to 7 describe the game at `a2e91a7`, before the package in section 4 went in. They are kept because they are the evidence for the package. This section is the current state. It was measured in the real game with `tools/empire_balance_pace.py` (the rules agent's pace player, 4 hours a day, 12 days, 3 seeds per setting, at `513f99c`; `5213fe4` changes only the first four Nexus levels) and in the model, which agrees with the game at `5213fe4`.
+Sections 2 to 7 describe the game at `a2e91a7`, before the package in section 4 went in. They are kept because they are the evidence for it. This section is the current state. It is measured in the real game with `tools/empire_balance_pace.py` (the rules agent's pace player, 4 hours a day, 12 days, 3 seeds per setting) and in the model, which agrees with the game at `df88395`.
 
-**Fixed by the package**
+The package went in over three commits and was measured after each. One piece of my advice was wrong and has been reversed: unit costs at 4 times the old ones broke "Raiding pays" (1.3 times, target 5). They are now 2 times, with loads doubled.
 
-| Target or measure | Before | Now |
+**Fairness targets now**
+
+| Target | Result | Measured |
 | --- | --- | --- |
-| Strength gap | passed only with defense unbeatable | 20.4% to 34.6% raw, 17.0% after modifiers: pass |
-| Underdog, 3 and 5 levels | 10% and 18% | 95% and 35%: pass (35% is exactly the target) |
-| Armies that beat a garrison of 40 / 60 / 80% of a march | level 13: 0 / 0 / 0 | 96 / 56 / 1 at level 5, 97 / 50 / 1 at 9, 91 / 39 / 0 at 13: no drift with level |
-| Even mix against rival bases | 100% at level 5, 0% at 13 | 72%, 37%, 47% at levels 5, 9, 13. Scouted: 100%. A careless player loses money |
-| Rift | hard wall at level 2 to 7 | linear, +2% a level |
+| Strength gap | pass | 20.4% to 34.6% raw, 17.0% after modifiers |
+| Underdog, 3 and 5 levels | pass | 95% and 35% (35% is exactly the target) |
+| Raiding pays | pass | Model: 5.3 times at worst. Real game: raids on rivals return 7.5 to 11 times the cost of the troops killed (86 raids, 18 lost) |
+| Attacker recovery | pass | 0.5 minutes |
+| Farming weaker players | **fail** | 67% at level 7, 41% at 9, 19% at 12, 15% at 15 |
+| Economy | **fail** | Sources 1.4 to 2.3 times sinks above Nexus 8: alloy piles up unspent |
+| Level pace | **at risk** | Nexus 10 on day 12 at 4 hours a day, in all three seeds. A long run is needed for the verdict |
+| Marathon, paid progress, new players | pass in the model | Not re-measured in the real game |
 
-**Still failing**
+The model's rival bases hold more than the game's above level 9 (about twice as much at level 12), so the model's "Raiding pays" at levels 12 and 15 is optimistic.
 
-| What | Measured | Proposed, provisional |
-| --- | --- | --- |
-| Raiding pays (target 5 times) | Model: 1.3 to 3.8 times. Real game: 140 raids on rivals brought 3,127 loot for 64,800 of dead troops | Halve unit costs and double loads: 5.3 to 15.3 times in the model. Rivals now spend their own stock on troops and have nothing left to take: that is the rules agent's to fix |
-| Farming (target 25%) | 116% at level 7, 78% at 9, 38% at 12, 23% at 15 | Doubling loads gives 67 / 41 / 19 / 15%. Low levels also need a smaller share when hitting down |
-| Raids on the player succeed | 2 of 58 (3%). The coordinator's aim is about one in four | See below |
-| Economy | Sources 0.81 of sinks at Nexus 1 and 2, 1.05 to 1.42 after | Not addressed |
+**What the package changed in the fight:** the defender's edge no longer grows with level. Share of all armies that beat a garrison of 40 / 60 / 80% of a march: 96 / 56 / 1 at level 5, 97 / 50 / 1 at level 9, 91 / 39 / 0 at level 13. An even, unscouted march beats 72%, 37% and 47% of rival bases at levels 5, 9 and 13; a scouted one 100%; a careless player loses money.
 
-I recommended unit costs of 4 times the old ones. **That was wrong**: it broke "Raiding pays". The halving above corrects it. A full army then costs 2.6 hours of production at Nexus 1, 6 at Nexus 5 and 9 at Nexus 9.
+**Raids on the player's base, real game**
 
-**Raids on the player's base, real game.** Raiders bring one march. The player at home holds 2.7 marches at Nexus 9, and more with each level, so the threat fades as the player grows.
-
-| Army limit: supply per training-building level, per Nexus level | Raids | Fell | Fell while asleep | Worst night, hours of production |
+| Setting | Raids | Fell | Fell while asleep | Worst night, hours of production |
 | --- | --- | --- | --- | --- |
-| 3, 4 (configured) | 58 | 2 (3%) | 0 of 32 | 1.6 |
-| 2, 3 | 50 | 3 (6%) | 1 of 26 | 2.6 |
-| 1, 2 (proposed) | 48 | 15 (31%) | 3 of 15 | 1.8 |
+| `513f99c`, army limit 3 per building level and 4 per Nexus level | 58 | 2 (3%) | 0 of 32 | 1.6 |
+| same, 2 and 3 | 50 | 3 (6%) | 1 of 26 | 2.6 |
+| same, 1 and 2 | 48 | 15 (31%) | 3 of 15 | 1.8 |
+| `df88395` as configured (1 and 2, with invasions) | 42 | 2 (5%) | 1 of 9 | 1.3 |
+| `df88395`, invasions at 125% of a march (proposed) | 43 | 9 (21%) | 6 of 17 | 7.9 |
+| `df88395`, invasions at 150% | 52 | 17 (33%) | most | 12.6 |
 
-At 1 and 2 the three seeds lost 10, 3 and 2 of 16 raids. Three seeds are too few to call 31% settled; the direction is not in doubt.
+The aim is about one raid in four succeeding against a careful player. Two things decide it: how many marches the player keeps at home, and whether an invasion has just thinned them. At 150% a lost invasion is followed by lost raids all night. Three seeds per row: the spread between seeds is wide (2 to 10 raids lost of 16 in one row), so read the direction, not the percent.
 
-**A night asleep.** Proposed limit, provisional: one night may cost at most **8 hours of production** (loot taken plus troops killed), which is what the base makes in that night. `empire_balance_pace.py` prints pass or fail against it. Worst night seen under any setting: 2.6 hours. Nights hurt a little (5 to 7 nights in 11 had a loss) and ruin nobody. Stores, buildings and secured stock are untouched by design.
+**A night asleep.** Proposed limit, provisional: one night may cost at most **8 hours of production** (loot taken plus troops killed), which is what the base makes in that night. `empire_balance_pace.py` prints pass or fail against it. As configured the worst night is 1.3 hours: nights are safe. The proposed invasion size reaches 7.9, the edge of the limit. Buildings and secured stock are never lost.
 
-**Threats per hour.** 0.6 per active hour, counting fights for the player's camps and deposits. Those were lost 26 times in 31 and all together cost under one hour of production, so they are not real threats.
+**Invasions are too easy.** 136 fought, 1 lost. They paid 165 hours of production in 12 days, more than half of what all other fights paid together, on demand and without a march. Proposed, untested: each invasion called within 24 hours is 15% bigger than the last, and their rewards count as hunts for the daily taper.
+
+**Threats per hour.** 0.6 per active hour, counting fights for the player's camps and deposits. Those cost under one hour of production in 12 days all together, so they are not real threats.
+
+**Earned speed-ups.** The build prompt wants them to cover at least a quarter of build time. Not measured: the pace player's counter adds what it asked for, not what it got. The rules agent has been asked to record seconds earned and spent. Invasions alone give about 5 hours of speed-up a day at Nexus 8; proposed 200 seconds a level, from 600.
 
 **For the owner, added to section 8**
 
-7. **Two raids a day.** The build prompt limits computer raids on a base to 2 a day. The aim of one or two real threats an hour cannot be met by them. It needs either a higher limit, or threats away from the base that cost something (camps, gatherers, gates), or real players.
-8. **Hospital beds.** The prompt grows beds 30% a level. Armies grow by a few supply a level. From about Nexus 8 the Hospital holds the whole army and nobody ever dies for lack of a bed. Proposed start of 6 beds (from 10) only delays that.
-9. Item 2 (farming) and item 3 (sham hits) have been applied by the rules agent as recommended: hitting down shrinks the carry, and a lost attack is a hit only at 40% base damage or a quarter of the garrison. The owner can still say no.
+7. **Two raids a day.** The build prompt limits computer raids on a base to 2 a day. One or two real threats an hour cannot come from them. It needs a higher limit, or threats away from the base that cost something, or real players. Invasions now add about 4 a day, but the player chooses when.
+8. **Hospital beds.** The prompt grows beds 30% a level; armies grow by a few supply a level. From about Nexus 8 the Hospital holds the whole army and nobody dies for lack of a bed. Starting at 6 beds (now applied) only delays that.
+9. **Farming.** The build prompt fixes the cut for hitting down at 20% a level beyond 2, with a 10% floor. With that cut the 25% target cannot be met below level 12. One of the two has to change. Recommendation: 35% a level beyond 2.
+10. Items 2 and 3 have been applied by the rules agent as recommended: hitting down shrinks the carry, and a lost attack is a hit only at 40% base damage or a quarter of the garrison. The owner can still say no.
 
-**Not measured at this commit:** earned speed-ups against the level-pace target (a 12-hour, 35-day run was started), the hour-by-hour activity table, and anything beyond 12 days.
+**Not measured at this commit:** Nexus 15 against day 70 (a 12-hour, 30-day, 2-seed run was started), the hour-by-hour activity table, the gates and long marches in play, and anything beyond 12 days at 4 hours.
 
 ## 1. How it is measured
 
