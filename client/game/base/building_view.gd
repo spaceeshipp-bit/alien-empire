@@ -76,7 +76,7 @@ func show_building(b: Dictionary) -> void:
 		_body.texture = Plan.sprite(type, level)
 		_body.position.y = -float(Info.DROP[type])
 		_make_extras()
-	_tag.text = S.t("base.tag", [S.t("building." + type), level])
+	_tag.text = S.t("base.tag", [S.t("building." + type), level]) if level > 0 else S.t("building." + type)
 	_tag.position = Vector2(-120, half() * 0.8 - 8.0)
 	_show_work(int(b.get("upgrade_ends", 0)))
 

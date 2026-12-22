@@ -1024,6 +1024,24 @@ def _i_up(d):
     d.path("M-7 1 L0 -7 L7 1 M-7 8 L0 0 L7 8", stroke=YOU, sw=2.8)
 
 
+def _i_shelter(d):
+    d.path("M-10 -9 L10 -9 M-10 -9 L-10 9 L10 9 L10 -9", stroke=YOU, sw=2.2)
+    d.path("M0 -5 L0 4 M-4 0 L0 4 L4 0", stroke=YOU, sw=2.4)
+
+
+def _i_strike(d):
+    d.path("M-9 -9 L6 6 M9 -9 L-6 6", stroke="#ff5a5f", sw=2.8)
+    d.path("M-9 3 L-3 9 M9 3 L3 9", stroke="#ff5a5f", sw=2.6)
+
+
+def _i_ranks(d):
+    d.path("M-10 10 L-10 1 L-4 1 L-4 10 M-3 10 L-3 -9 L3 -9 L3 10 M4 10 L4 -3 L10 -3 L10 10", stroke=YOU, sw=2.0)
+
+
+def _i_recall(d):
+    d.path("M9 8 Q9 -5 -6 -5 M-1 -10 L-7 -5 L-1 0", stroke=YOU, sw=2.6)
+
+
 def _i_gear(d):
     d.oval(0, 0, 0, 7, stroke="#9db0c8", sw=2.6, squash=1.0)
     for a in range(0, 360, 45):
@@ -1033,7 +1051,7 @@ def _i_gear(d):
 
 ICONS = {"alloy": _i_alloy, "energy": _i_energy, "xenite": _i_xenite, "glass": _i_glass, "base": _i_base, "map": _i_map,
          "reports": _i_reports, "guild": _i_guild, "army": _i_army, "clock": _i_clock, "builder": _i_builder, "alert": _i_alert,
-         "up": _i_up, "gear": _i_gear}
+         "up": _i_up, "shelter": _i_shelter, "strike": _i_strike, "ranks": _i_ranks, "recall": _i_recall, "gear": _i_gear}
 
 
 def files() -> dict[str, str]:

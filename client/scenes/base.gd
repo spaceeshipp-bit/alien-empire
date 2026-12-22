@@ -31,6 +31,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred("res://scenes/boot.tscn")
 		return
 	Detail.start()
+	mouse_filter = Control.MOUSE_FILTER_IGNORE  # touches are for the colony
 	if EmpireRun.current() == null:
 		_say_problem()
 		return
@@ -85,7 +86,6 @@ func _open_first() -> void:
 
 
 func _fit() -> void:
-	size = get_viewport_rect().size
 	colony.set_area(shell.area())
 
 
@@ -103,18 +103,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and event.pressed and not shell.area().has_point(event.position):
 		return
 	colony.touch(event)
-
-
-## The phone's back button: closes what's open first.
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if shell != null and shell.covered():
-			shell.close()
-		else:
-			EmpireRun.save()
-			get_tree().quit()
-	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
-		EmpireRun.save()
 
 
 ## Shows the empire's state. Runs every second, so it only sets what changed.
