@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dqel1xxxe6pxo"
-path="res://.godot/imported/swarmer.svg-c9837483fae56694ed814ad9411538c3.ctex"
+uid="uid://dojh10opo82wh"
+path="res://.godot/imported/carapace_brute.svg-a189ac79c9734d5cfb0be5c8e7108c34.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/aliens/swarmer.svg"
-dest_files=["res://.godot/imported/swarmer.svg-c9837483fae56694ed814ad9411538c3.ctex"]
+source_file="res://art/aliens/hive/carapace_brute.svg"
+dest_files=["res://.godot/imported/carapace_brute.svg-a189ac79c9734d5cfb0be5c8e7108c34.ctex"]
 
 [params]
 

@@ -430,6 +430,24 @@ Every design or technical decision, with its date, the options considered and th
   - These are references, not assets: nothing from them ships until it is redrawn or cleared.
   - They were made with Higgsfield on the owner's plan. Before any of this art, or anything traced from it, ships, the plan's commercial-use terms must be confirmed and the shipped files logged in `docs/ASSET_LOG.md`.
 
+### D-042 · 2026-12-22 · The Chorus and the abyss are the default look for now
+
+- **Decision:** the game shows the Chorus (living sound in crystal and glass) in place of the hive's insects, on dark stone plates over a violet abyss.
+  - Enemy ids, classes, stats and stages don't change. Each being of the Chorus stands in for one enemy id (`docs/ART.md`).
+  - The hive's sprites stay in the game. `FACTION` in `client/game/art.gd` switches between the two with one line.
+  - The abyss ground shows under both factions.
+- **The owner's call, still open:** whether the Chorus replaces the hive or joins it as a second faction. Default until then: only the Chorus shows.
+- **Options:**
+  - keep the hive until the owner decides;
+  - give each faction its own enemy ids now.
+- **Reason:**
+  - The owner finds insect aliens overused, rejected plain triangles as too basic, and likes the Chorus on the abyss map best of the concepts.
+  - Playtests should show the look the owner is leaning toward.
+  - Separate ids would need balance work that a "replace" answer would throw away.
+- **Limits:**
+  - It is a skin: undoing it is the one line above.
+  - The art is original and drawn in code. The concept pictures are references only (D-039).
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

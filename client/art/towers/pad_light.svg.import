@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dnjb1w0shkdpc"
-path="res://.godot/imported/phaser.svg-53ff35e9a263d3af24f15971c28af430.ctex"
+uid="uid://cwlaiv2osj86h"
+path="res://.godot/imported/pad_light.svg-dac86222bfd3868646f8389140473105.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/aliens/phaser.svg"
-dest_files=["res://.godot/imported/phaser.svg-53ff35e9a263d3af24f15971c28af430.ctex"]
+source_file="res://art/towers/pad_light.svg"
+dest_files=["res://.godot/imported/pad_light.svg-dac86222bfd3868646f8389140473105.ctex"]
 
 [params]
 

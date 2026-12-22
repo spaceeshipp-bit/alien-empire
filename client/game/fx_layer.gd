@@ -1,36 +1,97 @@
 extends Node2D
-## Short-lived light: tracers, railgun beams, splash rings, sparks and floating
-## credits. Everything here adds light (additive blending), drawn in one pass
-## each frame, so hundreds of effects cost one node.
+## Short-lived light: tracers, railgun beams, splash rings, sparks, glass
+## splinters and floating credits. Every effect is one cell of the shared light
+## texture, drawn additively in one pass, so hundreds of them cost one node and
+## one batch. They live in fixed arrays: nothing is allocated while they play,
+## and when all slots are full new ones are dropped.
 
 const Art := preload("res://game/art.gd")
 
-var _tracers: Array = []  # [from, to, color, width, life, max_life]
-var _rings: Array = []  # [center, r0, r1, color, width, life, max_life]
-var _sparks: Array = []  # [pos, vel, color, size, life, max_life]
-var _texts: Array = []  # [pos, text, color, life, max_life]
-var _font: Font
+const MAX_BITS := 420
+const Z_FX := 12
+enum { BEAM, RING, SPARK, SPLINTER }
+## Fields of one effect in _bits.
+enum { KIND, X, Y, VX, VY, TURN, SPIN, SIZE, SIZE_END, WIDTH, LIFE, LIFE_MAX, FIELDS }
+
 var shake: float = 0.0
+var _bits: PackedFloat32Array = PackedFloat32Array()
+var _colors: PackedColorArray = PackedColorArray()
+var _count: int = 0
+var _texts: Array = []  # [pos, text, color, life, max_life]
+var _labels: Node2D
+var _font: Font
+
+
+func _init() -> void:
+	_bits.resize(MAX_BITS * FIELDS)
+	_colors.resize(MAX_BITS)
+	material = Art.additive()
+	z_index = Z_FX
 
 
 func _ready() -> void:
-	material = Art.additive()
 	_font = ThemeDB.fallback_font
+	_labels = Node2D.new()  # outlined text can't add light, so it draws on its own
+	_labels.draw.connect(_draw_texts)
+	add_child(_labels)
+
+
+func _add(kind: int, at: Vector2, velocity: Vector2, turn: float, spin: float, size: float, size_end: float, width: float, life: float, color: Color) -> void:
+	if _count >= MAX_BITS:
+		return
+	var i: int = _count * FIELDS
+	_bits[i + KIND] = kind
+	_bits[i + X] = at.x
+	_bits[i + Y] = at.y
+	_bits[i + VX] = velocity.x
+	_bits[i + VY] = velocity.y
+	_bits[i + TURN] = turn
+	_bits[i + SPIN] = spin
+	_bits[i + SIZE] = size
+	_bits[i + SIZE_END] = size_end
+	_bits[i + WIDTH] = width
+	_bits[i + LIFE] = life
+	_bits[i + LIFE_MAX] = life
+	_colors[_count] = color
+	_count += 1
 
 
 func tracer(from: Vector2, to: Vector2, color: Color, width: float, life: float) -> void:
-	_tracers.append([from, to, color, width, life, life])
+	var line: Vector2 = to - from
+	_add(BEAM, (from + to) / 2.0, Vector2.ZERO, line.angle(), 0.0, line.length(), 0.0, width, life, color)
 
 
+## The line's thickness goes with the ring's size; width sets how strongly it shines.
 func ring(center: Vector2, r0: float, r1: float, color: Color, width: float, life: float) -> void:
-	_rings.append([center, r0, r1, color, width, life, life])
+	_add(RING, center, Vector2.ZERO, 0.0, 0.0, r0, r1, clampf(width / 3.0, 0.6, 2.0), life, color)
 
 
 func burst(center: Vector2, color: Color, count: int, speed: float, size: float, life: float) -> void:
 	for i in count:
 		var angle: float = TAU * (i + randf() * 0.6) / count
-		var velocity: Vector2 = Vector2.from_angle(angle) * speed * randf_range(0.5, 1.0)
-		_sparks.append([center, velocity, color, size * randf_range(0.6, 1.0), life, life])
+		_add(SPARK, center, Vector2.from_angle(angle) * speed * randf_range(0.5, 1.0), 0.0, 0.0,
+				size * randf_range(0.6, 1.0), 0.0, 0.0, life, color)
+
+
+## Fire thrown from one point to another: a stream of sparks that fan out as they fly.
+func jet(from: Vector2, to: Vector2, color: Color, count: int, size: float, life: float) -> void:
+	# What drag leaves of a spark's speed over its life carries it all the way.
+	var pull: float = 6.32
+	var speed: float = from.distance_to(to) * pull / (1.0 - exp(-pull * life))
+	var aim: float = (to - from).angle()
+	for i in count:
+		var reach: float = (i + 1.0) / count
+		_add(SPARK, from, Vector2.from_angle(aim + randf_range(-0.16, 0.16)) * speed * reach * randf_range(0.85, 1.1), 0.0, 0.0,
+				size * (0.6 + 0.7 * reach), 0.0, 0.0, life, color.lightened(0.45 * (1.0 - reach)))
+
+
+## Something made of glass breaks: splinters tumble out, half clear glass and half its own color.
+func shatter(center: Vector2, color: Color, count: int, speed: float, size: float, life: float) -> void:
+	for i in count:
+		var angle: float = TAU * (i + randf() * 0.8) / count
+		var tint: Color = color if i % 2 == 0 else Color(0.86, 0.78, 1.0)
+		_add(SPLINTER, center + Vector2.from_angle(angle) * size * 0.4, Vector2.from_angle(angle) * speed * randf_range(0.35, 1.0),
+				angle + randf() * 2.0, randf_range(-9.0, 9.0), size * randf_range(0.5, 1.15), 0.0, 0.0, life * randf_range(0.7, 1.0), tint)
 
 
 func text(at: Vector2, value: String, color: Color) -> void:
@@ -38,38 +99,70 @@ func text(at: Vector2, value: String, color: Color) -> void:
 
 
 func _process(delta: float) -> void:
-	for list: Array in [_tracers, _rings, _texts]:
-		for item: Array in list:
-			item[item.size() - 2] -= delta
-	for spark: Array in _sparks:
-		spark[4] -= delta
-		spark[0] += spark[1] * delta
-		spark[1] *= 0.9
-	_tracers = _tracers.filter(func(t: Array) -> bool: return t[4] > 0.0)
-	_rings = _rings.filter(func(r: Array) -> bool: return r[5] > 0.0)
-	_sparks = _sparks.filter(func(s: Array) -> bool: return s[4] > 0.0)
-	_texts = _texts.filter(func(t: Array) -> bool: return t[3] > 0.0)
 	shake = maxf(0.0, shake - delta * 3.0)
+	if not _texts.is_empty():
+		for i in range(_texts.size() - 1, -1, -1):
+			_texts[i][3] -= delta
+			if _texts[i][3] <= 0.0:
+				_texts.remove_at(i)
+		_labels.queue_redraw()
+	if _count == 0:
+		return
+	var drag: float = pow(0.9, delta * 60.0)
+	var n: int = 0
+	while n < _count:
+		var i: int = n * FIELDS
+		_bits[i + LIFE] -= delta
+		if _bits[i + LIFE] <= 0.0:  # the last one takes its slot
+			_count -= 1
+			var last: int = _count * FIELDS
+			for f in FIELDS:
+				_bits[i + f] = _bits[last + f]
+			_colors[n] = _colors[_count]
+			continue
+		_bits[i + X] += _bits[i + VX] * delta
+		_bits[i + Y] += _bits[i + VY] * delta
+		_bits[i + VX] *= drag
+		_bits[i + VY] *= drag
+		_bits[i + TURN] += _bits[i + SPIN] * delta
+		n += 1
 	queue_redraw()
 
 
 func _draw() -> void:
-	for t: Array in _tracers:
-		var f: float = t[4] / t[5]
-		var color: Color = t[2]
-		draw_line(t[0], t[1], Color(color, f), t[3] * (0.5 + 0.5 * f), true)
-		draw_line(t[0], t[1], Color(1, 1, 1, f * 0.7), t[3] * 0.3, true)
-	for r: Array in _rings:
-		var f: float = 1.0 - r[5] / r[6]
-		var radius: float = lerpf(r[1], r[2], 1.0 - pow(1.0 - f, 3.0))
-		var color: Color = r[3]
-		draw_arc(r[0], radius, 0.0, TAU, 40, Color(color, 1.0 - f), r[4] * (1.0 - f * 0.5), true)
-	for s: Array in _sparks:
-		var f: float = s[4] / s[5]
-		var color: Color = s[2]
-		draw_circle(s[0], s[3] * f, Color(color, f))
+	var light: Texture2D = Art.light()
+	var unit := Rect2(-0.5, -0.5, 1.0, 1.0)
+	for n in _count:
+		var i: int = n * FIELDS
+		var at := Vector2(_bits[i + X], _bits[i + Y])
+		var left: float = _bits[i + LIFE] / _bits[i + LIFE_MAX]
+		var size: float = _bits[i + SIZE]
+		var color: Color = _colors[n]
+		match int(_bits[i + KIND]):
+			BEAM:
+				var width: float = _bits[i + WIDTH] * (0.5 + 0.5 * left)
+				draw_set_transform(at, _bits[i + TURN], Vector2(size, width * 3.4))
+				draw_texture_rect_region(light, unit, Art.BEAM, Color(color, left))
+				draw_set_transform(at, _bits[i + TURN], Vector2(size, width))
+				draw_texture_rect_region(light, unit, Art.BEAM, Color(1.0, 1.0, 1.0, left * 0.6))
+			RING:
+				var gone: float = 1.0 - left
+				var across: float = lerpf(size, _bits[i + SIZE_END], 1.0 - left * left * left) * 2.0 * 100.0 / 88.0
+				draw_set_transform(at, 0.0, Vector2(across, across))
+				draw_texture_rect_region(light, unit, Art.RING, Color(color, (1.0 - gone * gone) * _bits[i + WIDTH] * 0.7))
+			SPARK:
+				var dot: float = size * 4.0 * (0.35 + 0.65 * left)
+				draw_set_transform(at, 0.0, Vector2(dot, dot))
+				draw_texture_rect_region(light, unit, Art.SPARK, Color(color, left))
+			SPLINTER:
+				draw_set_transform(at, _bits[i + TURN], Vector2(size, size) * (0.55 + 0.45 * left))
+				draw_texture_rect_region(light, unit, Art.SPLINTER, Color(color, minf(1.0, left * 1.8)))
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_texts() -> void:
 	for t: Array in _texts:
 		var f: float = t[3] / t[4]
-		var at: Vector2 = t[0] + Vector2(0, -28.0 * (1.0 - f))
-		var color: Color = t[2]
-		draw_string(_font, at + Vector2(-30, 0), t[1], HORIZONTAL_ALIGNMENT_CENTER, 60, 22, Color(color, f))
+		var at: Vector2 = t[0] + Vector2(-30, -28.0 * (1.0 - f))
+		_labels.draw_string_outline(_font, at, t[1], HORIZONTAL_ALIGNMENT_CENTER, 60, 22, 6, Color(0.05, 0.04, 0.1, f * 0.8))
+		_labels.draw_string(_font, at, t[1], HORIZONTAL_ALIGNMENT_CENTER, 60, 22, Color(t[2] as Color, minf(1.0, f * 1.6)))

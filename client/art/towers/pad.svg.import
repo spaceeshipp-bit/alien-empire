@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://s57wmy1bbl2g"
-path="res://.godot/imported/skimmer.svg-60ee0927bfb6d42601ce8774cdf8a23d.ctex"
+uid="uid://bnkodjn1um7a8"
+path="res://.godot/imported/pad.svg-f1f2479be4e248d2e84f46b535f87ccb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/aliens/skimmer.svg"
-dest_files=["res://.godot/imported/skimmer.svg-60ee0927bfb6d42601ce8774cdf8a23d.ctex"]
+source_file="res://art/towers/pad.svg"
+dest_files=["res://.godot/imported/pad.svg-f1f2479be4e248d2e84f46b535f87ccb.ctex"]
 
 [params]
 

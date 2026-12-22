@@ -1,14 +1,46 @@
 # Art
 
-How the game looks and the rules its art follows. For now the art is **placeholder**: decent vector sprites drawn in code, with final art later (D-031). The preview is [`docs/art/cast_sheet.png`](art/cast_sheet.png).
+How the game looks and the rules its art follows. The art is drawn in code, with final art later (D-031). The previews are [`docs/art/cast_sheet.png`](art/cast_sheet.png) (the Chorus, which the game shows now) and [`docs/art/cast_sheet_hive.png`](art/cast_sheet_hive.png) (the hive).
 
 ## The look
 
 - Top-down. Flat, bright shapes on dark ground, with glow (the build prompt's art direction).
 - Portrait. Lanes run from the top of the screen to the Core at the bottom.
-- Motion comes from code, not frame-by-frame animation: recoil, muzzle flashes, squash and stretch, walk bob, hit flashes, pulses and death pops.
-- The hive: all six aliens share violet shells, glowing yellow eyes and glowing spots, with a glow in their class color. Each has its own silhouette, so they stay apart at phone size.
-- Your towers: white-and-cyan machines on a dark hexagonal base with a cyan rim.
+- Motion comes from code, not frame-by-frame animation: recoil, muzzle flashes, hit flashes, pulses, and each alien's own way of moving.
+- The aliens: violet bodies with a glowing yellow core or eyes, and light in their class color. Each has its own silhouette, so they stay apart at phone size.
+- Your towers: white-and-cyan machines on a dark hexagonal base with a cyan rim, on machined pads.
+- The ground: dark stone plates floating over a violet abyss. Its target picture is [`battle_chorus_abyss.jpg`](art/concept/battle_chorus_abyss.jpg).
+
+### Two alien factions
+
+The enemy ids, classes and stats are the same for both. `FACTION` in `client/game/art.gd` picks the look with one line. It is `"chorus"` for now; the owner decides whether the Chorus replaces the hive or joins it (D-042).
+
+| Enemy id | Class | The Chorus | How it moves | The hive (walks with a bob) |
+| --- | --- | --- | --- | --- |
+| `swarmer` | Swarm | **Chime**: a ring of glass shards around a spark | Spins. Each flies a little off the lane's middle, so a pack looks like a swarm | Swarmer |
+| `carapace_brute` | Armored | **Geode**: a boulder broken open on amethyst, fire in its cracks | Rolls, lurching over its edges | Carapace Brute |
+| `shield_drone` | Shielded | **Bell**: a glass bell in a ringed bubble | Sways, with ripples under it | Shield Drone |
+| `skimmer` | Air | **Ribbon**: one twisting wave of glass | Undulates (a small shader) | Skimmer |
+| `phaser` | Cloaked | **Lens**: a clear disc, seen by its rim | Fades in and out | Phaser |
+| `hive_carrier` | Titan | **Cathedral**: organ pipes and spires around a furnace | Stands upright, sends out rings of sound | Hive Carrier |
+
+The Chorus breaks into glass splinters when killed; the hive bursts into sparks.
+
+### The ground
+
+`client/game/ground.gd` works the ground out from a stage's layout, so every stage gets it without its own art, and a stage always looks the same:
+
+- **Plates and abyss:** irregular plates, with some missing where no lane, pad or Core needs them. The mist and stars of the abyss show through.
+- **Lanes:** dark channels with crisp magenta edges, arrows, and sparks running toward the Core. Lanes that cross or ring an island join up.
+- **Tethers:** cyan lines from pad to pad. They go around lanes, and never lie along the air route.
+- **Growths:** up to nine crystal clusters, glass curls and one rift, off the lanes, pads and tethers. Their glass is never yellow, because yellow marks an alien.
+
+### Keeping it cheap
+
+- The ground is two vertex-colored meshes (`client/game/sketch.gd`), built once: two draw calls. Only nine mists and the lane sparks move.
+- Glows, sound rings, tracers, sparks and splinters are cells of one texture, `fx/light.svg`. Effects live in fixed arrays of 420 slots; when they are full, new ones are dropped.
+- Set an alien's color in what it draws, not with `modulate`: each different `modulate` splits the batch.
+- The performance screen's 300 entities take about 115 draw calls on the desktop renderer; the art before this took about 1,330.
 
 ## Colors
 
@@ -19,9 +51,9 @@ What each color means. Use a color only for its meaning.
 | Cyan | `#7cf3ff` | You: your towers, your units, your colony |
 | Teal | `#2ec4b6` | Your clan |
 | Amber | `#f5a524` | Rivals |
-| Magenta | `#ff4fd8` | The AI and the hive: alien lanes, AI colonies |
-| Violet | `#6b3fe6`, lighter `#9b7dff`, darker `#35208a` and `#22145e` | Alien shells |
-| Yellow | `#ffe14d` | Alien eyes |
+| Magenta | `#ff4fd8` | The AI and the aliens: alien lanes, AI colonies |
+| Violet | `#6b3fe6`, lighter `#9b7dff`, darker `#35208a` and `#22145e` | Alien shells and crystal |
+| Yellow | `#ffe14d` | Alien eyes and cores |
 | Red | `#ff5a5f` | Danger and failures in the interface |
 | Ground and panels | `#0b1626`, `#0e1b30`, `#13213a`, `#1b2d4d` | Backgrounds |
 | Text | `#e8f1ff`, muted `#9db0c8` | Text |
@@ -47,37 +79,47 @@ The colors were chosen with a color-vision check (D-032). `python3 tools/art/col
 | What | Where |
 | --- | --- |
 | Source, drawn in code | `tools/art/sprites.py` |
-| The sprites the game loads (generated, don't edit) | `client/art/`: `aliens/`, `towers/`, `core/`, `icons/`, `fx/` |
+| The sprites the game loads (generated, don't edit) | `client/art/`: `aliens/<faction>/`, `towers/`, `core/`, `icons/`, `fx/` |
 | The palette for game code (generated) | `client/art/palette.gd` |
-| The cast sheet preview | `tools/art/sheets.py`, rendered to `docs/art/cast_sheet.png` |
+| The cast sheet previews | `tools/art/sheets.py`, rendered to `docs/art/cast_sheet.png` and `cast_sheet_hive.png` |
+| The ground, drawn by the game | `client/game/ground.gd`, with `client/game/sketch.gd` |
 
 ```sh
 python3 tools/art/build_art.py            # write client/art/
 python3 tools/art/build_art.py --check    # fail if client/art/ is out of date (a tool test runs this)
-python3 tools/art/build_art.py --preview  # also render the cast sheet (needs Node and Playwright with Chromium)
+python3 tools/art/build_art.py --preview  # also render the cast sheets (needs Node and Playwright with Chromium)
 ```
 
 After adding a sprite, import the client in Godot to create its `.import` file, set the scale below, and commit both. Importing rewrites `client/project.godot`, so revert that file afterwards (D-025).
 
 Rules for every sprite:
 
-- **Units.** 100 units is one tile, and a sprite is centered on (0, 0). Aliens are 100 units across (the Hive Carrier 170), tower heads 140, the tower base 100, the Core 200 and class icons 26.
-- **Facing.** Aliens face down, toward the Core. Tower heads face up, toward where the aliens come from.
+- **Units.** 100 units is one tile, and a sprite is centered on (0, 0). Aliens are 100 units across (`hive_carrier` 170), tower heads 140, the tower base and the pad 100, the Core 200 and class icons 26.
+- **Facing.** Aliens face down, toward the Core. The Bell, the Lens and the Cathedral stay upright whichever way they travel. Tower heads face up, toward where the aliens come from.
 - **Towers have two parts.** `towers/base.svg` stays still. Each tower's head turns to aim, around (0, 0).
-- **Glow is drawn into the sprite** as radial gradients: eyes, spots, nozzles. The game adds each alien's class-colored glow by drawing `fx/halo.svg` under it, tinted with the class color.
+- **Glow is drawn into the sprite** as radial gradients: cores, eyes, spots, nozzles. The game adds each alien's class-colored glow under it, from `fx/light.svg`.
 - **Only what Godot draws.** Godot turns SVG into textures with its built-in renderer (ThorVG) when it imports them. Sprites use shapes (path, circle, ellipse, rect), groups, linear and radial gradients, opacity and dashed lines. They don't use filters, patterns, masks, clip paths, images or text. A tool test enforces the list.
 - **Import scale.** 2 texture pixels per unit (3 for icons), with mipmaps and lossless compression. A tile is 80 px at the 720-px base width and 120 px on a 1080-px-wide phone, so a 200-px tile texture stays sharp. A tool test checks every `.import` file.
 
 Checked on 2026-11-23:
 
 - Godot 4.7.2 drew all 21 sprites the way Chromium draws them, through the same SVG renderer its importer uses.
-- In the cast sheet's bottom strip, at 120 px a tile, each alien keeps a distinct silhouette:
+- In the hive cast sheet's bottom strip, at 120 px a tile, each alien keeps a distinct silhouette:
   - the Swarmer is a small beetle;
   - the Brute is a wide plated shell;
   - the Shield Drone sits in a ring;
   - the Skimmer is a wide wing;
   - the Phaser is a thin dashed outline;
   - the Hive Carrier is the biggest.
+
+Checked on 2026-12-22, for the Chorus: Godot draws the new sprites as Chromium does, and the six silhouettes stay apart at 63 and 120 px a tile:
+
+- the Chime is a small open ring;
+- the Geode is a dark spiked boulder;
+- the Bell is a bell in a blue bubble;
+- the Ribbon is a tall S;
+- the Lens is a faint disc;
+- the Cathedral is the biggest, a crown of spires.
 
 ## Final art, later
 
