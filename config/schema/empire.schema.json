@@ -23,6 +23,7 @@
     "relay",
     "gather",
     "gates",
+    "invasions",
     "speedups",
     "boosts",
     "boost_rules",
@@ -867,6 +868,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "early_travel_bp",
         "base_s",
         "per_tile_s",
         "far_from_tiles",
@@ -887,6 +889,14 @@
         "notice_army_level"
       ],
       "properties": {
+        "early_travel_bp": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.schema.json#/$defs/bp"
+          }
+        },
         "base_s": {
           "type": "integer",
           "minimum": 0,
@@ -1098,6 +1108,108 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
+        }
+      }
+    },
+    "invasions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "first_s",
+        "first_spread_s",
+        "first_march_s",
+        "march_s",
+        "every_s",
+        "call_every_s",
+        "back_s",
+        "first_share_bp",
+        "share_bp",
+        "mix_percent",
+        "reward",
+        "speedup_per_level_s"
+      ],
+      "properties": {
+        "first_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "first_spread_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "first_march_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "march_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "every_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "call_every_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "back_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "first_share_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "share_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "mix_percent": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "reward": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "alloy",
+            "energy",
+            "glass"
+          ],
+          "properties": {
+            "alloy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "energy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "glass": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        },
+        "speedup_per_level_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
         }
       }
     },
@@ -1623,9 +1735,10 @@
         "vengeful_grudge",
         "wildcard_switch_s",
         "reckless_bp",
+        "reckless_odds_bp",
         "musters",
         "dare_odds_bp",
-        "guess_out_bp",
+        "look_again_s",
         "memory_s",
         "raid_tiles",
         "grudge_per_hit",
@@ -1727,6 +1840,9 @@
         "reckless_bp": {
           "$ref": "common.schema.json#/$defs/bp"
         },
+        "reckless_odds_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
         "musters": {
           "type": "integer",
           "minimum": 0,
@@ -1735,8 +1851,10 @@
         "dare_odds_bp": {
           "$ref": "common.schema.json#/$defs/bp"
         },
-        "guess_out_bp": {
-          "$ref": "common.schema.json#/$defs/bp"
+        "look_again_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
         },
         "memory_s": {
           "type": "integer",
