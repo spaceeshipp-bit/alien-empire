@@ -49,11 +49,11 @@ static func of(marches: Array) -> Array:
 		var mine: Dictionary = {}
 		if str(m["to_site"]) != EmpireRun.HOME:
 			for own: Dictionary in marches:
-				if str(own["owner"]) == EmpireRun.HOME and (str(own["id"]) == after or (after.is_empty() and str(own["to_site"]) == str(m["to_site"]) and str(own["phase"]) == "busy")):
+				if str(own["owner"]) == EmpireRun.HOME and (str(own["id"]) == after or (after.is_empty() and str(own["order"]) != "reinforce" and str(own["to_site"]) == str(m["to_site"]) and str(own["phase"]) == "busy")):
 					mine = own
 		var t: Dictionary = {"id": str(m["id"]), "kind": _kind(m, after, mine), "by": [str(m["owner"])], "arrives": int(m["arrives"]), "departs": int(m["departs"]),
 			"site": str(m["to_site"]), "mine": mine, "marches": [m]}
-		t["stake"] = _at_home(e) if t["kind"] == "home" else _held_by(mine)
+		t["stake"] = _at_home(e) if t["kind"] == "home" else _held_by(mine, m.get("at_stake", {}))
 		out.append(t)
 		led[t["id"]] = t
 	var swarm: Dictionary = Swarm.coming()
@@ -83,7 +83,7 @@ static func _kind(m: Dictionary, after: String, mine: Dictionary) -> String:
 		return "home"
 	if not after.is_empty():
 		return "march"
-	return {"gather": "deposit", "hold": "gate", "reinforce": "gate"}.get(str(mine.get("order", "")), "camp")
+	return {"gather": "deposit", "hold": "gate"}.get(str(mine.get("order", "")), "camp")
 
 
 ## What raiders could find at home: the stores above the safe line, what waits in the producers, and who stands there.
@@ -99,8 +99,9 @@ static func _at_home(e: RefCounted) -> Dictionary:
 	return {"loot": loot, "troops": _count(home), "supply": _supply(home), "wins": {}}
 
 
-static func _held_by(mine: Dictionary) -> Dictionary:
-	return {"loot": mine.get("load", {}), "troops": _count(mine.get("army", {})), "supply": _supply(mine.get("army", {})), "wins": {}}
+## What they'd take of the load by then, as the rules tell it, and who is there.
+static func _held_by(mine: Dictionary, at_stake: Dictionary) -> Dictionary:
+	return {"loot": {"alloy": int(at_stake.get("alloy", 0)), "energy": int(at_stake.get("energy", 0))}, "troops": _count(mine.get("army", {})), "supply": _supply(mine.get("army", {})), "wins": {}}
 
 
 static func _worth(t: Dictionary) -> int:
@@ -241,6 +242,12 @@ static func relief(order: String, target: String) -> Dictionary:
 			army[unit] = n
 			room -= n * each
 	var seen: Dictionary = e.preview(order, target, army)
+	while str(seen["blocked"]) == "no_room" and _count(army) > 1:  # as many as there's room for
+		for unit: String in army.keys():
+			army[unit] = int(army[unit]) * 3 / 4
+			if int(army[unit]) == 0:
+				army.erase(unit)
+		seen = e.preview(order, target, army)
 	if str(seen["blocked"]) in ["bad_target", "unknown"]:
 		return {}
 	return {"army": army, "seconds": int(seen["seconds"]), "blocked": "no_troops" if army.is_empty() else str(seen["blocked"])}
@@ -303,11 +310,12 @@ static func add_answers(row: HBoxContainer, t: Dictionary, done: Callable) -> vo
 		column.alignment = BoxContainer.ALIGNMENT_CENTER
 		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(column)
-		column.add_child(Look.picture(Plan.icon(a["icon"]), 38))
-		var text: Label = Look.label("", 18)
-		text.name = "Word"
-		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(text)
+		column.add_child(Look.picture(Plan.icon(a["icon"]), 34))
+		for line: Array in [["Word", 18, Palette.TEXT], ["Time", 16, Palette.EYE]]:
+			var text: Label = Look.label("", line[1], line[2])
+			text.name = line[0]
+			text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			column.add_child(text)
 		row.add_child(b)
 	freshen(row, t)
 
@@ -325,6 +333,7 @@ static func freshen(row: Container, t: Dictionary) -> void:
 		var word: String = S.t("answer.recall_one" if id == "recall" and not t["kind"] in ["home", "swarm"] else "answer." + id)
 		if a["blocked"] == "too_late":
 			word = S.t("answer.too_late")
-		elif int(a["s"]) > 0 and not b.disabled:
-			word += " " + Clock.short(int(a["s"]))
 		(b.get_child(0).get_node("Word") as Label).text = word
+		var takes: Label = b.get_child(0).get_node("Time")
+		takes.visible = int(a["s"]) > 0 and not b.disabled
+		takes.text = Clock.short(int(a["s"]))

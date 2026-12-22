@@ -44,13 +44,16 @@ static func headline(r: Dictionary) -> String:
 	if str(r["kind"]) == "battle":
 		if Swarm.is_one(r):
 			return S.t("report.swarm.won" if r["won"] else "report.swarm.lost")
+		if str(r["site_kind"]) == "march":
+			key = "report.ambush"
 		key += (".attack" if r["attacking"] else ".defend") + (".won" if r["won"] else ".lost")
 	return S.t(key, [place_of(r)])
 
 
-## Who it was with: the attacker when you were attacked, else where it happened.
+## Who it was with: the attacker when you were attacked, whoever was met on the way, else where it happened.
 static func place_of(r: Dictionary) -> String:
-	var given: String = str(r["them"]["name"]) if str(r["kind"]) == "battle" and not r["attacking"] else str(r.get("place", ""))
+	var by_name: bool = str(r["kind"]) == "battle" and (not r["attacking"] or str(r["site_kind"]) == "march")
+	var given: String = str(r["them"]["name"]) if by_name else str(r.get("place", ""))
 	return given if not given.is_empty() else S.t("site." + str(r.get("site_kind", "monster")))
 
 
@@ -188,6 +191,8 @@ func _toll(r: Dictionary) -> void:
 		note(S.t("report.uncollected", [lying]), Palette.RIVAL)
 	if r["overrun"] and not r["attacking"]:
 		note(S.t("report.overrun", [str(r["them"]["name"])]), Palette.DANGER)
+	elif not r["attacking"] and str(r["site_kind"]) == "camp" and not r["won"]:
+		note(S.t("report.camp_taken", [str(r["them"]["name"])]), Palette.DANGER)
 	elif not r["attacking"] and str(r["site_kind"]) == "home" and not r["won"] and r.has("integrity"):
 		note(S.t("report.integrity", [int(r["integrity"])]), Palette.DANGER)
 

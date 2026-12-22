@@ -627,9 +627,36 @@ func _many_threats() -> void:
 	_shell.beat()
 	_expect(await _alarm_is("camp"), "what lands next comes first")
 	await _shot("camp_first")
-	await _press_node("Answer_recall")
-	_expect(not _shell.own_marches().any(func(m: Dictionary) -> bool: return str(m["to_site"]) == camp), "the camp pulls out")
+	var sent: Callable = func(order: String) -> Array: return _shell.own_marches().filter(func(m: Dictionary) -> bool: return str(m["order"]) == order and str(m["phase"]) == "out")
+	for order: String in ["reinforce", "ambush"]:
+		camp_raid["arrives"] = e.clock() + 3000  # time enough for help from the base, and to meet it on the way
+		base_raid["arrives"] = e.clock() + 9000
+		for m: Dictionary in [base_raid, camp_raid]:
+			e._index.march(m["id"])
+		e._s["units"]["trooper_squad"]["home"] = 60
+		_shell.open("alarm", id)
+		await _until(func() -> bool: return _shell._panel != null and not _shell.locked())
+		await _shot("answer_" + order)
+		await _press_node("Answer_" + order, _shell._panel.find_child("Threat_" + id, true, false))
+		_expect(sent.call(order).size() == 1, "%s: an army sets out" % order)
+		await _press_node("Close")
+		if order == "reinforce":  # two marches are all it can have, and the camp is one
+			EmpireRun.command("recall", [sent.call(order)[0]["id"]])
+			_expect(await _later(func() -> bool: return _shell.own_marches().size() == 1, 10, 200), "the helpers are home again")
+	_expect(sent.call("ambush")[0]["to_march"] == id, "the ambush is for the raid on the camp")
+	var met: Callable = func() -> Array: return _reports_of("battle").filter(func(r: Dictionary) -> bool: return str(r["site_kind"]) == "march")
+	_expect(await _later(func() -> bool: return not met.call().is_empty(), 60, 200), "they meet on the way")
+	await _nav("reports")
+	await _press_node("Report_" + str(met.call()[0]["id"]))
+	_expect(met.call()[0]["won"] and _says(_shell, S.t("report.ambush.attack.won", [str(rivals[1]["name"])])), "and the report says the ambush won")
+	await _shot("ambush_report")
+	await _press_node("Close")
+	_expect(not _shell.threats.any(func(t: Dictionary) -> bool: return str(t["id"]) == id), "the raid on the camp is over")
+	_expect(EmpireRun.command("recall", [camps.call()[0]["id"]]) == "", "the camp packs up")
+	base_raid["arrives"] = e.clock() + 600
+	e._index.march(base_raid["id"])
 	_expect(await _later(func() -> bool: return _shell.threats.is_empty(), 60, 60), "it all lands")
+	_expect(await _later(_all_home, 60, 200), "everyone is home")
 	e._s["invasion"] = chorus  # the Chorus can be called again, as before
 	_expect(await _until(func() -> bool: return _base._fight == null), "and the fights are over")
 	_ended["_many_threats"] = true

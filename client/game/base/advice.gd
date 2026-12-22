@@ -22,6 +22,8 @@ static func after(e: RefCounted, r: Dictionary) -> Dictionary:
 	if not r["won"] and Swarm.is_one(r):
 		var better: Dictionary = _counter(e, r)
 		return better if not better.is_empty() else {"text": S.t("next.swarm"), "go": "building", "to": "command_nexus"}
+	if not r["won"] and str(r["site_kind"]) != "home" and (not r["attacking"] or str(r["site_kind"]) == "march"):
+		return _counter(e, r)  # out there, no wall or shelter helps
 	if not r["won"]:
 		return _lost_attack(e, r) if r["attacking"] else _lost_base(e, r)
 	return _heal(e)
