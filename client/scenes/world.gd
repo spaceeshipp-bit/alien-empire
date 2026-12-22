@@ -16,6 +16,7 @@ const WorldText := preload("res://game/world/world_text.gd")
 const Clock := preload("res://game/world/clock.gd")
 
 const SHELL := "res://game/base/shell.gd"
+const ALARM := 84.0  # the frame's alarm bar, under its resources
 ## What you can do at each kind of site, best first.
 const ORDERS := {
 	"rival": ["attack", "scout"], "nest": ["attack", "scout"], "monster": ["attack", "scout"],
@@ -103,6 +104,10 @@ func _process(_delta: float) -> void:
 	# Whole seconds drive the rules; armies glide between them.
 	_clock = maxf(_clock, Time.get_unix_time_from_system() + EmpireRun.skew)
 	_view.move(_clock)
+	if _shell != null:
+		_shell.set("quiet", _hud.card_open())
+		_hud.low = _shell.call("low") if _shell.has_method("low") else WorldHud.BOTTOM
+		_hud.top = WorldHud.TOP + (0.0 if _view.incoming.is_empty() else ALARM)
 	_point()
 
 
@@ -223,19 +228,19 @@ func choose_army(order: String) -> void:
 		if int(troops.get(id, {}).get("home", 0)) > 0:
 			home[id] = int(troops[id]["home"])
 	var target: String = S.t("world.ground_at", [_tile.x, _tile.y, _tiles_away(_tile)]) if _site.is_empty() else WorldText.site_name(_view.sites[_site])
-	_hud.show_army(order, target, home, _last_army)
+	_hud.show_army(order, target, home, _last_army, _empire.commanders().filter(func(one: Dictionary) -> bool: return String(one["busy"]).is_empty()))
 	_preview()
 	_uncover(_view.spot_of(_site) if not _site.is_empty() else (Vector2(_tile) + Vector2(0.5, 0.5)) * WorldView.TILE)
 
 
 func _preview() -> void:
-	var said: Dictionary = _empire.preview(_order, _target(), _hud.army)
+	var said: Dictionary = _empire.preview(_order, _target(), _hud.army, _hud.commander)
 	var why: String = String(said.get("blocked", ""))
 	_hud.show_preview(said, EmpireRun.now(), S.t("reason." + why) if not why.is_empty() else "")
 
 
 func _send(army: Dictionary) -> void:
-	var refused: String = EmpireRun.command("send", [_order, _target(), army.duplicate()])
+	var refused: String = EmpireRun.command("send", [_order, _target(), army.duplicate(), "" if army.is_empty() else _hud.commander])
 	if not refused.is_empty():
 		_refuse(refused)
 		return

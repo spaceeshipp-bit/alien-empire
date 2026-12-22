@@ -13,7 +13,7 @@ PLATE = "#3a4a63"
 PLATE_TOP = "#53667f"
 PLATE_EDGE = "#8ea3b8"
 WALL_SIDE = "#6f83a0"
-GLASS = "#d9c4ff"
+GLASS = "#ff9be8"
 
 DEFS = f"""
 <radialGradient id="cityGlow"><stop offset="0" stop-color="{YOU}" stop-opacity="0.5"/><stop offset="0.6" stop-color="{YOU}" stop-opacity="0.16"/><stop offset="1" stop-color="{YOU}" stop-opacity="0"/></radialGradient>
@@ -146,6 +146,7 @@ def colony(tier: int) -> str:
 def camp() -> str:
     """An army's camp: shelters around a beacon, inside a ring of light posts."""
     g = [ellipse(0, 4, 48, 40, fill="url(#cityGlow)"), ellipse(0, 8, 40, 30, fill="url(#shadow)")]
+    g.append(plate(0, 7, 44, trim=False))
     posts = [(36 * math.cos(math.radians(a)), 6 + 27 * math.sin(math.radians(a))) for a in range(0, 360, 45)]
     g.append(poly(posts, stroke=YOU, sw=1.2, op=0.6))
     for x, y, k in ((-17, -4, 1.0), (17, -3, 1.0), (0, 18, 1.12)):  # domed shelters
@@ -197,7 +198,7 @@ def deposit(kind: str) -> str:
         g.append(ellipse(0, 2, 44, 34, fill="url(#glassGlow)"))
         for x, y, w, h, deg in ((-15, 12, 11, 30, -20), (15, 12, 11, 28, 20), (0, 10, 14, 42, 0), (-5, 20, 9, 18, -12), (9, 21, 9, 16, 14)):
             p = _turn([(-w / 2, 0), (-w / 2, -h * 0.7), (0, -h), (w / 2, -h * 0.66), (w / 2, 0)], x, y, deg)
-            g.append(poly(p, fill="#8f6fe0", stroke=INK, sw=1.6) + poly([p[0], p[1], p[2], (x, y)], fill="#f4edff"))
+            g.append(poly(p, fill="#c04fb8", stroke=INK, sw=1.6) + poly([p[0], p[1], p[2], (x, y)], fill="#ffe3f8"))
     return "".join(g)
 
 

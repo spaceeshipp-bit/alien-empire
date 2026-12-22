@@ -51,6 +51,8 @@ func gone() -> bool:
 func set_zoom(zoom: float) -> void:
 	_zoom = zoom
 	_plaque.scale = Vector2.ONE / zoom
+	# From far off, things are drawn a little bigger than life, so they still read.
+	_picture.scale = Vector2.ONE * WorldArt.site_scale(site, TILE) * clampf(0.62 / zoom, 1.0, 1.6)
 	_plaque.position = Vector2(0, reach() * 0.8)
 	var detail: int = 2 if zoom >= NAMES_FROM or whose == WorldArt.YOURS and site["kind"] == "home" else 1 if zoom >= LEVELS_FROM else 0
 	if detail != _detail:
@@ -58,8 +60,10 @@ func set_zoom(zoom: float) -> void:
 		_plaque.queue_redraw()
 
 
-## Half the width of the picture, in pixels at zoom 1.
+## Half the width of what's drawn, in pixels at zoom 1. A young colony fills little of its sprite.
 func reach() -> float:
+	if site.get("kind", "") in ["home", "rival", "guild"]:
+		return WorldArt.COLONY_REACH[WorldArt.colony_tier(int(site["level"])) - 1]
 	return 45.0 if _picture.texture == null else _picture.texture.get_width() * _picture.scale.x * 0.5
 
 

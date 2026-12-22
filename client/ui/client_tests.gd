@@ -17,6 +17,7 @@ const S := preload("res://game/strings.gd")
 const WorldView := preload("res://game/world/world_view.gd")
 const WorldHud := preload("res://game/world/world_hud.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
+const EmpireRun := preload("res://game/empire_run.gd")
 const MarchLines := preload("res://game/world/march_lines.gd")
 const SAVE := "user://campaign_test.json"
 const HINT_SAVE := "user://hints_test.json"
@@ -157,6 +158,7 @@ static func run(host: Node) -> PackedStringArray:
 	_a_cathedral(host, bundle, expect)
 	_the_sector_map(host, bundle, expect)
 	_choosing_an_army(host, bundle, expect)
+	await _orders_on_the_map(host, expect)
 	return failures
 
 
@@ -550,7 +552,7 @@ static func _choosing_an_army(host: Node, bundle: Dictionary, expect: Callable) 
 	)
 	hud.show_army("attack", "", {"trooper_squad": 9}, {"trooper_squad": 3, "bulwark_mech": 2})
 	hud.army_changed.emit({})
-	var go: Button = hud.find_child("go", true, false)
+	var go: Button = hud.find_child("Send", true, false)
 	expect.call(go.disabled, true, "nobody chosen, nobody sent")
 	(hud.find_child("last_army", true, false) as Button).pressed.emit()
 	expect.call(hud.army, {"trooper_squad": 3}, "the last army, without who isn't there")
@@ -564,3 +566,48 @@ static func _choosing_an_army(host: Node, bundle: Dictionary, expect: Callable) 
 	expect.call(facing["strong"].any(func(klass: String) -> bool: return facing["weak"].has(klass)), false, "a class is never both")
 	expect.call(facing["strong"].is_empty() or facing["weak"].is_empty(), false, "one kind of unit beats some and loses to some")
 	hud.free()
+
+
+## From a tap to an army on the road and back, on the real rules.
+static func _orders_on_the_map(host: Node, expect: Callable) -> void:
+	EmpireRun.close("user://empire_test.json")
+	EmpireRun.reset()
+	var empire: RefCounted = EmpireRun.current()
+	expect.call(EmpireRun.problem, "", "the empire starts")
+	if empire == null:
+		return
+	var scene: Node = (load("res://scenes/world.tscn") as PackedScene).instantiate()
+	scene.last_army_path = "user://last_army_test.json"
+	host.add_child(scene)
+	var mine := func() -> Array:
+		return empire.marches().filter(func(m: Dictionary) -> bool: return m["owner"] == scene._view.home_id)
+	# The nearest free spot to camp on.
+	var home: Dictionary = scene._view.sites[scene._view.home_id]
+	var tile := Vector2i(int(home["x"]), int(home["y"]))
+	for step: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 1)]:
+		if empire.preview("camp", [tile.x + step.x, tile.y + step.y], {"trooper_squad": 1})["blocked"] == "":
+			tile += step
+			break
+	scene.open_ground(tile)
+	scene.choose_army("camp")
+	(scene.find_child("trooper_squad_more", true, false) as Button).button_down.emit()
+	(scene.find_child("trooper_squad_more", true, false) as Button).button_up.emit()
+	(scene.find_child("Send", true, false) as Button).pressed.emit()
+	expect.call(mine.call().size(), 1, "the army left")
+	expect.call(scene._hud.card_open(), false, "and the card with it")
+	expect.call(scene._read_last_army(), {"trooper_squad": 1}, "the last army is kept")
+	EmpireRun.skip(int(mine.call()[0]["arrives"]) - EmpireRun.now())
+	EmpireRun.tick()
+	scene._refresh()
+	var camps: Array = scene._view.sites.values().filter(func(site: Dictionary) -> bool: return site["kind"] == "camp" and site["owner"] == scene._view.home_id)
+	expect.call(camps.size(), 1, "the camp stands")
+	if camps.size() == 1:
+		expect.call(scene._view.site_owner(camps[0]["id"]), WorldArt.YOURS, "and it's yours")
+		scene.open_site(camps[0]["id"])
+		(scene.find_child("recall", true, false) as Button).pressed.emit()
+		expect.call(mine.call()[0]["phase"], "back", "called back to base")
+	await host.get_tree().process_frame
+	scene.free()
+	DirAccess.remove_absolute("user://last_army_test.json")
+	EmpireRun.reset()
+	EmpireRun.close()
