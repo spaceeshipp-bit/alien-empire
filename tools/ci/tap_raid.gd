@@ -11,6 +11,9 @@ extends "tap_player.gd"
 const RaidLog := preload("res://game/raid_log.gd")
 const BASE := "twin_forks"
 
+## At 2x, the ticks it takes to show and dismiss every hint that can wait in line.
+const HINT_TICKS := 240
+
 var _raid: Node
 
 
@@ -108,9 +111,11 @@ func _attack() -> void:
 	_expect(not _raid._auto, "and hands back")
 	await _tap_button("Auto")
 	var met: Dictionary = {}
+	var due: Dictionary = {}  # hint -> the tick its moment was first seen, read from the sim
 	var busy: int = 0
 	while not _raid._ended:
 		await _wait(0.1)
+		_moments(sim, view.STRIDE, due)
 		var id: String = hud.banner()
 		if not id.is_empty() and not met.has(id):
 			met[id] = true
@@ -121,7 +126,14 @@ func _attack() -> void:
 		if fighting >= 8 and fighting > busy:
 			busy = fighting
 			await _shot("raid_busy")
-	_expect(met.has("raid_wall") and met.has("raid_garrison") and met.has("raid_ghost"), "the wall, garrison and Ghost hints came up (%s)" % ", ".join(met.keys()))
+	# Taps land on different ticks on every machine, so which moments come up varies:
+	# in some raids no wall holds anyone. client_tests.gd covers the wall hint for certain.
+	for id: String in due:
+		if sim.tick - int(due[id]) >= HINT_TICKS:
+			_expect(met.has(id), "%s came up: its moment was tick %d" % [id, due[id]])
+	for id: String in met:
+		_expect(due.has(id), "%s came up only because it happened" % id)
+	_expect(met.has("raid_garrison"), "the garrison came out, and its hint with it")
 	_expect(int(sim.army_left().values().reduce(func(a: int, b: int) -> int: return a + b)) == 0, "auto-deploy sent everyone")
 	_expect(sim.refused_commands == 0, "no command was refused")
 	await _wait(1.0)
@@ -145,3 +157,20 @@ func _attack() -> void:
 	_expect(_ui.name == "RaidPrep" and not _ui._army.is_empty(), "Change army goes back with the same army")
 	await _shot("scout_again")
 	_done()
+
+
+## Notes the first tick at which each thing a raid hint explains was going on.
+func _moments(sim: RefCounted, stride: int, due: Dictionary) -> void:
+	var now: Array = []
+	var units: PackedInt64Array = sim.unit_view()
+	for i in range(0, units.size(), stride):
+		if units[i + 1] == 1:
+			now.append("raid_garrison")
+		if units[i + 12] == 1:
+			now.append("raid_wall")
+	for tower: Dictionary in sim.towers:
+		if tower["disabled"]:
+			now.append("raid_ghost")
+	for id: String in now:
+		if not due.has(id):
+			due[id] = sim.tick

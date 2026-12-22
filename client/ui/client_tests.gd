@@ -126,6 +126,7 @@ static func run(host: Node) -> PackedStringArray:
 	_statuses(host, bundle, expect)
 	_a_lost_battle(host, expect)
 	_raids(host, bundle, expect)
+	_a_unit_at_a_wall(host, expect)
 	_low_detail(expect)
 	return failures
 
@@ -188,6 +189,30 @@ static func _raids(host: Node, bundle: Dictionary, expect: Callable) -> void:
 	RaidLog.armies.clear()
 	RaidLog.chosen = ""
 	_remove_save()
+
+
+## The wall hint comes up when a wall holds a unit. The raid played by touch can't
+## promise that moment, so this one steps the raid itself, on fixed ticks.
+static func _a_unit_at_a_wall(host: Node, expect: Callable) -> void:
+	RaidLog.chosen = "twin_forks"
+	var raid: Node = (load("res://scenes/raid.tscn") as PackedScene).instantiate()
+	host.add_child(raid)
+	raid.set_process(false)
+	raid._hints = Hints.new("user://test_wall_hint.json")
+	raid._hints.finish(["raid_deploy", "raid_ghost", "raid_garrison"])
+	# An opening known to reach the wall: tick -> unit and lane.
+	var opening := {0: ["breacher_titan", "west"], 24: ["ghost_infiltrator", "east"], 37: ["bulwark_mech", "east"]}
+	while not raid._seen.has("wall") and not raid._ended and raid._battle.tick < 600:
+		if opening.has(raid._battle.tick):
+			raid._send(opening[raid._battle.tick][0], opening[raid._battle.tick][1])
+		raid._step()
+	raid._started = true
+	raid._update_hud()
+	expect.call(raid._seen.has("wall"), true, "a wall holds a unit")
+	expect.call(raid._hud.banner(), "raid_wall", "and its hint shows")
+	raid.queue_free()
+	RaidLog.chosen = ""
+	DirAccess.remove_absolute("user://test_wall_hint.json")
 
 
 ## Low detail comes on when frames stay slow, not for a stall or a bad moment.
