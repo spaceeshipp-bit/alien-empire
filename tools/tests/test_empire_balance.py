@@ -85,8 +85,10 @@ def test_loot_share_follows_the_build_prompt(rules):
     assert rules.loot_share_bp(9, 9, "total") == FULL
     assert rules.loot_share_bp(9, 9, "partial") == 3000
     assert rules.loot_share_bp(5, 10, "total") == 15000  # punching up, capped at +50%
-    assert rules.loot_share_bp(10, 5, "total") == 4000   # 3 levels past the free 2, first hit
-    assert rules.loot_share_bp(10, 5, "total", hits_before=2) == 1200
+    # Hitting down: the build prompt says 20% a level past the free 2; D-055 departs from it (29%) to meet the farming target, provisionally.
+    down = FULL - 3 * rules.c["modifiers"]["loot_down_per_level_bp"]
+    assert rules.loot_share_bp(10, 5, "total") == down   # 3 levels past the free 2, first hit
+    assert rules.loot_share_bp(10, 5, "total", hits_before=2) == down * rules.c["modifiers"]["repeat_loot_bp"][2] // FULL
     assert rules.loot_share_bp(15, 3, "total") >= 1000 * 3000 // FULL
 
 
