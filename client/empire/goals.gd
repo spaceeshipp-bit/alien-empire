@@ -9,7 +9,7 @@ const DAY := 86400
 
 
 static func start(e: RefCounted, now: int) -> void:
-	e._s["goal"] = {"id": "", "done": 0, "need": 0, "finished": 0, "starts": now}
+	e._s["goal"] = {"id": "", "done": 0, "yours": 0, "need": 0, "finished": 0, "starts": now}
 
 
 static func _rule(e: RefCounted, id: String) -> Dictionary:
@@ -44,7 +44,7 @@ static func status(e: RefCounted) -> Dictionary:
 	var options: Array = []
 	for rule: Dictionary in e._c["goals"]["list"]:
 		options.append({"id": rule["id"], "need": _need(e, rule), "reward": _reward(e, rule), "speedup_s": int(rule["speedup_per_level_s"]) * e.nexus()})
-	return {"blocked": blocked(e), "id": goal["id"], "done": goal["done"], "need": goal["need"], "finished": _finished(e), "options": options}
+	return {"blocked": blocked(e), "id": goal["id"], "done": goal["done"], "yours": int(goal.get("yours", 0)), "need": goal["need"], "finished": _finished(e), "options": options}
 
 
 ## Another goal can be picked at any time. What was done for the old one is lost.
@@ -62,6 +62,7 @@ static func pick(e: RefCounted, id: String) -> String:
 		goal["starts"] = e._s["clock"]
 	goal["id"] = id
 	goal["done"] = 0
+	goal["yours"] = 0
 	goal["need"] = _need(e, rule)
 	return ""
 
@@ -71,7 +72,9 @@ static func count(e: RefCounted, id: String, n: int, by: String) -> void:
 	var goal: Dictionary = e._s["goal"]
 	if goal["id"] != id or n <= 0:
 		return
-	goal["done"] = mini(int(goal["done"]) + n, goal["need"])
+	var added: int = mini(n, int(goal["need"]) - int(goal["done"]))
+	goal["done"] = int(goal["done"]) + added
+	goal["yours"] = int(goal.get("yours", 0)) + (added if by == e.HOME else 0)
 	if int(goal["done"]) < int(goal["need"]):
 		return
 	var rule: Dictionary = _rule(e, id)
@@ -80,10 +83,12 @@ static func count(e: RefCounted, id: String, n: int, by: String) -> void:
 	if speedup > 0:
 		e._win_speedup(speedup)
 	goal["finished"] = _finished(e) + 1
+	var yours: int = goal["yours"]
 	goal["id"] = ""
 	goal["done"] = 0
+	goal["yours"] = 0
 	goal["need"] = 0
-	e._emit("goal_done", {"goal": id, "by": by, "reward": got, "speedup_s": speedup})
+	e._emit("goal_done", {"goal": id, "by": by, "yours": yours, "reward": got, "speedup_s": speedup})
 
 
 ## A guildmate does their part now and then.

@@ -720,7 +720,7 @@ func guild() -> Array:
 	return out
 
 
-## The guild's goal: {"blocked", "id" ("" when none is picked), "done", "need", "finished" (today), "options": [{"id", "need", "reward", "speedup_s"}]}.
+## The guild's goal: {"blocked", "id" ("" when none is picked), "done", "yours", "need", "finished" (today), "options": [{"id", "need", "reward", "speedup_s"}]}.
 func guild_goal() -> Dictionary:
 	return Goals.status(self)
 
