@@ -23,6 +23,17 @@ Status: draft, 2026-12-22. The first section is what the owner said. Everything 
 - **Rivals worth fearing.** Computer rivals scout, pick counters, hit when your army is out, and remember who attacked them.
 - **Standing.** Rankings by power, raids and Rift depth, for players and guilds, with seasons later.
 - **Skill decides.** Scouting, timing and the right army beat a bigger careless one. Tense never means unfair: the build prompt's pillars and fairness targets, new-player protection and secured resources stay.
+- The world map must look far better than the first version, which looked "cheap and cheesy". Zoomed out, it shows the whole world, its main points of interest, and a center that is fought over in the late game, months in.
+
+## Proposed: the world
+
+Three rings, as in the build prompt, seen in `docs/art/concept/world_map_labeled.jpg`. Names are working names.
+
+- **Outer ring:** new players start here, with small deposits, nests and rivals.
+- **Middle ring:** strongholds, big deposits, resonance storms that slow and wound armies, and six Relic Gates that guilds capture and hold. Holding gates opens the way inward.
+- **Inner ring:** the richest and deadliest ground, for late-game bases and guild camps.
+- **The First Voice, at the center:** the citadel the Chorus sings from. It opens months into a server's life. Guilds fight their way in, then hold the throne against everyone else, season after season. It replaces the build prompt's Hive Core.
+- **Land bridges** are the only ways between rings, so they are worth blocking, camping on and breaking through.
 
 ## Proposed: how a fight goes
 

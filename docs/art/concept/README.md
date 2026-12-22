@@ -55,6 +55,19 @@ The Chorus are living sound in crystal and glass:
 
 Both were made with Higgsfield on the owner's account; the same license check applies. Their prompts are at the end of this file.
 
+## The world: a proposed higher target for the look
+
+Made on 2026-12-22, after the owner saw the first sector map in the game and called it "cheap and cheesy". Realistic, dark and grounded instead of flat and outlined. Not approved yet.
+
+| File | What it shows |
+| --- | --- |
+| [`world_map.jpg`](world_map.jpg) | The whole world: three rings divided by canyons, six relic gates, and the center. |
+| [`world_map_labeled.jpg`](world_map_labeled.jpg) | The same, with the main points of interest named. The names are working names. |
+| [`world_center_siege.jpg`](world_center_siege.jpg) | The late-game goal: two alliances fighting over the First Voice. |
+| [`world_region.jpg`](world_region.jpg) | The area around a player's base, as it could look while playing. |
+
+All were made with Higgsfield (Nano Banana 3) on the owner's account, from text alone; the same license check applies. Labels were added in code.
+
 ## How they were made
 
 - **Tool and models:** Higgsfield, on the owner's account, on 2026-12-19. Higgsfield picked each model itself from the kind of picture:
