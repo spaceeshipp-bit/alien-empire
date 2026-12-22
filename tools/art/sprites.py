@@ -325,14 +325,13 @@ def arc(r, a0, a1, **kw):
 def chime() -> str:
     """Swarm: a ring of glass shards flying around a spark. The whole ring spins."""
     c = CLASSES["swarm"]["color"]
-    g = [shadow(2, 3, 36, 36), circle(0, 0, 32, fill=HALO_BY_COLOR[c], op=0.4)]
-    g += [arc(31, a, a + 62, stroke=c, sw=1.3, op=0.75) for a in (-10, 110, 230)]
-    g += [arc(14, a, a + 70, stroke=c, sw=1.0, op=0.6) for a in (30, 210)]
-    for i, (length, width) in enumerate([(33, 17), (26, 14), (32, 17), (27, 15), (30, 16)]):
-        a = i * 72 + (5 if i % 2 else -4)
-        x, y = 23 * math.cos(math.radians(a)), 23 * math.sin(math.radians(a))
-        g.append(shard(x, y, length, width, a + 150, tones=(GLASS, SHELL_LIGHT, c, SHELL), edge=GLASS))
-    g.append(core_light(0, 0, 4.4))
+    g = [circle(0, 0, 44, fill="url(#shadow)"), circle(0, 0, 32, fill=HALO_BY_COLOR[c], op=0.5)]
+    for i, length in enumerate([38, 32, 36, 31, 34]):
+        a = i * 72 + (4 if i % 2 else -3)
+        x, y = 24 * math.cos(math.radians(a)), 24 * math.sin(math.radians(a))
+        blade = shard(x, y, length, 18, a + 118, tones=(GLASS, SHELL_LIGHT, c, SHELL), edge=GLASS)
+        g.append(shard(x, y, length + 3.5, 20.5, a + 118, tones=(SHELL_DEEP,) * 4, edge=SHELL_DEEP) + blade)  # a dark rim parts it from the pack
+    g.append(core_light(0, 0, 5.0))
     return "".join(g)
 
 
@@ -351,12 +350,13 @@ def _nearer(points, a, b):
     return out
 
 
-def geode() -> str:
-    """Armored: a boulder broken open on amethyst, with fire in its cracks. It rolls."""
+def geode(back=False) -> str:
+    """Armored: a boulder broken open on amethyst, with fire in its cracks. It
+    rolls: the game wraps this side and the back around a ball."""
     c = CLASSES["armored"]["color"]
     g = [shadow(3, 5, 50, 50)]
     for a, length in [(-58, 22), (-44, 15), (14, 16), (28, 22), (104, 15), (120, 21), (188, 20), (204, 14)]:
-        x, y = 38 * math.cos(math.radians(a)), 38 * math.sin(math.radians(a))
+        x, y = 36 * math.cos(math.radians(a)), 36 * math.sin(math.radians(a))
         g.append(shard(x, y, length, 9, a + 90, tones=(GLASS_2, SHELL_LIGHT, AMETHYST, AMETHYST_DARK), edge=GLASS_2))
     body = [((41 if i % 2 else 38.5) * math.cos(math.radians(i * 30 + 8)), (40 if i % 3 else 42) * math.sin(math.radians(i * 30 + 8))) for i in range(12)]
     g.append(poly(body, fill="#5a1a14", stroke=ROCK_DEEP, sw=2.4))
@@ -373,7 +373,7 @@ def geode() -> str:
         cx, cy = sum(x for x, _ in cell) / len(cell), sum(y for _, y in cell) / len(cell)
         gap = 1.7 if i in (2, 5, 8) else 1.0
         cell = [(x + (cx - x) * gap / max(1.0, math.hypot(x - cx, y - cy)), y + (cy - y) * gap / max(1.0, math.hypot(x - cx, y - cy))) for x, y in cell]
-        if i == 0:
+        if i == 0 and not back:
             hole = cell
             continue
         peak = (cx - 2.5, cy - 2.5)
@@ -384,6 +384,10 @@ def geode() -> str:
             tone = "#b4bfd4" if lit > 0.95 else ROCK_LIGHT if lit > 0.45 else "#717e9a" if lit > 0.0 else ROCK if lit > -0.5 else ROCK_DARK
             g.append(poly([peak, p, q], fill=tone, stroke=tone, sw=0.3))
         g.append(poly(cell, stroke=ROCK_DEEP, sw=1.1))
+    if back:
+        for d in ("M-34 -14 L-20 -6 L-8 -14 L4 -8 L20 -16 L36 -10", "M-6 36 L-2 22 L8 14 L4 -8", "M8 14 L24 18 L34 26"):
+            g.append(path(d, stroke=c, sw=2.8) + path(d, stroke="#ffc58a", sw=1.0))
+        return "".join(g)
     g.append(poly(hole, fill="#2c1263", stroke=c, sw=2.0))
     for i in range(11):  # amethyst teeth, pointing in
         a = i * 360 / 11 + 9
@@ -521,10 +525,10 @@ FACTIONS = {
         ("hive_carrier", "Hive Carrier", "titan", hive_carrier, 1.0),
     ],
     "chorus": [
-        ("swarmer", "Chime", "swarm", chime, 0.88),
+        ("swarmer", "Chime", "swarm", chime, 0.72),
         ("carapace_brute", "Geode", "armored", geode, 1.1),
         ("shield_drone", "Bell", "shielded", bell, 1.05),
-        ("skimmer", "Ribbon", "air", ribbon, 1.25),
+        ("skimmer", "Ribbon", "air", ribbon, 1.05),
         ("phaser", "Lens", "cloaked", lens, 1.0),
         ("hive_carrier", "Cathedral", "titan", cathedral, 1.0),
     ],
@@ -536,12 +540,19 @@ ALIEN_UNITS = {"hive_carrier": 170}  # 100 unless listed
 # --- Towers ----------------------------------------------------------------------------
 # Your towers: white and cyan tech on a dark base with a cyan rim.
 
+def octagon(r):
+    return [(r * math.cos(math.radians(45 * i + 22.5)), r * math.sin(math.radians(45 * i + 22.5))) for i in range(8)]
+
+
 def tower_base(rim=YOU) -> str:
-    pts = hexagon(0, 0, 40, 30)
-    g = [poly(pts, fill="url(#base)", stroke=rim, sw=2.4)]
-    g.append(poly(hexagon(0, 0, 33, 30), stroke="#2a4470", sw=1.6))
-    for x, y in hexagon(0, 0, 36.5, 30)[::2]:
-        g.append(circle(x, y, 1.8, fill=rim))
+    """The plate every tower stands on: a cyan-rimmed octagon with a bolted turntable."""
+    g = [poly([(x, y + 4) for x, y in octagon(48)], fill="#070d19"), poly(octagon(48), fill="#33435e", stroke="#0a1222", sw=1.6)]
+    g.append(poly(octagon(43.5), fill="url(#base)", stroke=rim, sw=5, op=0.3))
+    g.append(poly(octagon(43.5), fill="url(#base)", stroke=rim, sw=2.6))
+    for a in (45, 135, 225, 315):  # feet
+        g.append(poly(_turn([(-6, -36), (6, -36), (8, -25), (-8, -25)], 0, 0, a), fill=METAL_2, stroke="#1c2a44", sw=1.8))
+        g.append(poly(_turn([(-2.5, -33.5), (2.5, -33.5), (3, -30), (-3, -30)], 0, 0, a), fill=HEAT))
+    g.append(circle(0, 0, 28, fill="#3d4f6d", stroke="#1c2a44", sw=2.2) + circle(0, 0, 24, stroke="#7d92b0", sw=1.4))
     return "".join(g)
 
 
@@ -609,35 +620,63 @@ def railgun() -> str:
 
 
 def ion_disruptor() -> str:
-    g = [shadow(3, 5, 32, 32)]
-    g.append(circle(0, 0, 21, fill="url(#metal)", stroke=INK, sw=2.4))
-    g.append(circle(0, 0, 14, stroke=METAL_2, sw=2))
-    g.append(circle(0, 0, 8, stroke=ION, sw=2.4))
-    g.append(path("M0 -4 L0 -30", stroke=METAL_2, sw=3.4))
-    g.append(circle(0, -31, 4, fill=ION))
-    g.append(path("M-12 -38 Q0 -46 12 -38", stroke=ION, sw=2.4))
-    g.append(path("M-18 -44 Q0 -55 18 -44", stroke=ION, sw=2, op=0.6))
+    """A dish that throws lightning from the ball on its feed arm."""
+    g = [shadow(3, 6, 38, 38)]
+    g.append(poly([(-13, 14), (13, 14), (17, 29), (-17, 29)], fill=METAL_2, stroke=INK, sw=2.2))
+    g.append(path("M-9 23 L9 23", stroke=ION, sw=2.6))
+    g.append(circle(0, 0, 28, fill="#8ea3c0", stroke=INK, sw=2.6))
+    g.append(circle(0, -1.5, 25, fill="url(#metal)"))
+    for a in range(0, 360, 45):
+        x, y = math.cos(math.radians(a + 22.5)), math.sin(math.radians(a + 22.5))
+        g.append(path(f"M{f(9 * x)} {f(9 * y)} L{f(25 * x)} {f(25 * y)}", stroke="#8296b2", sw=1.2))
+    for radius, sw in ((20, 2.8), (12.5, 2.6)):
+        g.append(circle(0, 0, radius, stroke=ION, sw=sw + 3, op=0.28) + circle(0, 0, radius, stroke=ION, sw=sw) + circle(0, 0, radius, stroke="#d8f0ff", sw=0.9))
+    g.append(arc(26, 195, 285, stroke="#ffffff", sw=2, op=0.9))
+    g.append(path("M0 0 L0 -36", stroke=INK, sw=7) + path("M0 0 L0 -36", stroke=METAL, sw=3.6))
+    g.append(circle(0, 0, 6, fill=METAL_2, stroke=INK, sw=2))
+    g.append(circle(0, -39, 15, fill="url(#coreGlow)", op=0.9) + circle(0, -39, 6.4, fill=ION, stroke="#e6f6ff", sw=1.8) + circle(-1.5, -40.5, 2, fill="#ffffff"))
+    for d in ("M-5 -36 L-13 -33 L-11 -26 L-19 -21", "M5 -36 L12 -30 L10 -24 L18 -17", "M-3 -44 L-9 -50 L-6 -55", "M4 -44 L11 -48 L9 -54"):
+        g.append(path(d, stroke=ION, sw=3.4, op=0.45) + path(d, stroke="#e6f6ff", sw=1.3))
     return "".join(g)
 
 
 def flak_battery() -> str:
-    g = [shadow(3, 5, 34, 32)]
-    g.append(path("M-20 -18 L20 -18 L22 16 L-22 16 Z", fill="url(#metal)", stroke=INK, sw=2.4))
-    for x, y in [(-9, -7), (9, -7), (-9, 7), (9, 7)]:
-        g.append(circle(x, y, 6.4, fill="#0d182c", stroke=METAL_2, sw=1.6))
-        g.append(circle(x, y, 2.4, fill=YOU))
-    g.append(path("M-20 -22 L20 -22", stroke=YOU, sw=2.4))
+    """Four fat tubes in an armored box."""
+    g = [shadow(3, 6, 42, 38)]
+    for sx in (-1, 1):  # trunnions
+        g.append(poly([(sx * 24, -8), (sx * 33, -5), (sx * 33, 12), (sx * 24, 15)], fill=METAL_2, stroke=INK, sw=2.2))
+        g.append(circle(sx * 29, 3.5, 2.6, fill=INK))
+    for x in (-18, -6, 6, 18):
+        g.append(f'<rect x="{f(x - 5.6)}" y="-41" width="11.2" height="26" rx="2.4" fill="#7f93af" stroke="{INK}" stroke-width="2"/>')
+        g.append(path(f"M{x - 2.4} -31 L{x - 2.4} -20", stroke="#ffffff", sw=1.8, op=0.7))
+        g.append(ellipse(x, -40, 5.6, 3.6, fill=METAL, stroke=INK, sw=1.6) + ellipse(x, -40, 3.4, 2, fill="#0a1222"))
+        g.append(path(f"M{x - 4.6} -26 L{x + 4.6} -26", stroke=HEAT, sw=2.6))
+    g.append(poly([(-22, -20), (22, -20), (27, -13), (27, 18), (19, 27), (-19, 27), (-27, 18), (-27, -13)], fill="url(#metal)", stroke=INK, sw=2.6))
+    g.append(path("M-21 -15 L21 -15", stroke="#ffffff", sw=2.2, op=0.9))
+    g.append(path("M-12 -13 L-12 0 L-6 6 L-6 25 M12 -13 L12 0 L6 6 L6 25 M-26 12 L-12 12 M26 12 L12 12", stroke="#8296b2", sw=1.6))
+    for x, y in ((-20, -6), (20, -6), (-16, 19), (16, 19)):
+        g.append(f'<rect x="{x - 2}" y="{y - 4}" width="4" height="8" rx="1" fill="{HEAT}"/>')
+    g.append(poly([(-4, -8), (4, -8), (6, -3), (0, 3), (-6, -3)], fill=YOU, stroke=INK, sw=1.8))
     return "".join(g)
 
 
 def sensor_beacon() -> str:
-    g = []
-    g.append(path("M0 0 L-26 -38 Q0 -50 26 -38 Z", fill=YOU, op=0.16))
-    g.append(circle(0, 0, 15, fill="url(#metal)", stroke=YOU, sw=2.2))
-    g.append(path("M-12 -22 Q0 -30 12 -22", stroke=METAL, sw=3.2))
-    g.append(path("M0 -4 L0 -24", stroke=METAL_2, sw=2.6))
-    g.append(circle(0, 0, 5, fill=YOU))
-    g.append(circle(0, -26, 3, fill="#ffffff"))
+    """A listening post: a lit mast, two dishes and a fan of teal light."""
+    g = [path("M0 -6 L-27 -52 Q0 -66 27 -52 Z", fill=YOU, op=0.2), path("M0 -6 L-15 -56 Q0 -61 15 -56 Z", fill=YOU, op=0.22)]
+    g.append(path("M-27 -52 Q0 -66 27 -52", stroke=YOU, sw=2.2, op=0.75))
+    g.append(shadow(3, 6, 34, 34))
+    for sx in (-1, 1):  # side dishes, turned outward
+        g.append(path(f"M{sx * 12} -2 L{sx * 25} -9", stroke=INK, sw=6) + path(f"M{sx * 12} -2 L{sx * 25} -9", stroke=METAL_2, sw=3))
+        g.append(ellipse(sx * 28, -11, 6.5, 14, fill="url(#metal)", stroke=INK, sw=2.2, rot=sx * 28))
+        g.append(ellipse(sx * 29.2, -11.6, 3.2, 9, fill="#5d7391", rot=sx * 28) + circle(sx * 33, -14, 2.2, fill=YOU))
+    g.append(poly(octagon(20), fill="url(#metal)", stroke=INK, sw=2.6))
+    g.append(poly(octagon(14), fill="#8ea3c0", stroke=INK, sw=1.6))
+    g.append(poly(octagon(10), fill=METAL, stroke="#ffffff", sw=1.0))
+    for x in (-7, 0, 7):
+        g.append(f'<rect x="{x - 2}" y="13.6" width="4" height="3.6" rx="0.8" fill="{YOU}"/>')
+    g.append(path("M0 0 L0 -30", stroke=INK, sw=6.4) + path("M0 0 L0 -30", stroke=METAL, sw=3))
+    g.append(circle(0, 0, 5.4, fill=INK) + circle(0, 0, 3.4, fill=YOU))
+    g.append(circle(0, -31, 11, fill="url(#coreGlow)") + circle(0, -31, 3.6, fill="#ffffff", stroke=YOU, sw=1.6))
     return "".join(g)
 
 
@@ -714,10 +753,10 @@ def halo() -> str:
 
 def light() -> str:
     """Every scrap of light the effects draw, in one texture so hundreds of them
-    cost one draw call. White; the game tints them. Three cells of 100 across and
-    two down: glow, ring, splinter; beam, spark, sound ring. client/game/art.gd
-    holds the cells."""
-    cell = lambda col, row, body: f'<g transform="translate({col * 100 - 100} {row * 100 - 50})">{body}</g>'
+    cost one draw call. White; the game tints them. Four cells of 100 across and
+    two down: glow, ring, splinter, mark; beam, spark, sound ring, flak puff with a
+    solid patch in its corner for bars. client/game/art.gd holds the cells."""
+    cell = lambda col, row, body: f'<g transform="translate({col * 100 - 150} {row * 100 - 50})">{body}</g>'
     defs = ('<radialGradient id="glow"><stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/>'
             '<stop offset="0.45" stop-color="#ffffff" stop-opacity="0.35"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>'
             '<radialGradient id="spark"><stop offset="0" stop-color="#ffffff"/><stop offset="0.3" stop-color="#ffffff" stop-opacity="0.95"/>'
@@ -729,9 +768,16 @@ def light() -> str:
     splinter = (poly([(0, -44), (13, -4), (2, 40), (-11, 8)], fill="#ffffff", op=0.5) + poly([(0, -44), (3, 0), (-11, 8)], fill="#ffffff", op=0.75)
                 + path("M0 -44 L3 0 L2 40", stroke="#ffffff", sw=2))
     song = "".join(ellipse(0, 0, 45 - i * 8, 45 - i * 8, stroke="#ffffff", sw=1.6, op=0.95 - i * 0.3) for i in range(3))
+    mark = "".join(path(f"M{f(a[0])} {f(a[1])} L{f(b[0])} {f(b[1])} L{f(d[0])} {f(d[1])}", stroke="#ffffff", sw=sw, op=op)
+                   for deg in range(45, 405, 90) for sw, op in ((10, 0.25), (5, 1.0))
+                   for a, b, d in [_turn([(-13, -30), (0, -42), (13, -30)], 0, 0, deg)])
+    spikes = [((38 if i % 2 == 0 else 21) * (1 + 0.14 * math.sin(i * 2.7)) * math.cos(math.radians(i * 18)),
+               (38 if i % 2 == 0 else 21) * (1 + 0.14 * math.sin(i * 2.7)) * math.sin(math.radians(i * 18))) for i in range(20)]
+    puff = poly(spikes, fill="#ffffff", op=0.35) + poly([(x * 0.7, y * 0.7) for x, y in spikes], fill="#ffffff", op=0.55) + circle(0, 0, 12, fill="#ffffff")
     return defs + "".join([
         cell(0, 0, circle(0, 0, 48, fill="url(#glow)")), cell(1, 0, ring), cell(2, 0, splinter),
-        cell(0, 1, '<rect x="-49" y="-46" width="98" height="92" fill="url(#beam)"/>'), cell(1, 1, circle(0, 0, 46, fill="url(#spark)")), cell(2, 1, song)])
+        cell(0, 1, '<rect x="-49" y="-46" width="98" height="92" fill="url(#beam)"/>'), cell(1, 1, circle(0, 0, 46, fill="url(#spark)")), cell(2, 1, song), cell(3, 0, mark),
+        cell(3, 1, puff + '<rect x="-48" y="-47" width="8" height="8" fill="#ffffff"/>')])
 
 
 def sprite_svg(drawing: str, size=100, defs="", height=None) -> str:
@@ -756,5 +802,6 @@ def sprite_files() -> dict[str, str]:
     for kind in CLASSES:
         files[f"icons/{kind}.svg"] = sprite_svg(class_icon(kind), 26)
     files["fx/halo.svg"] = sprite_svg(halo(), 100)
-    files["fx/light.svg"] = sprite_svg(light(), 300, height=200)
+    files["fx/light.svg"] = sprite_svg(light(), 400, height=200)
+    files["fx/geode_back.svg"] = sprite_svg(geode(back=True), 100, CHORUS_DEFS)
     return files

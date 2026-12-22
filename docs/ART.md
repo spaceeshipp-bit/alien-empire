@@ -8,7 +8,7 @@ How the game looks and the rules its art follows. The art is drawn in code, with
 - Portrait. Lanes run from the top of the screen to the Core at the bottom.
 - Motion comes from code, not frame-by-frame animation: recoil, muzzle flashes, hit flashes, pulses, and each alien's own way of moving.
 - The aliens: violet bodies with a glowing yellow core or eyes, and light in their class color. Each has its own silhouette, so they stay apart at phone size.
-- Your towers: white-and-cyan machines on a dark hexagonal base with a cyan rim, on machined pads.
+- Your towers: white-and-cyan machines on a dark octagonal base with a cyan rim and a bolted turntable, on machined pads.
 - The ground: dark stone plates floating over a violet abyss. Its target picture is [`battle_chorus_abyss.jpg`](art/concept/battle_chorus_abyss.jpg).
 
 ### Two alien factions
@@ -17,14 +17,27 @@ The enemy ids, classes and stats are the same for both. `FACTION` in `client/gam
 
 | Enemy id | Class | The Chorus | How it moves | The hive (walks with a bob) |
 | --- | --- | --- | --- | --- |
-| `swarmer` | Swarm | **Chime**: a ring of glass shards around a spark | Spins. Each flies a little off the lane's middle, so a pack looks like a swarm | Swarmer |
-| `carapace_brute` | Armored | **Geode**: a boulder broken open on amethyst, fire in its cracks | Rolls, lurching over its edges | Carapace Brute |
+| `swarmer` | Swarm | **Chime**: a ring of glass shards around a spark | Spins. A pack flies in three ranks across the lane, not in single file | Swarmer |
+| `carapace_brute` | Armored | **Geode**: a boulder broken open on amethyst, fire in its cracks | Rolls the way it travels: a shader wraps its two sides around a ball | Carapace Brute |
 | `shield_drone` | Shielded | **Bell**: a glass bell in a ringed bubble | Sways, with ripples under it | Shield Drone |
-| `skimmer` | Air | **Ribbon**: one twisting wave of glass | Undulates (a small shader) | Skimmer |
-| `phaser` | Cloaked | **Lens**: a clear disc, seen by its rim | Fades in and out | Phaser |
+| `skimmer` | Air | **Ribbon**: one twisting wave of glass | Undulates (a small shader). A flight parts to either side of its route, so it doesn't cover the towers under it | Skimmer |
+| `phaser` | Cloaked | **Lens**: a clear disc, seen by its rim | A faint shimmer until a Sensor Beacon reveals it, then solid in a cyan ring | Phaser |
 | `hive_carrier` | Titan | **Cathedral**: organ pipes and spires around a furnace | Stands upright, sends out rings of sound | Hive Carrier |
 
 The Chorus breaks into glass splinters when killed; the hive bursts into sparks.
+
+### What the towers do to them
+
+| Effect | How it looks |
+| --- | --- |
+| Slowed | Tinted cold blue, trailing blue light, and moving in slow motion |
+| Revealed (cloaked aliens only) | Solid, ringed in cyan, with a flash when first caught |
+| Marked | Four cyan corners around it |
+| Ion Disruptor | A forked blue bolt |
+| Flak Battery | A burst with puffs across its real splash radius, and a ring at the edge |
+| Sensor Beacon | A cyan fan turning over its real range, with a thin rim. The fan is only for looks: the whole circle reveals and marks all the time |
+
+Slows, reveals and marks come from `battle.aliens`, which builds a Dictionary for each alien. The map reads it every third tick, and only while an Ion Disruptor or Sensor Beacon stands (or for four seconds after).
 
 ### The ground
 
@@ -39,6 +52,7 @@ The Chorus breaks into glass splinters when killed; the hive bursts into sparks.
 
 - The ground is two vertex-colored meshes (`client/game/sketch.gd`), built once: two draw calls. Only nine mists and the lane sparks move.
 - Glows, sound rings, tracers, sparks and splinters are cells of one texture, `fx/light.svg`. Effects live in fixed arrays of 420 slots; when they are full, new ones are dropped.
+- Aliens are drawn up to 0.42 of a tile from where the sim has them, to spread packs out. Shots, bursts and kills go to where they are drawn; nothing feeds back.
 - Set an alien's color in what it draws, not with `modulate`: each different `modulate` splits the batch.
 - The performance screen's 300 entities take about 115 draw calls on the desktop renderer; the art before this took about 1,330.
 

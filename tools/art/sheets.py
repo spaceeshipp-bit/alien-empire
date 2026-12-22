@@ -73,7 +73,7 @@ def cast_sheet(faction: str) -> str:
         col, row = i % 3, i // 3
         x, y = 48 + col * (cw + 24), top + 22 + row * (th + 24)
         b.append(card(x, y, cw, th))
-        b.append(glowing_tower(c.tower(draw), x + cw / 2, y + 118, 1.75))
+        b.append(glowing_tower(c.tower(draw), x + cw / 2, y + 122, 1.55))
         b.append(text(x + cw / 2, y + 226, name, 27, c.TEXT, 700))
     # The Core, class icons and palette
     y0 = top + 22 + 2 * (th + 24) + 10

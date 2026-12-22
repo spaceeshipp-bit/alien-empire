@@ -9,7 +9,7 @@ const Art := preload("res://game/art.gd")
 
 const MAX_BITS := 420
 const Z_FX := 12
-enum { BEAM, RING, SPARK, SPLINTER }
+enum { BEAM, RING, SPARK, SPLINTER, PUFF }
 ## Fields of one effect in _bits.
 enum { KIND, X, Y, VX, VY, TURN, SPIN, SIZE, SIZE_END, WIDTH, LIFE, LIFE_MAX, FIELDS }
 
@@ -59,6 +59,30 @@ func _add(kind: int, at: Vector2, velocity: Vector2, turn: float, spin: float, s
 func tracer(from: Vector2, to: Vector2, color: Color, width: float, life: float) -> void:
 	var line: Vector2 = to - from
 	_add(BEAM, (from + to) / 2.0, Vector2.ZERO, line.angle(), 0.0, line.length(), 0.0, width, life, color)
+
+
+## Lightning: a jagged line of short beams, with a branch forking off it.
+func bolt(from: Vector2, to: Vector2, color: Color, width: float, life: float) -> void:
+	var line: Vector2 = to - from
+	var steps: int = clampi(int(line.length() / (width * 6.0)), 4, 9)
+	var side: Vector2 = line.normalized().orthogonal()
+	var at: Vector2 = from
+	for i in steps:
+		var next: Vector2 = to
+		if i < steps - 1:
+			next = from + line * ((i + 1.0) / steps) + side * randf_range(-1.0, 1.0) * line.length() * 0.11
+		tracer(at, next, color, width, life)
+		if i == steps / 2:
+			tracer(at, at + (next - at).rotated(randf_range(0.5, 0.9) * (1.0 if randf() < 0.5 else -1.0)) * 1.2, color, width * 0.6, life * 0.7)
+		at = next
+
+
+## A shell going off in the air: one flash, then puffs spread over its splash.
+func flak(center: Vector2, radius: float, color: Color, life: float) -> void:
+	_add(PUFF, center, Vector2.ZERO, randf() * TAU, 0.0, radius * 1.25, radius * 1.9, 0.9, life * 0.7, color)
+	for i in 4:
+		var away: Vector2 = Vector2.from_angle(TAU * (i + randf() * 0.7) / 4.0) * radius * randf_range(0.5, 0.72)
+		_add(PUFF, center + away, away * 0.8, randf() * TAU, 1.5, radius * 0.3, radius * 0.75, 0.7, life * randf_range(0.7, 1.0), color.lerp(Color(1.0, 0.92, 0.75), randf() * 0.7))
 
 
 ## The line's thickness goes with the ring's size; width sets how strongly it shines.
@@ -154,6 +178,10 @@ func _draw() -> void:
 				var dot: float = size * 4.0 * (0.35 + 0.65 * left)
 				draw_set_transform(at, 0.0, Vector2(dot, dot))
 				draw_texture_rect_region(light, unit, Art.SPARK, Color(color, left))
+			PUFF:
+				var wide: float = lerpf(_bits[i + SIZE_END], size, left * left)
+				draw_set_transform(at, _bits[i + TURN], Vector2(wide, wide))
+				draw_texture_rect_region(light, unit, Art.PUFF, Color(color, left * _bits[i + WIDTH]))
 			SPLINTER:
 				draw_set_transform(at, _bits[i + TURN], Vector2(size, size) * (0.55 + 0.45 * left))
 				draw_texture_rect_region(light, unit, Art.SPLINTER, Color(color, minf(1.0, left * 1.8)))

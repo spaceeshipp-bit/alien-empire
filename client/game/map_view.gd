@@ -23,6 +23,12 @@ const Palette := preload("res://art/palette.gd")
 const SimConfig := preload("res://sim/core/sim_config.gd")
 const STRIDE := 10
 const CORE_SCALE := 1.05
+## Slows, reveals and marks come from battle.aliens, which builds a Dictionary for
+## every alien: read only while a tower that causes them stands, or for STATUS_LINGER
+## ticks after, and only every STATUS_EVERY ticks.
+const STATUS_TOWERS := ["ion_disruptor", "sensor_beacon"]
+const STATUS_EVERY := 3
+const STATUS_LINGER := 80
 ## Event kinds, as sim/core/battle.gd's Event: not preloaded here, so this
 ## script loads even where the sim library didn't.
 const SHOT := 1
@@ -78,6 +84,8 @@ var _build_tiles: Dictionary = {}  # Vector2i -> true
 var _time: float = 0.0
 var _core_hit: float = 0.0
 var _origin: Vector2 = Vector2.ZERO
+var _ticks: int = 0
+var _status_until: int = -1  # the tick until which slows, reveals and marks may still show
 ## Kills by tower id, for the end screen.
 var kills_by_tower: Dictionary = {}
 
@@ -163,10 +171,25 @@ func on_tick(credits_before: int) -> void:
 		var max_shield: int = view[i + 9]
 		alien.set_health(float(view[i + 6]) / max_hp, float(view[i + 8]) / maxf(1.0, float(max_shield)), max_shield > 0)
 	_sync_towers()
+	_sync_status()
 	_play_events(credits_before)
 	for id: int in _aliens.keys():
 		if not present.has(id):
 			_release(id)
+
+
+func _sync_status() -> void:
+	_ticks += 1
+	for tower: TowerView in _towers.values():
+		if tower.tower_id in STATUS_TOWERS:
+			_status_until = _ticks + STATUS_LINGER
+			break
+	if _ticks > _status_until or _ticks % STATUS_EVERY != 0:
+		return
+	for a: Dictionary in _battle.aliens:
+		var alien: AlienView = _aliens.get(int(a.id))
+		if alien != null and alien.set_status(int(a.slow_bp), bool(a.revealed), bool(a.marked)):
+			_fx.ring(alien.position, tile_px * 0.2, tile_px * 0.75, Palette.YOU, 4.0, 0.4)
 
 
 func _take_view(id: int, type_index: int, class_index: int, air: bool) -> AlienView:
@@ -205,6 +228,7 @@ func _sync_towers() -> void:
 			built[int(t.id)] = [_tower_ids[int(t.type_index)], Vector2i(int(t.col), int(t.row))]
 		changed = changed or tower.level != int(t.level)
 		tower.set_level(int(t.level))
+		tower.set_range(float(t.range_mt) * k)
 	for id: int in _towers.keys():
 		if not now.has(id):
 			changed = true
@@ -241,6 +265,8 @@ func _play_events(credits_before: int) -> void:
 				var killer: int = int(events[i + 2])
 				kills_by_tower[killer] = int(kills_by_tower.get(killer, 0)) + 1
 				var alien: AlienView = _aliens.get(int(events[i + 1]))
+				if alien != null:
+					at += alien.stray()
 				var color: Color = alien.color if alien != null else Palette.TEXT
 				if Art.FACTION == "chorus":
 					_fx.shatter(at, color, 10, tile_px * 4.2, tile_px * 0.42, 0.65)
@@ -302,10 +328,12 @@ func _shot(tower_id: int, target_id: int, impact: Vector2) -> void:
 	var tower: TowerView = _towers.get(tower_id)
 	if tower == null:
 		return
+	var target: AlienView = _aliens.get(target_id)
+	if target != null:
+		impact += target.stray()  # hit it where it is drawn
 	var angle: float = (impact - tower.position).angle()
 	tower.fire(angle)
 	var from: Vector2 = tower.muzzle()
-	var target: AlienView = _aliens.get(target_id)
 	if target != null:
 		target.hit()
 	match tower.tower_id:
@@ -317,12 +345,26 @@ func _shot(tower_id: int, target_id: int, impact: Vector2) -> void:
 			_fx.jet(from, impact, Palette.HEAT, 9, tile_px * 0.13, 0.26)
 			_fx.ring(impact, tile_px * 0.1, splash, Palette.HEAT, 4.0, 0.3)
 			_fx.burst(impact, Palette.HEAT, 6, tile_px * 1.2, tile_px * 0.07, 0.25)
-			for other: AlienView in _aliens.values():
-				if other.position.distance_to(impact) <= splash and not other.air:
-					other.hit()
+			_flash_splash(impact, splash, false)
+		"ion_disruptor":
+			_fx.bolt(from, impact, Palette.ION, tile_px * 0.1, 0.2)
+			_fx.ring(impact, tile_px * 0.1, tile_px * 0.45, Palette.ION, 4.0, 0.28)
+			_fx.burst(impact, Palette.ION, 4, tile_px * 1.4, tile_px * 0.05, 0.22)
+		"flak_battery":
+			var spread: float = float(_config.tower("flak_battery").splash_mt) * k
+			_fx.jet(from, impact, Palette.HEAT, 4, tile_px * 0.07, 0.16)
+			_fx.flak(impact, spread, Palette.HEAT, 0.42)
+			_fx.ring(impact, spread * 0.3, spread, Palette.HEAT, 3.0, 0.3)
+			_flash_splash(impact, spread, true)
 		_:
 			_fx.tracer(from, impact, Palette.YOU, tile_px * 0.06, 0.09)
 			_fx.burst(impact, Palette.YOU, 3, tile_px * 0.8, tile_px * 0.04, 0.15)
+
+
+func _flash_splash(impact: Vector2, radius: float, air: bool) -> void:
+	for other: AlienView in _aliens.values():
+		if other.air == air and other.position.distance_to(impact) <= radius:
+			other.hit()
 
 
 func _process(delta: float) -> void:
@@ -331,7 +373,7 @@ func _process(delta: float) -> void:
 		var alien: AlienView = _aliens[id]
 		var from: Vector2 = _prev[id]
 		var to: Vector2 = _cur[id]
-		alien.position = from.lerp(to, alpha)
+		alien.position = from.lerp(to, alpha) + alien.stray()
 		var step: Vector2 = to - from
 		if step.length_squared() > 0.01:
 			alien.facing = lerp_angle(alien.facing, step.angle() - PI / 2.0, minf(1.0, delta * 12.0))

@@ -22,6 +22,9 @@ const SPLINTER := Rect2(400, 0, 200, 200)
 const BEAM := Rect2(60, 208, 80, 184)
 const SPARK := Rect2(200, 200, 200, 200)
 const SONG := Rect2(400, 200, 200, 200)
+const MARK := Rect2(608, 8, 184, 184)
+const PUFF := Rect2(620, 220, 160, 160)
+const SOLID := Rect2(608, 210, 8, 8)
 
 static var _cache: Dictionary = {}
 static var _additive: CanvasItemMaterial = null

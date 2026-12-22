@@ -132,9 +132,9 @@ def test_light_cells_match_the_game():
     width, height = (2 * float(root.attrib[side]) for side in ("width", "height"))
     art = (REPO / "client" / "game" / "art.gd").read_text(encoding="utf-8")
     cells = [tuple(map(float, m)) for m in re.findall(r"^const [A-Z]+ := Rect2\((\d+), (\d+), (\d+), (\d+)\)", art, re.M)]
-    assert len(cells) == 6
+    assert len(cells) == 9
     assert all(x + w <= width and y + h <= height for x, y, w, h in cells)
-    assert len({(x // 200, y // 200) for x, y, _w, _h in cells}) == 6
+    assert len({(x // 200, y // 200) for x, y, _w, _h in cells}) == 8  # the solid patch shares the puff's
 
 
 def test_class_colors_stay_apart_for_color_blind_players():

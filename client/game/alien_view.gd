@@ -44,7 +44,43 @@ void fragment() {
 	COLOR = texture(TEXTURE, uv) * tint;
 }"
 
+## Wraps the Geode's two sides around a ball turned by a quaternion, lit from the
+## upper left. Past the ball's rim, the front sprite's crystal spikes turn flat.
+const BALL_SHADER := "shader_type canvas_item;
+uniform sampler2D back : filter_linear_mipmap;
+instance uniform vec4 turn = vec4(0.0, 0.0, 0.0, 1.0);
+instance uniform float twist = 0.0;
+varying vec4 tint;
+void vertex() { tint = COLOR; }
+void fragment() {
+	vec2 p = (UV - 0.5) / 0.41;
+	float r2 = dot(p, p);
+	float inside = 1.0 - smoothstep(0.94, 1.0, r2);
+	float c = cos(twist);
+	float s = sin(twist);
+	vec2 flat_uv = mat2(vec2(c, s), vec2(-s, c)) * (UV - 0.5);
+	vec4 spikes = texture(TEXTURE, 0.5 + flat_uv);
+	spikes.a *= step(max(abs(flat_uv.x), abs(flat_uv.y)), 0.495);
+	vec3 n = vec3(p, sqrt(max(0.0, 1.0 - r2)));
+	vec3 q = -turn.xyz;
+	vec3 d = n + 2.0 * cross(q, cross(q, n) + turn.w * n);
+	// Each side covers half the ball at even spacing, so nothing smears at the seam.
+	vec2 at = normalize(d.xy + vec2(1e-5)) * acos(min(abs(d.z), 1.0)) * 0.236;
+	vec4 near = textureLod(TEXTURE, 0.5 + at, 0.5);
+	vec4 far = textureLod(back, 0.5 + vec2(-at.x, at.y), 0.5);
+	vec4 rock = mix(far, near, smoothstep(-0.06, 0.06, d.z));
+	rock.rgb *= 0.55 + 0.75 * max(0.0, dot(n, vec3(-0.42, -0.55, 0.72)));
+	rock.a = 1.0;
+	COLOR = mix(spikes, rock, inside) * tint;
+}"
+## A pack flies in ranks beside the lane's middle instead of in single file:
+## sideways and forward, in tiles, by alien id.
+const SWARM_RANKS := [Vector2(-0.2, 0.0), Vector2(0.2, 0.05), Vector2(0.0, -0.06)]
+const FLIGHT_RANKS := [Vector2(-0.42, 0.0), Vector2(0.42, 0.0)]
+const SLOW_TINT := Color(0.62, 0.86, 1.35)
+
 static var _wave_material: ShaderMaterial = null
+static var _ball_material: ShaderMaterial = null
 
 var id: int = 0
 var color: Color = Color.WHITE
@@ -67,8 +103,13 @@ var _phase: float = 0.0
 var _radius: float = 20.0
 var _pace: float = 9.0
 var _turn: float = 0.0
-## Where this one flies within its swarm, off the middle of the lane. Only for looks.
-var _stray: Vector2 = Vector2.ZERO
+var _rank: Vector2 = Vector2.ZERO  # its place beside the path, in pixels
+var _clock: float = 0.0  # its own time: a slowed alien moves in slow motion
+var _last: Vector2 = Vector2.ZERO
+var _roll: Quaternion = Quaternion.IDENTITY
+var _slow: float = 0.0  # the share of its speed it has lost
+var _revealed: bool = false
+var _marked: bool = false
 
 
 func _init() -> void:
@@ -94,12 +135,20 @@ func setup(alien_id: int, type_id: String, klass: String, is_air: bool, tile_px:
 	_base_scale = Art.sprite_scale(tile_px) * scale_by
 	_body.scale = Vector2(_base_scale, _base_scale)
 	_body.modulate = Color.WHITE
-	_stray = Vector2.ZERO
+	_rank = Vector2.ZERO
 	if _motion == Motion.SPIN:
-		_stray = Vector2.from_angle(alien_id * 2.4) * tile_px * 0.14
-	_body.position = _stray  # a pooled view may last have been a flyer
+		_rank = SWARM_RANKS[alien_id % SWARM_RANKS.size()] * tile_px
+	elif _motion == Motion.WAVE:
+		_rank = FLIGHT_RANKS[alien_id % FLIGHT_RANKS.size()] * tile_px
+	_body.position = Vector2.ZERO  # a pooled view may last have been a flyer
+	_clock = float(alien_id % 29)
+	_last = Vector2.INF
+	_slow = 0.0
+	_revealed = false
+	_marked = false
 	_body.rotation = 0.0
-	_body.material = _wave() if _motion == Motion.WAVE else null
+	_body.material = _wave() if _motion == Motion.WAVE else (_ball() if _motion == Motion.ROLL else null)
+	_roll = Quaternion(Vector3(0.6, 0.8, 0.0), float(alien_id % 7))
 	_body.z_index = int(Z_BODY.get(type_id, 3))
 	facing = 0.0
 	_turn = float(alien_id % 13) * 0.5
@@ -129,6 +178,34 @@ static func _wave() -> ShaderMaterial:
 	return _wave_material
 
 
+static func _ball() -> ShaderMaterial:
+	if _ball_material == null:
+		_ball_material = ShaderMaterial.new()
+		_ball_material.shader = Shader.new()
+		_ball_material.shader.code = BALL_SHADER
+		_ball_material.set_shader_parameter("back", Art.texture("res://art/fx/geode_back.svg"))
+	return _ball_material
+
+
+## How far this one is drawn from where the sim has it, in pixels: its place in its pack. Only for looks.
+func stray() -> Vector2:
+	return _rank.rotated(facing) if _rank != Vector2.ZERO else Vector2.ZERO
+
+
+## What the towers are doing to it. Returns true when a cloaked alien was just revealed.
+func set_status(slow_bp: int, revealed: bool, marked: bool) -> bool:
+	var slow: float = slow_bp / 10000.0
+	if is_equal_approx(slow, _slow) and revealed == _revealed and marked == _marked:
+		return false
+	var fresh: bool = revealed and not _revealed
+	_slow = slow
+	_revealed = revealed
+	_marked = marked
+	_light.queue_redraw()
+	queue_redraw()
+	return fresh
+
+
 func set_health(hp: float, shield: float, shielded: bool) -> void:
 	if not is_equal_approx(hp, hp_ratio) or not is_equal_approx(shield, shield_ratio) or shielded != has_shield:
 		hp_ratio = hp
@@ -141,7 +218,10 @@ func hit() -> void:
 	flash = FLASH_S
 
 
-func animate(t: float, delta: float) -> void:
+func animate(_t: float, delta: float) -> void:
+	delta *= 1.0 - minf(0.75, _slow * 2.0)
+	_clock += delta
+	var t: float = _clock
 	var alpha: float = 1.0
 	match _motion:
 		Motion.WALK:
@@ -155,11 +235,15 @@ func animate(t: float, delta: float) -> void:
 			_body.scale = Vector2(breath, breath)
 			_body.rotation = _turn
 		Motion.ROLL:
-			# It lurches: slow while a flat side is down, quick over each edge.
-			_turn += delta * _pace * 0.22 * (1.0 + 0.75 * sin(_turn * 5.0)) * (-1.0 if sin(facing) > 0.3 else 1.0)
-			var lift: float = 0.03 * sin(_turn * 5.0)
-			_body.scale = Vector2(_base_scale * (1.0 - lift), _base_scale * (1.0 + lift))
-			_body.rotation = _turn
+			# A ball rolls by its own radius, about the axis across its path.
+			var moved: Vector2 = position - _last if _last != Vector2.INF else Vector2.ZERO
+			_last = position
+			var step: float = moved.length()
+			if step > 0.0 and step < _radius * 2.0:
+				_roll = (Quaternion(Vector3(-moved.y, moved.x, 0.0) / step, step / (_radius * 1.1)) * _roll).normalized()
+				_turn += step / (_radius * 5.0)
+				_body.set_instance_shader_parameter("turn", Vector4(_roll.x, _roll.y, _roll.z, _roll.w))
+				_body.set_instance_shader_parameter("twist", _turn)
 		Motion.SWAY:
 			_body.rotation = 0.17 * sin(t * 3.0 + _phase)
 			_sound(fposmod(t * 0.8 + _phase, 1.0), Vector2(0.75, 1.5), 0.55, 0.45)
@@ -167,7 +251,7 @@ func animate(t: float, delta: float) -> void:
 			_body.rotation = facing + 0.14 * sin(t * 2.6 + _phase)
 		Motion.SHIMMER:
 			var gleam: float = sin(t * 2.2 + _phase)
-			alpha = 0.62 + 0.3 * gleam * gleam * gleam
+			alpha = (0.4 + 0.16 * gleam * gleam * gleam) if not _revealed else 1.0
 			_body.rotation = 0.35 * sin(t * 0.7 + _phase)
 			_body.scale = Vector2(_base_scale * (1.0 + 0.04 * sin(t * 4.0 + _phase)), _base_scale * (1.0 + 0.04 * cos(t * 4.0 + _phase)))
 		Motion.PULSE:
@@ -177,12 +261,15 @@ func animate(t: float, delta: float) -> void:
 			_sound(fposmod((t * 2.6 + _phase - PI / 2.0) / TAU, 1.0), Vector2(0.7, 1.75), 0.7, 0.6)
 	if air:
 		_body.position = Vector2(0, -_radius * 0.12 * (1.0 + sin(t * 2.4 + _phase)))
+	if _slow > 0.0:
+		_light.queue_redraw()
+	var tint: Color = Color(1.0, 1.0, 1.0, alpha) if _slow <= 0.0 else Color(SLOW_TINT, alpha)
 	if flash > 0.0:
-		flash -= delta
+		flash -= delta / (1.0 - minf(0.75, _slow * 2.0))
 		var f: float = 1.0 + 2.0 * clampf(flash / FLASH_S, 0.0, 1.0)
 		_body.modulate = Color(f, f, f, lerpf(alpha, 1.0, (f - 1.0) / 2.0))
-	elif _body.modulate != Color(1.0, 1.0, 1.0, alpha):
-		_body.modulate = Color(1.0, 1.0, 1.0, alpha)
+	elif _body.modulate != tint:
+		_body.modulate = tint
 
 
 ## A ring of sound spreading over the ground: at is 0 to 1 through its life,
@@ -196,21 +283,42 @@ func _sound(at: float, reach: Vector2, strength: float, flat: float) -> void:
 
 
 func _draw_light() -> void:
-	var size := Vector2(_glow_px, _glow_px)
-	_light.draw_texture_rect_region(Art.light(), Rect2(_stray - size / 2.0, size), Art.GLOW, _glow)
+	var light: Texture2D = Art.light()
+	var cloaked: bool = _motion == Motion.SHIMMER and not _revealed
+	if not cloaked:
+		_light.draw_texture_rect_region(light, _square(_glow_px), Art.GLOW, _glow)
 	if _rings:
-		_light.draw_texture_rect_region(Art.light(), _ring_rect, Art.SONG, _ring_color)
+		_light.draw_texture_rect_region(light, _ring_rect, Art.SONG, _ring_color)
+	if _motion == Motion.SHIMMER and _revealed:  # your light holds it in place
+		_light.draw_texture_rect_region(light, _square(_radius * 3.1), Art.GLOW, Color(Palette.YOU, 0.4))
+		_light.draw_texture_rect_region(light, _square(_radius * 2.95), Art.RING, Color(Palette.YOU, 0.95))
+	if _slow > 0.0:  # cold light clings to it and drags out behind
+		var back: Vector2 = Vector2.UP.rotated(facing)
+		var strength: float = clampf(0.45 + _slow, 0.0, 0.85)
+		_light.draw_texture_rect_region(light, _square(_radius * 3.0), Art.GLOW, Color(Palette.ION, strength))
+		for i in 4:
+			var far: float = _radius * (0.8 + 0.42 * i + 0.15 * sin(_clock * 9.0 + i))
+			var size: float = _radius * (1.8 - 0.32 * i)
+			_light.draw_texture_rect_region(light, Rect2(back * far - Vector2(size, size) / 2.0, Vector2(size, size)), Art.SPARK, Color(Palette.ION, strength * (0.75 - 0.16 * i)))
 
 
+static func _square(size: float) -> Rect2:
+	return Rect2(-size / 2.0, -size / 2.0, size, size)
+
+
+## Bars and marks: all from the light texture, so every alien's draw together.
 func _draw() -> void:
+	var light: Texture2D = Art.light()
+	if _marked:
+		# Fainter on a swarm: a dozen bright brackets would hide the pack inside them.
+		draw_texture_rect_region(light, _square(_radius * 3.0), Art.MARK, Color(Palette.YOU, 0.35 if _motion == Motion.SPIN else 0.75))
 	if hp_ratio >= 0.999 and (not has_shield or shield_ratio >= 0.999):
 		return
 	var width: float = _radius * 1.7
-	var top: float = -_radius * 1.42
-	var bar := Rect2(_stray + Vector2(-width / 2.0, top), Vector2(width, 4.0))
-	draw_rect(bar.grow(1.0), Color(0, 0, 0, 0.6))
+	var bar := Rect2(Vector2(-width / 2.0, -_radius * 1.42), Vector2(width, 4.0))
+	draw_texture_rect_region(light, bar.grow(1.0), Art.SOLID, Color(0, 0, 0, 0.6))
 	var hp_color: Color = Color(0.55, 1.0, 0.55).lerp(Palette.DANGER, 1.0 - hp_ratio)
-	draw_rect(Rect2(bar.position, Vector2(width * maxf(hp_ratio, 0.0), 4.0)), hp_color)
+	draw_texture_rect_region(light, Rect2(bar.position, Vector2(width * maxf(hp_ratio, 0.0), 4.0)), Art.SOLID, hp_color)
 	if has_shield:
 		var shield_bar := Rect2(bar.position - Vector2(0, 6), Vector2(width * maxf(shield_ratio, 0.0), 3.0))
-		draw_rect(shield_bar, Palette.CLASS_COLORS["shielded"])
+		draw_texture_rect_region(light, shield_bar, Art.SOLID, Palette.CLASS_COLORS["shielded"])

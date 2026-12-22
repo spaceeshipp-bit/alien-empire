@@ -41,10 +41,10 @@ const ALIEN_SCALE := {
 		"hive_carrier": 1.0,
 	},
 	"chorus": {
-		"swarmer": 0.88,
+		"swarmer": 0.72,
 		"carapace_brute": 1.1,
 		"shield_drone": 1.05,
-		"skimmer": 1.25,
+		"skimmer": 1.05,
 		"phaser": 1.0,
 		"hive_carrier": 1.0,
 	},
