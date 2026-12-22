@@ -201,7 +201,7 @@ static func _troops(expect: Callable) -> void:
 	expect.call(e.train("trooper_squad", most + 1) != "", true, "more than max is refused")
 	var before: int = e.resources()["alloy"]["amount"]
 	expect.call(e.train("trooper_squad", most), "", "max is accepted")
-	expect.call(before - int(e.resources()["alloy"]["amount"]), most * int(e._units["trooper_squad"]["cost"]["alloy"]), "and paid for")
+	expect.call(before - int(e.resources()["alloy"]["amount"]), most * int(e._unit_cost("trooper_squad", 1)["alloy"]), "and paid for")
 	expect.call(e.train("trooper_squad", 1), "queue_busy", "one batch at a time")
 	var had: int = e.troops()["trooper_squad"]["home"]
 	expect.call(_kinds(e.advance(int(e.troops()["trooper_squad"]["training_ends"]))), ["trained"], "trained")
@@ -212,7 +212,11 @@ static func _troops(expect: Callable) -> void:
 	expect.call([died, e.hospital()["wounded"]], [{"trooper_squad": 2}, 4], "beds full, the rest die")
 	expect.call(e.hospital()["blocked"], "", "healing is possible")
 	var bill: Dictionary = e.hospital()["heal_cost"]
-	expect.call(int(bill["alloy"]), 4 * int(e._units["trooper_squad"]["cost"]["alloy"]) / 10, "for a tenth of training")
+	expect.call(bill, {"alloy": 0, "energy": 0}, "free for a beginner")
+	e._s["buildings"][0]["level"] = 3
+	bill = e.hospital()["heal_cost"]
+	expect.call(int(bill["alloy"]), 4 * int(e._unit_cost("trooper_squad", 3)["alloy"]) / 10, "later for a tenth of training")
+	e._s["buildings"][0]["level"] = 1
 	expect.call(e.heal(), "", "healing")
 	expect.call(e.heal(), "queue_busy", "one group at a time")
 	expect.call(_kinds(e.advance(int(e.hospital()["heal_ends"]))), ["healed"], "healed")

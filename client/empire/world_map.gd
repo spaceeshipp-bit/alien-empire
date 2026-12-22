@@ -39,7 +39,10 @@ static func fill(e: RefCounted) -> void:
 			at += 1
 			var center: Array = clusters[at % clusters.size()] if kind != "guild" else home  # the guild settles together
 			var spot: Array = _near(e, center, 0 if kind != "guild" else 4, int(map["cluster_tiles"]) if kind != "guild" else int(map["guild_tiles"]), BASES.has(kind))
-			_add(e, kind, spot, _tier_at(e, spot, kind))
+			var tier: int = _tier_at(e, spot, kind)
+			if e._distance(spot, home) <= near * 200:  # nothing at the door that crushes a beginner
+				tier = mini(tier, 2)
+			_add(e, kind, spot, tier)
 	# A few marches are out already, so the map moves from the first minute.
 	for id: String in e._index.around(home, 30):
 		var site: Dictionary = e._s["sites"][id]

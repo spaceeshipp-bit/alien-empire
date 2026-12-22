@@ -103,7 +103,7 @@
     "beds_bp": 13000,
     "load_bp": 14200,
     "nexus_multiplier_bp": 20000,
-    "early_cost_bp": [ 4000, 4000, 5000, 6500, 8000 ],
+    "early_cost_bp": [ 4000, 4000, 2600, 4500, 7500 ],
     "early_time_bp": [ 75, 55, 250, 500, 900, 1500, 2300, 3300, 4500, 6000, 7500, 9000 ]
   },
   "economy": {
@@ -121,6 +121,7 @@
     "limit_supply_per_barracks_level": 3,
     "limit_supply_per_nexus_level": 4,
     "cost_growth_bp": 12500,
+    "early_cost_bp": [ 4000, 5000, 6500, 8000 ],
     "train_speed_per_level_bp": 800,
     "shelter_supply": 30,
     "shelter_supply_per_nexus_level": 10,
@@ -215,6 +216,7 @@
     },
     "attacker_wounded_bp": 8000,
     "defender_wounded_bp": { "even": 7000, "slope": 2000, "min": 6000, "max": 9000 },
+    "heal_free_below_nexus": 3,
     "heal_cost_bp": 1000,
     "heal_time_bp": 2500
   },
