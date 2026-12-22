@@ -1,5 +1,5 @@
 {
- "config_hash": "da1659bfda1a900863184666a8b8887baab3214cb6dee523cc431a5da87baef1",
+ "config_hash": "e6a0723a881caeb6b8978b8620fe5be7daf4dc5a3df1b6632291cc65d31f2311",
  "data": {
   "counters": {
    "counters": {
@@ -809,6 +809,14 @@
     "wildcard_switch_s": 259200
    },
    "slots": 18,
+   "speedups": {
+    "per_level_s": {
+     "gate": 450,
+     "monster": 90,
+     "nest": 120,
+     "rival": 240
+    }
+   },
    "start": {
     "buildings": [
      "command_nexus",

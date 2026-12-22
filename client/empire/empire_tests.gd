@@ -30,6 +30,7 @@ static func run(expect: Callable) -> void:
 	_random_player(expect)
 	_world_roads(expect)
 	_gates(expect)
+	_speedups(expect)
 	_index(expect)
 
 
@@ -903,6 +904,27 @@ static func _gates(expect: Callable) -> void:
 	expect.call(e.recall(march), "", "giving it up")
 	e.advance(e.clock() + 7 * HOUR)
 	expect.call([e._gates_of("home"), _sum_of(e._site(gate)["units"]) > 1], [0, true], "the Chorus takes it back")
+
+
+static func _speedups(expect: Callable) -> void:
+	var e: RefCounted = _grown(3)
+	_quiet(e)
+	var id: String = e._s["buildings"][0]["id"]
+	expect.call(e.speed_up("build", id, 60), "nothing_running", "no work to speed up")
+	expect.call(e.upgrade(id), "", "work")
+	expect.call(e.speed_up("build", id, 60), "no_speedups", "none earned")
+	var monster: String = _site(e, "monster")["id"]
+	e._site(monster)["units"] = {e._aliens.find_key("trooper_squad"): 1}
+	e.send("attack", monster, {"bulwark_mech": 2})
+	e.advance(int(e.marches()[0]["arrives"]))
+	var won: int = e.speedups()["seconds"]
+	expect.call([won, int(e.reports()[0]["speedup_s"])], [int(e._c["speedups"]["per_level_s"]["monster"]) * int(e._site(monster)["level"]), won], "a win earns some")
+	var ends: int = e._building(id)["ends"]
+	expect.call(e.speed_up("build", id, 30), "", "use half a minute")
+	expect.call([int(e._building(id)["ends"]), int(e.speedups()["seconds"])], [ends - 30, won - 30], "taken off")
+	e._s["speedup_s"] = 1000 * DAY
+	expect.call(e.speed_up("build", id, 1000 * DAY), "", "all of it")
+	expect.call([_kinds(e.advance(e.clock())), int(e.speedups()["seconds"]) > 0], [["built"], true], "done now, the rest is kept")
 
 
 static func _sum_of(units: Dictionary) -> int:

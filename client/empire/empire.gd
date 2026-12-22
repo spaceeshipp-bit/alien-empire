@@ -29,11 +29,12 @@ const HOME := "home"
 const RESOURCES: Array[String] = ["alloy", "energy", "glass"]
 const RAIDED: Array[String] = ["alloy", "energy"]  # what raids can take
 const ORDERS: Array[String] = ["attack", "scout", "gather", "camp", "reinforce"]
+const WORKS: Array[String] = ["build", "train", "heal"]  # what speed-ups work on
 const REPORTS_KEPT := 50
 ## Every reason a command or a "blocked" field can give, besides "" for fine.
 const REASONS: Array[String] = ["already_back", "already_called", "already_off", "already_on", "army_full", "bad_slot", "bad_target", "batch_too_big", "builders_busy",
 	"cannot_carry", "commander_busy", "deposit_taken", "empty_army", "entrenched", "gone", "guildmate", "just_overrun", "locked", "max_count", "max_level",
-	"need_tile", "nexus_level", "no_ground", "no_way", "sealed", "too_many_gates", "no_march_slots", "no_room", "no_scouts", "no_troops", "no_wounded", "no_attack", "nobody_free", "nobody_there", "not_enough_alloy", "not_enough_energy",
+	"need_tile", "nexus_level", "no_ground", "no_way", "sealed", "too_many_gates", "no_march_slots", "no_room", "no_scouts", "no_troops", "no_wounded", "no_attack", "nobody_free", "nobody_there", "no_speedups", "nothing_running", "not_enough_alloy", "not_enough_energy",
 	"not_enough_glass", "nothing_waiting", "one_per_army", "protected", "queue_busy", "rift", "save_damaged", "save_version", "shelter_full", "slot_taken", "storage_full",
 	"tier_too_high", "tier_too_low", "tile_taken", "too_deep", "too_many_troops", "unknown", "upgrading"]
 ## Every key a battle report's "why" can have, and its args. Percentages compare you with them: 150 is half as much again.
@@ -74,7 +75,7 @@ func new_game(config: Dictionary, seed: int, now: int) -> void:
 		"version": SAVE_VERSION, "seed": seed, "rng": (seed ^ 0x5DEECE66) & 0xFFFFFFFF, "next_id": 1, "clock": now, "started": now,
 		"res": {}, "buildings": [], "units": {}, "training": [], "healing": {"units": {}, "ends": 0}, "marches": {}, "sites": {}, "reports": [],
 		"boost": {"id": "", "ready_at": 0, "plays_until": 0}, "protected_until": now + int(_c["fairness"]["protected_s"]), "rested_until": 0, "rested_from": "",
-		"integrity": 100, "integrity_at": now, "hits": [], "grudges": {}, "raids": [], "raids_won": 0, "called": "", "day": {"starts": now, "raids": 0, "hunts": 0}, "next_spawn": now + HOUR,
+		"integrity": 100, "integrity_at": now, "hits": [], "grudges": {}, "raids": [], "raids_won": 0, "called": "", "speedup_s": 0, "day": {"starts": now, "raids": 0, "hunts": 0}, "next_spawn": now + HOUR,
 		"commanders": {}, "rift": {"best": 0, "yield_at": now, "waiting": {}, "day_start": now, "repeats": 0},
 		"totals": {},
 	}
@@ -864,6 +865,38 @@ func build(type: String, slot: int) -> String:
 	var fresh: Dictionary = {"id": _new_id("b"), "type": type, "level": 0, "slot": slot, "starts": 0, "ends": 0, "held": 0}
 	_s["buildings"].append(fresh)
 	_start_work(fresh)
+	return ""
+
+
+## Earned speed-ups, in seconds of any work: won in fights (config "speedups"), kept until used.
+func speedups() -> Dictionary:
+	return {"seconds": _s["speedup_s"]}
+
+
+## Shortens work that is running by up to `seconds`: "build" with a building's id, "train" with a unit's, or "heal" with "". Takes no more than it needs.
+func speed_up(what: String, id: String, seconds: int) -> String:
+	if not WORKS.has(what) or seconds <= 0:
+		return "unknown"
+	var work: Dictionary = {}
+	match what:
+		"build":
+			work = _building(id)
+			if work.is_empty():
+				return "unknown"
+		"train":
+			for batch: Dictionary in _s["training"]:
+				if batch["unit"] == id:
+					work = batch
+		"heal":
+			work = _s["healing"]
+	var left: int = int(work.get("ends", 0)) - int(_s["clock"])
+	if left <= 0:
+		return "nothing_running"
+	if int(_s["speedup_s"]) <= 0:
+		return "no_speedups"
+	var used: int = mini(mini(seconds, left), _s["speedup_s"])
+	_s["speedup_s"] = int(_s["speedup_s"]) - used
+	work["ends"] = int(work["ends"]) - used
 	return ""
 
 
@@ -1722,6 +1755,11 @@ func read_report(id: String) -> void:
 func _taper(kind: String) -> int:
 	var today: Dictionary = _today()
 	today[kind] = int(today[kind]) + 1
+	return _taper_now(kind)
+
+
+func _taper_now(kind: String) -> int:
+	var today: Dictionary = _today()
 	var steps: Array = _c["taper"][kind + "_steps"]
 	for i in steps.size():
 		if int(today[kind]) <= int(steps[i]):
@@ -1898,6 +1936,10 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 		if group["march"] != null and group["march"]["phase"] == "busy" and group["march"]["army"].is_empty():
 			_leave(group["march"])
 	march["load"] = _plus(march["load"], loot)
+	var speedup: int = 0
+	if owner == HOME and result["won"] and _c["speedups"]["per_level_s"].has(kind):
+		speedup = int(_c["speedups"]["per_level_s"][kind]) * their_level * _taper_now("raids" if kind == "rival" else "hunts") / FULL
+		_s["speedup_s"] = int(_s["speedup_s"]) + speedup
 	if owner == HOME and march["commander"] != "":
 		Rift.learn(self, march["commander"], _alien_supply(their_fallen) * int(_c["commanders"]["xp_per_enemy_supply"]))
 	_index.site(id)
@@ -1927,7 +1969,7 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 		"attacking": attacking, "won": bool(result["won"]) == attacking, "them": {"site": them_id, "name": them_name, "level": their_level if attacking else level},
 		"commander": march["commander"], "sides": {"you": _side(ours, hurt if attacking else their_wounded), "them": _side(theirs, their_wounded if attacking else hurt)},
 		"strength": {"you": strength_a if attacking else strength_d, "them": strength_d if attacking else strength_a}, "towers": towers_home,
-		"breach": result["breach"], "base_damage_bp": result["base_damage_bp"], "loot": loot, "loot_waiting": _scooped, "overrun": overrun, "revenge": revenge,
+		"breach": result["breach"], "base_damage_bp": result["base_damage_bp"], "loot": loot, "loot_waiting": _scooped, "speedup_s": speedup, "overrun": overrun, "revenge": revenge,
 		"why": _why(result["reasons"], attacking),
 	}
 	_emit("battle", {"site": id, "won": report["won"], "attacking": attacking, "report": _file(report)})

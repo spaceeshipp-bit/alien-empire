@@ -302,6 +302,9 @@
     "attack_bp_each": 150,
     "defense_bp_each": 150
   },
+  "speedups": {
+    "per_level_s": { "monster": 90, "nest": 120, "rival": 240, "gate": 450 }
+  },
   "boosts": [
     { "id": "war_note", "attack_bp": 1500, "defense_bp": 0, "glass": 4 },
     { "id": "ward_note", "attack_bp": 0, "defense_bp": 2000, "glass": 4 }

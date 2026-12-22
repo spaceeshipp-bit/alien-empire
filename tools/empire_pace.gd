@@ -26,6 +26,7 @@ var _done: Array = []  # [second, what] of everything the player did
 var _built: Array = []
 var _rift_free_at: int = 0
 var _playing_until: int = 0
+var _sped: int = 0
 var _raids: Dictionary = {}
 
 
@@ -128,6 +129,12 @@ func _visit(t: int) -> void:
 	if _e.help()["blocked"] == "" and _e.call_help() == "":
 		_did(t, "call help")
 	_upgrade(t)
+	for building: Dictionary in _e.buildings():
+		var left: int = int(building["upgrade_ends"]) - _e.clock()
+		if left > 0 and (left <= int(_e.speedups()["seconds"]) or left > 4 * HOUR) and _e.speed_up("build", building["id"], left) == "":
+			_did(t, "speed up")
+			_sped += left
+			break
 	if _e.heal() == "":
 		_did(t, "heal")
 	_train(t)
