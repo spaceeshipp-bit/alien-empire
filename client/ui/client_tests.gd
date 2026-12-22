@@ -5,7 +5,12 @@ extends RefCounted
 const Campaign := preload("res://game/campaign.gd")
 const Hud := preload("res://game/hud.gd")
 const JsonFile := preload("res://sim/core/json_file.gd")
+const Hints := preload("res://game/hints.gd")
+const Matchups := preload("res://game/matchups.gd")
+const SimConfig := preload("res://sim/core/sim_config.gd")
+const S := preload("res://game/strings.gd")
 const SAVE := "user://campaign_test.json"
+const HINT_SAVE := "user://hints_test.json"
 
 
 ## Runs every check with host as the parent for screens. Returns what failed.
@@ -47,6 +52,37 @@ static func run(host: Node) -> PackedStringArray:
 		expect.call(select.find_child(id, true, false) is Button, true, "a card for %s" % id)
 	select.queue_free()
 
+	# Hints: the most pressing first, each once, and "No more hints" ends them all.
+	var hints := Hints.new(HINT_SAVE)
+	expect.call(hints.due({"call": true, "pad": true}), "pad", "the first hint due")
+	hints.finish(["pad"])
+	expect.call(Hints.new(HINT_SAVE).due({"call": true, "pad": true}), "call", "a seen hint stays seen after a restart")
+	hints.finish(Hints.ALL)
+	expect.call(Hints.new(HINT_SAVE).due({"call": true, "air": true, "hidden": true}), "", "no more hints")
+	_remove_save()
+	for id: String in Hints.ALL:
+		expect.call(S.has("hint." + id), true, "text for the %s hint" % id)
+
+	# The info panel says what the config says, for every tower and alien.
+	var config := SimConfig.new()
+	expect.call(config.load_bundle(bundle), true, "the bundle loads")
+	var counters: Dictionary = bundle["data"]["counters"]["counters"]
+	for id: String in counters:
+		var classes: Dictionary = Matchups.by_class(config, id)
+		for klass: String in counters[id]:
+			expect.call((classes[counters[id][klass]["rating"]] as Array).has(klass), true, "%s against %s" % [id, klass])
+	for enemy: String in config.enemy_ids():
+		var towers: Dictionary = Matchups.by_tower(config, enemy, Array(config.tower_ids()))
+		for g: String in towers:
+			for id: String in towers[g]:
+				expect.call(counters[id][config.enemy(enemy).enemy_class]["rating"], g, "%s against %s" % [enemy, id])
+			for prefix: String in ["info.grade.", "info.by_tower."]:
+				expect.call(S.has(prefix + g), true, "text for " + prefix + g)
+	expect.call(Matchups.covered(config, ["pulse_turret"], "cloaked"), false, "a Pulse Turret alone can't see cloaked aliens")
+	expect.call(Matchups.covered(config, ["sensor_beacon"], "cloaked"), false, "a Sensor Beacon alone can't hurt them")
+	expect.call(Matchups.covered(config, ["pulse_turret", "sensor_beacon"], "cloaked"), true, "together they can")
+	expect.call(Matchups.covered(config, ["plasma_torch"], "air"), false, "a Plasma Torch can't hit flyers")
+
 	# The tower sheet with its targeting control keeps to the height the map leaves it.
 	var hud := Hud.new()
 	host.add_child(hud)
@@ -64,6 +100,6 @@ static func run(host: Node) -> PackedStringArray:
 
 
 static func _remove_save() -> void:
-	for path: String in [SAVE, SAVE + ".new"]:
+	for path: String in [SAVE, SAVE + ".new", HINT_SAVE]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)

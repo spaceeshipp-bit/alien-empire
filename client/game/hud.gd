@@ -17,10 +17,17 @@ signal resume_pressed
 signal restart_pressed
 signal quit_pressed
 signal next_pressed
+## A long press: on a tower's card, or on the next wave in the top bar.
+signal tower_info_pressed(tower_id: String)
+signal wave_info_pressed
+## The hint banner was dismissed; all when the player wants no more of them.
+signal hint_closed(id: String, all: bool)
 
 const Palette := preload("res://art/palette.gd")
 const Art := preload("res://game/art.gd")
 const S := preload("res://game/strings.gd")
+const LongPress := preload("res://game/long_press.gd")
+const InfoPanel := preload("res://game/info_panel.gd")
 
 const TOP_HEIGHT := 92.0
 const SHEET_HEIGHT := 178.0
@@ -30,6 +37,8 @@ const CALL_LOCK_MS := 600
 ## the player was tapping.
 const END_LOCK_MS := 600
 const TOAST_SECONDS := 1.6
+## The hint banner sits just above the sheet, over the Core, where there are no pads.
+const BANNER_HEIGHT := 112.0
 
 var _wave_label: Label
 var _countdown_label: Label
@@ -40,6 +49,9 @@ var _sheet_body: Control
 var _toast: Label
 var _toast_t: float = 0.0
 var _overlay: Control
+var _info: InfoPanel
+var _banner: PanelContainer
+var _banner_key: String = ""
 var _lives_flash: float = 0.0
 var _speed_button: Button
 var _next_row: HBoxContainer
@@ -53,6 +65,9 @@ var _call_button: Button
 var _aim_button: Button
 var _stats_label: Label
 var _stats_text: String = ""
+## The rule showing, and the label it's in: a new sheet always writes its own.
+var _shown_rule: String = ""
+var _shown_in: Label
 var _call_state: Array = [-1, 0, false]  # wave number, bonus, enabled
 ## Until this time (Time.get_ticks_msec()), the call button stays off: it shows
 ## where Start, Upgrade and Sell were a moment ago, so a double tap on one of
@@ -167,8 +182,12 @@ func _build_top_bar() -> void:
 	wave_box.add_child(_wave_label)
 	_next_row = HBoxContainer.new()
 	_next_row.add_theme_constant_override("separation", 4)
+	_next_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_next_row.add_child(_countdown_label)
 	wave_box.add_child(_next_row)
+	# The icons are small, so the whole block answers a long press.
+	wave_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	LongPress.attach(wave_box, func() -> void: wave_info_pressed.emit())
 	row.add_child(wave_box)
 	_speed_button = _button(S.t("hud.speed", [1]), func() -> void: speed_pressed.emit())
 	_speed_button.custom_minimum_size = Vector2(72, 64)
@@ -258,6 +277,7 @@ func set_next_wave(classes: Array, uncovered: Array) -> void:
 		icon.custom_minimum_size = Vector2(24, 24)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_next_row.add_child(icon)
 	if not uncovered.is_empty():
 		var names: PackedStringArray = PackedStringArray()
@@ -349,7 +369,11 @@ func _tower_card(t: Dictionary, affordable: bool, name_size: int) -> Control:
 	card.add_theme_stylebox_override("pressed", pressed)
 	card.add_theme_stylebox_override("disabled", disabled)
 	card.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	card.pressed.connect(func() -> void: build_pressed.emit(String(t.id)))
+	var hold: Node = LongPress.attach(card, func() -> void: tower_info_pressed.emit(String(t.id)))
+	card.pressed.connect(func() -> void:
+		if not hold.swallowed():
+			build_pressed.emit(String(t.id))
+	)
 	if String(t.id) == _armed_card:
 		normal.border_color = Palette.EYE
 		normal.border_width_left = 4
@@ -448,6 +472,10 @@ func show_tower(tower_id: String, level: int, damage: float, range_tiles: float,
 
 ## Changes the open tower sheet's targeting in place ("" for a tower that doesn't shoot).
 func set_targeting(rule: String) -> void:
+	if rule == _shown_rule and _stats_label == _shown_in:
+		return
+	_shown_rule = rule
+	_shown_in = _stats_label
 	if _aim_button != null and is_instance_valid(_aim_button):
 		_aim_button.text = S.t("tower.aim", [S.t("targeting.%s.short" % rule)])
 	if _stats_label != null and is_instance_valid(_stats_label):
@@ -494,6 +522,84 @@ func _process(delta: float) -> void:
 	_lives_label.scale = Vector2.ONE * (1.0 + 0.25 * _lives_flash)
 
 
+## True while a panel is open that the battle waits for.
+func modal_open() -> bool:
+	return _info != null
+
+
+func show_tower_info(config: RefCounted, tower_id: String) -> void:
+	_open_info().show_tower(config, tower_id)
+
+
+func show_wave_info(config: RefCounted, wave: int, aliens: Array, tower_ids: Array) -> void:
+	_open_info().show_wave(config, wave, aliens, tower_ids)
+
+
+func _open_info() -> InfoPanel:
+	close_info()
+	_info = InfoPanel.new()
+	_info.closed.connect(close_info)
+	add_child(_info)
+	return _info
+
+
+func close_info() -> void:
+	if _info != null:
+		_info.queue_free()
+		_info = null
+
+
+## The hint showing, or "".
+func banner() -> String:
+	return _banner_key
+
+
+## A one-time hint above the sheet ("" hides it). The battle runs on behind it.
+func show_hint_banner(id: String, detail: String) -> void:
+	if id == _banner_key:
+		return
+	_banner_key = id
+	if _banner != null:
+		_banner.queue_free()
+		_banner = null
+	_toast.offset_top = -SHEET_HEIGHT - 70 - (0.0 if id.is_empty() else BANNER_HEIGHT)
+	_toast.offset_bottom = _toast.offset_top + 40
+	if id.is_empty():
+		return
+	_banner = PanelContainer.new()
+	var style := _panel_style(Color(Palette.PANEL_2, 0.97), 14)
+	style.border_color = Color(Palette.EYE, 0.8)
+	style.set_border_width_all(2)
+	_banner.add_theme_stylebox_override("panel", style)
+	add_child(_banner)
+	move_child(_banner, _toast.get_index())  # under the toasts and every panel
+	_banner.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_banner.offset_left = 12
+	_banner.offset_right = -12
+	_banner.offset_top = -SHEET_HEIGHT - BANNER_HEIGHT - 4
+	_banner.offset_bottom = -SHEET_HEIGHT - 4
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_banner.add_child(row)
+	var text := _label(S.t("hint." + id, [detail]), 21)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(text)
+	var buttons := VBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 4)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(buttons)
+	var done := _button(S.t("hint.done"), func() -> void: hint_closed.emit(id, false), Palette.EYE)
+	var skip := _button(S.t("hint.skip"), func() -> void: hint_closed.emit(id, true), Palette.MUTED)
+	for button: Button in [done, skip]:
+		button.custom_minimum_size = Vector2(150, 42)
+		button.add_theme_font_size_override("font_size", 20)
+		_compact(button)
+		buttons.add_child(button)
+	_lock_buttons([done, skip], END_LOCK_MS)
+
+
 func show_pause() -> void:
 	_show_overlay(S.t("hud.pause"), "", [
 		[S.t("hud.resume"), func() -> void: resume_pressed.emit()],
@@ -522,6 +628,7 @@ func hide_overlay() -> void:
 ## With lock_ms, the buttons turn on only after that long.
 func _show_overlay(title: String, detail: String, actions: Array, accent: Color, lock_ms: int = 0) -> void:
 	hide_overlay()
+	close_info()
 	_overlay = ColorRect.new()
 	(_overlay as ColorRect).color = Color(0.02, 0.04, 0.08, 0.82)
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
