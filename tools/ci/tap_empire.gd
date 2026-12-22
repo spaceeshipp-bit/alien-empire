@@ -461,6 +461,7 @@ func _attacked_by(level: String, count: int) -> void:
 
 
 func _breached() -> void:
+	_stands_at(100)
 	_empire()._s["units"]["trooper_squad"]["wounded"] = 0
 	_attacked_by("trooper_squad", 4000)
 	_shell.beat()
@@ -477,8 +478,16 @@ func _breached() -> void:
 	await _press_node("Close")
 
 
+## Rivals raid when they like once the protection is gone, so what the base has
+## left is set before a check that depends on it.
+func _stands_at(integrity: int) -> void:
+	_empire()._s["integrity"] = integrity
+	_empire()._s["integrity_at"] = _empire().clock()
+
+
 ## Three raids while the app was closed, the last one the end of the base.
 func _bad_night() -> void:
+	_stands_at(60)
 	for i in 3:
 		_attacked_by("trooper_squad", 4000)
 	EmpireRun.save()
