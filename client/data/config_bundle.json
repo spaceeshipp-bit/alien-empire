@@ -1,5 +1,5 @@
 {
- "config_hash": "fff1e8a2800d68b5db4e900aad425cde434b0d2b2c8ba2969d8d1a4daef05942",
+ "config_hash": "955ba82efb3616e529097e1274a8d0ab13ded4e991a621dd9387b69cbacdb7bb",
  "data": {
   "counters": {
    "counters": {
@@ -133,9 +133,9 @@
   },
   "empire": {
    "army": {
-    "limit_supply": 60,
-    "limit_supply_per_barracks_level": 20,
-    "limit_supply_per_nexus_level": 10,
+    "limit_supply": 40,
+    "limit_supply_per_barracks_level": 4,
+    "limit_supply_per_nexus_level": 5,
     "max_batch_supply": 40,
     "max_batch_supply_per_level": 10,
     "shelter_supply": 30,
@@ -144,7 +144,8 @@
    },
    "base_defense": {
     "core_hp_x100": 60000,
-    "level_growth_bp": 10800,
+    "level_growth_bp": 10300,
+    "levels_per_tower": 3,
     "nexus_levels_per_slot": 3,
     "order": [
      "pulse_turret",
@@ -163,7 +164,6 @@
     },
     "tower_hp_x100": 26000,
     "towers_at_level_1": 1,
-    "towers_per_level": 1,
     "wall_hp_x100": 40000
    },
    "boost_rules": {
@@ -190,8 +190,8 @@
     {
      "build_s": 900,
      "cost": {
-      "alloy": 200,
-      "energy": 100,
+      "alloy": 320,
+      "energy": 160,
       "glass": 0
      },
      "id": "command_nexus",
@@ -201,8 +201,8 @@
     {
      "build_s": 600,
      "cost": {
-      "alloy": 110,
-      "energy": 40,
+      "alloy": 180,
+      "energy": 60,
       "glass": 0
      },
      "id": "alloy_extractor",
@@ -212,8 +212,8 @@
     {
      "build_s": 600,
      "cost": {
-      "alloy": 120,
-      "energy": 30,
+      "alloy": 190,
+      "energy": 50,
       "glass": 0
      },
      "id": "fusion_reactor",
@@ -223,8 +223,8 @@
     {
      "build_s": 600,
      "cost": {
-      "alloy": 150,
-      "energy": 40,
+      "alloy": 240,
+      "energy": 60,
       "glass": 0
      },
      "id": "warehouse",
@@ -234,8 +234,8 @@
     {
      "build_s": 700,
      "cost": {
-      "alloy": 140,
-      "energy": 60,
+      "alloy": 220,
+      "energy": 100,
       "glass": 0
      },
      "id": "barracks",
@@ -245,8 +245,8 @@
     {
      "build_s": 600,
      "cost": {
-      "alloy": 100,
-      "energy": 80,
+      "alloy": 160,
+      "energy": 130,
       "glass": 0
      },
      "id": "watchtower",
@@ -256,8 +256,8 @@
     {
      "build_s": 700,
      "cost": {
-      "alloy": 140,
-      "energy": 80,
+      "alloy": 220,
+      "energy": 130,
       "glass": 0
      },
      "id": "hospital",
@@ -267,8 +267,8 @@
     {
      "build_s": 800,
      "cost": {
-      "alloy": 160,
-      "energy": 120,
+      "alloy": 260,
+      "energy": 190,
       "glass": 0
      },
      "id": "rift_gate",
@@ -278,8 +278,8 @@
     {
      "build_s": 900,
      "cost": {
-      "alloy": 220,
-      "energy": 120,
+      "alloy": 350,
+      "energy": 190,
       "glass": 0
      },
      "id": "vehicle_factory",
@@ -289,8 +289,8 @@
     {
      "build_s": 800,
      "cost": {
-      "alloy": 150,
-      "energy": 120,
+      "alloy": 240,
+      "energy": 190,
       "glass": 0
      },
      "id": "relay_hall",
@@ -300,8 +300,8 @@
     {
      "build_s": 900,
      "cost": {
-      "alloy": 200,
-      "energy": 180,
+      "alloy": 320,
+      "energy": 290,
       "glass": 0
      },
      "id": "airfield",
@@ -311,8 +311,8 @@
     {
      "build_s": 900,
      "cost": {
-      "alloy": 180,
-      "energy": 180,
+      "alloy": 290,
+      "energy": 290,
       "glass": 5
      },
      "id": "resonance_chamber",
@@ -363,13 +363,13 @@
     "xp_per_enemy_supply": 2
    },
    "economy": {
-    "alloy_per_hour": 70,
-    "energy_per_hour": 50,
+    "alloy_per_hour": 64,
+    "energy_per_hour": 42,
     "glass_cap": 1000,
     "held_s": 28800,
     "hospital_beds": 30,
-    "secured": 600,
-    "storage": 3000
+    "secured": 1000,
+    "storage": 5000
    },
    "fairness": {
     "ai_raids_per_day": 2,
@@ -421,7 +421,7 @@
    "gather": {
     "max_s": 14400,
     "min_s": 900,
-    "per_hour": 260
+    "per_hour": 400
    },
    "growth": {
     "beds_bp": 13000,
@@ -429,11 +429,13 @@
     "cost_bp": 14200,
     "early_time_bp": [
      300,
-     400,
-     1000,
-     2500,
-     5000,
-     7500
+     220,
+     900,
+     1800,
+     3000,
+     4500,
+     6500,
+     8500
     ],
     "load_bp": 14200,
     "nexus_multiplier_bp": 20000,
@@ -443,15 +445,15 @@
    },
    "map": {
     "alien_growth_bp": 10200,
-    "deposit_amount": 900,
+    "deposit_amount": 1500,
     "deposit_respawn_s": 1800,
     "deposits": 14,
     "guildmates": 4,
     "height": 40,
     "monster_respawn_s": 3600,
     "monster_reward": {
-     "alloy": 90,
-     "energy": 50
+     "alloy": 260,
+     "energy": 120
     },
     "monster_supply": 14,
     "monster_supply_per_tier": 2,
@@ -459,8 +461,8 @@
     "near_tiles": 6,
     "nest_respawn_s": 1800,
     "nest_reward": {
-     "alloy": 170,
-     "energy": 110,
+     "alloy": 460,
+     "energy": 240,
      "glass": 1
     },
     "nest_supply": 24,
@@ -525,8 +527,8 @@
     "boss_stage": "landfall_04",
     "difficulty_growth_bp": 10900,
     "first_clear": {
-     "alloy": 120,
-     "energy": 80,
+     "alloy": 160,
+     "energy": 100,
      "glass": 3,
      "xp": 60
     },
@@ -548,12 +550,13 @@
    },
    "rivals": {
     "dare_ratio_bp": 8000,
-    "garrison_supply": 10,
-    "garrison_supply_per_level": 4,
+    "garrison_supply": 18,
+    "garrison_supply_per_level": 2,
     "guild_gift_reinforce": 25,
     "help_bp": 6000,
-    "level_up_growth_bp": 13000,
-    "level_up_s": 86400,
+    "level_up_growth_bp": 12500,
+    "level_up_s": 43200,
+    "muster_bp": 20000,
     "names": {
      "guild": [
       "Lowlight",
@@ -639,8 +642,8 @@
      "rift_gate"
     ],
     "resources": {
-     "alloy": 2200,
-     "energy": 1300,
+     "alloy": 4600,
+     "energy": 2000,
      "glass": 20
     },
     "units": {
@@ -665,7 +668,7 @@
      "train_s": 8
     },
     {
-     "attack_x100": 3800,
+     "attack_x100": 3700,
      "building": "barracks",
      "building_level": 3,
      "cost": {
@@ -676,7 +679,7 @@
      "id": "ghost_infiltrator",
      "load": 15,
      "speed_bp": 11000,
-     "threat_bp": 5000,
+     "threat_bp": 6000,
      "train_s": 22
     },
     {
@@ -710,14 +713,14 @@
      "train_s": 26
     },
     {
-     "attack_x100": 3300,
+     "attack_x100": 3800,
      "building": "airfield",
      "building_level": 1,
      "cost": {
       "alloy": 18,
       "energy": 18
      },
-     "hp_x100": 12000,
+     "hp_x100": 14000,
      "id": "hornet_gunship",
      "load": 10,
      "speed_bp": 13000,

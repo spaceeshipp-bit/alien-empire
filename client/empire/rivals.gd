@@ -22,6 +22,7 @@ static func settle_in(e: RefCounted, site: Dictionary) -> void:
 	var second: String = kinds[e._roll(kinds.size())]
 	kinds.erase(second)
 	site["mix"] = {first: 50, second: 30, kinds[e._roll(kinds.size())]: 20}
+	site["mix"].sort()
 	var order: Array = e._c["base_defense"]["order"].duplicate()
 	for i in order.size():
 		var j: int = i + e._roll(order.size() - i)
@@ -31,7 +32,7 @@ static func settle_in(e: RefCounted, site: Dictionary) -> void:
 	site["towers"] = order
 	site["temper"] = _temper(e)
 	site.merge({"units": {}, "wounded": {}, "res": {}, "res_at": now, "integrity": 100, "integrity_at": now, "hits": [], "grudges": {}, "note": "", "plays_until": 0,
-		"rested_until": 0, "rested_from": "", "plan": "", "next_act": now + 120 + e._roll(int(rules["think_max_s"])), "next_level": now + DAY / 2 + e._roll(DAY), "next_mood": now + int(rules["wildcard_switch_s"])})
+		"rested_until": 0, "rested_from": "", "plan": "", "next_act": now + 120 + e._roll(int(rules["think_max_s"])), "next_level": now + int(rules["level_up_s"]) / 2 + e._roll(int(rules["level_up_s"])), "next_mood": now + int(rules["wildcard_switch_s"])})
 	for id: String in e.RAIDED:
 		site["res"][id] = e._secured(id, site["level"]) * HOUR + e._yield(id, site["level"]) * 3 * (2 + e._roll(10)) * HOUR
 	_train(e, site, FULL, false)
@@ -75,6 +76,8 @@ static func settle(e: RefCounted, site: Dictionary, now: int) -> void:
 static func _train(e: RefCounted, site: Dictionary, share_bp: int, pays: bool) -> void:
 	var rules: Dictionary = e._c["rivals"]
 	var keep: int = int(rules["garrison_supply"]) + int(rules["garrison_supply_per_level"]) * (int(site["level"]) - 1)
+	if site["plan"] != "":
+		keep = keep * int(rules["muster_bp"]) / FULL  # it means to attack the player, and a scout can see that
 	for id: String in site["mix"]:
 		var supply: int = e._units[id]["supply"]
 		var wanted: int = maxi(keep * int(site["mix"][id]) / 100 / supply, 1)
@@ -87,6 +90,7 @@ static func _train(e: RefCounted, site: Dictionary, share_bp: int, pays: bool) -
 				site["res"][resource] = int(site["res"][resource]) - count * int(e._units[id]["cost"][resource]) * HOUR
 		if count > 0:
 			site["units"][id] = int(site["units"].get(id, 0)) + count
+	site["units"].sort()
 
 
 static func _march_of(e: RefCounted, id: String) -> Dictionary:
@@ -228,6 +232,7 @@ static func _rival_act(e: RefCounted, site: Dictionary, id: String, now: int) ->
 	if roll < hit_player:
 		if _may_raid_player(e, site, id, now):
 			site["plan"] = "scout"
+			_train(e, site, FULL, true)
 			_send(e, site, "scout", HOME, {})
 			return
 		roll = hit_player + e._roll(100 - hit_player)

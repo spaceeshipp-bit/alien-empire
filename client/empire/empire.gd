@@ -4,7 +4,9 @@ extends RefCounted
 ## in whole seconds, so catching up after the app was closed is the same code as
 ## playing, and the same state, commands and times always give the same result.
 ##
-## Everything that must survive a restart is in `_s`, plain JSON. Things that
+## Everything that must survive a restart is in `_s`, plain JSON. JSON writes a
+## Dictionary's keys sorted, so sites, armies and mixes are kept sorted here too:
+## a restart must not change the order in which things happen. Things that
 ## happen at a set time (an upgrade ends, a march arrives, a rival decides) are
 ## found and handled one at a time, in order, by advance().
 ## fight.gd resolves fights, world_map.gd fills the map, rivals.gd decides for
@@ -908,6 +910,7 @@ static func _clean(army: Dictionary) -> Dictionary:
 	for id: String in army:
 		if int(army[id]) != 0:
 			out[id] = int(army[id])
+	out.sort()
 	return out
 
 
@@ -1341,6 +1344,7 @@ func _step_march(march: Dictionary, now: int) -> void:
 				return
 			var camp: String = _new_id("camp")
 			_s["sites"][camp] = {"kind": "camp", "x": march["to"][0], "y": march["to"][1], "level": _owner_level(march["owner"]), "owner": march["owner"], "name": "", "known": {}}
+			_s["sites"].sort()
 			march["phase"] = "busy"
 			march["to_site"] = camp
 			march["starts"] = now
@@ -1386,7 +1390,7 @@ func _admit(wounded: Dictionary) -> Dictionary:
 
 func _towers_of(level: int, order: Array) -> Dictionary:
 	var rules: Dictionary = _c["base_defense"]
-	var count: int = mini(int(rules["towers_at_level_1"]) + int(rules["towers_per_level"]) * (level - 1), int(rules["slots"]) + level / int(rules["nexus_levels_per_slot"]))
+	var count: int = mini(int(rules["towers_at_level_1"]) + (level - 1) / int(rules["levels_per_tower"]), int(rules["slots"]) + level / int(rules["nexus_levels_per_slot"]))
 	var out: Dictionary = {}
 	for i in count:
 		var id: String = order[i % order.size()]
