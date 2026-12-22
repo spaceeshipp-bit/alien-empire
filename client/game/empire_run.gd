@@ -105,6 +105,14 @@ static func supply(unit: String) -> int:
 	return int(_supply.get(unit, 1))
 
 
+## A building type's entry in the rules.
+static func rule_of(type: String) -> Dictionary:
+	for rule: Dictionary in rules()["buildings"]:
+		if str(rule["id"]) == type:
+			return rule
+	return {}
+
+
 ## The empire's numbers from config/balance/empire.json, for what the screens explain.
 static func rules() -> Dictionary:
 	if _rules.is_empty():

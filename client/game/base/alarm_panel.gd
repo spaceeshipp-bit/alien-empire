@@ -1,46 +1,111 @@
 extends "res://game/base/panel.gd"
-## An attack is on its way: who, when, how strong as far as the Watchtower can tell,
-## and what the player can do about it before it lands.
+## Everything on its way, most pressing first: who, what is at stake, when, how strong as far
+## as the Watchtower can tell, and what can be done about each. arg: the threat to show first.
 
+const Threats := preload("res://game/base/threats.gd")
 const Swarm := preload("res://game/base/swarm.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
 
 
+var _shown: Array = []  # the ids, as built
+
+
 func title() -> String:
-	return S.t("alarm.title" if not shell.attacks().is_empty() or not shell.swarm_nears() else "swarm.title")
+	var all: Array = Threats.all()
+	if all.size() > 1:
+		return S.t("alarm.title_more", [all.size()])
+	return S.t("alarm.title" if all.is_empty() or all[0]["kind"] != "swarm" else "swarm.title")
+
+
+static func _ids(all: Array) -> Array:
+	return all.map(func(t: Dictionary) -> String: return str(t["id"]))
+
+
+## Whether something else is coming by now than when this was built.
+func outdated() -> bool:
+	var now: Array = _ids(Threats.all())
+	var then: Array = _shown.duplicate()
+	now.sort()
+	then.sort()
+	return now != then
 
 
 func build() -> void:
-	var coming: Array = shell.attacks()
-	var swarm: Dictionary = Swarm.coming()
-	if not swarm.is_empty():
-		_swarm(swarm)
-		if coming.is_empty():
-			_ready_for(swarm)
-			return
-	if coming.is_empty():
+	var all: Array = Threats.all()
+	_shown = _ids(all)
+	if all.is_empty():
 		note(S.t("alarm.over"), Palette.CLAN)
 		return
-	for m: Dictionary in coming:
-		var card: PanelContainer = Look.card(Color(Palette.DANGER, 0.12), Color(Palette.DANGER, 0.7))
-		add_child(card)
-		var box: VBoxContainer = Look.column(8)
-		card.add_child(box)
-		box.add_child(Look.label(S.t("alarm.from" if str(m["to_site"]) == EmpireRun.HOME else "alarm.from_away", [shell.site_name(str(m["owner"]), m["from"]), shell.site_name(str(m["to_site"]), m["to"])]), 25))
-		progress(int(m["arrives"]), int(m["arrives"]) - int(m["departs"]), Palette.DANGER, box)
-		if not m["army_known"]:
-			note(S.t("alarm.unknown"), Palette.MUTED, box)
+	var picked: Callable = func(t: Dictionary) -> bool: return str(t["id"]) == arg
+	for t: Dictionary in all.filter(picked) + all.filter(func(t: Dictionary) -> bool: return not picked.call(t)):
+		if t["kind"] != "swarm":
+			_threat(t)
+			continue
+		_swarm(Swarm.coming())
+		if all.size() == 1:
+			_ready_for(Swarm.coming())
 		else:
-			box.add_child(BuildingPanel.units_strip(m["army"], 50))
-	heading(S.t("alarm.do"))
-	_help()
-	_ward()
-	var away: Array = shell.armies_out()
-	if not away.is_empty():
-		add_child(Look.button(S.t("alarm.recall", [away.size()]), func() -> void:
-			for m: Dictionary in away:
-				EmpireRun.command("recall", [m["id"]])
-			shell.changed()))
+			_answers(t, self)
+	if all.any(func(t: Dictionary) -> bool: return t["kind"] == "home"):
+		_before_a_raid()
+
+
+func _threat(t: Dictionary) -> void:
+	var color: Color = Threats.color(t)
+	var gone: bool = Threats.let_go.has(t["id"])
+	var card: PanelContainer = Look.card(Color(color, 0.05 if gone else 0.12), Color(color, 0.3 if gone else 0.7))
+	card.name = "Threat_" + str(t["id"])
+	add_child(card)
+	var box: VBoxContainer = Look.column(8)
+	card.add_child(box)
+	var row: HBoxContainer = Look.row(12)
+	box.add_child(row)
+	row.add_child(Look.picture(Threats.picture(t), 48))
+	var words: VBoxContainer = Look.column(4)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(words)
+	words.add_child(Look.label(Threats.title(t), 24, Palette.TEXT, true))
+	var stake: HBoxContainer = Look.row(8)
+	stake.add_child(Look.label(S.t("threat.stake"), 19, Palette.MUTED))
+	stake.add_child(Threats.stake_row(t, 21, 4))
+	words.add_child(stake)
+	progress(int(t["arrives"]), int(t["arrives"]) - int(t["departs"]), color, box)
+	var army: Dictionary = {}
+	for m: Dictionary in t["marches"]:
+		if m["army_known"]:
+			for unit: String in m["army"]:
+				army[unit] = int(army.get(unit, 0)) + int(m["army"][unit])
+	if army.is_empty():
+		note(S.t("alarm.unknown" if t["kind"] == "home" else "alarm.unknown_away"), Palette.MUTED, box)
+	else:
+		box.add_child(BuildingPanel.units_strip(army, 50))
+	if gone:
+		note(S.t("threat.gone"), Palette.MUTED, box)
+	else:
+		_answers(t, box)
+
+
+func _answers(t: Dictionary, into: Control) -> void:
+	var id: String = t["id"]
+	var row: HBoxContainer = Look.row(8)
+	into.add_child(row)
+	Threats.add_answers(row, t, func(what: String) -> void: shell.answer(what, id))
+	var why: Label = note("", Palette.MUTED, into)
+	live(func() -> void:
+		Threats.freshen(row, t)
+		var refused := PackedStringArray()
+		for a: Dictionary in Threats.answers(t):
+			if not str(a["blocked"]).is_empty():
+				refused.append("%s: %s" % [S.t("answer." + str(a["id"])), S.t("reason." + str(a["blocked"]))])
+		why.text = "\n".join(refused)
+		why.visible = not refused.is_empty())
+
+
+## Before a raid on the base: nothing left lying about, and the shelter.
+func _before_a_raid() -> void:
+	for boost: Dictionary in empire().boosts():
+		if str(boost["id"]) == "ward_note" and bool(boost["active"]):
+			note(S.t("alarm.ward_on"), Palette.CLAN)
 	var piled: int = 0
 	for b: Dictionary in empire().buildings():
 		piled += int(b.get("waiting", 0))

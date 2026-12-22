@@ -18,6 +18,10 @@ const WorldView := preload("res://game/world/world_view.gd")
 const WorldHud := preload("res://game/world/world_hud.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
 const EmpireRun := preload("res://game/empire_run.gd")
+const Lens := preload("res://game/region/lens.gd")
+const LandPlan := preload("res://game/region/land_plan.gd")
+const LandForm := preload("res://game/region/land_form.gd")
+const Region := preload("res://scenes/region.gd")
 const BattleShow := preload("res://game/world/battle_show.gd")
 const MarchLines := preload("res://game/world/march_lines.gd")
 const Empire := preload("res://empire/empire.gd")
@@ -25,6 +29,7 @@ const Shell := preload("res://game/base/shell.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Guide := preload("res://game/base/guide.gd")
 const Reports := preload("res://game/base/reports_panel.gd")
+const AbilityButton := preload("res://game/ability_button.gd")
 const EMPIRE_SAVE := "user://empire_base_test.json"
 const SAVE := "user://campaign_test.json"
 const HINT_SAVE := "user://hints_test.json"
@@ -163,6 +168,7 @@ static func run(host: Node) -> PackedStringArray:
 	_a_quiet_moment(host, expect)
 	_low_detail(expect)
 	_the_pause_menu(host, expect)
+	_an_ability_tapped_twice(host, expect)
 	_the_base(host, expect)
 	_the_base_at_war(host, expect)
 	await _a_crowded_wave(host, config, expect)
@@ -170,8 +176,32 @@ static func run(host: Node) -> PackedStringArray:
 	_the_sector_map(host, bundle, expect)
 	_choosing_an_army(host, bundle, expect)
 	_a_fight_replayed(host, expect)
+	_the_region(expect)
 	await _orders_on_the_map(host, expect)
 	return failures
+
+
+## A tap that comes too early mustn't swallow the next one; a double tap on a ready ability is one tap.
+static func _an_ability_tapped_twice(host: Node, expect: Callable) -> void:
+	var button := AbilityButton.new()
+	host.add_child(button)
+	button.setup("emp_pulse")
+	var taps: Array[bool] = []
+	button.pressed.connect(func() -> void: taps.append(button.ready_now()))
+	var tap := func() -> void:
+		for down: bool in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = down
+			event.position = button.size / 2.0
+			button._gui_input(event)
+	tap.call()
+	button.show_state(true, 0.0, 0, 0.0)
+	tap.call()
+	expect.call(taps, [false, true], "an early tap, then one that counts")
+	tap.call()
+	expect.call(taps.size(), 2, "a double tap is one tap")
+	button.free()
 
 
 ## Building an army, auto-deploy's order, the best results, and the text raids need.
@@ -583,6 +613,59 @@ static func _choosing_an_army(host: Node, bundle: Dictionary, expect: Callable) 
 	hud.free()
 
 
+## The region's lens can be turned around and agrees with the 3D camera, its ravines go on from piece to
+## piece, neighboring chunks of land fit, and places and roads have ground under them.
+static func _the_region(expect: Callable) -> void:
+	var lens := Lens.new()
+	lens.eye = Vector2(5000, 9000)
+	for zoom: float in [0.3, 0.5, 1.1]:
+		lens.set_zoom(zoom)
+		var off: float = 0.0
+		for at: Vector2 in [Vector2(360, 800), Vector2(30, 420), Vector2(700, 1150)]:
+			off = maxf(off, lens.to_screen(lens.to_land(at)).distance_to(at))
+		expect.call(off < 0.5, true, "the lens and back, at zoom %s" % zoom)
+		expect.call(lens.nearness(Vector2(0, 5000)) < 1.0 and lens.nearness(Vector2(0, 9300)) > 1.0, true, "far land is smaller")
+		var camera := Camera3D.new()
+		lens.aim(camera, Vector2(720, 1280))
+		var spot := Vector2(5300, 8600)
+		var seen: Vector3 = camera.transform.affine_inverse() * Vector3(spot.x, 0, spot.y)
+		var drawn: Vector2 = lens.middle + Vector2(seen.x, -seen.y) * lens.horizon / -seen.z
+		expect.call(drawn.distance_to(lens.to_screen(spot)) < 0.5, true, "the 3D camera sees the same, at zoom %s" % zoom)
+		camera.free()
+	expect.call(LandPlan.unbend(LandPlan.bend(Vector2(3300, 4100))).distance_to(Vector2(3300, 4100)) < 1.0, true, "the land's bow and back")
+	var region := Region.new()
+	region.alone = true
+	region.lay_out()
+	var land: RefCounted = LandForm.new()
+	var torn: Array = []
+	var apart: float = 0.0
+	for y in range(1, 9):
+		for x in range(0, 7):
+			var at := Vector2i(x, y)
+			var way: String = region.view.land.plan.ravine(at)
+			if way.contains("e") != region.view.land.plan.ravine(Vector2i(x + 1, y)).contains("w") or way.contains("s") != region.view.land.plan.ravine(Vector2i(x, y + 1)).contains("n"):
+				torn.append(at)
+			var here: Dictionary = _fields(land, region, at)
+			var below: Dictionary = _fields(land, region, at + Vector2i(0, 1))
+			var right: Dictionary = _fields(land, region, at + Vector2i(1, 0))
+			const N := 16 + LandForm.BACK + 2
+			for i in 17:
+				for key: String in ["rim", "mesa"]:
+					var a: int = LandForm.BACK + i
+					apart = maxf(apart, absf(here[key][(LandForm.BACK + 16) * N + a] - below[key][LandForm.BACK * N + a]))
+					apart = maxf(apart, absf(here[key][a * N + LandForm.BACK + 16] - right[key][a * N + LandForm.BACK]))
+	expect.call(torn, [], "ravines go on from piece to piece")
+	expect.call(apart < 0.5, true, "neighboring chunks fit (%.1f units apart)" % apart)
+	for at: Vector2i in Region.BRIDGES:
+		expect.call(region.view.land.plan.ravine(at) in ["ns", "ew"], true, "a bridge crosses a straight ravine: %s" % at)
+	region.view.free()
+	region.free()
+
+
+static func _fields(land: RefCounted, region: Node, at: Vector2i) -> Dictionary:
+	return land.callv("fields", [at, 16] + region.view.land.around(at, 16))
+
+
 ## The replay ends on the report's numbers and never shows a fallen kind still standing.
 static func _a_fight_replayed(host: Node, expect: Callable) -> void:
 	var sides: Dictionary = {"you": {"trooper_squad": {"sent": 20, "lost": 7}, "bulwark_mech": {"sent": 1, "lost": 0}},
@@ -724,6 +807,34 @@ static func _the_base(host: Node, expect: Callable) -> void:
 
 ## A rival comes: the alarm offers only answers that work, and
 ## the report counts what it cost.
+## Marches as the alarm lists them: two who go together are one threat, what lands soon is first,
+## the rest by what's at stake, and letting two go lets both go.
+static func _threats(expect: Callable, Threats: GDScript) -> void:
+	var now: int = EmpireRun.now()
+	var row: Callable = func(id: String, more: Dictionary) -> Dictionary:
+		var out: Dictionary = {"id": id, "owner": "r1", "order": "attack", "phase": "out", "hostile": true, "to_site": "", "departs": now, "arrives": now + 900, "army": {}, "army_known": false, "load": {}}
+		out.merge(more, true)
+		return out
+	var mine: Dictionary = {"owner": EmpireRun.HOME, "hostile": false, "phase": "busy", "army": {"trooper_squad": 1}}
+	var rows: Array = [
+		row.call("own_camp", mine.merged({"order": "camp", "to_site": "c1"})),
+		row.call("own_team", mine.merged({"order": "gather", "to_site": "d1", "load": {"alloy": 9000000}})),
+		row.call("own_way", mine.merged({"order": "attack", "phase": "back"}, true)),
+		row.call("a1", {"to_site": "c1", "arrives": now + 60}),
+		row.call("b2", {"to_site": "d1", "with": "b1", "owner": "r2", "arrives": now + 930}),
+		row.call("b1", {"to_site": "d1", "with": "b2"}),
+		row.call("m1", {"order": "ambush", "to_march": "own_way"})]
+	var all: Array = Threats.of(rows).filter(func(t: Dictionary) -> bool: return t["kind"] != "swarm")
+	expect.call(all.map(func(t: Dictionary) -> Array: return [t["id"], t["kind"], t["by"].size(), t["mine"]["id"]]),
+			[["a1", "camp", 1, "own_camp"], ["b1", "deposit", 2, "own_team"], ["m1", "march", 1, "own_way"]], "threats, joined and in order")
+	if all.size() == 3:
+		var offered: Array = Threats.answers(all[2]).map(func(a: Dictionary) -> String: return a["id"])
+		expect.call([offered.has("recall"), offered.has("reinforce"), offered.has("let_go")], [false, false, true], "a march on its way home can't be recalled or reinforced")
+		Threats.answer("let_go", all[1])
+		expect.call([Threats.let_go.has("b1"), Threats.let_go.has("b2")], [true, true], "letting two go lets both go")
+	Threats.let_go.clear()
+
+
 static func _the_base_at_war(host: Node, expect: Callable) -> void:
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.reset()
@@ -737,12 +848,15 @@ static func _the_base_at_war(host: Node, expect: Callable) -> void:
 	expect.call(shell.under_attack(), true, "a rival is on its way")
 	shell.refresh()
 	expect.call(shell._answers.visible, true, "the answers show with the alarm")
-	for button: Button in shell._answers.get_children():
-		var what: String = str(button.name).trim_prefix("Answer_")
-		expect.call(button.disabled, not shell._can_answer(what), "%s is offered only when it works" % what)
-	if shell._can_answer("shelter"):
-		shell._answer("shelter")
-		expect.call(shell._can_answer("shelter"), not (Shell.BuildingPanel.fitting(empire, shell._at_home()) as Dictionary).is_empty(), "sheltering takes everyone who fits")
+	_threats(expect, Shell.Threats)
+	var threat: Dictionary = shell.threats[0]
+	for a: Dictionary in Shell.Threats.answers(threat):
+		var button: Button = shell._answers.get_node("Answer_" + str(a["id"]))
+		expect.call(button.disabled, not str(a["blocked"]).is_empty(), "%s is offered only when it works" % a["id"])
+	if not (shell._answers.get_node("Answer_shelter") as Button).disabled:
+		shell._alarm_ms = -1000
+		shell.answer("shelter", threat["id"])
+		expect.call(Shell.Threats._to_shelter(empire).is_empty(), true, "sheltering takes everyone who fits")
 	for i in 400:
 		if not shell.under_attack():
 			break

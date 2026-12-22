@@ -1,0 +1,447 @@
+extends Node3D
+## The ground, streamed: a mesh for each chunk in sight, shaped on worker threads (land_form.gd) and
+## painted with two repeating pictures. What it holds depends on the screen, never on how big the
+## world is. Haze, light in the depths, drifting mist, rocks, roads, sky and citadels live here too.
+
+const Lens := preload("res://game/region/lens.gd")
+const Plan := preload("res://game/region/land_plan.gd")
+const Form := preload("res://game/region/land_form.gd")
+const Detail := preload("res://game/detail.gd")
+
+const DIR := "res://art/region/"
+const PIECE := Plan.PIECE
+const REACH := 230.0  # how far bend() moves a chunk's edge, and a little more
+const FINE := 0.17  # chunks seen bigger than this get small cells
+const KEPT := 40  # chunks kept after they left the screen
+const AT_ONCE := 4  # chunks shaped at the same time
+const HAZE := Color(0.50, 0.465, 0.545)
+
+## What every shader here starts with.
+const COMMON := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled%s;
+uniform sampler2D mist : repeat_enable, filter_linear_mipmap;
+uniform vec3 haze : source_color;
+uniform float clock;
+uniform float middle;
+varying vec3 spot;
+
+// The depths glow violet, and light drifts in them.
+vec3 deep(vec3 color, vec3 at) {
+	float drift = texture(mist, at.xz * vec2(0.00065, 0.0009) + vec2(clock * -0.003, clock * 0.006)).r;
+	vec3 glow = mix(vec3(0.105, 0.040, 0.235), vec3(0.420, 0.200, 0.680), smoothstep(0.25, 0.80, drift));
+	float low = clamp((-at.y - 60.0) / 470.0, 0.0, 1.0);
+	return mix(color, glow, low * low * (3.0 - 2.0 * low));
+}
+// Far land sinks into the haze, and banks of it drift everywhere.
+vec3 air(vec3 color, vec2 at, float near) {
+	float bank = texture(mist, at * 0.00017 + vec2(clock * 0.0020, clock * 0.0006)).r;
+	float far = 1.0 - smoothstep(0.19, 0.88, near);
+	return mix(color, haze * (0.82 + 0.36 * bank), clamp(far * far + smoothstep(0.55, 0.95, bank) * (0.05 + 0.4 * far), 0.0, 1.0));
+}
+"""
+const SEEN := """
+void vertex() {
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+"""
+const GROUND := COMMON + """
+uniform sampler2D rock : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D cliff : source_color, repeat_enable, filter_linear_mipmap;
+""" + SEEN + """
+void fragment() {
+	// Color: light, worn (or how far down a wall), distance to the rim (or a wall's foot), top or wall
+	float patches = texture(mist, spot.xz * 0.00052 + vec2(0.3, 0.7)).r;
+	vec3 top = texture(rock, spot.xz / 1250.0).rgb * mix(0.72, 1.28, patches);
+	vec3 dust = vec3(0.205, 0.160, 0.122) * (0.55 + 1.6 * dot(top, vec3(1.0)));
+	top = mix(top, dust, clamp(COLOR.g * 0.55 + smoothstep(0.55, 0.85, patches) * 0.35, 0.0, 1.0));
+	top *= 1.0 + 0.55 * (1.0 - smoothstep(0.0, 0.28, COLOR.b));
+	vec3 wall = texture(cliff, UV / 820.0 * vec2(1.0, -1.0)).rgb;
+	wall *= mix(1.45, 1.0, smoothstep(0.0, 0.22, COLOR.g)) * mix(0.5, 1.0, smoothstep(0.0, 0.5, COLOR.b));
+	vec3 color = mix(wall, top, step(0.5, COLOR.a)) * COLOR.r * 2.0;
+	color = mix(vec3(dot(color, vec3(0.3, 0.5, 0.2))), color, 0.75) * vec3(0.74, 0.72, 0.84);
+	ALBEDO = air(deep(color, spot), spot.xz, middle / -VERTEX.z);
+}
+"""
+const ABYSS := COMMON + SEEN + """
+// The floor of it all
+void fragment() { ALBEDO = air(deep(vec3(0.0), spot), spot.xz, middle / -VERTEX.z); }
+"""
+const ROAD := COMMON + """
+uniform sampler2D dirt : source_color, repeat_enable, filter_linear_mipmap;
+""" + SEEN + """
+void fragment() {
+	vec4 look = texture(dirt, UV);
+	float near = middle / -VERTEX.z;
+	ALBEDO = air(look.rgb, spot.xz, near);
+	ALPHA = look.a * 0.85 * smoothstep(0.18, 0.34, near);
+}
+"""
+## Pictures taken from 45 degrees up, laid out on the ground so that they look upright again.
+const ROCKS := COMMON + """
+uniform sampler2D sheet : source_color, filter_linear_mipmap;
+void vertex() {
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	UV = UV * 0.5 + INSTANCE_CUSTOM.xy;
+}
+void fragment() {
+	vec4 look = texture(sheet, UV);
+	float near = middle / -VERTEX.z;
+	ALBEDO = air(look.rgb * vec3(0.72, 0.74, 0.86), spot.xz, near);
+	ALPHA = look.a * smoothstep(0.17, 0.3, near);
+}
+"""
+## Banks of mist that stand between near and far land and drift along.
+const BANKS := COMMON + """
+varying float near;
+void vertex() {
+	vec3 at = MODEL_MATRIX[3].xyz;
+	at.x += sin(clock * 0.05 + at.z) * 160.0;
+	vec4 seen = VIEW_MATRIX * vec4(at, 1.0);
+	seen.xy += VERTEX.xy * vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
+	POSITION = PROJECTION_MATRIX * seen;
+	near = middle / max(-seen.z, 1.0);
+	spot = at;
+}
+void fragment() {
+	vec2 at = UV * 2.0 - 1.0;
+	float body = clamp(1.0 - dot(at, at), 0.0, 1.0);
+	float curl = texture(mist, UV * vec2(0.55, 0.22) + spot.xz * 0.013 + vec2(clock * 0.009, 0.0)).r;
+	ALBEDO = haze * 1.18;
+	ALPHA = body * body * smoothstep(0.32, 0.85, curl) * 0.62 * smoothstep(0.17, 0.24, near) * (1.0 - smoothstep(0.50, 0.82, near));
+}
+"""
+const SKY := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
+uniform sampler2D look : source_color, filter_linear;
+uniform vec3 haze : source_color;
+void fragment() { ALBEDO = mix(texture(look, UV).rgb, haze, smoothstep(0.80, 0.93, UV.y)); }
+"""
+## A citadel stands where it really is, however far, and its foot is lost in the mist.
+const CITADEL := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
+uniform sampler2D look : source_color, filter_linear_mipmap;
+uniform vec3 haze : source_color;
+uniform float clear;
+void fragment() {
+	vec4 seen = texture(look, UV);
+	float bright = smoothstep(0.35, 0.9, max(seen.r, max(seen.g, seen.b)));
+	ALBEDO = mix(haze, seen.rgb, clamp(clear + bright * 0.4, 0.0, 1.0));
+	ALPHA = seen.a * (1.0 - smoothstep(0.62, 0.84, UV.y));
+}
+"""
+
+var lens := Lens.new()
+var plan: Plan
+var camera := Camera3D.new()
+## [picture, where it stands on the land (bent), width in land units]
+var citadels: Array = []
+var _busy: Dictionary = {}  # piece -> PackedVector3Array
+var _form := Form.new()
+var _chunks: Dictionary = {}  # Vector2i -> {"mesh": MeshInstance3D, "cells", "rocks", "seen"}
+var _tasks: Dictionary = {}  # Vector2i -> [task, cells]
+var _done: Array = []
+var _lock := Mutex.new()
+var _paint: ShaderMaterial
+var _materials: Array = []
+var _rocks := MultiMeshInstance3D.new()
+var _banks := MultiMeshInstance3D.new()
+var _banks_from := Vector2i(1 << 20, 0)
+var _abyss := MeshInstance3D.new()
+var _sky := MeshInstance3D.new()
+var _towers: Array = []
+var _frame: int = 0
+
+
+func _init() -> void:
+	_paint = _material(GROUND % "", {"rock": "ground.webp", "cliff": "cliff.webp"})
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(60000, 60000)
+	_abyss.mesh = plane
+	_abyss.material_override = _material(ABYSS % "", {})
+	add_child(_abyss)
+	add_child(camera)
+	var quad := QuadMesh.new()
+	_sky.mesh = quad
+	_sky.material_override = _material(SKY, {"look": "sky.webp"})
+	camera.add_child(_sky)
+	var flat := PlaneMesh.new()
+	flat.size = Vector2.ONE
+	_rocks.multimesh = _many(flat, true)
+	_rocks.material_override = _material(ROCKS % ", depth_draw_never", {"sheet": "rocks.webp"})
+	add_child(_rocks)
+	_banks.multimesh = _many(quad, false)
+	_banks.material_override = _material(BANKS % ", depth_draw_never", {})
+	_banks.sorting_offset = 100.0
+	add_child(_banks)
+	for one: MeshInstance3D in [_abyss, _sky]:
+		one.extra_cull_margin = 16384.0
+	for one: MultiMeshInstance3D in [_rocks, _banks]:
+		one.custom_aabb = AABB(Vector3(-1e6, -1e4, -1e6), Vector3(2e6, 2e4, 2e6))
+
+
+func _exit_tree() -> void:
+	for at: Vector2i in _tasks:
+		WorkerThreadPool.wait_for_task_completion(_tasks[at][0])
+	_tasks.clear()
+
+
+func _material(code: String, pictures: Dictionary) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = code
+	var out := ShaderMaterial.new()
+	out.shader = shader
+	out.set_shader_parameter("haze", HAZE)
+	out.set_shader_parameter("mist", load(DIR + "mist.webp"))
+	for name: String in pictures:
+		out.set_shader_parameter(name, load(DIR + pictures[name]))
+	_materials.append(out)
+	return out
+
+
+static func _many(mesh: Mesh, kinds: bool) -> MultiMesh:
+	var out := MultiMesh.new()
+	out.transform_format = MultiMesh.TRANSFORM_3D
+	out.use_custom_data = kinds
+	out.mesh = mesh
+	return out
+
+
+# --- What the land is told -----------------------------------------------------------------
+
+## busy: Vector3(x, y, room) in the rules' grid: places and roads, which need open ground.
+func set_land(new_plan: Plan, busy: PackedVector3Array) -> void:
+	plan = new_plan
+	_busy.clear()
+	for spot: Vector3 in busy:
+		var reach: float = spot.z + 640.0
+		for y in range(floori((spot.y - reach) / PIECE), floori((spot.y + reach) / PIECE) + 1):
+			for x in range(floori((spot.x - reach) / PIECE), floori((spot.x + reach) / PIECE) + 1):
+				var at := Vector2i(x, y)
+				var list: PackedVector3Array = _busy.get(at, PackedVector3Array())
+				list.append(spot)
+				_busy[at] = list
+
+
+## roads: arrays of bent land points, already smooth. All of them are one mesh.
+func lay_roads(roads: Array, wide: float, loop: float) -> void:
+	var points := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var order := PackedInt32Array()
+	for road: PackedVector2Array in roads:
+		var gone: float = 0.0
+		for i in road.size():
+			var ahead: Vector2 = (road[mini(i + 1, road.size() - 1)] - road[maxi(i - 1, 0)]).normalized()
+			# Drivers wander: the track shifts, and spreads and narrows
+			var drift: float = sin(road[i].x * 0.011 + road[i].y * 0.017) + 0.6 * sin(road[i].x * 0.031 - road[i].y * 0.023)
+			var side: Vector2 = ahead.orthogonal() * wide / 2.0 * (1.0 + 0.14 * drift)
+			if i > 0:
+				gone += road[i].distance_to(road[i - 1])
+				var k: int = points.size()
+				order.append_array([k - 2, k - 1, k, k - 1, k + 1, k])
+			for edge: float in [-1.0, 1.0]:
+				points.append(Vector3(road[i].x + side.x * edge, 3.0, road[i].y + side.y * edge))
+				uvs.append(Vector2(gone / loop, 0.5 + 0.5 * edge))
+	var strip := MeshInstance3D.new()
+	strip.mesh = _mesh(points, uvs, PackedColorArray(), order)
+	strip.material_override = _material(ROAD % ", depth_draw_never", {"dirt": "road.webp"})
+	strip.sorting_offset = -100.0
+	add_child(strip)
+
+
+static func _mesh(points: PackedVector3Array, uvs: PackedVector2Array, colors: PackedColorArray, order: PackedInt32Array) -> ArrayMesh:
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	if not colors.is_empty():
+		arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = order
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
+
+
+# --- Every frame ----------------------------------------------------------------------------
+
+func see(window: Vector2, clock: float) -> void:
+	_frame += 1
+	lens.aim(camera, window)
+	for one: ShaderMaterial in _materials:
+		one.set_shader_parameter("clock", clock)
+		one.set_shader_parameter("middle", lens.horizon / lens.zoom)
+	# It ends where the land does; past that, the sky picture shows mist and far mesas
+	_abyss.position = Vector3(lens.eye.x, -Form.DEEP + 40.0, lens.eye.y + 30000.0 - (1.0 / Lens.FARTHEST - 1.0) * lens.horizon / lens.zoom / Lens.SQUASH)
+	_receive()
+	var seen: Rect2 = lens.seen(window).grow(REACH)
+	var from := Vector2i((seen.position / PIECE).floor())
+	var to := Vector2i((seen.end / PIECE).floor())
+	var wanted: Array = []
+	var changed: bool = false
+	for y in range(to.y, from.y - 1, -1):  # near ones first
+		for x in range(from.x, to.x + 1):
+			var at := Vector2i(x, y)
+			if not _in_sight(at, window):
+				continue
+			var cells: int = 32 if lens.nearness(Vector2(x + 0.5, y + 1.0) * PIECE) * lens.zoom > FINE else 16
+			if Detail.low:
+				cells = 20 if cells == 32 else 12
+			if not _chunks.has(at) or int(_chunks[at]["cells"]) < cells:
+				wanted.append([at, cells])
+			if _chunks.has(at):
+				changed = changed or int(_chunks[at]["seen"]) < _frame - 1
+				_chunks[at]["seen"] = _frame
+	for at: Vector2i in _chunks:
+		var shown: bool = _chunks[at]["seen"] == _frame
+		changed = changed or shown != _chunks[at]["mesh"].visible
+		_chunks[at]["mesh"].visible = shown
+	for one: Array in wanted:
+		if _tasks.size() >= AT_ONCE:
+			break
+		if not _tasks.has(one[0]):
+			_start(one[0], one[1])
+	if changed:
+		_place_rocks()
+		_forget()
+	_place_banks()
+	_place_sky(window)
+
+
+## Whether nothing in sight is still being shaped.
+func ready_to_show() -> bool:
+	return _tasks.is_empty() and not _chunks.is_empty()
+
+
+func _in_sight(at: Vector2i, window: Vector2) -> bool:
+	var box := Rect2(lens.to_screen(Plan.bend(Vector2(at) * PIECE)), Vector2.ZERO)
+	for k in range(1, 9):
+		if k != 4:
+			box = box.expand(lens.to_screen(Plan.bend((Vector2(at) + Vector2(k % 3, k / 3) / 2.0) * PIECE)))
+	var more: float = 240.0 * lens.zoom * lens.nearness(Vector2(at.x, at.y + 1) * PIECE)  # mesas stand up
+	return box.grow(20.0).intersects(Rect2(Vector2.ZERO, window + Vector2(0, more)))
+
+
+func _start(at: Vector2i, cells: int) -> void:
+	_tasks[at] = [WorkerThreadPool.add_task(_shape.bindv([at, cells] + around(at, cells))), cells]
+
+
+## What a chunk needs to know of the land around it: [ravine lines, bridges, places and roads].
+func around(at: Vector2i, cells: int) -> Array:
+	var lines := PackedVector2Array()
+	var bridges: Dictionary = {}
+	var near := Rect2(Vector2(at) * PIECE, Vector2.ONE * PIECE).grow(560.0 + Form.BACK * PIECE / cells)
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var beside: Vector2i = at + Vector2i(x, y)
+			var line: PackedVector2Array = plan.lines(beside)
+			for k in range(0, line.size(), 2):
+				if near.intersects(Rect2(line[k], Vector2.ZERO).expand(line[k + 1]).grow(1.0)):
+					lines.append_array([line[k], line[k + 1]])
+			if plan.is_bridge(beside):
+				bridges[beside] = plan.ravine(beside)
+	return [lines, bridges, _busy.get(at, PackedVector3Array())]
+
+
+func _shape(at: Vector2i, cells: int, lines: PackedVector2Array, bridges: Dictionary, busy: PackedVector3Array) -> void:
+	var made: Dictionary = _form.build(at, cells, lines, bridges, busy)
+	_lock.lock()
+	_done.append([at, cells, made])
+	_lock.unlock()
+
+
+func _receive() -> void:
+	for turn in 2:  # two a frame, so none of them stutters
+		_lock.lock()
+		var one: Array = _done.pop_front() if not _done.is_empty() else []
+		_lock.unlock()
+		if one.is_empty():
+			return
+		var at: Vector2i = one[0]
+		WorkerThreadPool.wait_for_task_completion(_tasks[at][0])
+		_tasks.erase(at)
+		if _chunks.has(at):
+			_chunks[at]["mesh"].queue_free()
+		var body := MeshInstance3D.new()
+		var made: Dictionary = one[2]
+		if not (made["order"] as PackedInt32Array).is_empty():
+			body.mesh = _mesh(made["points"], made["uvs"], made["colors"], made["order"])
+		body.material_override = _paint
+		add_child(body)
+		_chunks[at] = {"mesh": body, "cells": one[1], "rocks": made["rocks"], "seen": 0}
+
+
+## Lets go of the chunks that have been out of sight the longest.
+func _forget() -> void:
+	var gone: Array = []
+	for at: Vector2i in _chunks:
+		if _chunks[at]["seen"] != _frame:
+			gone.append([_chunks[at]["seen"], at])
+	gone.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in gone.size() - KEPT:
+		_chunks[gone[i][1]]["mesh"].queue_free()
+		_chunks.erase(gone[i][1])
+
+
+func _place_rocks() -> void:
+	var all: Array = []
+	for at: Vector2i in _chunks:
+		if _chunks[at]["seen"] == _frame:
+			all.append_array(_chunks[at]["rocks"])
+	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)
+	var many: MultiMesh = _rocks.multimesh
+	many.instance_count = all.size()
+	for i in all.size():
+		var size: float = all[i][2]
+		many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size, 1, size / Lens.SQUASH)), Vector3(all[i][0].x, 4.0, all[i][0].y)))
+		many.set_instance_custom_data(i, Color(0.5 * (all[i][1] % 2), 0.5 * (all[i][1] / 2), 0, 0))
+
+
+func _place_banks() -> void:
+	const GRID := 1100.0
+	var at := Vector2i((lens.eye / GRID).round())
+	if at == _banks_from:
+		return
+	_banks_from = at
+	var spots: Array = []
+	for y in range(-14, 2):
+		for x in range(-7 + y / 2, 8 - y / 2):
+			var luck: int = hash(at + Vector2i(x, y))
+			if luck % 3 == 0 or Detail.low and luck % 2 == 0:
+				continue
+			var spot: Vector2 = (Vector2(at + Vector2i(x, y)) + Vector2(luck % 97, luck % 89) / 97.0) * GRID
+			var tall: float = 300 + luck % 210
+			spots.append(Transform3D(Basis.from_scale(Vector3(1500 + luck % 1300, tall, 1)), Vector3(spot.x, tall * 0.44, spot.y)))  # its foot just touches the land
+	_banks.multimesh.instance_count = spots.size()
+	for i in spots.size():
+		_banks.multimesh.set_instance_transform(i, spots[i])
+
+
+## The sky and the citadels hang before the camera, in pixels turned into its own units.
+func _place_sky(window: Vector2) -> void:
+	var far: float = 80000.0
+	var px: float = far / lens.horizon
+	var wide: float = maxf(window.x * 1.5, 1080.0)
+	var tall: float = wide * 0.4286
+	# The horizon stands still while the land moves under it, and turns a little with the eye
+	var drift: float = clampf(lens.eye.x * -0.006, -window.x * 0.2, window.x * 0.2)
+	_sky.position = Vector3((window.x / 2.0 - lens.middle.x + drift) * px, (lens.horizon + tall * 0.22) * px, -far)
+	_sky.scale = Vector3(wide * px, tall * px, 1)
+	_sky.visible = lens.middle.y - lens.horizon > -60.0
+	while _towers.size() < citadels.size():
+		var tower := MeshInstance3D.new()
+		tower.mesh = QuadMesh.new()
+		tower.material_override = _material(CITADEL, {"look": "places/%s.webp" % citadels[_towers.size()][0]})
+		tower.extra_cull_margin = 16384.0
+		camera.add_child(tower)
+		_towers.append(tower)
+	for i in citadels.size():
+		var tower: MeshInstance3D = _towers[i]
+		var ahead: float = lens.horizon / lens.zoom - (float(citadels[i][1].y) - lens.eye.y) * Lens.SQUASH
+		var foot: Vector2 = (citadels[i][1] - lens.eye) * Vector2(1, Lens.SQUASH)
+		tower.visible = ahead > 1000.0
+		var size := Vector2(citadels[i][2], float(citadels[i][2]) * 1.3333)
+		tower.scale = Vector3(size.x, size.y, 1)
+		tower.position = Vector3(foot.x, -foot.y + size.y * 0.30, -ahead)
+		(tower.material_override as ShaderMaterial).set_shader_parameter("clear", clampf(0.45 + 3000.0 / ahead, 0.5, 1.0))

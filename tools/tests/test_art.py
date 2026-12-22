@@ -190,3 +190,14 @@ def test_color_vision_simulation_keeps_greys_grey():
     for vision in color_check.VISION:
         out = color_check.simulate([0.5, 0.5, 0.5], vision)
         assert out == pytest.approx([0.5, 0.5, 0.5], abs=0.01), vision
+
+
+def test_the_regions_pictures_are_there_and_logged():
+    """Every AI-made picture of the region has its prompt, and the asset log names them."""
+    made = json.loads((REPO / "tools/art/region/prompts.json").read_text())["pictures"]
+    folder = REPO / "client/art/region"
+    for name in made:
+        assert (folder / f"{name}.webp").is_file() or (folder / f"places/{name}.webp").is_file(), name
+    log = (REPO / "docs/ASSET_LOG.md").read_text()
+    for name in ("places/", "ground.webp", "cliff.webp", "rocks.webp", "sky.webp", "vehicles.webp"):
+        assert f"client/art/region/{name}" in log, name
