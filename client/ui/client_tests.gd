@@ -18,6 +18,10 @@ const WorldView := preload("res://game/world/world_view.gd")
 const WorldHud := preload("res://game/world/world_hud.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
 const EmpireRun := preload("res://game/empire_run.gd")
+const Lens := preload("res://game/region/lens.gd")
+const LandPlan := preload("res://game/region/land_plan.gd")
+const LandForm := preload("res://game/region/land_form.gd")
+const Region := preload("res://scenes/region.gd")
 const BattleShow := preload("res://game/world/battle_show.gd")
 const MarchLines := preload("res://game/world/march_lines.gd")
 const Empire := preload("res://empire/empire.gd")
@@ -170,6 +174,7 @@ static func run(host: Node) -> PackedStringArray:
 	_the_sector_map(host, bundle, expect)
 	_choosing_an_army(host, bundle, expect)
 	_a_fight_replayed(host, expect)
+	_the_region(expect)
 	await _orders_on_the_map(host, expect)
 	return failures
 
@@ -581,6 +586,59 @@ static func _choosing_an_army(host: Node, bundle: Dictionary, expect: Callable) 
 	expect.call(facing["strong"].any(func(klass: String) -> bool: return facing["weak"].has(klass)), false, "a class is never both")
 	expect.call(facing["strong"].is_empty() or facing["weak"].is_empty(), false, "one kind of unit beats some and loses to some")
 	hud.free()
+
+
+## The region's lens can be turned around and agrees with the 3D camera, its ravines go on from piece to
+## piece, neighboring chunks of land fit, and places and roads have ground under them.
+static func _the_region(expect: Callable) -> void:
+	var lens := Lens.new()
+	lens.eye = Vector2(5000, 9000)
+	for zoom: float in [0.3, 0.5, 1.1]:
+		lens.set_zoom(zoom)
+		var off: float = 0.0
+		for at: Vector2 in [Vector2(360, 800), Vector2(30, 420), Vector2(700, 1150)]:
+			off = maxf(off, lens.to_screen(lens.to_land(at)).distance_to(at))
+		expect.call(off < 0.5, true, "the lens and back, at zoom %s" % zoom)
+		expect.call(lens.nearness(Vector2(0, 5000)) < 1.0 and lens.nearness(Vector2(0, 9300)) > 1.0, true, "far land is smaller")
+		var camera := Camera3D.new()
+		lens.aim(camera, Vector2(720, 1280))
+		var spot := Vector2(5300, 8600)
+		var seen: Vector3 = camera.transform.affine_inverse() * Vector3(spot.x, 0, spot.y)
+		var drawn: Vector2 = lens.middle + Vector2(seen.x, -seen.y) * lens.horizon / -seen.z
+		expect.call(drawn.distance_to(lens.to_screen(spot)) < 0.5, true, "the 3D camera sees the same, at zoom %s" % zoom)
+		camera.free()
+	expect.call(LandPlan.unbend(LandPlan.bend(Vector2(3300, 4100))).distance_to(Vector2(3300, 4100)) < 1.0, true, "the land's bow and back")
+	var region := Region.new()
+	region.alone = true
+	region.lay_out()
+	var land: RefCounted = LandForm.new()
+	var torn: Array = []
+	var apart: float = 0.0
+	for y in range(1, 9):
+		for x in range(0, 7):
+			var at := Vector2i(x, y)
+			var way: String = region.view.land.plan.ravine(at)
+			if way.contains("e") != region.view.land.plan.ravine(Vector2i(x + 1, y)).contains("w") or way.contains("s") != region.view.land.plan.ravine(Vector2i(x, y + 1)).contains("n"):
+				torn.append(at)
+			var here: Dictionary = _fields(land, region, at)
+			var below: Dictionary = _fields(land, region, at + Vector2i(0, 1))
+			var right: Dictionary = _fields(land, region, at + Vector2i(1, 0))
+			const N := 16 + LandForm.BACK + 2
+			for i in 17:
+				for key: String in ["rim", "mesa"]:
+					var a: int = LandForm.BACK + i
+					apart = maxf(apart, absf(here[key][(LandForm.BACK + 16) * N + a] - below[key][LandForm.BACK * N + a]))
+					apart = maxf(apart, absf(here[key][a * N + LandForm.BACK + 16] - right[key][a * N + LandForm.BACK]))
+	expect.call(torn, [], "ravines go on from piece to piece")
+	expect.call(apart < 0.5, true, "neighboring chunks fit (%.1f units apart)" % apart)
+	for at: Vector2i in Region.BRIDGES:
+		expect.call(region.view.land.plan.ravine(at) in ["ns", "ew"], true, "a bridge crosses a straight ravine: %s" % at)
+	region.view.free()
+	region.free()
+
+
+static func _fields(land: RefCounted, region: Node, at: Vector2i) -> Dictionary:
+	return land.callv("fields", [at, 16] + region.view.land.around(at, 16))
 
 
 ## The replay ends on the report's numbers and never shows a fallen kind still standing.
