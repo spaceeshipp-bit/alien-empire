@@ -41,6 +41,8 @@ const LOCK_MS := 350
 const TOAST_SECONDS := 2.2
 
 var current: String = "base"
+## True while the map plays battles where they happen and says how they went itself.
+var shows_battles: bool = false
 ## True while the screen shows something of its own at the bottom: the guide's banner stays away.
 var quiet: bool = false:
 	set(value):
@@ -191,7 +193,8 @@ func _tell(events: Array) -> void:
 			"trained":
 				toast(S.t(key, [e.get("count", 1), S.t("unit.%s.short" % e.get("unit", ""))]))
 			"battle":
-				toast(S.t(key + (".won" if e.get("won", false) else ".lost")))
+				if not shows_battles:
+					toast(S.t(key + (".won" if e.get("won", false) else ".lost")))
 			"scouted", "scouted_by":
 				toast(S.t(key, [e.get("from_name", "")]))
 			"guild_attacked":
