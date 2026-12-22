@@ -29,7 +29,7 @@ REPO = Path(__file__).resolve().parent.parent
 SCHEMA_DIR = REPO / "config" / "schema"
 BALANCE_DIR = REPO / "config" / "balance"
 SCHEMA_BASE = "https://schemas.alien-empire-td.invalid/"
-PARTS = ("manifest", "towers", "enemies", "counters", "damage", "status_effects", "stages", "raids")
+PARTS = ("manifest", "towers", "enemies", "counters", "damage", "status_effects", "stages", "raids", "empire")
 CLASSES = ("swarm", "armored", "shielded", "air", "cloaked", "titan")
 BUNDLE_FORMAT = 1
 # Command types the sim accepts (D-034, D-036, D-041).
