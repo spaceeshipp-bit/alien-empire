@@ -1,0 +1,249 @@
+# Competitive balance: what is measured, what fails, what the owner decides
+
+This is the balance record for the empire game (D-048 to D-052). It says what was measured, with what, how sure the result is, and what is still wrong. The numbers are for `config/balance/empire.json` at wt-sim commit `a2e91a7`. Rerun the checks after any change to that file.
+
+**The game is not balanced yet.** Five of the eleven fairness targets that can be checked today fail. Section 2 lists them. Nothing here should be read as "balanced" because one check passes.
+
+Every number the build prompt does not give is **provisional**: it is a starting point from a model, not from players.
+
+## 1. How it is measured
+
+| Tool | What it does | Time |
+| --- | --- | --- |
+| `tools/empire_balance_model.py` | A second, independent copy of the fight and the economy curves, in integer math | |
+| `tools/empire_balance.py agree` | Runs 400 random fights (seed 1) and every economy curve for levels 1 to 15 through both the model and the real GDScript (`tools/empire_balance_cases.gd`), and compares every integer | 1 s |
+| `tools/empire_balance.py fight` | Units, best mixed strategies, numbers against quality, scouting, rival bases, exploits | 70 s |
+| `tools/empire_balance_world.py targets` | The fairness targets as pass or fail checks | 110 s |
+| `tools/empire_balance_world.py economy`, `raids`, `population`, `marathon`, `citadels`, `rift`, `thresholds` | The tables in this file. `--set a.b=value` tries a config change without editing the file | up to 110 s |
+| `tools/tests/test_empire_balance.py` | 12 tests of the tools themselves | 15 s |
+| `tools/empire_pace.gd` (the rules agent's) | One player in the real game for 60 days | 10 to 25 min |
+
+The model agrees with the game on every one of the 400 fights and every curve. The test suite fails if that stops being true, and it has already caught two rule changes.
+
+**How sure the results are**
+
+- Fights are deterministic, so a fight result is exact for the armies tried. The uncertainty is in *which* armies are tried. An army pool is every split of the supply limit into 3 or 4 equal parts across the unlocked units, with and without one Breacher: 70 to 140 armies a side, 4,200 to 33,600 fights per table. Going from 4 parts to 5 moved unit shares by up to 15 points, so shares in section 3 are good to about that.
+- Best mixed strategies come from fictitious play. Each table reports its gap (how much a player could still gain by changing): 0.013 or less on a scale of 0 to 1.
+- The population model is an abstraction: 10-minute steps, 100 to 120 players, 1 or 2 seeds. Between seeds, progress moves by about 1%. Against the real game it runs about one Nexus level slow. Read its ratios and its direction. Do not read its days.
+- Real-game pace runs are one seed each, and four of them were at the commit before `a2e91a7`. They are marked.
+- The Rift uses the reference lane model with each stage's reference layout and no player skill.
+
+## 2. Fairness targets
+
+`python3 tools/empire_balance_world.py targets --players 120 --seeds 2`
+
+| Target (build prompt) | Result | Measured |
+| --- | --- | --- |
+| Strength gap: 3 levels higher is 20% to 35% stronger raw, under 20% after modifiers | pass | 21.8% to 34.3% raw, 16.7% at most after the underdog bonus. Raw = towers plus a full march at home; the prompt does not define it |
+| Underdog raids, 3 levels up | **fail** | Wins against 10% of rival bases at worst |
+| Underdog raids, 5 levels up | **fail** | 18% at worst |
+| Raiding pays: loot at least 5 times the cost | **fail** | 37 times where a raid can be won at all. At level 15 no army tried beats any rival base |
+| Attacker recovery: at most 15 minutes | pass | 0.5 minutes |
+| Farming weaker players: at most 25% of even-level loot per hour | **fail** | 49% to 78% |
+| Marathon progress: 12 hours at most 1.5 times the 2-hour player at day 60 | pass | 1.06 in the model. See section 6: it passes for a bad reason |
+| Paid progress: at most 15% | pass | 1.6%. The store does not exist; this is the build prompt's description of the pass and packs |
+| Level pace: Nexus 15 around day 100, nobody before day 70 | pass in the model, **fails in the real game** | The real 12-hour player reached Nexus 15 on day 43 (one seed, previous commit) |
+| Economy: sources and sinks in balance | **fail** | Sources are 0.84 to 0.85 of sinks at Nexus 1 and 2, then 1.05 to 1.27. What overflows a full store is not counted |
+| New players: protected players are not raided | pass | 0 raids landed |
+| Casual pace | dropped | The owner dropped it in D-049. A 30-minute player may fall behind. The gap is in section 6 |
+
+The underdog and raiding failures have one cause. Before `a2e91a7` these passed, because a breach counted even when every attacker died. The survivor rule is right (section 3), but with it and structure growth of 6% a level, defense now wins too often at high level. The package in section 4 is the proposed fix.
+
+**Not testable yet, and what each waits for**
+
+| Target | Waits for |
+| --- | --- |
+| Earned speed-ups cover a quarter of build time | Speed-ups. The rules have none yet |
+| Pass access, paid raid power | Gems, the season pass, the store |
+| Vengeance rally | Rallies |
+| Tower variety | Bases the player lays out. Today a base's towers come from its level |
+| PvE pace | The story acts |
+| Secured resources | Nothing: it is a property of the code, tested in `client/empire/empire_tests.gd` |
+| Guild targets, citadel and gate fights | Guilds with more than one real player, and citadel rules |
+| Anything about real players' choices | A playtest |
+
+## 3. The fight
+
+**Units.** Every unit costs 9 resources per supply (the Titan 11.3). Power per supply is 15.5 to 16.0 for five units and **18.2 for the Hornet**. No unit is dead: every one appears in some best mix. Share of supply in the best open-ground mix:
+
+| Level | Trooper | Ghost | Aegis | Bulwark | Hornet | Breacher |
+| --- | --- | --- | --- | --- | --- | --- |
+| 5 | 9% | 20% | 10% | 0% | 31% | 30% |
+| 9 | 11% | 20% | 18% | 14% | 27% | 10% |
+| 15 | 0% | 31% | 35% | 8% | 26% | 0% |
+
+No army beats every other. The best strategy mixes two to six armies. Troopers leave the open-ground fight at level 15, but they are the best raiders of rival bases because they carry the most. An earlier version of this file's tools reported Ghosts as dead: that was a bug in the army generator, since fixed and tested.
+
+**Numbers against quality.** With the same mix on both sides the fight follows a square law. On open ground, equal armies destroy each other. 115% wins and loses 45%. 150% loses 20%. 200% loses about 10%. The loser always loses everything. Only 11% to 12% of pairings of equal-cost armies are close (the two sides lose within 25% of each other). That is a cliff: a fight is usually decided before it starts, and the decision is the scouting and the choice of army. Whether that is the tension the owner wants is a playtest question.
+
+**Does the choice of army matter?** Yes, in a narrow band. Share of all armies that breach an even-mix garrison and live:
+
+| Garrison, as a share of a march | Level 5 | Level 9 | Level 13 |
+| --- | --- | --- | --- |
+| 40% | 99% | 81% | 0% |
+| 60% | 63% | 19% | 0% |
+| 80% | 6% | 0% | 0% |
+| 100% | 0% | 0% | 0% |
+
+So at level 5 skill decides fights against a garrison of 60% to 80% of a march, at level 9 against 40% to 60%, and at level 13 nothing works. An equal garrison at home is never breached by one march at any level. The defender's edge grows with level because structures grow 6% a level and units do not grow.
+
+**Scouting pays.** Against rival bases at level 9, the one best army sent blind wins 79% and nets 2,616; the best army for each scouted base wins 100% and nets 3,812; an even mix nets 835. A scout costs 15 energy. 22 to 47 different armies are the best answer to some base, so there is no one army to memorise.
+
+**Bonuses** (level 9, smallest even-mix march that breaches an equal garrison, as a percent of it): none 156, War Note 146, Ward Note 174, both 160, dig-in at its cap 180, revenge 150. Reinforcements work as expected. Bonuses stay inside the pool: full value to +30%, half to +90%.
+
+**Exploits checked**
+
+| Exploit | Result |
+| --- | --- |
+| Splitting a march | Loses. The whole march does 52% damage; two halves do 5% each and all die. Tested |
+| One-unit attacks | Not a hit, kills nothing, costs 1. **But the battle report shows the whole garrison**, cheaper than a scout. Proposed: a lost attack reports only what it fought |
+| Sham hits to close a colony | **Open.** 15 Troopers (half the supply limit) losing on purpose cost 75. Six of them (450, less than one real march) fill the daily hit budget, close the colony to real attackers for 24 hours and give +25% dig-in. Needs a friend outside the guild. See section 8 |
+| Recalling to dodge | No gain. Coming back takes as long as going out |
+| Sheltering everything | Not dominant. Against an equal attacker a garrison at home loses nothing and the sheltered base loses 5,455. Against 300% sheltering is right. A real choice |
+| Chain attacks | After one total breach of a rival the attacker has 16 of 58 supply left and the second attack fails |
+| Nexus rush | Nothing requires other buildings before the Nexus goes up. Not measured. Proposed: Nexus level N needs two other buildings at N-1 |
+
+## 4. Numbers sent to the rules agent
+
+Applied in `a2e91a7`: a breach needs a surviving attacker (before it, 90% to 99% of breaches of an equal garrison left no attacker alive, and still paid loot); `ward_note.defense_bp` 1500 to 2000; `level_growth_bp` 10300 to 10600.
+
+**The last one was my mistake when applied alone.** It fixed the strength gap and broke the fights above. The replacement is a package of four, all provisional, measured in the model and not yet in the game:
+
+| Change | Old | New | Evidence |
+| --- | --- | --- | --- |
+| Units gain HP and attack with level as structures do | no growth | × `level_growth_bp` per level | Removes the level drift: with it, towers and walls stop the same share of a march at every level |
+| `base_defense.level_growth_bp` | 10600 | 10290 | Strength gap 20.3% to 35.8% raw, 18.1% after modifiers. The 35.8% is 0.8 over the target at one low level where a tower is added; whole towers cannot hit the band exactly |
+| `towers_at_level_1`; `tower_hp_x100`; every `tower_attack_x100` | 1; 26000; as is | 3; 20800; × 0.8 | An empty base falls to 46% to 50% of a march at every level. Today it is 30% at level 1 and 118% at level 15 |
+| `rivals.garrison_supply`; `garrison_supply_per_level` | 18; 2 | 34; 1 | An even, unscouted march wins 72% of rival bases at level 3, about 40% at level 5, 32% at level 9, 36% at level 13. It is a cliff: at level 5 a garrison of 36 gives 68% and 40 gives 7% |
+
+Also sent, not yet applied:
+
+- **Army size.** A full army at home is 1.2 marches at level 1, 3.3 at level 9, 4.1 at level 14, and attackers bring one march. So a player at home cannot lose. Proposed: `limit_supply_per_barracks_level` 4 to 2 and `limit_supply_per_nexus_level` 5 to 3, for 1.9 to 2.5 marches. In the population model this takes attacks between players from 2% won to 45% won, and loot lost from under 1% of income to 32% to 43%. That is too far the other way, so the right value is in between and needs the package first.
+- **Stakes.** Units cost 9 per supply forever and production grows 25% a level, so a full army costs 1.4 hours of production at level 1 and 0.4 at level 14. Losing an army is free. Proposed: unit cost grows 25% per level of its training building, from 4 times today's base, so an army is about 6 hours of production at every level. Raiding still pays 9 times or more.
+- **Hornet** attack 3800 to 3500. Untested.
+- **Long marches.** The citadel ring is 27 minutes away. A march there ties a slot for 54 minutes, the time of 3.4 local hunts. Inner sites pay no more than local ones of the same tier. A far site needs to pay about (one-way minutes ÷ 8) times a local one: 3.4 times at the citadel ring, 2 times mid-ring.
+- **Gates** (+1.5% each, three at most) move a fight by about 4 points on the scale above. Fine while they stay in the pool.
+
+Asked by the rules agent and **not answered**: evidence for `ai_raids_per_day`, `hospital_beds`, `hunts_per_tier`, respawn times, and the rivals' `dare_odds_bp`, `reckless_bp` and `muster_bp`. The real game's own record says the direction: over 60 days the 2-hour player won 1,096 fights and lost 0, and held 110 raids and lost 0.
+
+## 5. The economy
+
+Exact tables from the cost and yield curves (`economy`):
+
+| Nexus | Made per hour | Next level of everything, in hours of production | In builder hours | Full army, in hours of production | Full store open to loot, in hours of production |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 318 | 17 | 0.1 | 1.4 | 25 |
+| 5 | 774 | 117 | 11 | 1.5 | 49 |
+| 9 | 1,893 | 195 | 169 | 0.9 | 92 |
+| 13 | 4,626 | 324 | 1,085 | 0.5 | 171 |
+
+- **Builders are the only limit after week one.** By Nexus 9 a level needs 169 builder hours and 195 hours of production, but hunting and the Rift add more income than production, so stores sit full. In the model 30% of a 2-hour player's income overflows, 50% of a 4-hour player's and 71% of a 12-hour player's.
+- **Raiding pays, nearly for free:** 37 to 85 times its cost. Too generous to make a raid a decision. The stakes change in section 4 addresses it.
+- **Farming pays too well.** A first hit 5 levels down earns 49% to 78% of even-level loot per hour; the target is 25%. The cause is in section 8.
+- **Turtling and raiding.** In the model the turtle ends level with the 4-hour player and the raider level with the 2-hour player. Neither is always best, but only because nothing a raider wins can be spent. This is not evidence of balance.
+- One monster pays 1.2 hours of production at every level. That is consistent across levels, and it is why hunting crowds out everything else.
+
+## 6. Hours played (D-049)
+
+**Base progress in the population model, as configured** (progress = total building levels; 120 players, 2 seeds):
+
+| Day | 30 min | 2 h | 4 h | 8 h | 12 h | 12 h ÷ 2 h | 12 h ÷ 4 h |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 7 | 57 | 85 | 100 | 119 | 127 | 1.49 | 1.27 |
+| 30 | 132 | 160 | 172 | 179 | 183 | 1.14 | 1.06 |
+| 60 | 180 | 197 | 204 | 208 | 208 | 1.06 | 1.02 |
+
+The 30-minute player is one Nexus level behind the 2-hour player at day 60, and 9% behind in progress.
+
+**The real game** (`empire_pace.gd`, one seed each, the commit before `a2e91a7`), upgrades finished:
+
+| Day | 2 h | 4 h | 8 h | 12 h |
+| --- | --- | --- | --- | --- |
+| 7 | 84 | 98 | 115 | 125 |
+| 30 | 158 | 167 | 174 | 178 |
+| 60 | 192 | 197 | 202 | all buildings at 15 by about day 45 |
+
+Nexus 14 on day 60 for the 2-, 4- and 8-hour players alike.
+
+**Does an active hour hold up? No.** After the second week an 8-hour player has 3% more than a 4-hour player. The fourth hour and the twelfth produce nothing that lasts. On day 30 the 4-hour player made 125 choices in 4 hours (about 5 every 10 minutes), 42 of 48 five-minute windows had one, and the longest gap was 11 minutes: the hour is busy. But the choices are one loop, heal, scout, hunt, train, with one upgrade in the whole day, and no fight could be lost (986 won, 0 lost). The 8-hour player's most common choice was 40% of all choices. Income on day 30 was 65% to 70% from production, 24% won, 5% to 9% from the Rift. Play does not run dry. It stops mattering.
+
+What would make hours matter, sent to the rules agent: fights that can be lost (section 4), something to spend winnings on that builders do not gate (earned speed-ups are next on the rules agent's list), and far sites worth a long march.
+
+**Marathon progress: three options for the owner.** The model with build times cut to a quarter and costs tripled is a world where resources are the limit, so play matters:
+
+| | Day 7 | Day 30 | Day 60 |
+| --- | --- | --- | --- |
+| 2 h / 4 h / 8 h / 12 h progress | 51 / 63 / 75 / 78 | 98 / 118 / 144 / 153 | 137 / 162 / 198 / 207 |
+| 12 h ÷ 2 h | 1.52 | 1.56 | 1.51 |
+| 12 h ÷ 4 h | 1.24 | 1.29 | 1.28 |
+
+- **(a) The target as written** (12 h at most 1.5 times the 2 h player). Met today at 1.06, by making hours 3 to 12 worthless. A world where play matters lands at 1.51 to 1.56: just over. Keeping (a) means holding the 8-hour player to about a fifth more than the 4-hour player.
+- **(b) 12 h at most 1.5 times the 4 h player.** The world above meets it with room (1.28). It lets dedicated play pay about twice what it pays today.
+- **(c) No limit.** Nothing in today's rules would produce a ratio much above 1.6, because builder time still binds.
+
+How often does a well-played 4-hour player beat a dedicated one? In one fight, hours do not enter: only level and choices do. With a 12-hour player 0 to 2 Nexus levels ahead, a skilled attacker (best army, War Note) beats a careless garrison of up to 80% of a march at level 5 and up to 60% at level 9, where a careless attacker stops at 60% and 40%. Against a full garrison at home nobody wins. On open ground, equal marches, 4% to 10% of armies beat the even mix and the even mix beats nothing. So the skilled player wins a band of fights the careless one loses, at all three options. What the options change is how far ahead in level the dedicated player is.
+
+**Asleep for 8 hours.** In the model nobody asleep lost a defense, under any setting tried, because a full army at home cannot be breached. The worst night possible is losing the open part of the stores: buildings are never lost, secured stock is never lost, and the daily hit budget and dig-in limit it. If army size is cut as proposed, this must be measured again: the model showed 32% to 43% of income lost to raids with the cut. That would be too much.
+
+## 7. Tension and skill (the owner's "tense and competitive")
+
+| Measure | Today | Proposed, provisional |
+| --- | --- | --- |
+| Real threats per hour of play | About 0.3 raids an hour reach a base; 0% to 4% succeed. Effectively none | 1 to 2 an hour that can succeed if ignored |
+| What is at stake in one fight | An army worth 0.4 to 1.5 hours of production; loot of up to 1 to 5 hours | An army worth about 6 hours; loot capped as now |
+| How often the right choice changes the result | 2% to 5% of attacks between players; a band of garrisons 20 points of a march wide against rivals | 30% to 50% of even-level fights |
+| How close even fights are | 11% to 12% of equal-cost pairings are close | No proposal: the square law is the resolver's nature. A playtest should say whether the cliff feels tense or arbitrary |
+| Skill gap, raiding rivals | Scouting and countering nets 1.2 to 1.8 times the blind best army, 4 times an even mix | Keep. It comes from decisions, not hours or money |
+| Runaway leaders | None found: chain attacks fail, bonuses are capped, the underdog bonus holds the 3-level gap under 20% | Keep |
+| Losers who cannot recover | Recovery takes under a minute, because armies are free. Buildings are never lost | With armies at 6 hours of production, a wiped army is half a day. Hurts; does not end a game |
+
+## 8. For the owner
+
+1. **Marathon progress against D-049.** Options (a), (b), (c) in section 6. Recommendation: (b). It keeps a ceiling, and it is the only one of the two limits that lets hours 5 to 12 be worth playing.
+2. **Farming against the carry cap.** The build prompt makes carry capacity the last cap on loot, and wants farming to pay at most 25%. Both cannot hold: at even level carry already cuts loot to a quarter of what is there, so the punching-down cut on the share changes nothing. Recommendation: punching-down and repeat-hit cuts also shrink what the army can carry.
+3. **Sham hits.** The prompt defines a hit as any attack with at least half the supply limit. That lets a friend close a colony cheaply. Recommendation: a lost attack counts as a hit only if it did at least partial-breach damage or destroyed at least a quarter of the garrison.
+4. **A Rift-only commander bonus** (section 9). A new rule, so the owner's call.
+5. **Level pace.** The real game reaches Nexus 15 on day 43 at 12 hours; the target says nobody before day 70. The rules agent has since changed costs and times; it needs measuring again.
+6. **Even fights are cliffs** (section 7). Not a defect in the numbers. A question about the feel.
+
+## 9. The Rift
+
+The four stages' reference layouts hold alien HP up to 1.13 to 1.16 times normal with no bonus, 1.21 to 1.26 with +8% tower damage, 1.46 to 1.52 with +30%, and 1.80 to 1.87 with +60% (the pool's cap).
+
+| Difficulty per level | Deepest level at +0% / +8% / +14% / +30% / +60% |
+| --- | --- |
+| × 1.09 (configured) | 2 / 3 / 4 / 5 / 7 |
+| + 1% of level 1 | 13 / 22 / 31 / 46 / 82 |
+| **+ 2% of level 1 (proposed)** | 7 / 13 / 16 / 25 / 40 |
+| + 3% of level 1 | 5 / 8 / 10 / 16 / 28 |
+
+The configured curve is a hard wall at level 2 to 7, while the pace tool assumes players reach level 42. The linear +2% curve gives a soft wall that moves with every bonus and ends at level 40, where `yield_levels_max` already stops the reward. Commanders give at most +8% today, which is 6 levels; a Rift-only bonus of about +3% tower damage per commander level would make commander strength the thing that moves the wall, as the owner described.
+
+Rewards do not replace the empire: the Rift yields 35 an hour at depth 5 and 280 at depth 40, against production of 774 to 5,781, and 2% to 8% of income in the model.
+
+Not measured: skilled tower placement, and the real lane battle, because difficulty is not wired to it yet (`battle.gd` reports every Rift attempt as cleared).
+
+## 10. The two citadels (D-051)
+
+Level 9, both Notes playing, smallest even-mix march that breaches an equal garrison (percent of it). No voices: 160.
+
+| Voice strength | War holder attacks a plain guild | Plain guild attacks the Ward holder | War holder attacks Ward holder |
+| --- | --- | --- | --- |
+| 5% | 156 | 164 | 160 |
+| 10% | 156 | 166 | 160 |
+| 15% | 152 | 170 | 160 |
+| 20% | 152 | 174 | 160 |
+
+Proposed, provisional: **War Voice** +10% attack and +15% march speed; **Ward Voice** +10% defense, healing 25% faster, gathering +25%. The non-combat halves are guesses.
+
+- **Equal value.** At 10% the War Voice is worth 4 points and the Ward Voice 6. Close, and the march speed is meant to even it.
+- **No snowball.** Both sit inside the pool, so a holder already playing a Note gets less than face value above 30%. The holder gets no voice bonus when defending the citadel itself, so holding one does not make it harder to take.
+- **No stalemate.** When the two holders meet, equal voices cancel exactly and the fight is the plain one. Each voice only tilts fights against everyone else.
+- **Two friendly guilds taking both.** Nothing in the numbers stops it. Proposed rules: a voice fades by a fifth each day its holder has not fought the other citadel's holder, and is restored by doing so; a player who changes guild gets no voice for 7 days. Untested: needs guilds.
+
+## 11. Not done
+
+- The package in section 4 is measured only in the model. The fight report and the targets must be rerun when it lands.
+- The rules agent's questions listed at the end of section 4.
+- Hour-by-hour activity for hours 1 to 8 on days 1, 7, 30 and 60 at the current commit. The figures in section 6 are day 30, at the previous commit.
+- Guild fights, rallies, reinforcement between real players, gates and citadel sieges.

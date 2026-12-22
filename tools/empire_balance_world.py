@@ -590,12 +590,17 @@ def targets(rules: Rules, players: int = 200, seeds: int = 2, steps: int = 3) ->
         out.append({"target": f"Underdog, {levels} levels", "passes": worst >= floor, "measured": f"{worst:.0%} of rival bases at worst, over attacker levels {[row['level'] for row in rows]}",
                     "how": f"{sum(row['bases'] for row in rows)} computer rivals' bases; real players' bases will be stronger"})
     raids = raid_economy(rules, steps)
-    ratio = min(row["even"]["loot_over_cost"] for row in raids)
-    out.append({"target": "Raiding pays", "passes": ratio >= 5, "measured": f"loot is {ratio} times healing and retraining at worst, levels {[row['level'] for row in raids]}", "how": "the best single army against 60 rival bases a level"})
-    heal = max(row["even"]["heal_minutes"] for row in raids)
-    out.append({"target": "Attacker recovery", "passes": heal <= 15, "measured": f"{heal} minutes to heal at worst", "how": "the same raids; before the Hospital's and Barracks' own speed"})
+    won = [row for row in raids if row["even"].get("wins")]
+    unwinnable = [row["level"] for row in raids if not row["even"].get("wins")]
+    note = f"; no army tried wins at all at levels {unwinnable}" if unwinnable else ""
+    ratio = min((row["even"]["loot_over_cost"] for row in won), default=0)
+    out.append({"target": "Raiding pays", "passes": ratio >= 5 and not unwinnable, "measured": f"loot is {ratio} times healing and retraining at worst, levels {[row['level'] for row in won]}{note}",
+                "how": "the best single army against 60 rival bases a level"})
+    heal = max((row["even"]["heal_minutes"] for row in won), default=0)
+    out.append({"target": "Attacker recovery", "passes": heal <= 15 and bool(won), "measured": f"{heal} minutes to heal at worst", "how": "the same raids; before the Hospital's and Barracks' own speed"})
     farm = [row["farming_share_of_even_loot_per_hour"] for row in raids if "farming_share_of_even_loot_per_hour" in row]
-    out.append({"target": "Farming weaker players", "passes": bool(farm) and max(farm) <= 0.25, "measured": f"{max(farm):.0%} of even-level loot per hour at worst" if farm else "no case", "how": "first hit on a rival 5 levels below, the best case for the farmer"})
+    out.append({"target": "Farming weaker players", "passes": bool(farm) and max(farm) <= 0.25, "measured": f"{max(farm):.0%} of even-level loot per hour at worst" if farm else "no case",
+                "how": "first hit on a rival 5 levels below, the best case for the farmer"})
     table = thresholds(rules)
     world = marathon(rules, players, seeds, table)["as configured"]
     day60 = world["by_day"][60]
