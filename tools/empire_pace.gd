@@ -8,7 +8,7 @@ extends SceneTree
 ## A choice is anything the player decides besides collecting. A gap is the longest wait between two.
 ##
 ## The player collects, upgrades the cheapest useful thing, trains toward a mixed army, clears a Rift
-## level now and then, hunts, scouts and raids when its estimate says it wins. It judges fights with the
+## level every 15 minutes (more in the first hour), hunts, scouts and raids when its estimate says it wins. It judges fights with the
 ## game's own resolver, as a player would from a report.
 
 const Empire := preload("res://empire/empire.gd")
@@ -46,7 +46,7 @@ func _play(seed: int, days: int, active: int) -> void:
 	_e.new_game({}, seed, START)
 	_done = []
 	_built = []
-	_raids = {"won": 0, "lost": 0, "held": 0, "fell": 0, "ground": 0, "guild": 0}
+	_raids = {"won": 0, "lost": 0, "held": 0, "fell": 0, "ground": 0, "guild": 0, "beaten": 0, "lost to": 0}
 	_rift_free_at = 300
 	_playing_until = 0
 	print("\n== seed %d ==" % seed)
@@ -119,6 +119,8 @@ func _visit(t: int) -> void:
 				_raids["ground"] += 1
 			else:
 				_raids["held" if event["won"] else "fell"] += 1
+		elif event["kind"] == "invasion":
+			_raids["beaten" if event["won"] else "lost to"] += 1
 		elif event["kind"] == "reinforced" and event["site"] == "home":
 			_raids["guild"] += 1
 	for building: Dictionary in _e.buildings():
@@ -194,7 +196,8 @@ func _train(t: int) -> void:
 
 ## Clears one level whenever there's time; how deep depends on the Nexus, as a player's towers would.
 func _rift(t: int) -> void:
-	if t < _rift_free_at:
+	var idle: int = t - (int(_done[-1][0]) if not _done.is_empty() else 0)
+	if t < _rift_free_at and (t > HOUR or idle < 60 or t < _rift_free_at - 600):  # and in the first hour whenever there's nothing else, 5 minutes apart
 		return
 	_rift_free_at = t + 900
 	_playing_until = t + RIFT_BATTLE
@@ -206,6 +209,12 @@ func _rift(t: int) -> void:
 
 
 func _march(t: int) -> void:
+	var swarm: Dictionary = _e.invasion()
+	if swarm["coming"]:  # stays home for the Chorus unless the base holds easily
+		if int(swarm["strength"]["you"]) * 10 < int(swarm["strength"]["them"]) * 16:
+			return
+	elif t > 1800 and swarm["blocked"] == "" and int(_e.march_slots()["used"]) == 0 and int(_e.status()["army_supply"]) * 10 > int(_e.status()["army_limit"]) * 9 and _e.call_invasion() == "":
+		_did(t, "call the Chorus")
 	var slots: Dictionary = _e.march_slots()
 	var sites: Array = _e.world()["sites"]
 	var home: Dictionary = sites.filter(func(site: Dictionary) -> bool: return site["id"] == "home")[0]
@@ -227,7 +236,7 @@ func _march(t: int) -> void:
 			if site["owner"] != "" and _fresh(site) and _wins(army, site) and _e.send("attack", site["id"], army) == "":
 				_did(t, "take a deposit")
 				return
-	if free > (0 if gathering else 1) or (free > 0 and t < 600):
+	if free > (0 if gathering else 1) or (free > 0 and t < HOUR):
 		for site: Dictionary in sites.slice(0, 30):
 			if site["kind"] in ["monster", "nest", "rival"] and (t > HOUR or site["kind"] != "rival") and _fresh(site) and _wins(army, site) and _e.send("attack", site["id"], army) == "":
 				_did(t, "attack " + String(site["kind"]))
@@ -305,6 +314,15 @@ func _first_hour() -> void:
 			n += 1 if int(did[0]) >= start and int(did[0]) < start + VISIT and did[1] != "collect" else 0
 		windows.append(str(n))
 	print("choices made in each 5 minutes: ", " ".join(windows))
+	var waits: PackedStringArray = []
+	var last: int = 0
+	for did: Array in _done:
+		if did[1] == "collect" or last > 1800:
+			continue
+		if int(did[0]) - last >= 90:
+			waits.append("%d:%02d-%d:%02d" % [last / 60, last % 60, int(did[0]) / 60, int(did[0]) % 60])
+		last = int(did[0]) + (RIFT_BATTLE if did[1] == "rift" else 0)
+	print("waits of 90 s and more in the first 30 minutes: ", ", ".join(waits))
 
 
 func _print_line(label: String, t: int) -> void:
@@ -312,9 +330,9 @@ func _print_line(label: String, t: int) -> void:
 	var levels: PackedStringArray = []
 	for building: Dictionary in _e.buildings():
 		levels.append("%s %d" % [String(building["type"]).left(6), building["level"]])
-	print("%s: Nexus %d, army %d of %d supply, alloy %d energy %d (cap %d), %d upgrades, Rift %d, battles won %d lost %d, raids on us held %d fell %d, fights for our camps and teams %d, help came %d" % [label, _e.nexus(),
+	print("%s: Nexus %d, army %d of %d supply, alloy %d energy %d (cap %d), %d upgrades, Rift %d, battles won %d lost %d, raids on us held %d fell %d, fights for our camps and teams %d, help came %d, the Chorus beaten %d lost to %d" % [label, _e.nexus(),
 		_e.status()["army_supply"], _e.status()["army_limit"], res["alloy"]["amount"], res["energy"]["amount"], res["alloy"]["cap"], _built.size(), _e.rift()["best"],
-		_raids["won"], _raids["lost"], _raids["held"], _raids["fell"], _raids["ground"], _raids["guild"]])
+		_raids["won"], _raids["lost"], _raids["held"], _raids["fell"], _raids["ground"], _raids["guild"], _raids["beaten"], _raids["lost to"]])
 	print("   ", ", ".join(levels))
 
 

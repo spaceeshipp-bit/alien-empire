@@ -49,8 +49,15 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
   - a lost attack that did too little to count as a hit tells only of those it killed: `sides.them` has those alone, and `towers` is `{}`
   - every battle report has `no_bed` {unit: n}: wounded of yours who died because the Hospital was full. For an army away from home it fills in when that army is back, and the report is unread again. Your attacks have `scouted`: whether you had a fresh report on the place when the army left. Attacks on your base have `integrity`: what is left after it, 0 if it was overrun
   - who wins an attack on a deposit works it: the march's order becomes `gather`
+  - **the Chorus marches on the base** (the build prompt's base invasions): `invasion() -> {"coming", "first", "level", "departs", "arrives", "army" (alien id: n), "strength" {"you", "them"} as things stand now, "reward", "next_at", "blocked"}`, and while one is coming `x`, `y`, the nest it comes from. `call_invasion()` has one set out now, at most every 2 hours. Events: `invasion_incoming` {arrives, first, army} and `invasion` {won, report, first}
+    - the first sets out 10 to 11 minutes after a new game and takes 3; later ones come 8 hours after the last and take 10 minutes. One sets out only after the player has done something since the last, so at most one comes while they're away
+    - it isn't in `marches()`. Guildmates, `call_help()`, the shelter and the Ward Note work as in a raid
+    - its report is a battle report on `home` with `invasion` true and `them.site` "". `loot` is the reward, {} when lost
+    - losing costs the reward and wounds. No resources, no Integrity, and nobody dies: those without a bed fight on
+    - about 75% of a full army at home holds it, and 40% the first time
   - a beginner can always start again: healing is free below Nexus 3 (`fight.heal_free_below_nexus`), units and Nexus 3 are cheap early (`early_cost_bp`), and no site at the door is above tier 2
-  - `bad_matchups` and `good_matchups` list a unit only when its match-up is at least 15% off even
+  - **builder's choices the owner can change** (provisional): the cuts for hitting far weaker colonies and for hitting the same one again also shrink what the army can carry; a lost attack counts as a hit on a colony only if it did partial-breach damage or killed a quarter of the garrison's HP; marches are half as long at Nexus 1 and 2 (`march.early_travel_bp`)
+  - a report's reasons name `bad_matchups` or `good_matchups` only when the troops' match-ups differ by at least 15%
   - speed-ups are earned by winning fights and work on anything: `speedups() -> {"seconds"}` and the command `speed_up(what, id, seconds)`: `build` with a building id, `train` with a unit id, `heal` with "". It takes no more than the work needs. A battle report has the `speedup_s` it won
   - boosts are `war_note` and `ward_note`; `set_boost("")` stops the note. Glass is a third resource, `glass`
 - The world (D-050 to D-052), all in config under `map` and `gates`:

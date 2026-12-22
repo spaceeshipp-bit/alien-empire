@@ -1,5 +1,5 @@
 {
- "config_hash": "b9f946ea1b64f7d1dbc7f89ea9125efedaf0b96906c64871d0999a123ccd5682",
+ "config_hash": "7ff8764815d754eab541ccfa13c9632e1f8c6e682fe8ff25eff6ebb217eb4cc1",
  "data": {
   "counters": {
    "counters": {
@@ -141,8 +141,8 @@
      8000
     ],
     "limit_supply": 40,
-    "limit_supply_per_barracks_level": 3,
-    "limit_supply_per_nexus_level": 4,
+    "limit_supply_per_barracks_level": 1,
+    "limit_supply_per_nexus_level": 2,
     "max_batch_supply": 40,
     "max_batch_supply_per_level": 10,
     "shelter_supply": 30,
@@ -371,11 +371,11 @@
    },
    "economy": {
     "alloy_per_hour": 64,
-    "beds_without_hospital": 4,
+    "beds_without_hospital": 3,
     "energy_per_hour": 42,
     "glass_cap": 1000,
     "held_s": 28800,
-    "hospital_beds": 10,
+    "hospital_beds": 6,
     "secured": 1000,
     "storage": 5000
    },
@@ -499,6 +499,28 @@
     "production_bp": 12500,
     "secured_bp": 13500,
     "storage_bp": 14500
+   },
+   "invasions": {
+    "back_s": 120,
+    "call_every_s": 7200,
+    "every_s": 28800,
+    "first_march_s": 180,
+    "first_s": 600,
+    "first_share_bp": 7000,
+    "first_spread_s": 60,
+    "march_s": 600,
+    "mix_percent": [
+     50,
+     30,
+     20
+    ],
+    "reward": {
+     "alloy": 700,
+     "energy": 400,
+     "glass": 2
+    },
+    "share_bp": 10000,
+    "speedup_per_level_s": 600
    },
    "map": {
     "alien_growth_bp": 10500,
@@ -648,6 +670,11 @@
     "camp_reach_tiles": 6,
     "camp_s": 43200,
     "camp_speed_bp": 15000,
+    "early_travel_bp": [
+     5000,
+     5000,
+     7500
+    ],
     "extra_slot_nexus": 15,
     "far_from_tiles": 10,
     "max_s": 7200,
@@ -725,11 +752,11 @@
     "garrison_supply_per_level": 1,
     "grudge_max": 30,
     "grudge_per_hit": 10,
-    "guess_out_bp": 8000,
     "guild_gift_reinforce": 3,
     "help_bp": 2000,
     "level_up_growth_bp": 12500,
     "level_up_s": 43200,
+    "look_again_s": 900,
     "memory_s": 21600,
     "muster_bp": 20000,
     "musters": 3,
@@ -788,7 +815,8 @@
      ]
     },
     "raid_tiles": 40,
-    "reckless_bp": 800,
+    "reckless_bp": 2000,
+    "reckless_odds_bp": 7500,
     "regrow_bp": 2500,
     "temperaments": [
      {
@@ -887,12 +915,12 @@
      "building": "barracks",
      "building_level": 1,
      "cost": {
-      "alloy": 52,
-      "energy": 20
+      "alloy": 26,
+      "energy": 10
      },
      "hp_x100": 10000,
      "id": "trooper_squad",
-     "load": 20,
+     "load": 40,
      "speed_bp": 10000,
      "threat_bp": 10000,
      "train_s": 8
@@ -902,12 +930,12 @@
      "building": "barracks",
      "building_level": 3,
      "cost": {
-      "alloy": 104,
-      "energy": 76
+      "alloy": 52,
+      "energy": 38
      },
      "hp_x100": 17000,
      "id": "ghost_infiltrator",
-     "load": 15,
+     "load": 30,
      "speed_bp": 11000,
      "threat_bp": 6000,
      "train_s": 22
@@ -917,12 +945,12 @@
      "building": "vehicle_factory",
      "building_level": 1,
      "cost": {
-      "alloy": 112,
-      "energy": 68
+      "alloy": 56,
+      "energy": 34
      },
      "hp_x100": 35000,
      "id": "aegis_walker",
-     "load": 30,
+     "load": 60,
      "speed_bp": 9000,
      "threat_bp": 20000,
      "train_s": 22
@@ -932,12 +960,12 @@
      "building": "vehicle_factory",
      "building_level": 2,
      "cost": {
-      "alloy": 160,
-      "energy": 56
+      "alloy": 80,
+      "energy": 28
      },
      "hp_x100": 44000,
      "id": "bulwark_mech",
-     "load": 60,
+     "load": 120,
      "speed_bp": 8000,
      "threat_bp": 20000,
      "train_s": 26
@@ -947,12 +975,12 @@
      "building": "airfield",
      "building_level": 1,
      "cost": {
-      "alloy": 72,
-      "energy": 72
+      "alloy": 36,
+      "energy": 36
      },
      "hp_x100": 14000,
      "id": "hornet_gunship",
-     "load": 10,
+     "load": 20,
      "speed_bp": 13000,
      "threat_bp": 6000,
      "train_s": 18
@@ -962,8 +990,8 @@
      "building": "vehicle_factory",
      "building_level": 5,
      "cost": {
-      "alloy": 440,
-      "energy": 240
+      "alloy": 220,
+      "energy": 120
      },
      "hp_x100": 90000,
      "id": "breacher_titan",

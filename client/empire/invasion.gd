@@ -1,0 +1,183 @@
+extends RefCounted
+## The Chorus marches on the base (docs/BUILD_PROMPT.md, "Base invasions"): the
+## first swarm in a new player's first quarter of an hour, then one every few
+## hours or when the player calls one. It's seen coming, and it's lost only by a
+## base that isn't ready. Losing costs the reward and wounds, never resources, and
+## nobody dies. At most one comes while the player is away. e is the empire.
+
+const FULL := 10000
+const HOME := "home"
+
+
+static func start(e: RefCounted, now: int) -> void:
+	e._s["invasion"] = {"first": 1, "acted": 0, "level": 0, "army": {}, "from": [], "departs": 0, "arrives": 0, "called_at": 0,
+		"next_at": now + int(e._c["invasions"]["first_s"]) + e._roll(e._c["invasions"]["first_spread_s"])}
+
+
+## The player did something, so the next swarm may set out. One that waited for that gives them a moment first.
+static func acted(e: RefCounted) -> void:
+	var mine: Dictionary = e._s["invasion"]
+	if int(mine["acted"]) == 0:
+		mine["acted"] = 1
+		mine["next_at"] = maxi(int(mine["next_at"]), int(e._s["clock"]) + int(e._c["invasions"]["back_s"]))
+
+
+static func next_moment(e: RefCounted) -> int:
+	var mine: Dictionary = e._s["invasion"]
+	if int(mine["arrives"]) > 0:
+		return mine["arrives"]
+	return int(mine["next_at"]) if int(mine["acted"]) == 1 else 1 << 40
+
+
+static func step(e: RefCounted, now: int) -> void:
+	if next_moment(e) > now:
+		return
+	if int(e._s["invasion"]["arrives"]) > 0:
+		_land(e, now)
+	elif e._attack_on_home().is_empty():
+		_set_out(e, now)
+	else:
+		e._s["invasion"]["next_at"] = now + int(e._c["invasions"]["back_s"])  # one fight at a time
+
+
+static func _blocked(e: RefCounted) -> String:
+	var mine: Dictionary = e._s["invasion"]
+	if not e._attack_on_home().is_empty():
+		return "attack_coming"
+	return "too_soon" if int(mine["called_at"]) > 0 and int(e._s["clock"]) < int(mine["called_at"]) + int(e._c["invasions"]["call_every_s"]) else ""
+
+
+static func call_now(e: RefCounted) -> String:
+	var why: String = _blocked(e)
+	if why == "":
+		e._s["invasion"]["called_at"] = e._s["clock"]
+		_set_out(e, e._s["clock"])
+	return why
+
+
+static func _set_out(e: RefCounted, now: int) -> void:
+	var rules: Dictionary = e._c["invasions"]
+	var mine: Dictionary = e._s["invasion"]
+	var first: bool = int(mine["first"]) == 1
+	var level: int = e.nexus()
+	var home: Array = e._spot(HOME)
+	mine["from"] = home
+	var nearest: int = 1 << 30
+	for id: String in e._index.around(home, 40):
+		if e._kind(id) == "nest" and e._distance(e._spot(id), home) < nearest:
+			nearest = e._distance(e._spot(id), home)
+			mine["from"] = e._spot(id)
+	var supply: int = e.supply_limit(level) * int(rules["first_share_bp" if first else "share_bp"]) / FULL
+	var kinds: Array = e._aliens.keys().filter(func(id: String) -> bool: return int(e._units[e._aliens[id]]["max_per_army"]) == 0)
+	mine["army"] = {}
+	for share: int in rules["mix_percent"]:
+		var kind: String = kinds[e._roll(kinds.size())]
+		kinds.erase(kind)
+		mine["army"][kind] = maxi(supply * share / 100 / int(e._units[e._aliens[kind]]["supply"]), 1)
+	mine["level"] = level
+	mine["departs"] = now
+	mine["arrives"] = now + int(rules["first_march_s" if first else "march_s"])
+	e._emit("invasion_incoming", {"arrives": mine["arrives"], "first": first, "army": mine["army"].duplicate()})
+
+
+static func _reward(e: RefCounted, level: int) -> Dictionary:
+	var out: Dictionary = {}
+	var rules: Dictionary = e._c["invasions"]
+	for id: String in rules["reward"]:
+		out[id] = int(rules["reward"][id]) if id == "glass" else e._grow(rules["reward"][id], e._c["map"]["reward_growth_bp"], level - 1)
+	return out
+
+
+static func _swarm(e: RefCounted) -> Array:
+	var power: int = e.WorldMap.power_bp(e, e._s["invasion"]["level"])
+	var out: Array = []
+	for id: String in e._s["invasion"]["army"]:
+		out.append(e._unit_stack(id, e._s["invasion"]["army"][id], power, power))
+	return out
+
+
+## Everyone at home now, helpers included, and the towers. Fills each group's "stacks".
+static func _guard(e: RefCounted, groups: Array) -> Array:
+	var stand: int = FULL + e._pool(e._note(HOME, "defense_bp") + e._gates_of(HOME) * int(e._c["gates"]["defense_bp_each"]))
+	var out: Array = []
+	for group: Dictionary in groups:
+		group["stacks"] = []
+		for unit: String in group["units"]:
+			group["stacks"].append(e._unit_stack(unit, group["units"][unit], stand, FULL, e._owner_level(group["owner"])))
+		out.append_array(group["stacks"])
+	e._tower_stacks(e.nexus(), e._towers_of(e.nexus(), e._c["base_defense"]["order"]), stand, out)
+	return out
+
+
+static func _land(e: RefCounted, now: int) -> void:
+	var rules: Dictionary = e._c["invasions"]
+	var mine: Dictionary = e._s["invasion"]
+	var first: bool = int(mine["first"]) == 1
+	var level: int = mine["level"]
+	var groups: Array = e._defenders(HOME)
+	var swarm: Array = _swarm(e)
+	var guard: Array = _guard(e, groups)
+	var strength: Dictionary = {"you": e.Fight.strength(guard), "them": e.Fight.strength(swarm)}
+	var result: Dictionary = e.Fight.resolve(e._c["fight"], swarm, guard)
+	var won: bool = not result["won"]
+	var hurt: Dictionary = {}
+	for group: Dictionary in groups:
+		var lost: Dictionary = {}
+		for stack: Dictionary in group["stacks"]:
+			if int(stack["left"]) < int(stack["count"]):
+				lost[stack["id"]] = int(stack["count"]) - int(stack["left"])
+		if group["march"] != null:
+			group["march"]["army"] = e._minus(group["march"]["army"], lost)
+			group["march"]["wounded"] = e._plus(group["march"]["wounded"], lost)
+			hurt = e._plus(hurt, lost)
+			if group["march"]["army"].is_empty():
+				e._leave(group["march"])
+			continue
+		var unhurt: Dictionary = e._admit(lost)  # no bed: they fight on instead of dying
+		lost = e._minus(lost, unhurt)
+		for unit: String in lost:
+			e._s["units"][unit]["home"] -= int(lost[unit])
+		hurt = e._plus(hurt, lost)
+	var loot: Dictionary = {}
+	var speedup: int = 0
+	if won:
+		loot = e._gain(_reward(e, level), "won")
+		speedup = int(rules["speedup_per_level_s"]) * level
+		e._s["speedup_s"] = int(e._s["speedup_s"]) + speedup
+	var yours: Dictionary = e._side(guard, hurt)
+	for unit: String in yours:
+		if e._units.has(unit):
+			yours[unit]["lost"] = int(hurt.get(unit, 0))
+	var spot: Array = e._spot(HOME)
+	var report: String = e._file({
+		"kind": "battle", "invasion": true, "first": first, "site": HOME, "site_kind": "home", "place": e._site(HOME)["name"], "level": e.nexus(), "x": spot[0], "y": spot[1],
+		"attacking": false, "won": won, "them": {"site": "", "name": "", "level": level}, "commander": "", "sides": {"you": yours, "them": e._side(swarm, {})},
+		"strength": strength, "towers": e._towers_of(e.nexus(), e._c["base_defense"]["order"]), "breach": result["breach"], "base_damage_bp": result["base_damage_bp"],
+		"loot": loot, "loot_waiting": {}, "speedup_s": speedup, "no_bed": {}, "scouted": false, "overrun": false, "revenge": false, "why": e._why(result["reasons"], false),
+	})
+	mine["first"] = 0
+	mine["acted"] = 0
+	mine["army"] = {}
+	mine["departs"] = 0
+	mine["arrives"] = 0
+	mine["next_at"] = now + int(rules["every_s"])
+	e._emit("invasion", {"won": won, "report": report, "first": first})
+
+
+static func status(e: RefCounted) -> Dictionary:
+	var mine: Dictionary = e._s["invasion"]
+	var coming: bool = int(mine["arrives"]) > 0
+	var level: int = int(mine["level"]) if coming else e.nexus()
+	var out: Dictionary = {"coming": coming, "first": int(mine["first"]) == 1, "level": level, "departs": mine["departs"], "arrives": mine["arrives"],
+		"army": mine["army"].duplicate(), "strength": {}, "reward": _reward(e, level), "next_at": 0 if coming else maxi(int(mine["next_at"]), int(e._s["clock"])), "blocked": _blocked(e)}
+	if coming:
+		out["x"] = mine["from"][0]
+		out["y"] = mine["from"][1]
+		out["strength"] = {"you": e.Fight.strength(_guard(e, e._defenders(HOME))), "them": e.Fight.strength(_swarm(e))}
+	return out
+
+
+## The swarm as call_help() and the guild see it: something that arrives at the base.
+static func as_march(e: RefCounted) -> Dictionary:
+	var mine: Dictionary = e._s["invasion"]
+	return {"id": "invasion%d" % int(mine["arrives"]), "owner": "", "to_site": HOME, "arrives": mine["arrives"]} if int(mine["arrives"]) > 0 else {}
