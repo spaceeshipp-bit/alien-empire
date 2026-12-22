@@ -18,10 +18,11 @@ const Fight := preload("res://empire/fight.gd")
 const WorldMap := preload("res://empire/world_map.gd")
 const Rivals := preload("res://empire/rivals.gd")
 const Rift := preload("res://empire/rift.gd")
+const Invasion := preload("res://empire/invasion.gd")
 const Roads := preload("res://empire/roads.gd")
 const Index := preload("res://empire/index.gd")
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 const BUNDLE := "res://data/config_bundle.json"
 const FULL := 10000
 const HOUR := 3600
@@ -32,11 +33,11 @@ const ORDERS: Array[String] = ["attack", "scout", "gather", "camp", "reinforce"]
 const WORKS: Array[String] = ["build", "train", "heal"]  # what speed-ups work on
 const REPORTS_KEPT := 50
 ## Every reason a command or a "blocked" field can give, besides "" for fine.
-const REASONS: Array[String] = ["already_back", "already_called", "already_off", "already_on", "army_full", "bad_slot", "bad_target", "batch_too_big", "builders_busy",
+const REASONS: Array[String] = ["already_back", "already_called", "already_off", "already_on", "army_full", "attack_coming", "bad_slot", "bad_target", "batch_too_big", "builders_busy",
 	"cannot_carry", "commander_busy", "deposit_taken", "empty_army", "entrenched", "gone", "guildmate", "just_overrun", "locked", "max_count", "max_level",
 	"need_tile", "nexus_level", "no_ground", "no_way", "sealed", "too_many_gates", "no_march_slots", "no_room", "no_scouts", "no_troops", "no_wounded", "no_attack", "nobody_free", "nobody_there", "no_speedups", "nothing_running", "not_enough_alloy", "not_enough_energy",
 	"not_enough_glass", "nothing_waiting", "one_per_army", "protected", "queue_busy", "rift", "save_damaged", "save_version", "shelter_full", "slot_taken", "storage_full",
-	"tier_too_high", "tier_too_low", "tile_taken", "too_deep", "too_many_troops", "unknown", "upgrading"]
+	"tier_too_high", "tier_too_low", "tile_taken", "too_deep", "too_many_troops", "too_soon", "unknown", "upgrading"]
 ## Every key a battle report's "why" can have, and its args. Percentages compare you with them: 150 is half as much again.
 const WHYS: Array[String] = ["more_strength", "less_strength",  # {0} percent
 	"good_matchups", "bad_matchups",  # {0} percent
@@ -47,7 +48,7 @@ const WHYS: Array[String] = ["more_strength", "less_strength",  # {0} percent
 	"unit_beat"]  # your {0} beat their {1}
 ## State fields that hold a moment, for a phone whose clock went back.
 const TIMES: Array[String] = ["clock", "started", "at", "ends", "starts", "departs", "arrives", "res_at", "integrity_at", "next_act",
-	"next_level", "next_mood", "respawns", "respawns_at", "next_glass", "protected_until", "rested_until", "ready_at", "plays_until", "yield_at", "day_start", "stale_at", "next_spawn"]
+	"next_level", "next_mood", "respawns", "respawns_at", "next_glass", "protected_until", "rested_until", "ready_at", "plays_until", "yield_at", "day_start", "stale_at", "next_spawn", "next_at", "called_at"]
 
 var _c: Dictionary = {}  # data.empire
 var _units: Dictionary = {}  # unit id -> its raids.json and empire.json entries together
@@ -90,6 +91,7 @@ func new_game(config: Dictionary, seed: int, now: int) -> void:
 	for id: String in _units:
 		_s["units"][id] = {"home": int(start["units"].get(id, 0)), "wounded": 0, "sheltered": 0}
 	Rift.start(self)
+	Invasion.start(self, now)
 	_index.rebuild(_s)
 	WorldMap.fill(self)
 
@@ -102,7 +104,7 @@ func restore(saved: Dictionary, now: int) -> String:
 	var state: Variant = _whole(saved)
 	if typeof(state) != TYPE_DICTIONARY or int(state.get("version", 0)) != SAVE_VERSION:
 		return "save_version"
-	for key: String in ["rng", "next_id", "clock", "res", "buildings", "units", "training", "healing", "marches", "sites", "reports", "boost", "hits", "commanders", "rift"]:
+	for key: String in ["rng", "next_id", "clock", "res", "buildings", "units", "training", "healing", "marches", "sites", "reports", "boost", "hits", "commanders", "rift", "invasion"]:
 		if not state.has(key):
 			return "save_damaged"
 	for id: String in RESOURCES:
@@ -227,6 +229,7 @@ func _next_moment() -> int:
 		next = mini(next, _s["healing"]["ends"])
 	if String(_s["boost"]["id"]) != "":
 		next = mini(next, _s["boost"]["ready_at"] if int(_s["boost"]["ready_at"]) > 0 else _s["boost"]["plays_until"])
+	next = mini(next, Invasion.next_moment(self))
 	next = mini(next, _index.next_due())
 	return next
 
@@ -268,6 +271,7 @@ func _step(now: int) -> void:
 			if _holder(id).is_empty():
 				WorldMap.stock_aliens(self, site)
 		_index.site(id)
+	Invasion.step(self, now)
 	if int(_s["next_spawn"]) <= now:
 		_s["next_spawn"] = int(_s["next_spawn"]) + HOUR
 		WorldMap.hourly(self)
@@ -425,6 +429,7 @@ func _lacks(cost: Dictionary) -> String:
 
 
 func _pay(cost: Dictionary) -> void:
+	Invasion.acted(self)
 	for id: String in cost:
 		_s["res"][id] = int(_s["res"][id]) - int(cost[id]) * HOUR
 
@@ -695,8 +700,9 @@ func help() -> Dictionary:
 	return {"blocked": _help_blocked(), "coming": coming}
 
 
+## The next attack on the base: a rival's march, or the Chorus's swarm.
 func _attack_on_home() -> Dictionary:
-	var next: Dictionary = {}
+	var next: Dictionary = Invasion.as_march(self)
 	for march: Dictionary in _index.marches_to(HOME):
 		if _hostile(march) and (next.is_empty() or int(march["arrives"]) < int(next["arrives"])):
 			next = march
@@ -769,6 +775,19 @@ func commanders() -> Array:
 	return Rift.commanders(self)
 
 
+## The Chorus's swarm (invasion.gd): the one on its way, or when the next may set out.
+func invasion() -> Dictionary:
+	return Invasion.status(self)
+
+
+## Has the next swarm set out now.
+func call_invasion() -> String:
+	var why: String = Invasion.call_now(self)
+	if why == "":
+		Invasion.acted(self)
+	return why
+
+
 func rift() -> Dictionary:
 	return Rift.status(self)
 
@@ -837,6 +856,7 @@ func collect(building_id: String) -> String:
 	var got: Dictionary = _gain({id: int(building["held"]) / HOUR}, "made")
 	if got.is_empty():
 		return "storage_full"
+	Invasion.acted(self)
 	building["held"] = int(building["held"]) - int(got[id]) * HOUR
 	return ""
 
@@ -1031,6 +1051,16 @@ func heal() -> String:
 	return ""
 
 
+## The supply of the player's armies that won't be home by a moment.
+func _supply_out(by: int) -> int:
+	var sum: int = 0
+	for march: Dictionary in _index.marches_by(HOME):
+		var home_at: int = int(march["arrives"]) + (int(march["arrives"]) - int(march["departs"]) if march["phase"] == "out" else 0)
+		if march["phase"] == "busy" or home_at > by:
+			sum += _supply_of(march["army"])
+	return sum
+
+
 ## Supply hidden in the shelter, and how much fits.
 func shelter_room() -> Dictionary:
 	var hidden: Dictionary = {}
@@ -1197,6 +1227,9 @@ func _travel_s(owner: String, order: String, from: Array, to: Array, army: Dicti
 		length = int(Roads.way(self, from, to, []).get("length", 0))
 	var near: int = mini(length, int(rules["far_from_tiles"]) * 100)  # past that they're on the road, and faster
 	var s: int = int(rules["base_s"]) + (near * int(rules["per_tile_s"]) + (length - near) * int(rules["per_far_tile_s"])) / 100 * FULL / speed
+	var early: Array = rules["early_travel_bp"]
+	if _owner_level(owner) <= early.size():  # a beginner's marches are short
+		s = s * int(early[_owner_level(owner) - 1]) / FULL
 	return clampi(s, rules["min_s"], rules["max_s"])
 
 
@@ -1459,6 +1492,7 @@ func send(order: String, target: Variant, army: Dictionary, commander: String = 
 		_pay({"energy": _c["march"]["scout_energy"]})
 		army = {}
 		commander = ""
+	Invasion.acted(self)
 	for id: String in army:
 		_s["units"][id]["home"] -= int(army[id])
 	if order == "attack" and _kind(to_site) == "rival":
@@ -1758,6 +1792,7 @@ func _scout(march: Dictionary, site: Dictionary, now: int) -> void:
 	elif id == HOME:
 		var by: Dictionary = _site(march["owner"])
 		by["saw"] = _sight(HOME)  # all a rival ever knows of the player
+		by["saw"]["out"] = _supply_out(_s["clock"])
 		_emit("scouted_by", {"site": march["owner"], "from_name": by["name"], "report": _file({"kind": "scouted_by", "site": march["owner"], "site_kind": by["kind"], "place": by["name"], "level": by["level"]})})
 
 
