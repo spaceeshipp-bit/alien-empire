@@ -192,6 +192,9 @@ class Rules:
             cost = grow(base, g["cost_bp"], level - 1)
             if kind == "command_nexus":
                 cost = cost * g["nexus_multiplier_bp"] // FULL
+            early = g.get("early_cost_bp", [])
+            if level <= len(early):
+                cost = cost * early[level - 1] // FULL
             if cost > 0:
                 out[res] = cost
         return out

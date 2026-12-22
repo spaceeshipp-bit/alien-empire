@@ -109,7 +109,7 @@ def _ints(value: Any) -> Any:
 
 def armies(rules: Rules, supply: int, units: list[str], steps: int = 4, titan: bool = True) -> list[dict[str, int]]:
     """Every split of `supply` over `units` in `steps` equal parts, and each again with the one Breacher.
-    What a part can't fill goes to Trooper squads, so every army uses the same supply to within one."""
+    What a part can't fill goes to another unit of the same army, so armies use the same supply to within one unit."""
     plain = [u for u in units if rules.units[u]["max_per_army"] == 0]
     siege = [u for u in units if rules.units[u]["max_per_army"] == 1]
     out, seen = [], set()
@@ -126,10 +126,11 @@ def armies(rules: Rules, supply: int, units: list[str], steps: int = 4, titan: b
                 if n:
                     army[unit] = n
                     used += n * rules.units[unit]["supply"]
-            filler = plain[0]
-            extra = (room - used) // rules.units[filler]["supply"]
-            if extra and parts[0] > 0:
-                army[filler] = army.get(filler, 0) + extra
+            for unit in sorted((u for u, part in zip(plain, parts) if part > 0), key=lambda u: -rules.units[u]["supply"]):
+                extra = (room - used) // rules.units[unit]["supply"]
+                if extra:
+                    army[unit] = army.get(unit, 0) + extra
+                    used += extra * rules.units[unit]["supply"]
             if with_siege:
                 army[siege[0]] = 1
             key = tuple(sorted(army.items()))
