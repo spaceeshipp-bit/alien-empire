@@ -530,7 +530,8 @@ func _finish() -> void:
 	if won and not EmpireRun.rift_run.is_empty():
 		var paid: Dictionary = EmpireRun.finish_rift(stars)
 		lines.append(S.t("rift.paid", [Look.words(paid["resources"]), int(paid["xp"])]))
-	_hud.show_end(won, "\n".join(lines), S.t("stage." + next) if not next.is_empty() else "")
+	_hud.show_end(won, "\n".join(lines), S.t("stage." + next) if not next.is_empty() else "",
+			"" if EmpireRun.rift_run.is_empty() else S.t("dev.back"))
 	print("Battle %s: %s at tick %d, lives %d, kills %d, credits %d, hash %s" % [
 		_stage["id"], result["outcome"], result["ticks"], result["lives"], result["kills"],
 		int(result["credits_x100"]) / 100, result["final_hash"]])

@@ -76,6 +76,7 @@ func _upgrade(b: Dictionary) -> void:
 	if int(b["upgrade_ends"]) > 0:
 		box.add_child(Look.label(S.t("upgrade.going" if level > 0 else "upgrade.building", [level + 1]), 24, Palette.HEAT))
 		progress(int(b["upgrade_ends"]), int(b["upgrade_s"]), Palette.HEAT, box)
+		hurry("build", str(b["id"]), int(b["upgrade_ends"]), box)
 		return
 	if str(b["blocked"]) == "max_level":
 		note(S.t("upgrade.top"), Palette.EYE, box)
@@ -180,6 +181,7 @@ func _unit_card(t: Dictionary) -> void:
 	if int(have.get("training", 0)) > 0:
 		box.add_child(Look.label(S.t("train.going", [int(have["training"])]), 21, Palette.HEAT))
 		progress(int(have["training_ends"]), int(t["train_s"]) * int(have["training"]), Palette.HEAT, box)
+		hurry("train", unit, int(have["training_ends"]), box)
 	var reason: String = str(t["blocked"])
 	if not reason.is_empty():
 		var opens: bool = reason == "locked" and int(t["building_level"]) > int(building()["level"])
@@ -232,6 +234,7 @@ func _heal() -> void:
 	box.add_child(units_row(hurt))
 	if int(h["heal_ends"]) > 0:
 		progress(int(h["heal_ends"]), int(h["heal_s"]), Palette.CLAN, box)
+		hurry("heal", "", int(h["heal_ends"]), box)
 		return
 	var row: HBoxContainer = Look.row(16)
 	box.add_child(row)

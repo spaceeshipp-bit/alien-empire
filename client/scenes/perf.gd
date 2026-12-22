@@ -1,6 +1,6 @@
 extends Node2D
 ## The performance screen (M1 done-when: 60 fps on a low-end phone). It plays
-## the two worst cases at full detail, then again at low detail:
+## the three worst cases at full detail, then again at low detail:
 ##
 ##   wave   a real battle on the battle screen's own map: about 290 aliens of
 ##          every kind held at the build prompt's ceiling of 300 entities, 13
@@ -8,6 +8,9 @@ extends Node2D
 ##          kills, splinters and splashes. The sim runs too, as in play.
 ##   raid   60 units a side in a rival's base, with domes, walls, damaged and
 ##          disabled towers, about 90 shots and 3 explosions a second.
+##
+##   base   the whole base at its highest look, under attack: every building,
+##          the guns and beacons, drones and haulers, two upgrades running.
 ##
 ## It shows each one's frame times at the 50th, 95th and 99th percentile, the
 ## time spent in scripts, and one RESULT line, so a screenshot is the evidence.
@@ -27,10 +30,12 @@ const FxLayer := preload("res://game/fx_layer.gd")
 const JsonFile := preload("res://sim/core/json_file.gd")
 const Stage := preload("res://sim/core/stage.gd")
 const SimLibrary := preload("res://ui/sim_library.gd")
+const ColonyView := preload("res://game/base/colony_view.gd")
+const Plan := preload("res://game/base/plan.gd")
 const Palette := preload("res://art/palette.gd")
 
 ## Each run: which case, and whether at low detail.
-const RUNS := [["wave", false], ["raid", false], ["wave", true], ["raid", true]]
+const RUNS := [["wave", false], ["raid", false], ["base", false], ["wave", true], ["raid", true], ["base", true]]
 const STAGE := "landfall_02"
 ## 60 fps and 30 fps, with a little room for the jitter of a frame that did make its slot.
 const FPS60_MS := 18.0
@@ -72,6 +77,7 @@ var _scripts := PackedFloat32Array()
 var _results: Array = []  # [case, low, entities, frame p50, p95, p99, script p50, p95]
 var _started_usec: int = 0
 var _draws: int = 0
+var _textures: int = 0  # bytes
 var _label: Label
 var _verdict: Label
 var _switch: Button
@@ -167,6 +173,7 @@ func _next_run() -> void:
 	_scripts.clear()
 	_elapsed = 0.0
 	_draws = 0
+	_textures = 0
 	_skip = WARM_FRAMES
 	_case = Node2D.new()
 	_case.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -179,6 +186,8 @@ func _next_run() -> void:
 	seed(20261222)  # the same sparks each time
 	if kind == "wave" and _config != null:
 		_step = _start_wave()
+	elif kind == "base":
+		_step = _start_base()
 	else:
 		_step = _start_raid()
 
@@ -203,6 +212,7 @@ func _process(delta: float) -> void:
 func _scripts_done() -> void:
 	if _skip <= 0 and _run < RUNS.size() and _started_usec > 0:
 		_scripts.append((Time.get_ticks_usec() - _started_usec) / 1000.0)
+		_textures = maxi(_textures, int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)))
 		_draws = maxi(_draws, int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)))
 
 
@@ -210,7 +220,7 @@ func _finish_run() -> void:
 	_frames.sort()
 	_scripts.sort()
 	_results.append([RUNS[_run][0], RUNS[_run][1], _entities, _percentile(_frames, 0.5), _percentile(_frames, 0.95),
-			_percentile(_frames, 0.99), _percentile(_scripts, 0.5), _percentile(_scripts, 0.95), _draws])
+			_percentile(_frames, 0.99), _percentile(_scripts, 0.5), _percentile(_scripts, 0.95), _draws, _textures])
 	_next_run()
 	_show()
 	if _results.size() == RUNS.size():
@@ -256,12 +266,38 @@ func _show() -> void:
 			"%d×%d%s · Godot %s%s" % [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y,
 			" at %d Hz" % hertz if hertz > 0 else "", Engine.get_version_info()["string"],
 			"" if not OS.is_debug_build() else " · debug build, slower"],
-			"ms a frame: p50 / p95 / p99 · scripts p50 / p95 · draws"])
+			"ms a frame: p50 / p95 / p99 · scripts p50 / p95 · draws · texture MB"])
 	for r: Array in _results:
-		lines.append("%s %s (%d): %.1f / %.1f / %.1f · %.1f / %.1f · %d · %s" % [String(r[0]).capitalize(), "low" if r[1] else "full",
-				r[2], r[3], r[4], r[5], r[6], r[7], r[8],
+		lines.append("%s %s (%d): %.1f / %.1f / %.1f · %.1f / %.1f · %d · %d · %s" % [String(r[0]).capitalize(), "low" if r[1] else "full",
+				r[2], r[3], r[4], r[5], r[6], r[7], r[8], int(r[9]) >> 20,
 				"60 fps" if r[4] <= FPS60_MS else ("30 fps" if r[4] <= FPS30_MS else "too slow")])
 	_label.text = "\n".join(lines)
+
+
+# --- The base: everything built, under attack ----------------------------------------------
+
+func _start_base() -> Callable:
+	var colony := ColonyView.new()
+	_case.add_child(colony)
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	colony.set_area(Rect2(0, TOP, view.x, view.y - TOP))
+	var buildings: Array = []
+	for type: String in Plan.SPOTS:
+		for i in (Plan.SPOTS[type] as Array).size():
+			var works: int = 3600 if type in ["barracks", "alloy_extractor"] and i == 0 else 0
+			buildings.append({"id": "%s_%d" % [type, i], "type": type, "level": 20, "slot": buildings.size(), "upgrade_ends": works, "upgrade_s": 7200})
+	colony.show_buildings(buildings, {})
+	for id: String in colony.views:
+		colony.views[id].show_stock({"alloy": 1.0, "energy": 1.0, "glass": 1.0})
+		colony.views[id].show_bubble("up")
+	colony.rampart.show_towers({"pulse_turret": 5, "flak_battery": 3, "railgun": 3, "plasma_torch": 2, "ion_disruptor": 2})
+	colony.rampart.alarm(true)
+	_entities = colony.views.size()
+	_time = 0.0
+	return func(delta: float) -> void:  # pans end to end, so every building is drawn
+		_time += delta
+		colony.zoom = 0.68
+		colony.look_at_place(Vector2(Plan.SIZE.x / 2.0, Plan.SIZE.y * (0.5 + 0.5 * sin(_time))), 0.5, true)
 
 
 # --- The wave: a real battle, crowded -----------------------------------------------------

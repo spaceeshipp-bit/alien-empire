@@ -80,6 +80,8 @@ func _open_first() -> void:
 	elif colony.views.has(wanted):
 		_show(colony.views[wanted])
 		shell.open("building", wanted)
+	elif not EmpireRun.lost.is_empty():
+		shell.open("lost")
 	elif EmpireRun.away_seconds >= AWAY_S and not EmpireRun.away_told:
 		shell.open("away")
 	EmpireRun.away_told = true

@@ -157,6 +157,8 @@ func _toll(r: Dictionary) -> void:
 	var words: String = Look.words(r["loot"])
 	if not words.is_empty():
 		note(S.t("report.loot" if gained else "report.robbed", [words]), Palette.CLAN if gained else Palette.DANGER)
+	if int(r.get("speedup_s", 0)) > 0:
+		note(S.t("report.speedup", [Clock.short(int(r["speedup_s"]))]), Palette.EYE)
 	var lying: String = Look.words(r.get("loot_waiting", {}))
 	if not gained and not lying.is_empty():
 		note(S.t("report.uncollected", [lying]), Palette.RIVAL)

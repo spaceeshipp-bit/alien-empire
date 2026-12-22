@@ -54,6 +54,6 @@ func _row(r: Dictionary) -> void:
 	var site: String = str(r["site"])
 	var seek: Button = Look.button("", func() -> void: shell.show_site(site), Palette.MUTED, 54)
 	seek.icon = Plan.icon("map")
-	seek.custom_minimum_size.x = 60
+	seek.custom_minimum_size = Vector2(84, 72)  # as tall as its row
 	seek.visible = not you and not site.is_empty()
 	row.add_child(seek)

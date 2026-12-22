@@ -118,6 +118,20 @@ The base (`client/scenes/base.gd`, `client/game/base/`, D-053) is a fortress on 
 - **To replace the art:** put `<building>_<look>.webp` or `.png` next to the `.svg`, at any size; it's used instead. Everything that depends on how a building is drawn (size, height, lights, moving parts) is in `client/game/base/dress.gd`. Set `MOVING` to false there and plain images are enough. Widths and footprints are in `client/art/buildings/info.gd`, from `tools/art/buildings.py`.
 - **Where things stand** is in `client/game/base/plan.gd`. The ground, roads and bunkers are one still mesh (`colony_ground.gd`).
 - **The wall** (`rampart.gd`) carries the towers the base really has, drawn small. At rest its light is a dim cyan. While an attack is on its way it turns red, the guns sweep and beacons turn. It swells slowly and never flashes.
+- **Text and touch:** the build prompt gives no sizes, so Android's are used, at 2 px to 1 dp on the 720 px layout. Text is at least 22 px (11 sp), and building names stay 24 px on screen at any zoom. Buttons are at least 96 px (48 dp) tall, except in the top bar and the ranking rows, which are a little shorter (`look.gd`).
+- **What it costs now**, measured on the builder's machine, which has no graphics chip. The milliseconds only compare screens with each other; draws and memory are the same everywhere.
+
+  | Screen | Frame | Draws | Video memory | Scripts |
+  | --- | --- | --- | --- | --- |
+  | Base, new | 157 ms | 146 | 40 MB | |
+  | Base, Nexus 12, under attack | 227 ms | 207 | 53 MB | 0.5 ms |
+  | Battle, before the first wave | 236 ms | 43 | 20 MB | |
+  | Sector map (opened after the base, whose textures were still loaded) | 155 ms | 147 | 61 MB | |
+
+- **Proposed budget for the new look**, to confirm on a low-end phone (the Performance test now has a base case):
+  - at most 200 draws, 64 MB of video memory and no more than today's frame cost;
+  - one 512 px image per building and look (1.4 MB in memory each), 768 px for the Nexus, the Rift Gate and the Resonance Chamber (3.1 MB each);
+  - one painted ground of about 1440 by 2670 px (15 to 20 MB). It can replace the ground mesh, and nothing else may cover the whole screen.
 - **What you see is true:** the Warehouse yard fills with the stock, the note playing colors the Resonance Chamber, and a bubble over a building always means something to do there. A yellow one is full or urgent.
 
 ### Keeping it cheap
