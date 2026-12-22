@@ -29,6 +29,7 @@ const Shell := preload("res://game/base/shell.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Guide := preload("res://game/base/guide.gd")
 const Reports := preload("res://game/base/reports_panel.gd")
+const AbilityButton := preload("res://game/ability_button.gd")
 const EMPIRE_SAVE := "user://empire_base_test.json"
 const SAVE := "user://campaign_test.json"
 const HINT_SAVE := "user://hints_test.json"
@@ -167,6 +168,7 @@ static func run(host: Node) -> PackedStringArray:
 	_a_quiet_moment(host, expect)
 	_low_detail(expect)
 	_the_pause_menu(host, expect)
+	_an_ability_tapped_twice(host, expect)
 	_the_base(host, expect)
 	_the_base_at_war(host, expect)
 	await _a_crowded_wave(host, config, expect)
@@ -177,6 +179,29 @@ static func run(host: Node) -> PackedStringArray:
 	_the_region(expect)
 	await _orders_on_the_map(host, expect)
 	return failures
+
+
+## A tap that comes too early mustn't swallow the next one; a double tap on a ready ability is one tap.
+static func _an_ability_tapped_twice(host: Node, expect: Callable) -> void:
+	var button := AbilityButton.new()
+	host.add_child(button)
+	button.setup("emp_pulse")
+	var taps: Array[bool] = []
+	button.pressed.connect(func() -> void: taps.append(button.ready_now()))
+	var tap := func() -> void:
+		for down: bool in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = down
+			event.position = button.size / 2.0
+			button._gui_input(event)
+	tap.call()
+	button.show_state(true, 0.0, 0, 0.0)
+	tap.call()
+	expect.call(taps, [false, true], "an early tap, then one that counts")
+	tap.call()
+	expect.call(taps.size(), 2, "a double tap is one tap")
+	button.free()
 
 
 ## Building an army, auto-deploy's order, the best results, and the text raids need.
