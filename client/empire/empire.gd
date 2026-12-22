@@ -1853,11 +1853,11 @@ func _taper(kind: String) -> int:
 	return _taper_now(kind)
 
 
-func _taper_now(kind: String) -> int:
+func _taper_now(kind: String, more: int = 0) -> int:
 	var today: Dictionary = _today()
 	var steps: Array = _c["taper"][kind + "_steps"]
 	for i in steps.size():
-		if int(today[kind]) <= int(steps[i]):
+		if int(today[kind]) + more <= int(steps[i]):
 			return _c["taper"]["pays_bp"][i]
 	return _c["taper"]["pays_bp"][steps.size()]
 
