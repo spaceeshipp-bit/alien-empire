@@ -27,8 +27,8 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import empire_balance as fights  # noqa: E402
-from empire_balance_model import DAY, FULL, HOUR, Rules, grow  # noqa: E402
+import empire_balance as fights
+from empire_balance_model import DAY, FULL, HOUR, Rules, grow
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -312,7 +312,7 @@ def population(rules: Rules, players: int = 280, days: int = 60, seed: int = 1, 
             p.busy.append((now + rules.building_s(kind, level) / speed, kind, which))
 
     def army_limit(p: Player) -> int:
-        level = lambda kind: max(p.levels.get(kind, [0]))  # noqa: E731
+        level = lambda kind: max(p.levels.get(kind, [0]))
         return rules.army_limit(p.nexus(), level("barracks"), level("vehicle_factory"), level("airfield"))
 
     def train(p: Player) -> None:
@@ -457,8 +457,8 @@ def summary(people: list[Player], days: int) -> dict[str, Any]:
         group = [p for p in people if p.style == style]
         if not group:
             continue
-        total = lambda key: sum(p.ledger[key] for p in group)  # noqa: E731
-        fought = lambda key: sum(p.fights[key] for p in group)  # noqa: E731
+        total = lambda key: sum(p.ledger[key] for p in group)
+        fought = lambda key: sum(p.fights[key] for p in group)
         earned = total("made") + total("hunts") + total("raids") + total("rift") + total("packs")
         hours = sum(p.active_s for p in group) / HOUR
         out[style] = {"earned_share": {k: round(total(k) / max(earned, 1), 2) for k in ("made", "hunts", "raids", "rift", "packs")},
@@ -564,7 +564,7 @@ def rift(rules: Rules) -> dict[str, Any]:
         while level < 400 and difficulty(level + 1) <= holds[stage_of(level + 1)][bonus]:
             level += 1
         return level
-    as_configured = lambda level: grow(FULL, r["difficulty_growth_bp"], level - 1)  # noqa: E731
+    as_configured = lambda level: grow(FULL, r["difficulty_growth_bp"], level - 1)
     curves = {"as configured (x%.2f a level)" % (r["difficulty_growth_bp"] / FULL): as_configured}
     for step in (100, 200, 300):
         curves["+%d%% of level 1 a level" % (step // 100)] = (lambda s: lambda level: FULL + s * (level - 1))(step)

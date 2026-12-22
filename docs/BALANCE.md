@@ -245,5 +245,6 @@ Proposed, provisional: **War Voice** +10% attack and +15% march speed; **Ward Vo
 
 - The package in section 4 is measured only in the model. The fight report and the targets must be rerun when it lands.
 - The rules agent's questions listed at the end of section 4.
+- Speed-ups earned by winning fights landed in wt-sim `60d5b95` after these measurements. Their effect on pace and on the marathon ratio is not measured.
 - Hour-by-hour activity for hours 1 to 8 on days 1, 7, 30 and 60 at the current commit. The figures in section 6 are day 30, at the previous commit.
 - Guild fights, rallies, reinforcement between real players, gates and citadel sieges.

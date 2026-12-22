@@ -42,7 +42,7 @@ class Rules:
 
     def __init__(self, balance_dir: Path | None = None, empire: dict[str, Any] | None = None):
         folder = balance_dir or REPO / "config" / "balance"
-        load = lambda name: json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))  # noqa: E731
+        load = lambda name: json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
         self.c: dict[str, Any] = empire if empire is not None else load("empire")
         raids, counters, enemies = load("raids"), load("counters"), load("enemies")
         self.supply = raids["supply"]

@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import empire_balance as fights  # noqa: E402
-import empire_balance_world as world  # noqa: E402
-from empire_balance_model import FULL, Rules, grow, tdiv  # noqa: E402
+import empire_balance as fights
+import empire_balance_world as world
+from empire_balance_model import FULL, Rules, grow, tdiv
 
 
 @pytest.fixture(scope="module")

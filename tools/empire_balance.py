@@ -23,8 +23,8 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import empire_balance_model as model  # noqa: E402
-from empire_balance_model import FULL, Rules  # noqa: E402
+import empire_balance_model as model
+from empire_balance_model import FULL, Rules
 
 REPO = Path(__file__).resolve().parents[1]
 LEVELS = (2, 5, 9, 15)  # Nexus levels the rules agent asked for
@@ -483,7 +483,7 @@ def rivals(rules: Rules, steps: int = 3, sample: int = 60, seed: int = 1) -> lis
         best = [max(range(len(pool)), key=lambda i: net(results[i][j])) for j in range(len(bases))]
         even = [rules.battle(mixed(rules, level, march), level, g, level, towers=t) for g, t in bases]
         shares = sorted(sum(1 for r in row if alive(r)) / len(bases) for row in results)
-        lost = lambda rs: round(sum(rules.supply_of(r["fallen"]) for r in rs) / (march * len(rs)), 2)  # noqa: E731
+        lost = lambda rs: round(sum(rules.supply_of(r["fallen"]) for r in rs) / (march * len(rs)), 2)
         scouted = [results[best[j]][j] for j in range(len(bases))]
         out.append({"level": level, "garrison": rules.rival_garrison_supply(level), "march": march, "bases": len(bases), "fights": len(pool) * len(bases),
                     "blind_army": name(pool[blind]), "blind_wins": round(sum(1 for r in results[blind] if alive(r)) / len(bases), 2),
