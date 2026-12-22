@@ -47,6 +47,7 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
   - `ranking() -> {"boards": [{"id": "power" | "raids" | "rift", "rows": [{"rank", "site", "name", "kind", "level", "score"}]}]}`: the player, rivals and guildmates, best first
   - a battle report on your base has `loot_waiting`: the part of `loot` that was still in the producers
   - who wins an attack on a deposit works it: the march's order becomes `gather`
+  - speed-ups are earned by winning fights and work on anything: `speedups() -> {"seconds"}` and the command `speed_up(what, id, seconds)`: `build` with a building id, `train` with a unit id, `heal` with "". It takes no more than the work needs. A battle report has the `speedup_s` it won
   - boosts are `war_note` and `ward_note`; `set_boost("")` stops the note. Glass is a third resource, `glass`
 - The world (D-050 to D-052), all in config under `map` and `gates`:
   - `world(area = [])`: with `[x, y, width, height]` in tiles, only the sites there. It always has `width`, `height`, `land_radius` (the land is round around the middle), `canyons` [{`x`, `y`, `radius`}] and `bridges` [{`id`, `x`, `y`, `between` (two rings), `owner`}]

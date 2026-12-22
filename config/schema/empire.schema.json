@@ -23,6 +23,7 @@
     "relay",
     "gather",
     "gates",
+    "speedups",
     "boosts",
     "boost_rules",
     "map",
@@ -1074,6 +1075,47 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
+        }
+      }
+    },
+    "speedups": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "per_level_s"
+      ],
+      "properties": {
+        "per_level_s": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "monster",
+            "nest",
+            "rival",
+            "gate"
+          ],
+          "properties": {
+            "monster": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "nest": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "rival": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "gate": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
         }
       }
     },
