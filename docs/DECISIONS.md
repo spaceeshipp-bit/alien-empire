@@ -658,7 +658,35 @@ Every design or technical decision, with its date, the options considered and th
 - **Unchanged until the owner says otherwise:** every other fairness target, including "Marathon progress" (a 12-hour player has at most 1.5 times the 2-hour player's base progress at day 60; it now pulls against this decision, and the owner has been asked), the limits on paid progress, new-player protection and secured resources.
 - **Departs from the build prompt:** the "Casual pace" target, and "Sessions work at any length". The owner's doc changes first; `docs/BUILD_PROMPT.md` stays as it is until then.
 
-### D-050 · 2026-12-22 · The app opens on the base
+### D-050 · 2026-12-22 · A realistic, dark look and a much bigger world
+
+- **Decision (owner):** the first sector map looked "cheap and cheesy". The realistic renders in `docs/art/concept/` ("The world") are the look to aim for, and the map must be bigger and more spread out than they show. It replaces the flat, outlined style on the map and in the base; the tower battles follow.
+- **Builder's numbers, provisional:** the phone version's map grows from 40 by 40 tiles to 120 by 120, nine times the area. Near neighbors stay 1 to 3 minutes away. The edge to the center takes about 25 minutes, so forward camps matter. Places sit in clusters with wilderness between, not evenly.
+- **Reason:** scale and distance make the center a goal for months, and make every long march a risk.
+- **Departs from the build prompt:** its longest march is 20 minutes, across the whole map; `docs/ART.md`'s flat style. The owner's doc changes first.
+- **Before release:** confirm that the Higgsfield plan's terms allow commercial use of any AI-made art the game would ship.
+
+### D-051 · 2026-12-22 · Two thrones instead of one
+
+- **Decision (owner):** the world has two main objectives, not one, so that there is always conflict and equal opportunity to rule. Each gives its rulers its own bonus.
+- **Builder's proposal:** the War Voice (attack and marching) and the Ward Voice (defense, healing and gathering). One guild can't hold both. Everything about them is equal except the kind of bonus.
+- **To prove before it ships:** neither bonus is better (guilds should want both about equally), holding a citadel doesn't snowball, and the holder can be beaten.
+- **Replaces:** the single center in D-050 and the build prompt's Hive Core. The owner's doc changes first.
+
+### D-052 · 2026-12-22 · Room for thousands of players
+
+- **Decision (owner):** the map must be much bigger still, "maybe twice the size", to fit thousands of players without bases crowded side by side.
+- **Builder's numbers, provisional:**
+  - The phone version's map is 240 by 240 tiles, twice as wide as D-050's 120.
+  - The online world is 480 by 480, for about 3,000 players. With 60% of it land, each has about 46 tiles, so neighbors are about 7 tiles apart, a 3-minute march. At 5,000 players that falls to about 5 tiles.
+  - No base may be placed or moved within 4 tiles of another, except a camp.
+  - The edge to a citadel takes about 28 minutes on the phone version's map and just under an hour online, so guilds move forward with camps and bases.
+  - Provinces open as players arrive, so a new world isn't empty either.
+- **Reason:** at 120 by 120, 3,000 bases would stand less than 2 tiles apart.
+- **Departs from the build prompt:** 1,000 active colonies per server, and marches of at most 20 minutes. The owner's doc changes first.
+- **To prove before it ships:** a server and a phone can handle a world this size. Neither has been measured.
+
+### D-053 · 2026-12-22 · The app opens on the base
 
 - **Decision:** the base is the first screen. A shared frame (resources, navigation, alarm, sheets) sits over the base and the map, and one running empire (`client/game/empire_run.gd`) serves both, saved on the phone. The stage select and practice raids open from the Rift Gate. The phone tests (Performance test, Sim tests, Plugin Lab) moved to **gear button > Developer menu**, which can also skip time or start a new colony.
 - **Under threat, honestly:** the alarm shows only for a real march, with its real arrival time. It offers four answers, each lit only when it works: call help, shelter, Ward Note, recall. Reports open with the dead, the wounded and what was taken, then why, then a way to strike back. Nothing on these screens sells anything.

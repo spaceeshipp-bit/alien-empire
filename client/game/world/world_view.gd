@@ -6,6 +6,7 @@ extends Node2D
 signal tapped(at: Vector2)
 signal site_tapped(site_id: String)
 signal march_tapped(march_id: Variant)
+signal battle_tapped(report_id: String)
 signal ground_tapped(tile: Vector2i)
 
 const Palette := preload("res://art/palette.gd")
@@ -16,6 +17,8 @@ const WorldText := preload("res://game/world/world_text.gd")
 const SiteMark := preload("res://game/world/site_mark.gd")
 const MarchLines := preload("res://game/world/march_lines.gd")
 const MarchMark := preload("res://game/world/march_mark.gd")
+
+const BattleShow := preload("res://game/world/battle_show.gd")
 
 const TILE := 100.0
 const ZOOM_MIN := 0.3
@@ -53,6 +56,8 @@ var _goal: Variant = null  # where the camera is gliding to
 var _picked: Variant = null  # a site id, a march id or a Vector2i tile
 var _picked_kind: String = ""
 var _time: float = 0.0
+var _shows: Dictionary = {}  # site id -> BattleShow
+var _show_layer := Node2D.new()
 var _shown := Vector4.INF
 var _more_ground: bool = false
 
@@ -60,7 +65,7 @@ var _more_ground: bool = false
 func _init() -> void:
 	add_child(_abyss)
 	add_child(_board)
-	for layer: Node in [_ground, _ring, _lines, _site_layer, _march_layer]:
+	for layer: Node in [_ground, _ring, _lines, _site_layer, _march_layer, _show_layer]:
 		_board.add_child(layer)
 	_ring.draw.connect(_draw_ring)
 
@@ -136,6 +141,13 @@ func move(clock: float) -> void:
 		var mover: MarchMark = _movers.get(march["id"])
 		if mover == null:
 			continue
+		# Whoever leaves a fight, or stays to work the place, is still in it while it plays.
+		var fighting: bool = march["phase"] != "out" and is_fighting(march.get("from_site" if march["phase"] == "back" else "to_site", ""))
+		if march["phase"] == "back":
+			mover.visible = not fighting
+		if fighting:
+			mover.visible = false
+			continue
 		var at: Vector2 = where(march, clock)
 		mover.position = at + (Vector2(0, -46) / zoom if march["phase"] == "busy" else Vector2.ZERO)
 		mover.scale = Vector2.ONE / zoom * clampf(zoom * 1.5, 0.62, 1.0)  # a little smaller from far off
@@ -145,6 +157,42 @@ func move(clock: float) -> void:
 		lines.append({"a": at, "b": _target(march), "order": march["order"], "back": march["phase"] == "back",
 			"color": WorldArt.color(whose), "danger": incoming.has(march["id"]), "chosen": _picked_kind == "march" and _picked == march["id"]})
 	_lines.marches = lines
+
+
+# --- Fights ---------------------------------------------------------------------------------
+
+## Plays a settled fight from its report, if its place is on the screen. Returns whether it does.
+func show_battle(report: Dictionary) -> bool:
+	var id: String = report["site"]
+	var at: Vector2 = (Vector2(float(report["x"]), float(report["y"])) + Vector2(0.5, 0.5)) * TILE
+	if not get_viewport_rect().grow(-40.0).has_point(to_screen(at)):
+		return false
+	if _shows.has(id):
+		_shows[id].free()
+	var other: String = report["them"]["site"]
+	var from: Vector2 = spot_of(home_id) if report["attacking"] and sites.has(home_id) else spot_of(other) if sites.has(other) else at - Vector2.RIGHT
+	var show := BattleShow.new()
+	_show_layer.add_child(show)
+	show.position = at
+	show.scale = Vector2.ONE / zoom
+	show.play(report, at - from, WorldArt.CHORUS if other.is_empty() else String(owners.get(other, WorldArt.RIVAL)), PackedStringArray(config.unit_ids()))
+	_shows[id] = show
+	_mark_fight(id, true)
+	show.finished.connect(_mark_fight.bind(id, false))
+	show.tree_exiting.connect(func() -> void:
+		_shows.erase(id)
+		_mark_fight(id, false)
+	)
+	return true
+
+
+func is_fighting(site_id: String) -> bool:
+	return _shows.has(site_id) and _shows[site_id].fighting()
+
+
+func _mark_fight(id: String, on: bool) -> void:
+	if _marks.has(id) and is_instance_valid(_marks[id]):
+		_marks[id].fighting = on
 
 
 func whose_march(march: Dictionary) -> String:
@@ -278,6 +326,8 @@ func _apply(all: bool) -> void:
 			for mark: SiteMark in _marks.values():
 				mark.set_zoom(zoom)
 			_lines.zoom = zoom
+			for show: BattleShow in _shows.values():
+				show.scale = Vector2.ONE / zoom
 			_ring.queue_redraw()
 		_shown = now
 		_board.scale = Vector2.ONE * zoom
@@ -332,6 +382,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Picks the army, the site or the ground under a spot on the screen. An army wins over a site.
 func pick_at(at: Vector2) -> void:
+	for id: String in _shows:
+		if Rect2(to_screen(_shows[id].position) - Vector2(120, 180), Vector2(240, 250)).has_point(at):
+			battle_tapped.emit(String(_shows[id].report["id"]))
+			return
 	var best: float = TAP_REACH
 	var hit: Variant = null
 	for id: Variant in _movers:

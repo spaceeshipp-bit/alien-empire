@@ -18,6 +18,7 @@ const WorldView := preload("res://game/world/world_view.gd")
 const WorldHud := preload("res://game/world/world_hud.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
 const EmpireRun := preload("res://game/empire_run.gd")
+const BattleShow := preload("res://game/world/battle_show.gd")
 const MarchLines := preload("res://game/world/march_lines.gd")
 const Empire := preload("res://empire/empire.gd")
 const Shell := preload("res://game/base/shell.gd")
@@ -167,6 +168,7 @@ static func run(host: Node) -> PackedStringArray:
 	_a_cathedral(host, bundle, expect)
 	_the_sector_map(host, bundle, expect)
 	_choosing_an_army(host, bundle, expect)
+	_a_fight_replayed(host, expect)
 	await _orders_on_the_map(host, expect)
 	return failures
 
@@ -578,6 +580,29 @@ static func _choosing_an_army(host: Node, bundle: Dictionary, expect: Callable) 
 	expect.call(facing["strong"].any(func(klass: String) -> bool: return facing["weak"].has(klass)), false, "a class is never both")
 	expect.call(facing["strong"].is_empty() or facing["weak"].is_empty(), false, "one kind of unit beats some and loses to some")
 	hud.free()
+
+
+## The replay ends on the report's numbers and never shows a fallen kind still standing.
+static func _a_fight_replayed(host: Node, expect: Callable) -> void:
+	var sides: Dictionary = {"you": {"trooper_squad": {"sent": 20, "lost": 7}, "bulwark_mech": {"sent": 1, "lost": 0}},
+		"them": {"swarmer": {"sent": 30, "lost": 30}, "hive_carrier": {"sent": 1, "lost": 1}}}
+	expect.call(BattleShow.pictures_of(sides["you"]), {"trooper_squad": 6, "bulwark_mech": 1}, "pictures by numbers, one at least")
+	var show := BattleShow.new()
+	host.add_child(show)
+	show.play({"id": "r1", "attacking": true, "won": true, "sides": sides}, Vector2.RIGHT, WorldArt.CHORUS, ["trooper_squad", "bulwark_mech"])
+	expect.call([show.left("you"), show.left("them")], [21, 31], "everyone is there at first")
+	var counts: Array = []
+	for i in 42:
+		show.advance(0.1)
+		counts.append(show.left("them"))
+	var falling: Array = counts.duplicate()
+	falling.sort()
+	falling.reverse()
+	expect.call(counts, falling, "the count only goes down")
+	show.advance(0.1)
+	expect.call([show.left("you"), show.left("them"), show.fighting()], [14, 0, false], "it ends on the report")
+	expect.call([BattleShow._standing(show._sides[0]).size(), BattleShow._standing(show._sides[1]).size()], [5, 0], "who's left standing")
+	show.free()
 
 
 ## From a tap to an army on the road and back, on the real rules.

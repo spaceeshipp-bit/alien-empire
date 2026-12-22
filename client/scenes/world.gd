@@ -16,6 +16,7 @@ const WorldText := preload("res://game/world/world_text.gd")
 const Clock := preload("res://game/world/clock.gd")
 
 const SHELL := "res://game/base/shell.gd"
+const FRESH_S := 20  # a fight older than this isn't played any more
 const ALARM := 84.0  # the frame's alarm bar, under its resources
 ## What you can do at each kind of site, best first.
 const ORDERS := {
@@ -61,6 +62,10 @@ func _ready() -> void:
 	_view.site_tapped.connect(open_site)
 	_view.march_tapped.connect(open_march)
 	_view.ground_tapped.connect(open_ground)
+	_view.battle_tapped.connect(func(report_id: String) -> void:
+		if _shell != null:
+			_shell.call("open", "reports", report_id)
+	)
 	_hud.order_chosen.connect(choose_army)
 	_hud.army_changed.connect(func(_army: Dictionary) -> void: _preview())
 	_hud.send_chosen.connect(func(_which: String, army: Dictionary) -> void: _send(army))
@@ -87,11 +92,12 @@ func _add_shell() -> void:
 		_shell = (load(SHELL) as GDScript).new()
 		_shell.set("current", "map")
 		above.add_child(_shell)
-		_shell.connect("news", func(_events: Array) -> void: _refresh())
+		_shell.set("shows_battles", true)
+		_shell.connect("news", _on_news)
 	var second := Timer.new()
 	second.timeout.connect(func() -> void:
 		if _shell == null:
-			EmpireRun.tick()
+			_on_news(EmpireRun.tick())
 		_refresh()
 	)
 	add_child(second)
@@ -109,6 +115,19 @@ func _process(_delta: float) -> void:
 		_hud.low = _shell.call("low") if _shell.has_method("low") else WorldHud.BOTTOM
 		_hud.top = WorldHud.TOP + (0.0 if _view.incoming.is_empty() else ALARM)
 	_point()
+
+
+## A fight that was just settled plays where it happened. One out of sight, or long over, is only told.
+func _on_news(events: Array) -> void:
+	for event: Dictionary in events:
+		if event["kind"] != "battle":
+			continue
+		for report: Dictionary in _empire.reports():
+			if report["id"] == event.get("report", ""):
+				if EmpireRun.now() - int(report["at"]) > FRESH_S or not _view.show_battle(report):
+					_say(S.t("news.battle.won" if report["won"] else "news.battle.lost"))
+				break
+	_refresh()
 
 
 ## Everything that may have changed since the last second.
@@ -253,7 +272,7 @@ func _risks(said: Dictionary) -> Array:
 		elif WorldHud._is_stale(known, now):
 			out.append([S.t("world.stale", [(now - int(known["at"])) / 60]), Palette.RIVAL])
 		if odds >= 0:
-			var grade: int = 0 if odds >= 15000 else 1 if odds >= 9000 else 2 if odds >= 6000 else 3
+			var grade: int = 0 if odds >= 13000 else 1 if odds >= 10000 else 2 if odds >= 5000 else 3
 			out.append([S.t("world.odds." + ["strong", "even", "against", "crushed"][grade]), [Palette.YOU, Palette.TEXT, Palette.RIVAL, Palette.DANGER][grade]])
 	var left: int = 0
 	var troops: Dictionary = _empire.troops()
