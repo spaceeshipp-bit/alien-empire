@@ -79,7 +79,7 @@ static func _set_out(e: RefCounted, now: int, called_before: int = 0) -> void:
 		if e._kind(id) == "nest" and e._distance(e._spot(id), home) < nearest:
 			nearest = e._distance(e._spot(id), home)
 			mine["from"] = e._spot(id)
-	var supply: int = e.supply_limit(level) * int(rules["first_share_bp" if first else "share_bp"]) / FULL * (FULL + int(rules["called_growth_bp"]) * called_before) / FULL
+	var supply: int = _supply(e, level, called_before)
 	var kinds: Array = e._aliens.keys().filter(func(id: String) -> bool: return int(e._units[e._aliens[id]]["max_per_army"]) == 0)
 	mine["army"] = {}
 	for share: int in rules["mix_percent"]:
@@ -92,12 +92,25 @@ static func _set_out(e: RefCounted, now: int, called_before: int = 0) -> void:
 	e._emit("invasion_incoming", {"arrives": mine["arrives"], "first": first, "army": mine["army"].duplicate()})
 
 
-static func _reward(e: RefCounted, level: int) -> Dictionary:
+## How big a swarm is.
+static func _supply(e: RefCounted, level: int, called_before: int) -> int:
+	var rules: Dictionary = e._c["invasions"]
+	var share: int = rules["first_share_bp" if int(e._s["invasion"]["first"]) == 1 else "share_bp"]
+	return e.supply_limit(level) * share / FULL * (FULL + int(rules["called_growth_bp"]) * called_before) / FULL
+
+
+## What winning pays. pays_bp is the taper's share: a win counts as a hunt.
+static func _reward(e: RefCounted, level: int, pays_bp: int) -> Dictionary:
 	var out: Dictionary = {}
 	var rules: Dictionary = e._c["invasions"]
 	for id: String in rules["reward"]:
-		out[id] = int(rules["reward"][id]) if id == "glass" else e._grow(rules["reward"][id], e._c["map"]["reward_growth_bp"], level - 1)
+		var whole: int = int(rules["reward"][id]) if id == "glass" else e._grow(rules["reward"][id], e._c["map"]["reward_growth_bp"], level - 1)
+		out[id] = whole * pays_bp / FULL
 	return out
+
+
+static func _speedup(e: RefCounted, level: int, pays_bp: int) -> int:
+	return int(e._c["invasions"]["speedup_per_level_s"]) * level * pays_bp / FULL
 
 
 static func _swarm(e: RefCounted) -> Array:
@@ -154,11 +167,8 @@ static func _land(e: RefCounted, now: int) -> void:
 	var speedup: int = 0
 	if won:
 		var pays: int = e._taper("hunts")  # like any other fight with the Chorus
-		var reward: Dictionary = _reward(e, level)
-		for id: String in reward:
-			reward[id] = int(reward[id]) * pays / FULL
-		loot = e._gain(reward, "won")
-		speedup = int(rules["speedup_per_level_s"]) * level * pays / FULL
+		loot = e._gain(_reward(e, level, pays), "won")
+		speedup = _speedup(e, level, pays)
 		e._win_speedup(speedup)
 	var yours: Dictionary = e._side(guard, hurt)
 	for unit: String in yours:
@@ -184,8 +194,9 @@ static func status(e: RefCounted) -> Dictionary:
 	var mine: Dictionary = e._s["invasion"]
 	var coming: bool = int(mine["arrives"]) > 0
 	var level: int = int(mine["level"]) if coming else e.nexus()
+	var pays: int = e._taper_now("hunts", 1)
 	var out: Dictionary = {"coming": coming, "first": int(mine["first"]) == 1, "level": level, "departs": mine["departs"], "arrives": mine["arrives"],
-		"army": mine["army"].duplicate(), "strength": {}, "reward": _reward(e, level), "next_at": 0 if coming else maxi(int(mine["next_at"]), int(e._s["clock"])), "blocked": _blocked(e),
+		"army": mine["army"].duplicate(), "strength": {}, "reward": _reward(e, level, pays), "speedup_s": _speedup(e, level, pays), "called_supply": _supply(e, e.nexus(), _calls(e)), "next_at": 0 if coming else maxi(int(mine["next_at"]), int(e._s["clock"])), "blocked": _blocked(e),
 		"next_called_bp": FULL + int(e._c["invasions"]["called_growth_bp"]) * _calls(e)}
 	if coming:
 		out["x"] = mine["from"][0]
