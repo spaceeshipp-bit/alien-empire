@@ -19,7 +19,7 @@ const SHELL := "res://game/base/shell.gd"
 ## What you can do at each kind of site, best first.
 const ORDERS := {
 	"rival": ["attack", "scout"], "nest": ["attack", "scout"], "monster": ["attack", "scout"],
-	"guild": ["reinforce"], "deposit": ["gather"], "home": ["base"], "rift": ["rift"],
+	"guild": ["reinforce"], "deposit": ["gather", "scout"], "home": ["base"], "rift": ["rift"],
 }
 
 ## The army sent last, kept on this phone.
@@ -115,7 +115,7 @@ func _refresh() -> void:
 	for march: Dictionary in _empire.marches():
 		if _view.whose_march(march) == WorldArt.YOURS:
 			entries.append([march["id"], "return" if march["phase"] == "back" else march["order"],
-				Clock.left(maxi(0, int(march["arrives"]) - now)) if int(march["arrives"]) > now else S.t("world.there")])
+				Clock.left(WorldText.due(march) - now) if WorldText.due(march) > now else S.t("world.there")])
 	var slots: Dictionary = _empire.march_slots()
 	_hud.show_armies(entries, S.t("world.armies", [slots["used"], slots["max"]]))
 	_hud.tick(now)
@@ -158,16 +158,33 @@ func open_site(id: String) -> void:
 	_forget()
 	var site: Dictionary = _view.sites[id]
 	var whose: String = _view.site_owner(id)
-	if site["kind"] == "camp" and whose == WorldArt.YOURS:
-		for march: Dictionary in _empire.marches():  # your camp is an army of yours: open that
-			if _view.whose_march(march) == WorldArt.YOURS and march["phase"] == "busy" and int(march["to"][0]) == int(site["x"]) and int(march["to"][1]) == int(site["y"]):
-				open_march(march["id"])
-				return
+	var holder: Dictionary = _holder(site)
+	if not holder.is_empty() and _view.whose_march(holder) == WorldArt.YOURS:
+		open_march(holder["id"])  # your camp or your gatherers: what matters there is your army
+		return
 	_site = id
 	var orders: Array = ORDERS.get(site["kind"], ["attack", "scout"] if whose == WorldArt.RIVAL else [])
-	_hud.show_site(site, whose, _tiles_away(Vector2i(int(site["x"]), int(site["y"]))), orders, EmpireRun.now())
+	if site["kind"] == "deposit" and not holder.is_empty():
+		orders = ["attack", "scout"] if _view.whose_march(holder) == WorldArt.RIVAL else []
+	var refused: Dictionary = {}
+	for order: String in orders:
+		if order not in ["base", "rift"]:
+			var why: String = _empire.preview(order, id, {}).get("blocked", "")
+			if not why.is_empty() and why != "empty_army":
+				refused[order] = S.t("reason." + why)
+	_hud.show_site(site, whose, _tiles_away(Vector2i(int(site["x"]), int(site["y"]))), orders, refused,
+			WorldText.site_name(_view.sites[holder["owner"]]) if _view.sites.has(holder.get("owner", "")) else "", EmpireRun.now())
 	_view.pick_site(id)
 	_uncover(_view.spot_of(id))
+
+
+## The army resting at a camp or working a deposit, or {}.
+func _holder(site: Dictionary) -> Dictionary:
+	if site["kind"] in ["camp", "deposit"]:
+		for march: Dictionary in _empire.marches():
+			if march["phase"] == "busy" and march["order"] in ["camp", "gather"] and int(march["to"][0]) == int(site["x"]) and int(march["to"][1]) == int(site["y"]):
+				return march
+	return {}
 
 
 func open_ground(tile: Vector2i) -> void:

@@ -173,8 +173,9 @@ func _place_card() -> void:
 	_card.modulate.a = eased
 
 
-## What stands on a site. orders: what you can do there, best first; "base", "rift" and "return" are allowed too.
-func show_site(site: Dictionary, whose: String, tiles_away: int, orders: Array, now: int) -> void:
+## What stands on a site. orders: what you can do there, best first ("base" and "rift" too).
+## refused: order -> why it can't be given now. holder: whose army works there, or "".
+func show_site(site: Dictionary, whose: String, tiles_away: int, orders: Array, refused: Dictionary, holder: String, now: int) -> void:
 	var accent: Color = WorldArt.color(whose)
 	var about: String = WorldText.whose(site, whose)
 	if int(site["level"]) > 0:
@@ -183,6 +184,12 @@ func show_site(site: Dictionary, whose: String, tiles_away: int, orders: Array, 
 		about += "  ·  " + S.t("world.away", [tiles_away])
 	var badge: String = {"yours": "yours", "guild": "guild", "rival": "rival", "chorus": "rift" if site["kind"] == "rift" else "chorus"}.get(whose, "gather")
 	var column: VBoxContainer = _open_card(WorldArt.icon(badge), WorldText.site_name(site), about, accent)
+	if int(site.get("respawns", 0)) > now:
+		var back := _label("", 22, Palette.MUTED)
+		column.add_child(back)
+		_timers.append([back, "world.respawns", int(site["respawns"])])
+		tick(now)
+		return
 	var known: Dictionary = site.get("known", {})
 	if not known.is_empty():
 		_add_report(column, known, whose, now)
@@ -192,7 +199,9 @@ func show_site(site: Dictionary, whose: String, tiles_away: int, orders: Array, 
 			column.add_child(_wrapped(S.t(hint), 21, Palette.MUTED))
 	if int(site.get("amount", 0)) > 0:
 		column.add_child(_label(S.t("world.holds", [WorldText.amount(int(site["amount"]))]), 22))
-	_add_orders(column, orders)
+	if not holder.is_empty():
+		column.add_child(_label(S.t("world.held_by", [holder]), 22, Palette.RIVAL))
+	_add_orders(column, orders, refused)
 
 
 func show_ground(tile: Vector2i, tiles_away: int) -> void:
@@ -209,12 +218,24 @@ func show_march(march: Dictionary, whose: String, danger: bool, from: String, to
 	var known: Dictionary = march.get("army", {})
 	if not known.is_empty():
 		column.add_child(_army_chips(known, whose))
+		var hurt: int = 0
+		for id: String in march.get("wounded", {}):
+			hurt += int(march["wounded"][id])
+		if hurt > 0:
+			column.add_child(_label(S.t("world.wounded", [hurt]), 20, Palette.RIVAL))
+		var load: Dictionary = march.get("load", {})
+		if load.values().any(func(n: Variant) -> bool: return int(n) > 0):
+			var row := _flow()
+			for id: String in load:
+				row.add_child(_chip(Art.texture(WorldArt.DIR + "deposit_%s.svg" % id), int(load[id])))
+			column.add_child(row)
 	elif march["order"] != "scout":
 		column.add_child(_wrapped(S.t("world.march.unknown"), 21, Palette.MUTED))
-	if int(march["arrives"]) > now:
+	var due: int = WorldText.due(march)
+	if due > now:
 		var line := _label("", 24)
 		column.add_child(line)
-		_timers.append([line, "world.march.home_in" if march["phase"] == "back" else "world.march.done_in" if march["phase"] == "busy" else "world.march.arrives_in", int(march["arrives"])])
+		_timers.append([line, "world.march.home_in" if march["phase"] == "back" else "world.march.done_in" if march["phase"] == "busy" else "world.march.arrives_in", due])
 		tick(now)
 	if whose == WorldArt.YOURS and march["phase"] != "back":
 		var text: String = S.t("world.retreat" if march["phase"] == "busy" else "world.recall")
@@ -231,7 +252,7 @@ func tick(now: int) -> void:
 			(entry[0] as Label).text = S.t(entry[1], [Clock.left(maxi(0, entry[2] - now)), Clock.at(entry[2])])
 
 
-func _add_orders(column: VBoxContainer, orders: Array) -> void:
+func _add_orders(column: VBoxContainer, orders: Array, refused: Dictionary = {}) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	for order: String in orders:
@@ -246,6 +267,7 @@ func _add_orders(column: VBoxContainer, orders: Array) -> void:
 					order_chosen.emit(order)
 		, accent)
 		button.name = order
+		button.disabled = refused.has(order)
 		button.icon = WorldArt.icon(order)
 		button.expand_icon = true
 		button.add_theme_constant_override("icon_max_width", 30)
@@ -253,6 +275,11 @@ func _add_orders(column: VBoxContainer, orders: Array) -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(button)
 	column.add_child(row)
+	var said: Array = []
+	for order: String in orders:
+		if refused.has(order) and not said.has(refused[order]):
+			said.append(refused[order])
+			column.add_child(_wrapped(refused[order], 19, Palette.RIVAL))
 
 
 ## A scout's report: how old it is, the army, the towers and what there is to take.

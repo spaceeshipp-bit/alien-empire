@@ -111,7 +111,7 @@ func show_marches(marches: Array, now: int) -> void:
 		seen[id] = true
 		var whose: String = whose_march(march)
 		var to: String = march.get("to_site", "")
-		if whose != WorldArt.YOURS and march["order"] == "attack" and march["phase"] == "out":
+		if whose == WorldArt.RIVAL and march["order"] == "attack" and march["phase"] == "out":
 			if to == home_id or sites.has(to) and site_owner(to) == WorldArt.YOURS or mine.has(Vector2i(int(march["to"][0]), int(march["to"][1]))):
 				incoming.append(id)
 		if not _movers.has(id):

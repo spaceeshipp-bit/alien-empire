@@ -31,6 +31,7 @@ func _init() -> void:
 func show_site(new_site: Dictionary, side: String, shown_name: String) -> void:
 	var same: bool = not site.is_empty() and site["level"] == new_site["level"] and whose == side and _name == shown_name and site.get("resource") == new_site.get("resource") and site.get("alien") == new_site.get("alien")
 	site = new_site
+	_picture.modulate = Color(0.6, 0.55, 0.75, 0.35) if gone() else Color.WHITE
 	if same:
 		return
 	whose = side
@@ -40,6 +41,11 @@ func show_site(new_site: Dictionary, side: String, shown_name: String) -> void:
 	_picture.scale = Vector2.ONE * WorldArt.site_scale(site, TILE)
 	_picture.material = WorldArt.material(whose)
 	_plaque.queue_redraw()
+
+
+## Cleared out, and not back yet.
+func gone() -> bool:
+	return int(site.get("respawns", 0)) > 0
 
 
 func set_zoom(zoom: float) -> void:

@@ -6,6 +6,7 @@ extends Node2D
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
+const WorldText := preload("res://game/world/world_text.gd")
 const Clock := preload("res://game/world/clock.gd")
 
 const RADIUS := 27.0
@@ -29,7 +30,8 @@ func _init() -> void:
 func show_march(new_march: Dictionary, side: String, at_you: bool, leader: String, now: int, picked: bool) -> void:
 	march = new_march
 	_leader = leader
-	var left: int = maxi(0, int(march["arrives"]) - now) if march["phase"] != "busy" or int(march["arrives"]) > now else -1
+	var due: int = WorldText.due(march)
+	var left: int = maxi(0, due - now) if march["phase"] != "busy" or due > now else -1
 	if left == _left and whose == side and danger == at_you and picked == chosen and _picture.texture != null:
 		return
 	_left = left
