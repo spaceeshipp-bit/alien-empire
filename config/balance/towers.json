@@ -51,7 +51,7 @@
       "damage_type": "emp",
       "armor_pierce_bp": 0,
       "abilities": [
-        { "type": "slow", "slow_bp": 2000 }
+        { "type": "slow", "slow_bp": 2000, "slow_ms": 2000 }
       ]
     },
     {

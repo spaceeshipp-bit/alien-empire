@@ -67,7 +67,7 @@
     "commands": {
       "type": "array",
       "items": { "$ref": "#/$defs/command" },
-      "description": "Player inputs in tick order, each applied at the start of its tick (D-034). A command the battle's state refuses (not enough credits, a taken or empty tile, the top level) is skipped and counted."
+      "description": "Player inputs in tick order, each applied at the start of its tick (D-034). A command the battle's state refuses (not enough credits, a taken or empty tile, the top level, no wave left to call) is skipped and counted."
     }
   },
   "$defs": {
@@ -190,20 +190,15 @@
           "minimum": 0,
           "description": "The tick it applies at, before anything else in that tick. Below the battle's last tick."
         },
-        "type": { "enum": ["place", "upgrade", "sell", "call_wave"] },
+        "type": { "enum": ["place", "upgrade", "sell", "call_wave", "retarget"] },
         "args": { "type": "object" }
       },
       "allOf": [
-        {
-          "if": { "properties": { "type": { "const": "call_wave" } } },
-          "then": { "properties": { "args": { "type": "object", "additionalProperties": false } } }
-        },
         {
           "if": { "properties": { "type": { "const": "place" } } },
           "then": {
             "properties": {
               "args": {
-                "type": "object",
                 "additionalProperties": false,
                 "required": ["tower", "tile"],
                 "properties": {
@@ -212,19 +207,39 @@
                 }
               }
             }
-          },
-          "else": {
-            "if": { "properties": { "type": { "const": "call_wave" } } },
-            "then": true,
-            "else": {
+          }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["upgrade", "sell"] } } },
+          "then": {
             "properties": {
               "args": {
-                "type": "object",
                 "additionalProperties": false,
                 "required": ["tile"],
                 "properties": { "tile": { "$ref": "#/$defs/tile" } }
               }
             }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "call_wave" } } },
+          "then": { "properties": { "args": { "additionalProperties": false } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "retarget" } } },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "required": ["tile", "rule"],
+                "properties": {
+                  "tile": { "$ref": "#/$defs/tile" },
+                  "rule": {
+                    "enum": ["first", "strongest", "weakest", "fastest"],
+                    "description": "The targeting rule the tower on this tile takes, free (D-041)."
+                  }
+                }
+              }
             }
           }
         }

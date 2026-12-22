@@ -1,5 +1,5 @@
 {
-  "config_version": 3,
-  "schema_version": 3,
-  "label": "M1: tower targeting, the Plasma Torch at 2.2 tiles, early calls and clean-wave bonuses"
+  "config_version": 4,
+  "schema_version": 4,
+  "label": "M2: all six towers run, with slow, reveal and mark"
 }

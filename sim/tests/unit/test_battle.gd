@@ -1,6 +1,6 @@
 extends "res://sim/tests/test_case.gd"
 ## Battle tests: spawning, movement and leaks, then field towers, commands,
-## damage and credits (D-034). Where a test depends on a speed or a price, it
+## damage and credits (D-034), targeting and waves (D-036), and status effects (D-041). Where a test depends on a speed or a price, it
 ## sets or reads it itself, so retuning the config never breaks these tests.
 
 const SimConfig := preload("res://sim/core/sim_config.gd")
@@ -239,6 +239,9 @@ func test_spec_refuses_bad_commands() -> bool:
 		"a tick at the end": _command(12000, "upgrade", [2, 5]),
 		"an extra field": {"tick": 0, "type": "sell", "args": {"tile": [2, 5], "tower": "railgun"}},
 		"no tile": {"tick": 0, "type": "sell", "args": {}},
+		"a retarget with no rule": _command(0, "retarget", [2, 5]),
+		"a retarget to an unknown rule": {"tick": 0, "type": "retarget", "args": {"tile": [2, 5], "rule": "nearest"}},
+		"a rule on another command": {"tick": 0, "type": "upgrade", "args": {"tile": [2, 5], "rule": "first"}},
 	}
 	for what in bad:
 		var spec := BattleSpec.new()
@@ -364,11 +367,17 @@ func test_hive_carrier_releases_swarmers() -> bool:
 	return true
 
 
-func test_towers_with_abilities_wait_for_m2() -> bool:
+func test_a_tower_with_an_unknown_ability_cant_be_built() -> bool:
+	var bundle: Dictionary = load_json(BUNDLE)
+	for entry in bundle["data"]["towers"]["towers"]:
+		if entry["id"] == "ion_disruptor":
+			entry["abilities"].append({"type": "teleport"})
+	var config := SimConfig.new()
+	expect_true(config.load_bundle(bundle), "config loads: %s" % str(config.errors))
 	var spec := BattleSpec.new()
 	expect_true(spec.parse(_armed([_group("swarmer", 1)], [], 1000, ["ion_disruptor"])), "the spec itself is fine")
 	var battle := Battle.new()
-	expect_true(not battle.setup(_config(), spec), "setup refuses a tower whose slow isn't in this sim version")
+	expect_true(not battle.setup(config, spec), "setup refuses a tower whose ability isn't in this sim version")
 	expect_true("ability" in str(battle.errors), "and says why: %s" % str(battle.errors))
 	return true
 
@@ -508,3 +517,124 @@ func test_a_clean_wave_pays_and_a_leaking_one_doesnt() -> bool:
 	expect_eq(done, [[0, 0]], "wave 1 done, not clean")
 	return true
 
+
+# Sim version 4 (D-041): slow, reveal, mark, the retarget command.
+
+const ALL_TOWERS := ["flak_battery", "ion_disruptor", "plasma_torch", "pulse_turret", "railgun", "sensor_beacon"]
+
+
+## _armed with every tower allowed, tiles close together beside the lane, and aliens too tough to die.
+func _effects(groups: Array, commands: Array, hp_bp: int = 1000000) -> Dictionary:
+	var spec_data: Dictionary = _armed(groups, commands, 5000, ALL_TOWERS)
+	spec_data["map"]["build_tiles"] = [[2, 5], [2, 6], [2, 4], [2, 3], [2, 9]]
+	spec_data["waves"][0]["hp_bp"] = hp_bp
+	return spec_data
+
+
+func test_a_hit_slows_for_its_duration_then_speed_returns() -> bool:
+	var config: SimConfig = _config({"swarmer": 1000})  # 50 mt a tick
+	var ion: SimConfig.TowerType = config.tower("ion_disruptor")
+	var battle: Battle = _battle(_effects([_group("swarmer", 1)], [_command(0, "place", [2, 5], "ion_disruptor")]), config)
+	while battle.outcome == Battle.Outcome.RUNNING and (battle.aliens.is_empty() or battle.aliens[0].slow_bp == 0):
+		battle.advance()
+	expect_eq(battle.aliens[0].slow_bp, ion.slow_bp, "slowed by the hit")
+	expect_eq(battle.queue_command("sell", Vector2i(2, 5)), "", "sell it, so it can't hit again")
+	var hit_at: int = battle.aliens[0].distance_mt
+	for i in ion.slow_ticks - 1:
+		battle.advance()
+	expect_true(battle.aliens[0].slow_bp > 0, "still slowed for the last move")
+	battle.advance()
+	expect_eq(battle.aliens[0].distance_mt - hit_at, 1000 * ion.slow_ticks * (10000 - ion.slow_bp) / 200000, "distance under the slow")
+	expect_eq(battle.aliens[0].slow_bp, 0, "the slow has ended")
+	battle.advance()
+	expect_eq(battle.aliens[0].distance_mt - hit_at, 1000 * ion.slow_ticks * (10000 - ion.slow_bp) / 200000 + 50, "and full speed again")
+	return true
+
+
+func test_slows_of_different_towers_add_up_to_the_cap() -> bool:
+	var config: SimConfig = _config({"swarmer": 1000})
+	var tiles: Array = [[2, 5], [2, 6], [2, 4]]
+	for n in [1, 2, 3]:
+		var commands: Array = []
+		for i in n:
+			commands.append(_command(0, "place", tiles[i], "ion_disruptor"))
+		var battle: Battle = _battle(_effects([_group("swarmer", 1)], commands), config)
+		var most: int = 0
+		for i in 150:
+			battle.advance()
+			most = maxi(most, battle.aliens[0].slow_bp)
+		expect_eq(most, mini(n * config.tower("ion_disruptor").slow_bp, config.slow_max_bp), "the most slow from %d towers" % n)
+	return true
+
+
+func test_a_beacon_lets_towers_hit_cloaked_aliens_and_lingers() -> bool:
+	var config: SimConfig = _config({"phaser": 1000})
+	var gun: Dictionary = _command(0, "place", [2, 9], "pulse_turret")
+	var dark: Battle = _battle(_effects([_group("phaser", 1)], [gun]), config)
+	var lit: Battle = _battle(_effects([_group("phaser", 1)], [gun, _command(0, "place", [2, 6], "sensor_beacon")]), config)
+	var was_marked: bool = false
+	var revealed_after: int = 0  # ticks revealed after leaving the beacon's range
+	for i in 300:
+		dark.advance()
+		lit.advance()
+		var alien: Dictionary = lit.aliens[0]
+		was_marked = was_marked or alien.marked
+		if was_marked and not alien.marked and alien.revealed:
+			revealed_after += 1
+	expect_eq(dark.aliens[0].hp_x100, dark.aliens[0].max_hp_x100, "no beacon, no hit")
+	expect_true(not dark.aliens[0].revealed, "and never revealed")
+	expect_true(lit.aliens[0].hp_x100 < lit.aliens[0].max_hp_x100, "the beacon lets the turret hit it")
+	expect_eq(revealed_after, config.reveal_ticks, "revealed this long after leaving the beacon's range")
+	return true
+
+
+func test_a_mark_adds_its_share_once() -> bool:
+	var config: SimConfig = _config({"swarmer": 1000})
+	var beacons: Array = [_command(0, "place", [2, 4], "sensor_beacon"), _command(0, "place", [2, 3], "sensor_beacon")]
+	var plain: int = config.tower("pulse_turret").damage_x100  # neutral against the Swarmer, which has no armor
+	for n in [0, 1, 2]:
+		var battle: Battle = _battle(_effects([_group("swarmer", 1)], [_command(0, "place", [2, 5], "pulse_turret")] + beacons.slice(0, n)), config)
+		while battle.aliens.is_empty() or battle.aliens[0].hp_x100 == battle.aliens[0].max_hp_x100:
+			battle.advance()
+		var taken: int = battle.aliens[0].max_hp_x100 - battle.aliens[0].hp_x100
+		expect_eq(battle.aliens[0].marked, n > 0, "marked with %d beacons" % n)
+		expect_eq(taken, plain * (10000 + (config.mark_bp if n > 0 else 0)) / 10000, "the first hit with %d beacons" % n)
+	return true
+
+
+func test_each_rule_picks_its_own_target() -> bool:
+	# Down the lane: a Brute (id 1) leads, then a Hive Carrier, the toughest; a Swarmer, the
+	# weakest; and a Shield Drone, the fastest.
+	var config: SimConfig = _config({"carapace_brute": 1000, "hive_carrier": 1000, "swarmer": 1000, "shield_drone": 1100})
+	var groups: Array = [_group("carapace_brute", 1), _group("hive_carrier", 1), _group("swarmer", 1), _group("shield_drone", 1)]
+	for i in groups.size():
+		groups[i]["offset_ms"] = 500 * i
+	for i in SimConfig.TARGETING.size():
+		var retarget := {"tick": 60, "type": "retarget", "args": {"tile": [2, 5], "rule": SimConfig.TARGETING[i]}}
+		var battle: Battle = _battle(_effects(groups, [_command(60, "place", [2, 5], "railgun"), retarget], 10000), config)
+		for t in 61:
+			battle.advance()
+		expect_eq(battle.towers[0].targeting, i, "the tower's rule")
+		expect_eq(battle.towers[0].target_id, i + 1, "%s picks alien %d" % [SimConfig.TARGETING[i], i + 1])
+	return true
+
+
+func test_retarget_live() -> bool:
+	var config: SimConfig = _config()
+	var battle: Battle = _battle(_armed([_group("swarmer", 3)], []), config)
+	expect_true(battle.queue_command("retarget", Vector2i(2, 5), "nearest") != "", "an unknown rule is refused")
+	expect_true(battle.queue_command("retarget", Vector2i(3, 3), "first") != "", "so is a tile that isn't a build tile")
+	expect_eq(battle.queue_command("retarget", Vector2i(2, 5), "weakest"), "", "an empty tile queues")
+	battle.advance()
+	expect_eq(battle.refused_commands, 1, "but the state refuses it, and counts it")
+	expect_eq(battle.queue_command("place", Vector2i(2, 5), "railgun"), "", "placed")
+	battle.advance()
+	expect_eq(battle.towers[0].targeting, config.tower("railgun").targeting, "it starts with its type's rule")
+	var credits: int = battle.credits_x100
+	expect_eq(battle.queue_command("retarget", Vector2i(2, 5), "fastest"), "", "retargeted")
+	battle.advance()
+	expect_eq(battle.towers[0].targeting, SimConfig.TARGETING.find("fastest"), "its new rule")
+	expect_eq(battle.credits_x100, credits, "free")
+	expect_eq(_events_of(battle, Battle.Event.RETARGETED), [[1, SimConfig.TARGETING.find("fastest")]], "the event names the tower and the rule")
+	expect_eq(battle.command_log()[-1], {"tick": 2, "type": "retarget", "args": {"tile": [2, 5], "rule": "fastest"}}, "the log a replay needs")
+	return true

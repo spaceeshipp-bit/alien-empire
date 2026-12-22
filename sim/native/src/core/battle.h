@@ -1,5 +1,6 @@
 // One deterministic battle: aliens spawn from the waves and walk their lanes,
-// field towers bought with credits shoot them, and leaks cost lives (D-034).
+// field towers bought with credits shoot them, slow them, reveal and mark them,
+// and leaks cost lives (D-034, D-036, D-041).
 //
 // Determinism rules (docs/BUILD_PROMPT.md, Combat simulation):
 // - a fixed 20 ticks per second, integer math only, the battle's own SimRng only
@@ -24,8 +25,8 @@
 
 namespace aetd::sim {
 
-// How a tower picks among the aliens it can hit (D-034, D-036).
-enum Targeting : int64_t { TARGET_FIRST = 0, TARGET_STRONGEST = 1 };
+// How a tower picks among the aliens it can hit (D-034, D-036, D-041).
+enum Targeting : int64_t { TARGET_FIRST = 0, TARGET_STRONGEST = 1, TARGET_WEAKEST = 2, TARGET_FASTEST = 3 };
 
 // The six classes, in config/schema/common.schema.json's order.
 enum EnemyClass : int64_t { SWARM = 0, ARMORED = 1, SHIELDED = 2, AIR = 3, CLOAKED = 4, TITAN = 5 };
@@ -63,7 +64,15 @@ struct TowerType {
 	std::array<int64_t, CLASS_COUNT> rating_bp{};
 	// Damage share against a cloaked alien nothing reveals; 0 means it can't target one.
 	int64_t unrevealed_bp = 0;
+	// The rule a tower of this type starts with; a retarget command changes it.
 	int64_t targeting = TARGET_FIRST;
+	// slow: every alien it hits loses this share of its speed for slow_ticks
+	// moves. Both 0 for a tower that doesn't slow.
+	int64_t slow_bp = 0;
+	int64_t slow_ticks = 0;
+	// reveal and mark: what it does to the aliens in its range every tick.
+	bool reveals = false;
+	bool marks = false;
 	// False when it has an ability this sim version doesn't run.
 	bool supported = true;
 };
@@ -83,6 +92,15 @@ struct DamageRules {
 	int64_t min_damage_x100 = 0;
 };
 
+struct EffectRules {
+	// The slows on one alien add up to at most this.
+	int64_t slow_max_bp = 0;
+	// How long a cloaked alien stays revealed after its last tick in range.
+	int64_t reveal_ticks = 0;
+	// Extra damage a marked alien takes.
+	int64_t mark_bp = 0;
+};
+
 struct BattleConfig {
 	std::string config_hash;
 	int64_t config_version = 0;
@@ -91,6 +109,7 @@ struct BattleConfig {
 	std::vector<TowerType> towers;
 	FieldUpgrades upgrades;
 	DamageRules damage;
+	EffectRules effects;
 	int64_t regen_per_second_x100 = 0;
 	int64_t regen_delay_ticks = 0;
 	int64_t retarget_ticks = 1;
@@ -115,16 +134,19 @@ struct SpawnGroup {
 	int64_t wave_index = 0;
 };
 
-// CALL_WAVE brings the next wave in now, for a bonus (D-036).
-enum CommandKind : int64_t { PLACE = 1, UPGRADE = 2, SELL = 3, CALL_WAVE = 4 };
+// CALL_WAVE brings the next wave in now, for a bonus (D-036). RETARGET sets a
+// placed tower's targeting rule (D-041).
+enum CommandKind : int64_t { PLACE = 1, UPGRADE = 2, SELL = 3, CALL_WAVE = 4, RETARGET = 5 };
 
 struct Command {
 	int64_t tick = 0;
 	int64_t kind = PLACE;
-	// The tower type to place, or -1 for upgrade and sell.
+	// The tower type to place, or -1 for the other kinds.
 	int64_t tower_index = -1;
 	int64_t col = 0;
 	int64_t row = 0;
+	// The Targeting a retarget sets, or -1 for the other kinds.
+	int64_t rule = -1;
 };
 
 struct BuildTile {
@@ -153,6 +175,14 @@ struct BattleSpec {
 	int64_t clean_wave_credits = 0;
 };
 
+// One tower's slow on an alien.
+struct Slow {
+	int64_t tower_id = 0;
+	int64_t bp = 0;
+	// The last tick whose move it slows.
+	int64_t last_tick = 0;
+};
+
 struct Alien {
 	int64_t id = 0;
 	int64_t type_index = 0;
@@ -161,8 +191,8 @@ struct Alien {
 	bool air = false;
 	const LanePath *path = nullptr;
 	int64_t distance_mt = 0;
-	// Movement carried over between ticks, in mt x TICK_RATE, so speeds that
-	// don't divide by 20 still cover the exact distance over time.
+	// Movement carried over between ticks, in mt x TICK_RATE x 10000, so any
+	// speed under any slow still covers the exact distance over time.
 	int64_t move_accum = 0;
 	int64_t speed_mtps = 0;
 	int64_t hp_x100 = 0;
@@ -180,6 +210,14 @@ struct Alien {
 	// Where distance_mt puts it on its path, refreshed after every move.
 	int64_t x = 0;
 	int64_t y = 0;
+	// The slows on it, one per tower, by tower id: only those that will slow
+	// its next move. slow_bp is their capped total.
+	std::vector<Slow> slows;
+	int64_t slow_bp = 0;
+	// A cloaked alien is revealed through this tick; -1 if nothing ever revealed it.
+	int64_t revealed_until = -1;
+	// In range of a marking tower this tick.
+	bool marked = false;
 	bool leaked = false;
 	bool dead = false;
 };
@@ -196,6 +234,7 @@ struct Tower {
 	int64_t target_id = 0;
 	int64_t next_pick_tick = 0;
 	int64_t spent_x100 = 0;
+	int64_t targeting = TARGET_FIRST;
 	// Derived from the type and level.
 	int64_t damage_x100 = 0;
 	int64_t range_mt = 0;
@@ -206,6 +245,7 @@ enum EventKind : int64_t {
 	SHOT = 1, KILL = 2, LEAK = 3, PLACED = 4, UPGRADED = 5, SOLD = 6, REFUSED = 7,
 	WAVE_DONE = 8,  // a = wave index, b = 1 if no alien of it leaked (it paid the clean-wave bonus)
 	CALLED = 9,  // a = wave index called early, b = the bonus paid, x100
+	RETARGETED = 10,  // a = tower id, b = its new Targeting
 };
 
 struct Event {
@@ -259,6 +299,8 @@ public:
 	int64_t upgrade_cost_x100(int64_t type_index, int64_t level) const;
 	// What selling this tower would return, x100.
 	int64_t refund_x100(const Tower &tower) const;
+	// Whether towers see this alien for what it is: it isn't cloaked, or it's revealed.
+	bool visible(const Alien &alien) const { return alien.class_index != CLOAKED || tick <= alien.revealed_until; }
 	// The tower on this build tile, or nullptr.
 	const Tower *tower_at(int64_t col, int64_t row) const;
 
@@ -305,6 +347,8 @@ private:
 	std::vector<std::pair<int64_t, int64_t>> tile_lookup_;
 	// Tower types the spec allows, by type index.
 	std::vector<bool> allowed_;
+	// Tower types that can hit some class at all, by type index; the rest never search for a target.
+	std::vector<bool> attacks_;
 
 	// The spatial grid that towers search (D-034): cells over the bounding box
 	// of every path, holding alien indices in id order. It only narrows the
@@ -333,6 +377,9 @@ private:
 	void release();
 	bool move_aliens();
 	void regenerate_shields();
+	void beacons_act();
+	void slow(const Tower &tower, const TowerType &type, Alien &alien);
+	void total_slows(Alien &alien) const;
 	void apply_commands();
 	void apply(const Command &command, int64_t index);
 	void towers_act();

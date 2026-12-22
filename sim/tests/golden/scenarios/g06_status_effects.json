@@ -1,0 +1,606 @@
+{
+  "battle_id": "g06_status_effects",
+  "mode": "pve",
+  "seed": 6006,
+  "max_ms": 240000,
+  "lives": 40,
+  "credits": 4000,
+  "towers": [
+    "flak_battery",
+    "ion_disruptor",
+    "plasma_torch",
+    "pulse_turret",
+    "railgun",
+    "sensor_beacon"
+  ],
+  "call_credits_per_s": 1,
+  "call_credits_max": 15,
+  "clean_wave_credits": 15,
+  "map": {
+    "lanes": [
+      {
+        "id": "west",
+        "ground": [
+          [
+            1500,
+            0
+          ],
+          [
+            1500,
+            5500
+          ],
+          [
+            3500,
+            5500
+          ],
+          [
+            3500,
+            11500
+          ],
+          [
+            4500,
+            11500
+          ],
+          [
+            4500,
+            13000
+          ]
+        ],
+        "air": [
+          [
+            4500,
+            0
+          ],
+          [
+            4500,
+            13000
+          ]
+        ]
+      },
+      {
+        "id": "east",
+        "ground": [
+          [
+            7500,
+            0
+          ],
+          [
+            7500,
+            7500
+          ],
+          [
+            5500,
+            7500
+          ],
+          [
+            5500,
+            11500
+          ],
+          [
+            4500,
+            11500
+          ],
+          [
+            4500,
+            13000
+          ]
+        ]
+      }
+    ],
+    "build_tiles": [
+      [
+        2,
+        3
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        4,
+        2
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        4,
+        8
+      ],
+      [
+        6,
+        5
+      ],
+      [
+        6,
+        8
+      ],
+      [
+        3,
+        12
+      ],
+      [
+        5,
+        12
+      ],
+      [
+        4,
+        10
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        6,
+        10
+      ],
+      [
+        2,
+        10
+      ],
+      [
+        4,
+        6
+      ]
+    ]
+  },
+  "waves": [
+    {
+      "start_ms": 2000,
+      "hp_bp": 10000,
+      "credits_bp": 10000,
+      "groups": [
+        {
+          "enemy": "phaser",
+          "lane": "west",
+          "count": 5,
+          "offset_ms": 0,
+          "interval_ms": 900,
+          "jitter_ms": 0
+        },
+        {
+          "enemy": "swarmer",
+          "lane": "west",
+          "count": 6,
+          "offset_ms": 1500,
+          "interval_ms": 300,
+          "jitter_ms": 0
+        }
+      ]
+    },
+    {
+      "start_ms": 20000,
+      "hp_bp": 10900,
+      "credits_bp": 10300,
+      "groups": [
+        {
+          "enemy": "shield_drone",
+          "lane": "east",
+          "count": 4,
+          "offset_ms": 0,
+          "interval_ms": 1200,
+          "jitter_ms": 0
+        },
+        {
+          "enemy": "phaser",
+          "lane": "east",
+          "count": 4,
+          "offset_ms": 500,
+          "interval_ms": 700,
+          "jitter_ms": 300
+        },
+        {
+          "enemy": "skimmer",
+          "lane": "west",
+          "count": 4,
+          "offset_ms": 1000,
+          "interval_ms": 900,
+          "jitter_ms": 0
+        }
+      ]
+    },
+    {
+      "start_ms": 42000,
+      "hp_bp": 11881,
+      "credits_bp": 10609,
+      "groups": [
+        {
+          "enemy": "carapace_brute",
+          "lane": "west",
+          "count": 2,
+          "offset_ms": 0,
+          "interval_ms": 2500,
+          "jitter_ms": 0
+        },
+        {
+          "enemy": "phaser",
+          "lane": "west",
+          "count": 6,
+          "offset_ms": 1000,
+          "interval_ms": 600,
+          "jitter_ms": 0
+        },
+        {
+          "enemy": "hive_carrier",
+          "lane": "east",
+          "count": 1,
+          "offset_ms": 2000,
+          "interval_ms": 0,
+          "jitter_ms": 0
+        },
+        {
+          "enemy": "swarmer",
+          "lane": "east",
+          "count": 10,
+          "offset_ms": 6000,
+          "interval_ms": 250,
+          "jitter_ms": 0
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "tick": 0,
+      "type": "place",
+      "args": {
+        "tower": "sensor_beacon",
+        "tile": [
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "tick": 0,
+      "type": "place",
+      "args": {
+        "tower": "ion_disruptor",
+        "tile": [
+          2,
+          6
+        ]
+      }
+    },
+    {
+      "tick": 0,
+      "type": "place",
+      "args": {
+        "tower": "pulse_turret",
+        "tile": [
+          4,
+          5
+        ]
+      }
+    },
+    {
+      "tick": 0,
+      "type": "place",
+      "args": {
+        "tower": "railgun",
+        "tile": [
+          4,
+          8
+        ]
+      }
+    },
+    {
+      "tick": 0,
+      "type": "place",
+      "args": {
+        "tower": "plasma_torch",
+        "tile": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "tick": 1,
+      "type": "retarget",
+      "args": {
+        "tile": [
+          2,
+          6
+        ],
+        "rule": "fastest"
+      }
+    },
+    {
+      "tick": 2,
+      "type": "retarget",
+      "args": {
+        "tile": [
+          6,
+          8
+        ],
+        "rule": "weakest"
+      }
+    },
+    {
+      "tick": 90,
+      "type": "retarget",
+      "args": {
+        "tile": [
+          4,
+          5
+        ],
+        "rule": "weakest"
+      }
+    },
+    {
+      "tick": 150,
+      "type": "place",
+      "args": {
+        "tower": "ion_disruptor",
+        "tile": [
+          6,
+          5
+        ]
+      }
+    },
+    {
+      "tick": 151,
+      "type": "place",
+      "args": {
+        "tower": "ion_disruptor",
+        "tile": [
+          6,
+          8
+        ]
+      }
+    },
+    {
+      "tick": 180,
+      "type": "place",
+      "args": {
+        "tower": "railgun",
+        "tile": [
+          4,
+          10
+        ]
+      }
+    },
+    {
+      "tick": 181,
+      "type": "place",
+      "args": {
+        "tower": "pulse_turret",
+        "tile": [
+          2,
+          8
+        ]
+      }
+    },
+    {
+      "tick": 182,
+      "type": "place",
+      "args": {
+        "tower": "plasma_torch",
+        "tile": [
+          6,
+          10
+        ]
+      }
+    },
+    {
+      "tick": 183,
+      "type": "place",
+      "args": {
+        "tower": "pulse_turret",
+        "tile": [
+          2,
+          10
+        ]
+      }
+    },
+    {
+      "tick": 184,
+      "type": "place",
+      "args": {
+        "tower": "sensor_beacon",
+        "tile": [
+          4,
+          6
+        ]
+      }
+    },
+    {
+      "tick": 190,
+      "type": "upgrade",
+      "args": {
+        "tile": [
+          4,
+          8
+        ]
+      }
+    },
+    {
+      "tick": 200,
+      "type": "upgrade",
+      "args": {
+        "tile": [
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "tick": 300,
+      "type": "upgrade",
+      "args": {
+        "tile": [
+          4,
+          5
+        ]
+      }
+    },
+    {
+      "tick": 301,
+      "type": "upgrade",
+      "args": {
+        "tile": [
+          4,
+          10
+        ]
+      }
+    },
+    {
+      "tick": 302,
+      "type": "upgrade",
+      "args": {
+        "tile": [
+          6,
+          5
+        ]
+      }
+    },
+    {
+      "tick": 303,
+      "type": "upgrade",
+      "args": {
+        "tile": [
+          6,
+          10
+        ]
+      }
+    },
+    {
+      "tick": 330,
+      "type": "retarget",
+      "args": {
+        "tile": [
+          4,
+          8
+        ],
+        "rule": "first"
+      }
+    },
+    {
+      "tick": 400,
+      "type": "place",
+      "args": {
+        "tower": "flak_battery",
+        "tile": [
+          3,
+          12
+        ]
+      }
+    },
+    {
+      "tick": 430,
+      "type": "sell",
+      "args": {
+        "tile": [
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "tick": 470,
+      "type": "place",
+      "args": {
+        "tower": "sensor_beacon",
+        "tile": [
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "tick": 520,
+      "type": "sell",
+      "args": {
+        "tile": [
+          2,
+          6
+        ]
+      }
+    },
+    {
+      "tick": 540,
+      "type": "place",
+      "args": {
+        "tower": "ion_disruptor",
+        "tile": [
+          2,
+          6
+        ]
+      }
+    },
+    {
+      "tick": 600,
+      "type": "call_wave",
+      "args": {}
+    },
+    {
+      "tick": 640,
+      "type": "place",
+      "args": {
+        "tower": "sensor_beacon",
+        "tile": [
+          5,
+          12
+        ]
+      }
+    },
+    {
+      "tick": 700,
+      "type": "retarget",
+      "args": {
+        "tile": [
+          4,
+          8
+        ],
+        "rule": "strongest"
+      }
+    },
+    {
+      "tick": 760,
+      "type": "retarget",
+      "args": {
+        "tile": [
+          2,
+          6
+        ],
+        "rule": "strongest"
+      }
+    },
+    {
+      "tick": 820,
+      "type": "retarget",
+      "args": {
+        "tile": [
+          2,
+          3
+        ],
+        "rule": "fastest"
+      }
+    },
+    {
+      "tick": 1000,
+      "type": "retarget",
+      "args": {
+        "tile": [
+          4,
+          5
+        ],
+        "rule": "first"
+      }
+    },
+    {
+      "tick": 1000,
+      "type": "retarget",
+      "args": {
+        "tile": [
+          4,
+          10
+        ],
+        "rule": "weakest"
+      }
+    }
+  ]
+}

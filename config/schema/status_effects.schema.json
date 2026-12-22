@@ -36,11 +36,12 @@
       "properties": {
         "damage_taken_bp": {
           "$ref": "common.schema.json#/$defs/bp",
-          "description": "Extra damage a marked target takes."
+          "maximum": 100000,
+          "description": "Extra damage a marked target takes, applied after the counter rating and before the shield (D-041)."
         },
         "stacks": {
-          "type": "boolean",
-          "description": "Whether marks from several sources add up."
+          "const": false,
+          "description": "Whether marks from several sources add up. The sim runs only marks that don't (D-041)."
         }
       }
     },

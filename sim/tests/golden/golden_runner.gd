@@ -27,6 +27,7 @@ const SCENARIOS := [
 	"res://sim/tests/golden/scenarios/g03_air_and_titans.json",
 	"res://sim/tests/golden/scenarios/g04_dense_three_lanes.json",
 	"res://sim/tests/golden/scenarios/g05_field_towers.json",
+	"res://sim/tests/golden/scenarios/g06_status_effects.json",
 ]
 
 

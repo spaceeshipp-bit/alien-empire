@@ -34,11 +34,11 @@ CORE_MAX_LEVEL = 10
 CORE_MAX_RELEASE = 100
 
 CLASSES = ("swarm", "armored", "shielded", "air", "cloaked", "titan")
-# Abilities sim version 2 runs (D-034). The towers' slow, reveal and mark arrive in M2.
-SUPPORTED_TOWER_ABILITIES: frozenset[str] = frozenset()
+# Abilities this sim version runs (D-034, D-041).
+SUPPORTED_TOWER_ABILITIES = frozenset({"slow", "reveal", "mark"})
 SUPPORTED_ENEMY_ABILITIES = frozenset({"spawn_on_death"})
-KINDS = {"place": 1, "upgrade": 2, "sell": 3, "call_wave": 4}
-TARGETING = {"first": 0, "strongest": 1}
+KINDS = {"place": 1, "upgrade": 2, "sell": 3, "call_wave": 4, "retarget": 5}
+TARGETING = {"first": 0, "strongest": 1, "weakest": 2, "fastest": 3}
 
 
 @dataclass(frozen=True)
@@ -69,7 +69,11 @@ class Tower:
     rating_bp: tuple[int, ...]  # one per class, in CLASSES order
     unrevealed_bp: int
     supported: bool = True
-    targeting: int = 0  # 0 first, 1 strongest
+    targeting: int = 0  # the rule it starts with, an index in TARGETING
+    slow_bp: int = 0  # slow: 0 for none
+    slow_ticks: int = 0
+    reveals: bool = False
+    marks: bool = False
 
 
 @dataclass(frozen=True)
@@ -90,15 +94,19 @@ class Rules:
     regen_per_second_x100: int = 1500
     regen_delay_ticks: int = 60
     retarget_ticks: int = 5
+    slow_max_bp: int = 4000
+    reveal_ticks: int = 60
+    mark_bp: int = 1000
 
 
 @dataclass(frozen=True)
 class Command:
     tick: int
-    kind: int  # 1 place, 2 upgrade, 3 sell
+    kind: int  # KINDS
     tower_index: int  # place only; -1 otherwise
     col: int
     row: int
+    rule: int = -1  # retarget only: an index in TARGETING
 
 
 @dataclass(frozen=True)
@@ -171,13 +179,16 @@ def resolve_tower(bundle: dict, tower: dict) -> Tower:
     way sim/core/battle.gd resolves them for the core."""
     damage = bundle["data"]["damage"]
     row = bundle["data"]["counters"]["counters"].get(tower["id"], {})
+    abilities = {a["type"]: a for a in tower["abilities"]}
+    slow = abilities.get("slow")
     ratings = tuple(damage["counter_ratings_bp"][row[c]["rating"]] if c in row else 0 for c in CLASSES)
     return Tower(
         tower["cost_credits"], tower["damage_x100"], tower["shots_per_s_x100"], tower["range_mt"], tower["splash_mt"],
         damage["shield_multipliers_bp"].get(tower["damage_type"], 10000), tower["armor_pierce_bp"], ratings,
         row.get("cloaked", {}).get("unrevealed_damage_bp", 0),
-        all(a["type"] in SUPPORTED_TOWER_ABILITIES for a in tower["abilities"]),
+        abilities.keys() <= SUPPORTED_TOWER_ABILITIES,
         TARGETING[tower["targeting"]],  # required, as sim_config.gd requires it
+        slow["slow_bp"] if slow else 0, ticks(slow["slow_ms"]) if slow else 0, "reveal" in abilities, "mark" in abilities,
     )
 
 
@@ -195,12 +206,16 @@ def bundle_rules(bundle: dict) -> tuple[Upgrades, Rules]:
     data = bundle["data"]
     fu = data["towers"]["field_upgrades"]
     damage = data["damage"]
-    regen = data["status_effects"]["shield_regen"]
+    effects = data["status_effects"]
+    regen = effects["shield_regen"]
+    if effects["mark"]["stacks"]:
+        raise ValueError("this sim version runs only marks that don't stack")  # as sim_config.gd refuses them
     return (
         Upgrades(fu["max_level"], fu["first_upgrade_cost_bp"], fu["cost_growth_bp"], fu["damage_growth_bp"],
                  fu["range_step_bp"], fu["sell_refund_bp"]),
         Rules(damage["armor_constant"], damage["max_reduction_bp"], damage["min_damage_x100"],
-              regen["per_second_x100"], ticks(regen["delay_ms"]), ticks(data["towers"]["retarget_ms"])),
+              regen["per_second_x100"], ticks(regen["delay_ms"]), ticks(data["towers"]["retarget_ms"]),
+              effects["slow"]["max_total_bp"], ticks(effects["reveal"]["linger_ms"]), effects["mark"]["damage_taken_bp"]),
     )
 
 
@@ -225,7 +240,8 @@ def case_from_spec(bundle: dict, spec: dict, name: str = "") -> Case:
         if kind == KINDS["call_wave"] and c["args"]:
             raise ValueError("call_wave takes no arguments")  # as battle_spec.gd refuses them
         col, row = c["args"]["tile"] if kind != KINDS["call_wave"] else (0, 0)
-        commands.append(Command(c["tick"], kind, tower_index[c["args"]["tower"]] if kind == 1 else -1, col, row))
+        commands.append(Command(c["tick"], kind, tower_index[c["args"]["tower"]] if kind == 1 else -1, col, row,
+                                TARGETING[c["args"]["rule"]] if kind == KINDS["retarget"] else -1))
     upgrades, rules = bundle_rules(bundle)
     return Case(
         name=name or spec["battle_id"],
@@ -264,11 +280,13 @@ def driver_lines(case: Case) -> list[str]:
     for t in case.towers:
         lines.append(" ".join(str(v) for v in (
             "tower", t.cost_credits, t.damage_x100, t.shots_per_s_x100, t.range_mt, t.splash_mt, t.shield_mult_bp,
-            t.pierce_bp, *t.rating_bp, t.unrevealed_bp, t.targeting, int(t.supported))))
+            t.pierce_bp, *t.rating_bp, t.unrevealed_bp, t.targeting, t.slow_bp, t.slow_ticks,
+            int(t.reveals), int(t.marks), int(t.supported))))
     u, r = case.upgrades, case.rules
     lines.append(f"upgrades {u.max_level} {u.first_upgrade_cost_bp} {u.cost_growth_bp} {u.damage_growth_bp} "
                  f"{u.range_step_bp} {u.sell_refund_bp}")
     lines.append(f"damage {r.armor_constant} {r.max_reduction_bp} {r.min_damage_x100}")
+    lines.append(f"effects {r.slow_max_bp} {r.reveal_ticks} {r.mark_bp}")
     lines.append(f"timing {r.regen_per_second_x100} {r.regen_delay_ticks} {r.retarget_ticks}")
     lines.append(f"spec {case.battle_id} {case.seed} {case.max_ticks} {case.lives} {case.credits} "
                  f"{case.call_credits_per_s} {case.call_credits_max} {case.clean_wave_credits}")
@@ -287,7 +305,7 @@ def driver_lines(case: Case) -> list[str]:
         lines.append(f"group {g.enemy_index} {g.lane_index} {g.count} {g.first_tick} {g.interval_ticks} {g.jitter_ticks} "
                      f"{g.hp_bp} {g.credits_bp} {g.wave_index}")
     for c in case.commands:
-        lines.append(f"command {c.tick} {c.kind} {c.tower_index} {c.col} {c.row}")
+        lines.append(f"command {c.tick} {c.kind} {c.tower_index} {c.col} {c.row} {c.rule}")
     return lines
 
 
@@ -336,8 +354,37 @@ def _walk(rnd: random.Random, points: int, span: int, start: tuple[int, int] | N
     return out
 
 
+def _random_abilities(rnd: random.Random) -> list[dict]:
+    """None, one or several of a tower's abilities; each may sit on a tower that also shoots."""
+    out: list[dict] = []
+    if rnd.random() < 0.35:
+        out.append({"type": "slow", "slow_bp": rnd.choice((1, 1500, 2000, 3333, 10000, rnd.randint(1, 10000))),
+                    "slow_ms": rnd.choice((50, 100, 2000, _ms(rnd, 50, 10_000), MAX_BATTLE_MS))})
+    if rnd.random() < 0.25:
+        out.append({"type": "reveal"})
+    if rnd.random() < 0.25:
+        out.append({"type": "mark"})
+    return out
+
+
+def _even_out(rnd: random.Random, enemies: list[dict], towers: list[dict], damage: dict) -> None:
+    """Pulls the stats of a random config close enough for its towers and aliens to
+    fight for a while: with values from their whole ranges, most battles are over in
+    one hit or never see one, and the rules that need several hits go untested."""
+    for e in enemies:
+        e.update(hp_x100=rnd.randint(2000, 200_000), armor=rnd.choice((0, 30, 150, 1000)),
+                 shield_x100=rnd.choice((0, 0, rnd.randint(100, 30_000))), speed_mtps=rnd.randint(200, 3000), leak_lives=1)
+    for t in towers:
+        t.update(cost_credits=rnd.randint(1, 200), damage_x100=rnd.choice((0, 1, rnd.randint(100, 5000))),
+                 shots_per_s_x100=rnd.choice((0, rnd.randint(30, 1000), rnd.randint(30, 1000))),
+                 range_mt=rnd.randint(1500, 7000), splash_mt=rnd.choice((0, 0, rnd.randint(1, 1500))))
+    damage["counter_ratings_bp"].update(strong=rnd.randint(10_000, 20_000), neutral=10_000, weak=rnd.randint(1, 10_000))
+    damage["min_damage_x100"] = rnd.choice((0, 1, 100))
+
+
 def _random_bundle(rnd: random.Random) -> dict:
-    """A config the loaders would accept, with values anywhere in their ranges."""
+    """A config the loaders would accept, with values anywhere in their ranges, or
+    (more than half the time) evenly matched."""
     def stat(lo: int) -> int:
         return rnd.choice((lo, lo + 1, MAX_STAT, rnd.randint(lo, 10 ** rnd.randint(1, 9))))
 
@@ -367,7 +414,7 @@ def _random_bundle(rnd: random.Random) -> dict:
                                    "count": rnd.choice((1, 2, 6, CORE_MAX_RELEASE))})
     damage_types = ("standard", "emp", "thermal")
     towers, counters = [], {}
-    for i in range(rnd.randint(0, 4)):
+    for i in range(rnd.randint(0, 6)):
         tid = f"t{i}"
         towers.append({
             "id": tid,
@@ -378,12 +425,12 @@ def _random_bundle(rnd: random.Random) -> dict:
             "splash_mt": rnd.choice((0, 0, 1, 1000, rnd.randint(0, 5000))),
             "damage_type": rnd.choice(damage_types),
             "armor_pierce_bp": rnd.choice((0, 7500, 10000, rnd.randint(0, 10000))),
-            "abilities": [{"type": "slow", "slow_bp": 2000}] if rnd.random() < 0.15 else [],
-            "targeting": rnd.choice(("first", "strongest")),
+            "abilities": _random_abilities(rnd),
+            "targeting": rnd.choice(tuple(TARGETING)),
         })
         counters[tid] = {c: {"rating": rnd.choice(("strong", "neutral", "weak", "cant_hit"))} for c in CLASSES}
         counters[tid]["cloaked"]["unrevealed_damage_bp"] = rnd.choice((0, 5000, 10000, bp(0, CORE_MAX_MULT_BP)))
-    return {
+    bundle = {
         "config_hash": "%064x" % rnd.getrandbits(256),
         "data": {
             "manifest": {"config_version": rnd.randint(1, MAX_STAT)},
@@ -409,10 +456,18 @@ def _random_bundle(rnd: random.Random) -> dict:
                 "max_reduction_bp": rnd.choice((0, 6000, 6000, bp(0, 10000))),
                 "min_damage_x100": rnd.choice((0, 1, 100, stat(0))),
             },
-            "status_effects": {"shield_regen": {"per_second_x100": rnd.choice((0, 1, 1500, stat(0))),
-                                                "delay_ms": rnd.choice((0, 50, 3000, _ms(rnd, 0, 60_000)))}},
+            "status_effects": {
+                "slow": {"max_total_bp": rnd.choice((0, 4000, 4000, 9999, 10000, rnd.randint(0, 10000)))},
+                "reveal": {"linger_ms": rnd.choice((0, 50, 500, 3000, _ms(rnd, 0, 60_000)))},
+                "mark": {"damage_taken_bp": rnd.choice((0, 1, 1000, bp(0, CORE_MAX_MULT_BP))), "stacks": False},
+                "shield_regen": {"per_second_x100": rnd.choice((0, 1, 1500, stat(0))),
+                                 "delay_ms": rnd.choice((0, 50, 3000, _ms(rnd, 0, 60_000)))},
+            },
         },
     }
+    if rnd.random() < 0.6:
+        _even_out(rnd, enemies, towers, bundle["data"]["damage"])
+    return bundle
 
 
 def _combat_map(rnd: random.Random) -> tuple[list[dict], list[list[int]]]:
@@ -479,6 +534,11 @@ def random_spec(rnd: random.Random, bundle: dict, profile: str, battle_id: str) 
     usable = [e for e in enemies if e["movement"] != "air" or air_lanes]
     ground_lanes = [lane["id"] for lane in lanes]
 
+    # Half the combat battles are about status effects (D-041): more cloaked
+    # aliens, and more of the towers that slow, reveal and mark.
+    effects = combat and rnd.random() < 0.5
+    cloaked = [e for e in usable if e["class"] == "cloaked"]
+
     # Total aliens, to keep a case quick for the model, which plays every tick.
     budget = 8 if long_run else (60 if combat else 40)
     waves = []
@@ -487,7 +547,7 @@ def random_spec(rnd: random.Random, bundle: dict, profile: str, battle_id: str) 
         for _ in range(rnd.randint(1, 3)):
             if budget <= 0 and groups:
                 break
-            enemy = rnd.choice(usable)
+            enemy = rnd.choice(cloaked if effects and cloaked and rnd.random() < 0.5 else usable)
             lane = rnd.choice(air_lanes if enemy["movement"] == "air" else ground_lanes)
             count = rnd.randint(1, max(1, min(budget, 25 if not edges else 60)))
             budget -= count
@@ -532,6 +592,9 @@ def random_spec(rnd: random.Random, bundle: dict, profile: str, battle_id: str) 
         tower_set = rnd.sample(buildable, max(0, len(buildable) - (rnd.random() < 0.3)))
     else:
         tower_set = rnd.sample(buildable, rnd.randint(0, len(buildable))) if buildable else []
+    abilities = {t["id"]: t["abilities"] for t in bundle_towers(bundle)}
+    to_place = tower_set + (3 * [t for t in tower_set if abilities[t]] if effects else [])
+    rules = tuple(TARGETING)
     tiles: list[list[int]] = combat_tiles
     for _ in range(0 if combat else rnd.randint(0, 10)):
         lane = rnd.choice(lanes)
@@ -545,12 +608,14 @@ def random_spec(rnd: random.Random, bundle: dict, profile: str, battle_id: str) 
     if tiles and combat:
         # Build early, then upgrade, sell and rebuild while the waves come.
         ticks_ = sorted([rnd.randint(0, min(last_tick, 60)) for _ in range(rnd.randint(2, 10))] +
-                        [rnd.randint(0, min(last_tick, 2000)) for _ in range(rnd.randint(0, 14))])
+                        [rnd.randint(0, min(last_tick, 2000)) for _ in range(rnd.randint(0, 18))])
         for tick in ticks_:
             roll = rnd.random()
             tile = rnd.choice(tiles)
             if (roll < 0.5 or tick <= 60) and tower_set:
-                commands.append({"tick": tick, "type": "place", "args": {"tower": rnd.choice(tower_set), "tile": tile}})
+                commands.append({"tick": tick, "type": "place", "args": {"tower": rnd.choice(to_place), "tile": tile}})
+            elif roll < 0.65:
+                commands.append({"tick": tick, "type": "retarget", "args": {"tile": tile, "rule": rnd.choice(rules)}})
             elif roll < 0.9:
                 commands.append({"tick": tick, "type": "upgrade", "args": {"tile": tile}})
             else:
@@ -561,6 +626,8 @@ def random_spec(rnd: random.Random, bundle: dict, profile: str, battle_id: str) 
             tile = rnd.choice(tiles)
             if roll < 0.6 and tower_set:
                 commands.append({"tick": tick, "type": "place", "args": {"tower": rnd.choice(tower_set), "tile": tile}})
+            elif roll < 0.7:
+                commands.append({"tick": tick, "type": "retarget", "args": {"tile": tile, "rule": rnd.choice(rules)}})
             elif roll < 0.85:
                 commands.append({"tick": tick, "type": "upgrade", "args": {"tile": tile}})
             else:
@@ -645,11 +712,15 @@ def _break_tower(rnd: random.Random, case: Case) -> Case:
     stat, bad = rnd.choice((("cost_credits", 0), ("cost_credits", MAX_STAT + 1), ("damage_x100", -1),
                             ("shots_per_s_x100", -1), ("range_mt", MAX_STAT + 1), ("splash_mt", -1),
                             ("shield_mult_bp", 0), ("shield_mult_bp", CORE_MAX_MULT_BP + 1), ("pierce_bp", 10001),
-                            ("unrevealed_bp", CORE_MAX_MULT_BP + 1), ("rating_bp", -1)))
+                            ("unrevealed_bp", CORE_MAX_MULT_BP + 1), ("rating_bp", -1), ("slow", (-1, 40)),
+                            ("slow", (10001, 40)), ("slow", (2000, 0)), ("slow", (2000, CORE_MAX_TICKS + 1)),
+                            ("slow", (0, 40))))
     if stat == "rating_bp":
         ratings = list(towers[i].rating_bp)
         ratings[rnd.randrange(len(ratings))] = rnd.choice((-1, CORE_MAX_MULT_BP + 1))
         towers[i] = dataclasses.replace(towers[i], rating_bp=tuple(ratings))
+    elif stat == "slow":
+        towers[i] = dataclasses.replace(towers[i], slow_bp=bad[0], slow_ticks=bad[1])
     else:
         towers[i] = dataclasses.replace(towers[i], **{stat: bad})
     return dataclasses.replace(case, towers=tuple(towers), broken=f"tower {i} {stat}")
@@ -663,7 +734,9 @@ def _break_rules(rnd: random.Random, case: Case) -> Case:
         return dataclasses.replace(case, upgrades=dataclasses.replace(case.upgrades, **{stat: bad}), broken=f"upgrades {stat}")
     stat, bad = rnd.choice((("armor_constant", 0), ("max_reduction_bp", 10001), ("min_damage_x100", -1),
                             ("regen_per_second_x100", -1), ("regen_delay_ticks", CORE_MAX_TICKS + 1),
-                            ("retarget_ticks", 0)))
+                            ("retarget_ticks", 0), ("slow_max_bp", -1), ("slow_max_bp", 10001),
+                            ("reveal_ticks", -1), ("reveal_ticks", CORE_MAX_TICKS + 1),
+                            ("mark_bp", -1), ("mark_bp", CORE_MAX_MULT_BP + 1)))
     return dataclasses.replace(case, rules=dataclasses.replace(case.rules, **{stat: bad}), broken=f"rules {stat}")
 
 
@@ -711,7 +784,7 @@ def _break_waves(rnd: random.Random, case: Case) -> Case:
     if roll == 4 and case.towers:
         towers = list(case.towers)
         i = rnd.randrange(len(towers))
-        towers[i] = dataclasses.replace(towers[i], targeting=rnd.choice((-1, 2)))
+        towers[i] = dataclasses.replace(towers[i], targeting=rnd.choice((-1, len(TARGETING))))
         return dataclasses.replace(case, towers=tuple(towers), broken=f"tower {i} targeting")
     field = rnd.choice(("call_credits_per_s", "call_credits_max", "clean_wave_credits"))
     return dataclasses.replace(case, **{field: rnd.choice((-1, MAX_STAT + 1))}, broken=field)
@@ -731,6 +804,12 @@ def _break_command(rnd: random.Random, case: Case) -> Case:
          if (CORE_MAX_TILE, CORE_MAX_TILE) not in tiles else Command(0, 2, -1, -1, 0)),
         ("tower not in the set", Command(0, 1, len(case.towers), col, row)),
         ("upgrade names a tower", Command(0, 2, 0, col, row)),
+        ("retarget names no rule", Command(0, KINDS["retarget"], -1, col, row)),
+        ("retarget to an unknown rule", Command(0, KINDS["retarget"], -1, col, row, len(TARGETING))),
+        ("retarget names a tower", Command(0, KINDS["retarget"], 0, col, row, 0)),
+        ("retarget off the build tiles", Command(0, KINDS["retarget"], -1, -1, 0, 0)),
+        ("upgrade names a rule", Command(0, 2, -1, col, row, 0)),
+        ("call_wave names a rule", Command(0, KINDS["call_wave"], -1, 0, 0, 0)),
     ]
     what, bad = rnd.choice(cases)
     build_tiles = case.build_tiles or ((0, 0),)
@@ -779,14 +858,14 @@ def _break_release(rnd: random.Random, case: Case) -> Case:
 
 
 _BREAK_M1 = (_break_tower, _break_rules, _break_spec, _break_group_scale, _break_command, _break_command,
-             _break_unsupported, _break_release, _break_waves, _break_waves)
+             _break_command, _break_unsupported, _break_release, _break_waves, _break_waves)
 
 
 def random_case(seed: int, index: int, frozen_bundle: dict) -> Case:
     rnd = random.Random(f"aetd-sim-fuzz:{seed}:{index}")
     profile = PROFILE_CYCLE[index % len(PROFILE_CYCLE)]
     bundle = _random_bundle(rnd) if profile == "random_config" else frozen_bundle
-    spec_profile = rnd.choice(("typical", "combat")) if profile in ("random_config", "invalid") else profile
+    spec_profile = rnd.choice(("typical", "combat", "combat")) if profile in ("random_config", "invalid") else profile
     battle_id = f"fuzz-{seed}-{index}"
     case = case_from_spec(bundle, random_spec(rnd, bundle, spec_profile, battle_id), battle_id)
     case = dataclasses.replace(case, profile=profile)

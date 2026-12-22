@@ -23,6 +23,9 @@ constexpr int64_t MAX_LEVEL = 10;
 constexpr int64_t MAX_TOWER_TYPES = 64;
 constexpr int64_t MAX_COMMANDS = 100000;
 constexpr int64_t MAX_RELEASE = 100;
+// Movement is counted in mt x TICK_RATE x 10000: a second is TICK_RATE ticks,
+// and a speed under a slow is a share in basis points.
+constexpr int64_t MOVE_UNITS = TICK_RATE * 10000;
 // The grid has at most this many cells a side, and cells at least a tile wide.
 constexpr int64_t GRID_SIDE = 64;
 constexpr int64_t MIN_CELL_MT = 1000;
@@ -45,6 +48,9 @@ bool within(int64_t x0, int64_t y0, int64_t x1, int64_t y1, int64_t radius) {
 	const int64_t dy = y1 - y0;
 	return dx * dx + dy * dy <= radius * radius;
 }
+
+// Speed under its slows, in mt per second x 10000: exact, never rounded.
+int64_t speed_now(const Alien &a) { return a.speed_mtps * (10000 - a.slow_bp); }
 
 int64_t tile_key(int64_t col, int64_t row) { return row * (MAX_TILE + 1) + col; }
 
@@ -84,6 +90,7 @@ void Battle::reset() {
 	tile_tower_.clear();
 	tile_lookup_.clear();
 	allowed_.clear();
+	attacks_.clear();
 	grid_.clear();
 	grid_tick_ = -1;
 	found_.clear();
@@ -139,11 +146,12 @@ bool Battle::setup(BattleConfig config, BattleSpec spec) {
 	}
 	for (size_t t = 0; t < config_.towers.size(); t++) {
 		const TowerType &type = config_.towers[t];
-		bool ok = in_range(type.targeting, TARGET_FIRST, TARGET_STRONGEST) &&
+		bool ok = in_range(type.targeting, TARGET_FIRST, TARGET_FASTEST) &&
 				in_range(type.cost_credits, 1, MAX_STAT) && in_range(type.damage_x100, 0, MAX_STAT) &&
 				in_range(type.shots_per_s_x100, 0, MAX_STAT) && in_range(type.range_mt, 0, MAX_STAT) &&
 				in_range(type.splash_mt, 0, MAX_STAT) && in_range(type.shield_mult_bp, 1, MAX_MULT_BP) &&
-				in_range(type.pierce_bp, 0, 10000) && in_range(type.unrevealed_bp, 0, MAX_MULT_BP);
+				in_range(type.pierce_bp, 0, 10000) && in_range(type.unrevealed_bp, 0, MAX_MULT_BP) &&
+				in_range(type.slow_bp, 0, 10000) && in_range(type.slow_ticks, type.slow_bp > 0 ? 1 : 0, type.slow_bp > 0 ? MAX_TICKS : 0);
 		for (int64_t rating : type.rating_bp) {
 			ok = ok && in_range(rating, 0, MAX_MULT_BP);
 		}
@@ -161,6 +169,10 @@ bool Battle::setup(BattleConfig config, BattleSpec spec) {
 	if (!in_range(d.armor_constant, 1, MAX_STAT) || !in_range(d.max_reduction_bp, 0, 10000) ||
 			!in_range(d.min_damage_x100, 0, MAX_STAT)) {
 		errors.push_back("damage rules: a value is out of range");
+	}
+	const EffectRules &fx = config_.effects;
+	if (!in_range(fx.slow_max_bp, 0, 10000) || !in_range(fx.reveal_ticks, 0, MAX_TICKS) || !in_range(fx.mark_bp, 0, MAX_MULT_BP)) {
+		errors.push_back("status effects: a value is out of range");
 	}
 	if (!in_range(config_.regen_per_second_x100, 0, MAX_STAT) || !in_range(config_.regen_delay_ticks, 0, MAX_TICKS) ||
 			!in_range(config_.retarget_ticks, 1, MAX_TICKS)) {
@@ -254,6 +266,9 @@ bool Battle::setup(BattleConfig config, BattleSpec spec) {
 		reset_after_errors();
 		return false;
 	}
+	for (const TowerType &type : config_.towers) {
+		attacks_.push_back(std::any_of(type.rating_bp.begin(), type.rating_bp.end(), [](int64_t bp) { return bp > 0; }));
+	}
 	rng_.set_seed(spec_.seed);
 	lives = spec_.lives;
 	credits_x100 = spec_.credits * 100;
@@ -303,8 +318,8 @@ std::string Battle::queue_command(const Command &command) {
 		return "too many commands";
 	}
 	if (command.kind == CALL_WAVE) {
-		if (command.tower_index != -1 || command.col != 0 || command.row != 0) {
-			return "call_wave takes no tower or tile";
+		if (command.tower_index != -1 || command.col != 0 || command.row != 0 || command.rule != -1) {
+			return "call_wave takes no tower, tile or rule";
 		}
 		spec_.commands.push_back(command);
 		return "";
@@ -316,12 +331,15 @@ std::string Battle::queue_command(const Command &command) {
 		if (!in_range(command.tower_index, 0, int64_t(config_.towers.size()) - 1) || !allowed_[size_t(command.tower_index)]) {
 			return "that tower can't be built in this battle";
 		}
-	} else if (command.kind == UPGRADE || command.kind == SELL) {
+	} else if (command.kind == UPGRADE || command.kind == SELL || command.kind == RETARGET) {
 		if (command.tower_index != -1) {
-			return "upgrade and sell don't name a tower type";
+			return "only place names a tower type";
 		}
 	} else {
 		return "unknown command";
+	}
+	if (command.kind == RETARGET ? !in_range(command.rule, TARGET_FIRST, TARGET_FASTEST) : command.rule != -1) {
+		return command.kind == RETARGET ? "unknown targeting rule" : "only retarget names a targeting rule";
 	}
 	spec_.commands.push_back(command);
 	return "";
@@ -339,6 +357,7 @@ void Battle::advance() {
 		aliens.erase(std::remove_if(aliens.begin(), aliens.end(), [](const Alien &a) { return a.leaked; }), aliens.end());
 	}
 	regenerate_shields();
+	beacons_act();
 	const int64_t kills_before = kills;
 	towers_act();
 	if (kills != kills_before) {
@@ -397,6 +416,7 @@ std::string Battle::state_hash() const {
 		h.add_int(t.target_id);
 		h.add_int(t.next_pick_tick);
 		h.add_int(t.spent_x100);
+		h.add_int(t.targeting);
 	}
 	h.add_int(int64_t(aliens.size()));
 	for (const Alien &a : aliens) {
@@ -416,6 +436,14 @@ std::string Battle::state_hash() const {
 		h.add_int(a.hp_bp);
 		h.add_int(a.credits_bp);
 		h.add_int(a.wave_index);
+		h.add_int(a.marked ? 1 : 0);
+		h.add_int(a.revealed_until);
+		h.add_int(int64_t(a.slows.size()));
+		for (const Slow &s : a.slows) {
+			h.add_int(s.tower_id);
+			h.add_int(s.bp);
+			h.add_int(s.last_tick);
+		}
 	}
 	h.add_int(int64_t(wave_starts.size()));
 	for (size_t w = 0; w < wave_starts.size(); w++) {
@@ -552,13 +580,14 @@ void Battle::release() {
 	releases_.clear();
 }
 
-// Moves every alien in id order. Returns true if any reached the Core.
+// Moves every alien in id order, at its speed under its slows, then drops the
+// slows that end with this move. Returns true if any reached the Core.
 bool Battle::move_aliens() {
 	bool any_leaked = false;
 	for (Alien &a : aliens) {
-		a.move_accum += a.speed_mtps;
-		const int64_t step_mt = a.move_accum / TICK_RATE;
-		a.move_accum -= step_mt * TICK_RATE;
+		a.move_accum += speed_now(a);
+		const int64_t step_mt = a.move_accum / MOVE_UNITS;
+		a.move_accum -= step_mt * MOVE_UNITS;
 		a.distance_mt += step_mt;
 		if (a.distance_mt >= a.path->length) {
 			a.distance_mt = a.path->length;
@@ -573,6 +602,13 @@ bool Battle::move_aliens() {
 		const Point p = a.path->position_at(a.distance_mt);
 		a.x = p.x;
 		a.y = p.y;
+		if (!a.slows.empty()) {
+			const size_t before = a.slows.size();
+			a.slows.erase(std::remove_if(a.slows.begin(), a.slows.end(), [this](const Slow &s) { return s.last_tick <= tick; }), a.slows.end());
+			if (a.slows.size() != before) {
+				total_slows(a);
+			}
+		}
 		if (a.leaked) {
 			events.push_back({ LEAK, a.id, 0, a.x, a.y });
 		}
@@ -597,6 +633,53 @@ void Battle::regenerate_shields() {
 			a.regen_accum = 0;
 		}
 	}
+}
+
+// Every revealing or marking tower covers the aliens in its range, where this
+// tick's moves put them, before any tower shoots. The effects don't add up, so
+// the order of the towers makes no difference.
+void Battle::beacons_act() {
+	for (Alien &a : aliens) {
+		a.marked = false;
+	}
+	for (const Tower &t : towers) {
+		const TowerType &type = config_.towers[size_t(t.type_index)];
+		if (!type.reveals && !type.marks) {
+			continue;
+		}
+		search(t.x, t.y, t.range_mt);
+		for (int32_t index : found_) {
+			Alien &a = aliens[size_t(index)];
+			if (!within(t.x, t.y, a.x, a.y, t.range_mt)) {
+				continue;
+			}
+			a.marked = a.marked || type.marks;
+			if (type.reveals && a.class_index == CLOAKED) {
+				a.revealed_until = tick + config_.effects.reveal_ticks;
+			}
+		}
+	}
+}
+
+// A hit slows the next slow_ticks moves. A second hit by the same tower starts
+// its slow again; it never adds to itself.
+void Battle::slow(const Tower &tower, const TowerType &type, Alien &alien) {
+	const Slow fresh{ tower.id, type.slow_bp, tick + type.slow_ticks };
+	const auto it = std::lower_bound(alien.slows.begin(), alien.slows.end(), tower.id, [](const Slow &s, int64_t id) { return s.tower_id < id; });
+	if (it != alien.slows.end() && it->tower_id == tower.id) {
+		*it = fresh;  // the same share, so the total stands
+		return;
+	}
+	alien.slows.insert(it, fresh);
+	total_slows(alien);
+}
+
+void Battle::total_slows(Alien &alien) const {
+	int64_t total = 0;
+	for (const Slow &s : alien.slows) {
+		total += s.bp;
+	}
+	alien.slow_bp = std::min(total, config_.effects.slow_max_bp);
 }
 
 void Battle::apply_commands() {
@@ -632,6 +715,7 @@ void Battle::apply(const Command &command, int64_t index) {
 		t.y = command.row * 1000 + 500;
 		t.charge = SHOT_CHARGE;
 		t.spent_x100 = cost;
+		t.targeting = config_.towers[size_t(t.type_index)].targeting;
 		t.damage_x100 = level_damage(t.type_index, 1);
 		t.range_mt = level_range(t.type_index, 1);
 		credits_x100 -= cost;
@@ -661,6 +745,13 @@ void Battle::apply(const Command &command, int64_t index) {
 		it->damage_x100 = level_damage(it->type_index, it->level);
 		it->range_mt = level_range(it->type_index, it->level);
 		events.push_back({ UPGRADED, it->id, 0, it->x, it->y });
+		return;
+	}
+	if (command.kind == RETARGET) {
+		// Its re-pick time is now, so it keeps no target chosen by the old rule.
+		it->targeting = command.rule;
+		it->next_pick_tick = tick;
+		events.push_back({ RETARGETED, it->id, it->targeting, it->x, it->y });
 		return;
 	}
 	credits_x100 += refund_x100(*it);
@@ -802,38 +893,45 @@ Alien *Battle::find_alien(int64_t id) {
 	return it != aliens.end() && it->id == id ? &*it : nullptr;
 }
 
-// Nothing reveals a cloaked alien in this sim version (D-034).
+// A cloaked alien nothing reveals can be hit only by a tower with an unrevealed share (D-034, D-041).
 bool Battle::can_hit(const TowerType &type, const Alien &alien) const {
-	return type.rating_bp[size_t(alien.class_index)] > 0 && (alien.class_index != CLOAKED || type.unrevealed_bp > 0);
+	return type.rating_bp[size_t(alien.class_index)] > 0 && (visible(alien) || type.unrevealed_bp > 0);
 }
 
-// "First": the hittable alien in range with the least distance left to the
-// Core, ties to the lower id. "Strongest": the toughest kind, by full HP plus
-// full shield (the wave's HP growth counts), ties to the least distance left,
-// then the lower id. Full values, not what's left, so a tower finishes the alien
-// it started on instead of spreading its shots across a pack.
+// The best hittable alien in range by the tower's rule; every rule breaks ties
+// by the least distance left to the Core, then the lower id.
+// - First: nothing else counts.
+// - Strongest and Weakest: the most or the least full HP plus full shield (the
+//   wave's HP growth counts). Full values, not what's left, so a tower finishes
+//   the alien it started on instead of spreading its shots across a pack.
+// - Fastest: the highest speed under the slows on it now, this tick's hits included.
 Alien *Battle::pick_target(const Tower &tower, const TowerType &type) {
+	if (!attacks_[size_t(tower.type_index)]) {
+		return nullptr;
+	}
 	search(tower.x, tower.y, tower.range_mt);
 	Alien *best = nullptr;
 	int64_t best_left = 0;
-	int64_t best_toughness = 0;
+	int64_t best_score = 0;
 	for (int32_t index : found_) {
 		Alien &a = aliens[size_t(index)];
 		if (a.dead || !can_hit(type, a) || !within(tower.x, tower.y, a.x, a.y, tower.range_mt)) {
 			continue;
 		}
 		const int64_t left = a.path->length - a.distance_mt;
-		const int64_t toughness = a.max_hp_x100 + a.max_shield_x100;
-		bool better = best == nullptr;
-		if (!better && type.targeting == TARGET_STRONGEST && toughness != best_toughness) {
-			better = toughness > best_toughness;
-		} else if (!better) {
-			better = left < best_left || (left == best_left && a.id < best->id);
+		int64_t score = 0;  // the higher the better
+		if (tower.targeting == TARGET_STRONGEST) {
+			score = a.max_hp_x100 + a.max_shield_x100;
+		} else if (tower.targeting == TARGET_WEAKEST) {
+			score = -(a.max_hp_x100 + a.max_shield_x100);
+		} else if (tower.targeting == TARGET_FASTEST) {
+			score = speed_now(a);
 		}
-		if (better) {
+		if (best == nullptr || score > best_score ||
+				(score == best_score && (left < best_left || (left == best_left && a.id < best->id)))) {
 			best = &a;
 			best_left = left;
-			best_toughness = toughness;
+			best_score = score;
 		}
 	}
 	return best;
@@ -883,11 +981,19 @@ void Battle::fire(const Tower &tower, const TowerType &type, Alien &target) {
 	}
 }
 
-// The damage pipeline (build prompt steps 1, 3, 5, 6 and 7; D-034).
+// The damage pipeline (build prompt steps 1, 3, 5, 6 and 7; D-034). The mark
+// comes after the counter and the cloak share and before the shield, so it
+// raises what the shield and the hull take alike; the floor doesn't grow (D-041).
 void Battle::hit(const Tower &tower, const TowerType &type, Alien &alien) {
 	int64_t damage = tower.damage_x100 * type.rating_bp[size_t(alien.class_index)] / 10000;
-	if (alien.class_index == CLOAKED) {
+	if (!visible(alien)) {
 		damage = damage * type.unrevealed_bp / 10000;
+	}
+	if (alien.marked) {
+		damage = damage * (10000 + config_.effects.mark_bp) / 10000;
+	}
+	if (type.slow_bp > 0) {
+		slow(tower, type, alien);
 	}
 	alien.last_hit_tick = tick;
 	alien.regen_accum = 0;

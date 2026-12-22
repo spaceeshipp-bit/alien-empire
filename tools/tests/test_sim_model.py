@@ -1,4 +1,5 @@
 """tools/reference/sim_model.py: the independent model the C++ core is checked against."""
+import dataclasses
 import json
 import random
 from pathlib import Path
@@ -254,3 +255,138 @@ def test_calling_moves_every_later_wave_and_refuses_when_none_is_left():
 def test_a_wave_that_leaks_pays_no_clean_bonus():
     # Nothing kills these aliens, so every wave leaks and nothing is paid.
     assert sim_model.run(_waves_case([], clean=10, leak=True)).credits_x100 == 0
+
+
+# Sim version 4 (D-041): slow, reveal, mark, Weakest and Fastest, the retarget command.
+# A tower with 0 shots a second still starts charged, so it fires exactly once.
+
+ONCE = sim_cases.Tower(1, 0, 0, 100_000, 0, 10000, 0, (10000,) * 6, 0)
+WALKER = sim_cases.Enemy(10**6, 0, 0, 1000, False, 1)  # 50 mt a tick
+
+
+def _effects_case(towers, commands, enemies=(WALKER,), groups=None, length=10_000, **extra):
+    """One lane straight down x = 500, build tiles (0, 0) to (9, 0), and hits that do nothing but their effects."""
+    groups = groups or [sim_cases.Group(i, 0, 1, 0, 0, 0) for i in range(len(enemies))]
+    fields = dict(
+        name="effects", config_hash="0" * 64, config_version=1, enemies=tuple(enemies), battle_id="effects", seed=1,
+        max_ticks=2000, lanes=(sim_cases.Lane(((500, 0), (500, length))),), groups=tuple(groups), towers=tuple(towers),
+        credits=1000, tower_set=tuple(range(len(towers))), build_tiles=tuple((c, 0) for c in range(10)), wave_starts=(0,),
+        commands=tuple(commands), rules=sim_cases.Rules(min_damage_x100=0))
+    return sim_cases.Case(**{**fields, **extra})
+
+
+def _place(tick, tower, col):
+    return sim_cases.Command(tick, 1, tower, col, 0)
+
+
+def _slower(bp, ticks, **changes):
+    return dataclasses.replace(ONCE, slow_bp=bp, slow_ticks=ticks, **changes)
+
+
+def test_a_slow_lasts_its_duration_from_the_move_after_the_hit():
+    # Unslowed, 10,000 mt at 50 a tick is 200 moves. Hit on tick 0 after its first move, the
+    # walker makes the next 40 at three quarters speed: 500 mt behind, 10 moves more.
+    assert sim_model.run(_effects_case([_slower(2500, 40)], [])).ticks == 200
+    assert sim_model.run(_effects_case([_slower(2500, 40)], [_place(0, 0, 0)])).ticks == 210
+
+
+def test_slows_add_across_towers_up_to_the_cap_and_never_for_one_tower():
+    slower = _slower(3000, 40)
+    # 30% for 40 moves is 600 mt, 12 moves; two towers' 60% is capped at 40%: 800 mt, 16 moves.
+    assert sim_model.run(_effects_case([slower], [_place(0, 0, 0)])).ticks == 212
+    assert sim_model.run(_effects_case([slower], [_place(0, 0, 0), _place(0, 0, 1)])).ticks == 216
+    # One tower hitting on ticks 0 and 20 (sold on 21) slows moves 1 to 60 by its 30% alone: 900 mt, 18 moves.
+    again = dataclasses.replace(slower, shots_per_s_x100=100)
+    sold = sim_cases.Command(21, 3, -1, 0, 0)
+    assert sim_model.run(_effects_case([again], [_place(0, 0, 0), sold])).ticks == 218
+
+
+def test_a_slowed_speed_is_never_rounded():
+    # 7 mt a second under a 33.33% slow is 4.6669: a whole-number speed of 4 would take 17% longer.
+    crawler = dataclasses.replace(WALKER, speed_mtps=7)
+    case = _effects_case([_slower(3333, 10_000)], [_place(0, 0, 0)], enemies=[crawler], length=100)
+    # 7 x 10000 on the first move, 7 x 6667 on each after it, until 100 mt x 200,000.
+    moves = 1 + -(-(100 * 200_000 - 70_000) // (7 * 6667))
+    assert sim_model.run(case).ticks == moves
+
+
+def test_a_reveal_lingers_after_the_beacon_is_gone():
+    phaser = sim_cases.Enemy(100, 0, 0, 10, False, 1, class_index=sim_model.CLOAKED)
+    beacon = dataclasses.replace(ONCE, damage_x100=0, rating_bp=(0,) * 6, reveals=True)
+    gun = dataclasses.replace(ONCE, damage_x100=100)
+
+    def kills(shot_tick, *more):
+        case = _effects_case([beacon, gun], [*more, _place(shot_tick, 1, 1)], enemies=[phaser])
+        return sim_model.run(dataclasses.replace(case, max_ticks=shot_tick + 1)).kills
+
+    lit = (_place(0, 0, 0), sim_cases.Command(11, 3, -1, 0, 0))  # the beacon's last tick is 10
+    assert kills(5) == 0
+    assert kills(5, _place(0, 0, 0)) == 1
+    assert kills(5, _place(5, 0, 0)) == 1  # the beacon works before the shots of its first tick
+    assert kills(10 + 60, *lit) == 1
+    assert kills(10 + 61, *lit) == 0
+
+
+def test_a_revealed_alien_takes_full_damage():
+    # The Plasma Torch on a Phaser: 2.5 unrevealed, 5 revealed, each less armor 30's 23.07%.
+    assert sim_model.hit_result(500, 10000, False, 5000, 0, 5000, 30, 0, RULES) == (0, 384)
+
+
+def test_a_mark_adds_ten_percent_before_the_shield_and_truncates():
+    # 3.33 x 1.1 = 3.663: 3.66 on the hull; the 1-point floor doesn't grow.
+    assert sim_model.hit_result(333, 10000, False, 0, 0, 10000, 0, 0, RULES, 1000) == (0, 366)
+    assert sim_model.hit_result(50, 10000, False, 0, 0, 10000, 0, 0, RULES, 1000) == (0, 100)
+    # On a shield: 10 x 1.1 x3 (EMP) = 33. The excess of a broken one keeps the mark: 11 x 3 - 6 = 27, back to 9.
+    assert sim_model.hit_result(1000, 10000, False, 0, 24000, 30000, 0, 0, RULES, 1000) == (20700, 0)
+    assert sim_model.hit_result(1000, 10000, False, 0, 600, 30000, 0, 0, RULES, 1000) == (0, 900)
+
+
+def test_marks_dont_stack():
+    marker = dataclasses.replace(ONCE, damage_x100=0, rating_bp=(0,) * 6, marks=True)
+    gun = dataclasses.replace(ONCE, damage_x100=1000)
+    # 11 points kill an 11-point walker with one beacon; with two, a 12-point one still lives.
+    for beacons, points, kills in ((0, 1100, 0), (1, 1100, 1), (2, 1100, 1), (2, 1200, 0)):
+        walker = dataclasses.replace(WALKER, hp_x100=points)
+        commands = [_place(0, 0, c) for c in range(beacons)] + [_place(0, 1, 5)]
+        assert sim_model.run(_effects_case([marker, gun], commands, enemies=[walker])).kills == kills
+
+
+def _picks(rule, commands=(), towers=(), rules=None):
+    """Which of four aliens a tower with this rule kills on tick 40, by its kill credits (100, 200, 300 or 400)."""
+    kinds = [(10_000, 1000), (90_000, 1000), (5_000, 1000), (20_000, 1100)]  # leader, toughest, weakest, fastest
+    enemies = [sim_cases.Enemy(hp, 0, 0, speed, False, 1, kill_credits_x100=100 * (i + 1))
+               for i, (hp, speed) in enumerate(kinds)]
+    groups = [sim_cases.Group(i, 0, 1, 4 * i, 0, 0) for i in range(4)]
+    gun = dataclasses.replace(ONCE, damage_x100=10**6, targeting=rule)
+    case = _effects_case([gun, *towers], [*commands, _place(40, 0, 0)], enemies=enemies, groups=groups, credits=1000)
+    return (sim_model.run(dataclasses.replace(case, max_ticks=41)).credits_x100 - 100_000) % 100_000
+
+
+def test_each_rule_picks_its_own_target():
+    paid = 100  # the gun costs 1 credit
+    assert [(_picks(rule) + paid) % 100_000 for rule in range(4)] == [100, 200, 300, 400]
+
+
+def test_fastest_counts_slows():
+    # A tower that hits only the fast one slows it on tick 39, so the leader, first of the equals, is the fastest.
+    slower = _slower(5000, 40, targeting=sim_model.FASTEST)
+    assert (_picks(sim_model.FASTEST, [_place(39, 1, 1)], [slower]) + 200) % 100_000 == 100
+
+
+def test_retargeting_is_free_and_the_next_shot_uses_it():
+    # A gun that hits for 1 point every tick and re-picks once in 1000 ticks kills the 20-point
+    # leader by tick 19. Told on tick 10 to shoot the strongest, it turns to the tough one at once.
+    leader = sim_cases.Enemy(2_000, 0, 0, 1000, False, 1, kill_credits_x100=500)
+    tough = sim_cases.Enemy(10**6, 0, 0, 1000, False, 1)
+    gun = dataclasses.replace(ONCE, damage_x100=100, shots_per_s_x100=2000)
+    groups = [sim_cases.Group(0, 0, 1, 0, 0, 0), sim_cases.Group(1, 0, 1, 1, 0, 0)]
+
+    def play(*commands):
+        return sim_model.run(_effects_case([gun], [_place(0, 0, 0), *commands], enemies=[leader, tough], groups=groups,
+                                           max_ticks=60, rules=sim_cases.Rules(retarget_ticks=1000)))
+
+    assert play().kills == 1
+    turned = play(sim_cases.Command(10, 5, -1, 0, 0, sim_model.STRONGEST))
+    assert (turned.kills, turned.credits_x100, turned.refused) == (0, 100_000 - 100, 0)
+    empty = play(sim_cases.Command(10, 5, -1, 3, 0, sim_model.STRONGEST))
+    assert (empty.kills, empty.refused) == (1, 1)

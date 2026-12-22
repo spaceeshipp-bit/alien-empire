@@ -127,8 +127,13 @@ func test_towers_resolve_the_counter_chart() -> bool:
 	expect_eq(pulse.unrevealed_bp, 0, "the Pulse Turret needs a reveal")
 	expect_eq(plasma.shield_mult_bp, 5000, "thermal does half to shields")
 	expect_eq(railgun.armor_pierce_bp, 7500, "the Railgun ignores 75% of armor")
-	expect_true(pulse.supported and plasma.supported and railgun.supported, "M1's towers run")
-	expect_true(not config.tower("ion_disruptor").supported, "the Ion Disruptor's slow waits for M2")
+	for id in config.tower_ids():
+		expect_true(config.tower(id).supported, "%s runs" % id)
+	var ion: SimConfig.TowerType = config.tower("ion_disruptor")
+	var beacon: SimConfig.TowerType = config.tower("sensor_beacon")
+	expect_eq([ion.slow_bp, ion.slow_ticks, ion.reveals, ion.marks], [2000, 40, false, false], "the Ion Disruptor slows 20% for 2 s")
+	expect_eq([beacon.slow_bp, beacon.slow_ticks, beacon.reveals, beacon.marks], [0, 0, true, true], "the Sensor Beacon reveals and marks")
+	expect_eq([config.slow_max_bp, config.reveal_ticks, config.mark_bp], [4000, 60, 1000], "the effect rules")
 	expect_eq(config.retarget_ticks, 5, "250 ms is 5 ticks")
 	expect_eq(config.enemy("hive_carrier").release_count, 6, "the Hive Carrier releases 6")
 	return true
@@ -155,4 +160,25 @@ func test_refuses_release_chains_and_second_releases() -> bool:
 			e["abilities"].append({"type": "spawn_on_death", "enemy": "swarmer", "count": 1})
 	config = SimConfig.new()
 	expect_true(not config.load_bundle(twice), "a second spawn_on_death is refused")
+	return true
+
+
+func test_refuses_effects_this_sim_version_doesnt_run() -> bool:
+	var stacking: Dictionary = load_json(BUNDLE)
+	stacking["data"]["status_effects"]["mark"]["stacks"] = true
+	var config := SimConfig.new()
+	expect_true(not config.load_bundle(stacking), "marks that stack are refused")
+	var changes := {
+		"a second slow": func(abilities: Array) -> void: abilities.append(abilities[0].duplicate()),
+		"a slow with no duration": func(abilities: Array) -> void: abilities[0].erase("slow_ms"),
+		"a slow off the tick grid": func(abilities: Array) -> void: abilities[0]["slow_ms"] = 1010,
+		"a slow of nothing": func(abilities: Array) -> void: abilities[0]["slow_bp"] = 0,
+	}
+	for what: String in changes:
+		var bundle: Dictionary = load_json(BUNDLE)
+		for t: Dictionary in bundle["data"]["towers"]["towers"]:
+			if t["id"] == "ion_disruptor":
+				changes[what].call(t["abilities"])
+		config = SimConfig.new()
+		expect_true(not config.load_bundle(bundle), "%s is refused" % what)
 	return true

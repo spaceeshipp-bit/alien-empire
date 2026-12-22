@@ -108,13 +108,15 @@ int main() {
 			config.enemies.push_back(e);
 		} else if (cmd == "tower") {
 			TowerType t;
-			int64_t supported;
+			int64_t reveals, marks, supported;
 			in >> t.cost_credits >> t.damage_x100 >> t.shots_per_s_x100 >> t.range_mt >> t.splash_mt >> t.shield_mult_bp >>
 					t.pierce_bp;
 			for (auto &rating : t.rating_bp) {
 				in >> rating;
 			}
-			in >> t.unrevealed_bp >> t.targeting >> supported;
+			in >> t.unrevealed_bp >> t.targeting >> t.slow_bp >> t.slow_ticks >> reveals >> marks >> supported;
+			t.reveals = reveals != 0;
+			t.marks = marks != 0;
 			t.supported = supported != 0;
 			config.towers.push_back(t);
 		} else if (cmd == "upgrades") {
@@ -123,6 +125,8 @@ int main() {
 					u.sell_refund_bp;
 		} else if (cmd == "damage") {
 			in >> config.damage.armor_constant >> config.damage.max_reduction_bp >> config.damage.min_damage_x100;
+		} else if (cmd == "effects") {
+			in >> config.effects.slow_max_bp >> config.effects.reveal_ticks >> config.effects.mark_bp;
 		} else if (cmd == "timing") {
 			in >> config.regen_per_second_x100 >> config.regen_delay_ticks >> config.retarget_ticks;
 		} else if (cmd == "spec") {
@@ -142,7 +146,7 @@ int main() {
 			spec.build_tiles.push_back(tile);
 		} else if (cmd == "command") {
 			Command c;
-			in >> c.tick >> c.kind >> c.tower_index >> c.col >> c.row;
+			in >> c.tick >> c.kind >> c.tower_index >> c.col >> c.row >> c.rule;
 			spec.commands.push_back(c);
 		} else if (cmd == "lane") {
 			LaneSpec lane;

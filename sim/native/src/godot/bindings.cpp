@@ -98,6 +98,7 @@ sim::Command read_command(Reader &r, const Dictionary &d, const std::string &whe
 	c.tower_index = r.get_int(d, "tower_index", where);
 	c.col = r.get_int(d, "col", where);
 	c.row = r.get_int(d, "row", where);
+	c.rule = r.get_int(d, "rule", where);
 	return c;
 }
 
@@ -108,6 +109,7 @@ Dictionary command_dict(const sim::Command &c) {
 	d["tower_index"] = c.tower_index;
 	d["col"] = c.col;
 	d["row"] = c.row;
+	d["rule"] = c.rule;
 	return d;
 }
 
@@ -312,6 +314,10 @@ bool SimNativeBattle::setup(const Dictionary &config, const Dictionary &spec) {
 		t.unrevealed_bp = r.get_int(d, "unrevealed_bp", where);
 		t.supported = r.get_bool(d, "supported", where);
 		t.targeting = r.get_int(d, "targeting", where);
+		t.slow_bp = r.get_int(d, "slow_bp", where);
+		t.slow_ticks = r.get_int(d, "slow_ticks", where);
+		t.reveals = r.get_bool(d, "reveals", where);
+		t.marks = r.get_bool(d, "marks", where);
 		c.towers.push_back(t);
 	}
 	const Dictionary up = r.has(config, "upgrades", Variant::DICTIONARY, "config") ? as<Dictionary>(config["upgrades"]) : Dictionary();
@@ -324,6 +330,9 @@ bool SimNativeBattle::setup(const Dictionary &config, const Dictionary &spec) {
 	c.damage.armor_constant = r.get_int(config, "armor_constant", "config");
 	c.damage.max_reduction_bp = r.get_int(config, "max_reduction_bp", "config");
 	c.damage.min_damage_x100 = r.get_int(config, "min_damage_x100", "config");
+	c.effects.slow_max_bp = r.get_int(config, "slow_max_bp", "config");
+	c.effects.reveal_ticks = r.get_int(config, "reveal_ticks", "config");
+	c.effects.mark_bp = r.get_int(config, "mark_bp", "config");
 	c.regen_per_second_x100 = r.get_int(config, "regen_per_second_x100", "config");
 	c.regen_delay_ticks = r.get_int(config, "regen_delay_ticks", "config");
 	c.retarget_ticks = r.get_int(config, "retarget_ticks", "config");
@@ -473,6 +482,10 @@ Array SimNativeBattle::get_aliens() const {
 		d["max_hp_x100"] = a.max_hp_x100;
 		d["max_shield_x100"] = a.max_shield_x100;
 		d["kill_credits_x100"] = a.kill_credits_x100;
+		d["slow_bp"] = a.slow_bp;
+		// Revealed in the tick that just ran, as marked is.
+		d["revealed"] = a.class_index == sim::CLOAKED && a.revealed_until >= battle.tick - 1;
+		d["marked"] = a.marked;
 		out.push_back(d);
 	}
 	return out;
@@ -494,6 +507,7 @@ Array SimNativeBattle::get_towers() const {
 		d["damage_x100"] = t.damage_x100;
 		d["range_mt"] = t.range_mt;
 		d["spent_x100"] = t.spent_x100;
+		d["targeting"] = t.targeting;
 		d["refund_x100"] = battle.refund_x100(t);
 		d["upgrade_cost_x100"] =
 				t.level < battle.config().upgrades.max_level ? battle.upgrade_cost_x100(t.type_index, t.level) : int64_t(-1);

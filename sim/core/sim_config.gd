@@ -6,8 +6,8 @@ extends RefCounted
 ## limits the sim core re-checks (sim/native/src/core/battle.cpp).
 ##
 ## Reads the manifest, the aliens, the towers with their field upgrades, the
-## counter chart, the damage rules and shield regen. The other status effects
-## arrive with M2.
+## counter chart, the damage rules and the status effects. Stun isn't read yet:
+## nothing in this sim version stuns.
 
 const DataReader := preload("res://sim/core/data_reader.gd")
 
@@ -25,11 +25,11 @@ const MAX_MS: int = 3600000
 const CLASSES := ["swarm", "armored", "shielded", "air", "cloaked", "titan"]
 const DAMAGE_TYPES := ["standard", "emp", "thermal", "none"]
 const RATINGS := ["strong", "neutral", "weak", "cant_hit"]
-## How a tower picks among the aliens it can hit, by index (D-036).
-const TARGETING := ["first", "strongest"]
-## Abilities this sim version runs (D-034). A tower with any other ability can't
-## be built yet; slow, reveal and mark arrive in M2.
-const TOWER_ABILITIES_RUN := []
+## How a tower picks among the aliens it can hit, by index (D-036, D-041).
+const TARGETING := ["first", "strongest", "weakest", "fastest"]
+## Abilities this sim version runs (D-034, D-041). A tower with any other ability
+## can't be built.
+const TOWER_ABILITIES_RUN := ["slow", "reveal", "mark"]
 const ENEMY_ABILITIES_RUN := ["spawn_on_death"]
 
 
@@ -73,8 +73,14 @@ class TowerType:
 	var unrevealed_bp: int = 0
 	## The shield multiplier for its damage type (damage pipeline step 5).
 	var shield_mult_bp: int = 10000
-	## An index into TARGETING.
+	## The rule a tower of this type starts with: an index into TARGETING.
 	var targeting: int = 0
+	## slow: every alien it hits loses this share of its speed for this long. 0 for none.
+	var slow_bp: int = 0
+	var slow_ticks: int = 0
+	## reveal and mark: what it does to the aliens in its range.
+	var reveals: bool = false
+	var marks: bool = false
 	## False when it has an ability this sim version doesn't run.
 	var supported: bool = true
 
@@ -91,6 +97,11 @@ var max_reduction_bp: int = 0
 var min_damage_x100: int = 0
 var regen_per_second_x100: int = 0
 var regen_delay_ticks: int = 0
+## Status effects (D-041): the most the slows on one alien add up to, how long a
+## cloaked alien stays revealed out of range, and the extra damage a mark adds.
+var slow_max_bp: int = 0
+var reveal_ticks: int = 0
+var mark_bp: int = 0
 var _enemies: Dictionary = {}  # id -> EnemyType
 var _enemy_ids: PackedStringArray = PackedStringArray()
 var _towers: Dictionary = {}  # id -> TowerType
@@ -111,7 +122,7 @@ func load_bundle(bundle: Dictionary) -> bool:
 	var damage: Dictionary = r.get_dict(data, "damage", "data")
 	_read_damage(r, damage)
 	_read_towers(r, r.get_dict(data, "towers", "data"), r.get_dict(data, "counters", "data"), damage)
-	_read_regen(r, r.get_dict(data, "status_effects", "data"))
+	_read_effects(r, r.get_dict(data, "status_effects", "data"))
 	errors = r.errors
 	return errors.is_empty()
 
@@ -253,13 +264,23 @@ func _read_towers(r: DataReader, part: Dictionary, counters_part: Dictionary, da
 		t.armor_pierce_bp = r.get_int(d, "armor_pierce_bp", path, 0, 10000)
 		t.targeting = TARGETING.find(r.get_string(d, "targeting", path))
 		if t.targeting < 0:
-			r.fail(path + ".targeting", "expected first or strongest")
+			r.fail(path + ".targeting", "expected one of %s" % ", ".join(TARGETING))
 			t.targeting = 0
 		var abilities: Array = r.get_array(d, "abilities", path)
 		for k in abilities.size():
 			var a: Dictionary = r.item_dict(abilities, k, path + ".abilities")
 			var kind: String = r.get_string(a, "type", "%s.abilities[%d]" % [path, k])
+			if t.abilities.has(kind):
+				r.fail("%s.abilities[%d]" % [path, k], "a second %s" % kind)
 			t.abilities.append(kind)
+			match kind:
+				"slow":
+					t.slow_bp = r.get_int(a, "slow_bp", "%s.abilities[%d]" % [path, k], 1, 10000)
+					t.slow_ticks = r.get_ticks(a, "slow_ms", "%s.abilities[%d]" % [path, k], 50, MAX_MS)
+				"reveal":
+					t.reveals = true
+				"mark":
+					t.marks = true
 			if not TOWER_ABILITIES_RUN.has(kind):
 				t.supported = false
 		if t.damage_type != "none":
@@ -296,7 +317,15 @@ func _read_counter_row(r: DataReader, row: Dictionary, t: TowerType, rating_bp: 
 	t.unrevealed_bp = r.get_int(cloaked, "unrevealed_damage_bp", path + ".cloaked", 0, MAX_MULT_BP)
 
 
-func _read_regen(r: DataReader, effects: Dictionary) -> void:
+func _read_effects(r: DataReader, effects: Dictionary) -> void:
+	var slow: Dictionary = r.get_dict(effects, "slow", "data.status_effects")
+	slow_max_bp = r.get_int(slow, "max_total_bp", "data.status_effects.slow", 0, 10000)
+	var reveal: Dictionary = r.get_dict(effects, "reveal", "data.status_effects")
+	reveal_ticks = r.get_ticks(reveal, "linger_ms", "data.status_effects.reveal", 0, MAX_MS)
+	var mark: Dictionary = r.get_dict(effects, "mark", "data.status_effects")
+	mark_bp = r.get_int(mark, "damage_taken_bp", "data.status_effects.mark", 0, MAX_MULT_BP)
+	if r.get_bool(mark, "stacks", "data.status_effects.mark"):
+		r.fail("data.status_effects.mark.stacks", "this sim version runs only marks that don't stack (D-041)")
 	var regen: Dictionary = r.get_dict(effects, "shield_regen", "data.status_effects")
 	regen_per_second_x100 = r.get_int(regen, "per_second_x100", "data.status_effects.shield_regen", 0, MAX_STAT)
 	regen_delay_ticks = r.get_ticks(regen, "delay_ms", "data.status_effects.shield_regen", 0, MAX_MS)

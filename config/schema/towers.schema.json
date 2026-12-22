@@ -39,8 +39,8 @@
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/id" },
         "targeting": {
-          "enum": ["first", "strongest"],
-          "description": "How it picks among the aliens it can hit (D-036): first is the one closest to the Core, strongest the toughest kind (the most full HP and shield), finishing what it started. M2 lets the player choose."
+          "enum": ["first", "strongest", "weakest", "fastest"],
+          "description": "How it picks among the aliens it can hit (D-036): first is the one closest to the Core, strongest the toughest kind (the most full HP and shield), weakest the least tough, fastest the highest speed after slows (D-041). A placed tower starts with this rule; the player can change it."
         },
         "role": {
           "type": "string",
@@ -89,12 +89,18 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "slow_bp"],
+          "required": ["type", "slow_bp", "slow_ms"],
           "properties": {
             "type": { "const": "slow" },
             "slow_bp": {
               "$ref": "common.schema.json#/$defs/share_bp",
-              "description": "Speed reduction on hit. Slows from all sources stack up to status_effects.slow.max_total_bp."
+              "minimum": 1,
+              "description": "Speed reduction on hit. Slows from different towers add up to status_effects.slow.max_total_bp; one tower's never adds to itself."
+            },
+            "slow_ms": {
+              "$ref": "common.schema.json#/$defs/ms",
+              "minimum": 50,
+              "description": "How long a hit slows the alien. Another hit by the same tower starts the time again (D-041)."
             }
           }
         },
@@ -105,7 +111,7 @@
           "properties": {
             "type": {
               "const": "reveal",
-              "description": "Makes cloaked enemies in range targetable. They stay revealed for status_effects.reveal.linger_ms after leaving range."
+              "description": "Makes cloaked enemies in range targetable. They stay revealed for status_effects.reveal.linger_ms after leaving range. A revealed enemy takes full damage (D-041)."
             }
           }
         },
@@ -116,7 +122,7 @@
           "properties": {
             "type": {
               "const": "mark",
-              "description": "Marks enemies in range so they take extra damage (status_effects.mark)."
+              "description": "Marks enemies while they are in range, so they take extra damage (status_effects.mark, D-041)."
             }
           }
         }

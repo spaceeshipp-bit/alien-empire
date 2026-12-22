@@ -31,4 +31,4 @@ Changing a field's name or meaning also means raising `schema_version` and updat
 
 ## What's here in M0
 
-M0 covers the combat tables the build prompt specifies: towers, aliens, the counter chart, the damage pipeline constants and status effects. Buildings, raids, the economy and the rest arrive with their milestones. Values the build prompt doesn't give yet, such as slow duration, are left out until the owner sets them (see Open questions in `docs/DECISIONS.md`).
+M0 covers the combat tables the build prompt specifies: towers, aliens, the counter chart, the damage pipeline constants and status effects. Buildings, raids, the economy and the rest arrive with their milestones. Values the build prompt doesn't give yet, are left out until the owner sets them, or carry the default its decision entry names (see Open questions in `docs/DECISIONS.md`).

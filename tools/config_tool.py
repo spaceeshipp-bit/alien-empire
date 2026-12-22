@@ -31,8 +31,8 @@ SCHEMA_BASE = "https://schemas.alien-empire-td.invalid/"
 PARTS = ("manifest", "towers", "enemies", "counters", "damage", "status_effects", "stages")
 CLASSES = ("swarm", "armored", "shielded", "air", "cloaked", "titan")
 BUNDLE_FORMAT = 1
-# Command types the sim accepts (D-034).
-KNOWN_COMMANDS: frozenset[str] = frozenset({"place", "upgrade", "sell", "call_wave"})
+# Command types the sim accepts (D-034, D-036, D-041).
+KNOWN_COMMANDS: frozenset[str] = frozenset({"place", "upgrade", "sell", "call_wave", "retarget"})
 MS_PER_TICK = 50
 
 
@@ -117,6 +117,8 @@ def check_references(data: dict[str, Any]) -> list[str]:
                 errors.append(f"towers: support tower {tid} can't have armor pierce or splash")
             if tid in counters:
                 errors.append(f"counters: support tower {tid} must not have a row")
+            if any(a["type"] == "slow" for a in tower["abilities"]):
+                errors.append(f"towers: support tower {tid} never hits, so its slow would do nothing")
         types = [a["type"] for a in tower["abilities"]]
         if len(types) != len(set(types)):
             errors.append(f"towers: {tid} lists an ability twice")

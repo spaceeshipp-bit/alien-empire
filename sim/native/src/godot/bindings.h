@@ -90,7 +90,7 @@ protected:
 
 public:
 	bool setup(const godot::Dictionary &config, const godot::Dictionary &spec);
-	// Queues a player command ({tick, kind, tower_index, col, row}) for this tick
+	// Queues a player command ({tick, kind, tower_index, col, row, rule}) for this tick
 	// or later. Returns "" or why it was refused.
 	godot::String queue_command(const godot::Dictionary &command);
 	void advance();
@@ -124,8 +124,8 @@ public:
 	godot::PackedInt64Array get_events() const;
 	// What upgrading a tower of this type from this level costs, x100.
 	int64_t upgrade_cost_x100(int64_t type_index, int64_t level) const;
-	// The commands so far, as {tick, kind, tower_index, col, row}: the log a
-	// replay needs.
+	// The commands so far, as {tick, kind, tower_index, col, row, rule}: the
+	// log a replay needs.
 	godot::Array get_commands() const;
 
 private:

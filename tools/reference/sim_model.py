@@ -1,4 +1,4 @@
-"""Reference model of a battle, for checking the C++ sim core (D-028, D-034).
+"""Reference model of a battle, for checking the C++ sim core (D-028, D-034, D-036, D-041).
 
 Written from the rules, not from the C++. It plays a battle tick by tick with its
 own structures: plain lists, and towers that look at every alien instead of the
@@ -13,23 +13,27 @@ new rule too; check_sim_native.py refuses to compare across versions.
 Every division below works on values that can't be negative, so floor division
 is the same as the core's truncation toward zero.
 
-The rules of sim version 3 (version 2's, plus D-036's: Strongest targeting,
-calling a wave early, and the clean-wave bonus). The tick counter c starts at
-0; a tick does, in order:
+The rules of sim version 4 (version 3's, plus D-041's: slow, reveal, mark, the
+Weakest and Fastest targeting rules, and the retarget command). The tick
+counter c starts at 0; a tick does, in order:
 
 1. Commands. Every command for tick c, in log order. A command the state
    refuses changes nothing but adds one to the refused count:
    - place: the build tile must be empty and the credits must cover the build
      cost (credits are kept x100). The tower takes the next tower id and stands
      at the tile's center (col * 1000 + 500, row * 1000 + 500), at level 1,
-     fully charged (2000), with no target and a re-pick time of 0.
+     fully charged (2000), with no target, a re-pick time of 0 and its type's
+     targeting rule.
    - upgrade: there must be a tower on the tile below the top level, and the
      credits must cover the upgrade: build cost x100 x first_upgrade_cost_bp,
      then x cost_growth_bp for each level above 1, each step truncated and
      capped at 1,000,000,000 credits. Its level damage and range are worked out
      again.
    - sell: there must be a tower on the tile. It returns everything spent on it
-     x sell_refund_bp and leaves the tile.
+     x sell_refund_bp and leaves the tile. The slows and reveals it caused run
+     their course.
+   - retarget: there must be a tower on the tile. It takes the rule named, free,
+     and its re-pick time becomes c, so its next shot picks by the new rule.
    - call_wave: there must be a wave that hasn't started (start > c). The
      earliest (the lower index on a tie) starts now: every wave that hasn't
      started moves earlier by the same number of ticks, with its unspawned
@@ -43,25 +47,38 @@ calling a wave early, and the clean-wave bonus). The tick counter c starts at
    is at most c, and take ids 1, 2, 3, ... HP is the type's HP x the wave's
    hp_bp (at least 1, at most 1,000,000,000); shields are the type's; kill
    credits are the type's x the wave's credits_bp (at most 1,000,000,000).
-3. Moves. Each alien in id order adds its speed to a remainder, moves
-   remainder // 20 thousandths of a tile and keeps the rest. At the end of its
+3. Moves. The slows on an alien are one per tower that hit it: a tower with a
+   slow of slow_bp for d ticks that last hit it on tick h slows the moves of
+   ticks h + 1 to h + d. The shares of different towers add, up to
+   slow_max_bp. Each alien in id order adds speed x (10000 - its slow) to a
+   remainder, moves remainder // 200,000 (20 ticks x 10000) thousandths of a
+   tile and keeps the rest, so nothing is ever rounded away. At the end of its
    path it leaks: it costs its leak lives (lives stop at 0) and leaves. Every
    alien's position on its path is worked out after it moves.
 4. Shield regen. An alien below its full shield, whose last hit was at least
    regen_delay_ticks ago, adds regen_per_second_x100 to a remainder and gains
    remainder // 20; full, it stops there and the remainder clears.
+   Beacons. Every alien within the level range of a tower that marks is marked
+   for this tick, and only this tick; two marks are one mark. A cloaked alien
+   within the level range of a tower that reveals is revealed on this tick and
+   the reveal_ticks after it. Neither asks for a counter rating or a charge. So
+   both see where the aliens stand after this tick's moves, and every shot of
+   this tick sees both.
 5. Towers, in id order. A tower whose charge is at least 2000 is ready:
    - It keeps its target if that alien is alive, hittable, in range, and c is
      before the tower's re-pick time. Otherwise it picks among every live,
-     hittable alien in range the one with the least distance left to the end
-     of its path, the lower id on a tie (a Strongest tower picks the most
-     full HP plus full shield instead, the toughest kind, then the least
-     distance left, then the lower id), and sets its re-pick time to c +
-     retarget_ticks. Range is the level range; in range means dx^2 + dy^2 <=
-     range^2.
-   - Hittable: the tower's counter rating for the alien's class isn't 0, and
-     for a cloaked alien its unrevealed damage share isn't 0 (nothing reveals
-     in this version).
+     hittable alien in range by its own rule, and sets its re-pick time to c +
+     retarget_ticks. Every rule breaks a tie by the least distance left to the
+     end of the path, then the lower id:
+       First: nothing comes before the distance left.
+       Strongest: the most full HP plus full shield, the toughest kind.
+       Weakest: the least full HP plus full shield.
+       Fastest: the highest speed x (10000 - slow), with the slow its next move
+       will have: hits earlier in this tick count, a slow that ended with this
+       tick's move doesn't.
+     Range is the level range; in range means dx^2 + dy^2 <= range^2.
+   - Hittable: the tower's counter rating for the alien's class isn't 0, and a
+     cloaked alien is revealed or the tower's unrevealed share isn't 0.
    - With a target, it uses 2000 charge and fires. With splash, every live,
      hittable alien within the splash radius of the target's position takes a
      hit, in id order; without, the target alone.
@@ -69,7 +86,10 @@ calling a wave early, and the clean-wave bonus). The tick counter c starts at
    A hit (the damage pipeline) on an alien:
    - damage = level damage (the tower's damage, x damage_growth_bp per level
      above 1, each step capped at 1,000,000,000) x the counter rating // 10000,
-     and for a cloaked alien x the unrevealed share // 10000.
+     then for a cloaked alien that isn't revealed x the unrevealed share //
+     10000, then for a marked alien x (10000 + mark_bp) // 10000.
+   - If the tower slows, its slow on the alien starts (again) from c, whatever
+     the damage.
    - The alien's last hit becomes c and its regen remainder clears.
    - Shield first: if it has one, on_shield = damage x shield multiplier //
      10000. Below the shield, the shield loses max(on_shield, the 1-point
@@ -84,7 +104,7 @@ calling a wave early, and the clean-wave bonus). The tick counter c starts at
    the released type take the next ids, on the same lane and path at the same
    distance, with the dead alien's wave scaling. They move from the next tick.
    Then the dead leave. Every alien belongs to its group's wave (a released
-   one to its releaser's). A wave is done when everything it planned has
+   one to its releaser's). It starts unmarked, unrevealed and without slows. A wave is done when everything it planned has
    spawned and every one of its aliens has died or leaked; in index order,
    each newly done wave with no leak pays clean_wave_credits.
 7. The counter rises by one. Every 100 ticks a checkpoint hash is taken, before
@@ -107,7 +127,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 from gen_vectors import Rng  # noqa: E402  (the Python twin of the sim's generator)
 
-MODEL_SIM_VERSION = 3
+MODEL_SIM_VERSION = 4
 TICK_RATE = 20
 CHECKPOINT_TICKS = 100
 SHOT_CHARGE = 2000
@@ -115,8 +135,9 @@ MAX_STAT = 1_000_000_000
 CLOAKED = 4
 OUTCOMES = ("running", "cleared", "timed_out", "lost")
 RUNNING, CLEARED, TIMED_OUT, LOST = 0, 1, 2, 3
-PLACE, UPGRADE, SELL, CALL_WAVE = 1, 2, 3, 4
-STRONGEST = 1
+PLACE, UPGRADE, SELL, CALL_WAVE, RETARGET = 1, 2, 3, 4, 5
+FIRST, STRONGEST, WEAKEST, FASTEST = 0, 1, 2, 3
+FULL_BP = 10000
 
 
 def tdiv(a: int, b: int) -> int:
@@ -187,12 +208,24 @@ class Alien:
     credits_bp: int
     last_hit: int
     wave: int = 0
+    start: int = 0  # where on its path it joined
+    travelled: int = 0  # since then, in mt x 20 ticks x 10000 bp, all of it exact
     distance: int = 0
-    remainder: int = 0
     regen: int = 0
     x: int = 0
     y: int = 0
     dead: bool = False
+    slows: dict = field(default_factory=dict)  # tower id -> (share, tick of its last hit, ticks it lasts)
+    seen: int | None = None  # the last tick a beacon had it in range, if it's cloaked
+    marked: bool = False
+
+    def live_slows(self, move_tick: int) -> list[tuple[int, int, int]]:
+        """(tower id, share, last tick) of each slow on the move of move_tick, by tower id."""
+        return [(tid, bp, hit + lasts) for tid, (bp, hit, lasts) in sorted(self.slows.items()) if move_tick - hit <= lasts]
+
+    def pace(self, move_tick: int, slow_max_bp: int) -> int:
+        """Its speed on the move of move_tick, in mt per second x 10000."""
+        return self.speed * (FULL_BP - min(slow_max_bp, sum(bp for _, bp, _ in self.live_slows(move_tick))))
 
 
 @dataclass
@@ -206,6 +239,7 @@ class Tower:
     charge: int = SHOT_CHARGE
     target: int = 0
     next_pick: int = 0
+    rule: int = FIRST
 
     @property
     def x(self) -> int:
@@ -266,12 +300,14 @@ def upgrade_cost(tower_type, upgrades, level: int) -> int:
 
 
 def hit_result(damage: int, rating_bp: int, cloaked: bool, unrevealed_bp: int, shield: int, shield_mult_bp: int,
-               armor: int, pierce_bp: int, rules) -> tuple[int, int]:
+               armor: int, pierce_bp: int, rules, mark_bp: int = 0) -> tuple[int, int]:
     """One hit of the damage pipeline: (the shield left, the hull damage).
-    damage is the tower's level damage; the rest describe the alien and tower."""
+    damage is the tower's level damage; the rest describe the alien and tower.
+    cloaked means cloaked and not revealed; mark_bp is 0 for an unmarked alien."""
     damage = damage * rating_bp // 10000
     if cloaked:
         damage = damage * unrevealed_bp // 10000
+    damage += damage * mark_bp // 10000
     if shield > 0:
         on_shield = damage * shield_mult_bp // 10000
         if on_shield < shield:
@@ -308,7 +344,7 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
             jitter = rng.range_int(0, group.jitter_ticks) if group.jitter_ticks > 0 else 0
             plan.append((group.first_tick + n * group.interval_ticks + jitter, len(plan), group))
     plan.sort()
-    rng_words = list(rng.s)  # nothing else draws from the generator in sim version 2
+    rng_words = list(rng.s)  # nothing else draws from the generator
 
     # Waves (D-036): each one's start now, its aliens not yet resolved, whether one leaked, and whether it's done.
     starts = list(case.wave_starts)
@@ -333,7 +369,7 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
             path=path, speed=e.speed_mtps, hp=max(1, min(e.hp_x100 * hp_bp // 10000, MAX_STAT)), max_hp=0,
             shield=e.shield_x100, max_shield=e.shield_x100, lives=e.leak_lives,
             kill_credits=min(e.kill_credits_x100 * credits_bp // 10000, MAX_STAT), hp_bp=hp_bp, credits_bp=credits_bp,
-            last_hit=s["tick"], distance=distance, wave=wave,
+            last_hit=s["tick"], start=distance, distance=distance, wave=wave,
         )
         a.max_hp = a.hp
         a.x, a.y = path.position(distance)
@@ -341,8 +377,22 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
         s["spawned"] += 1
         aliens.append(a)
 
+    def hidden(a: Alien) -> bool:
+        """Cloaked, and the last beacon to see it did so too long ago."""
+        return a.class_index == CLOAKED and (a.seen is None or s["tick"] - a.seen > rules.reveal_ticks)
+
     def hittable(t, a: Alien) -> bool:
-        return t.rating_bp[a.class_index] > 0 and (a.class_index != CLOAKED or t.unrevealed_bp > 0)
+        return t.rating_bp[a.class_index] > 0 and (t.unrevealed_bp > 0 or not hidden(a))
+
+    def preference(rule: int, a: Alien) -> tuple[int, int, int]:
+        """What a tower with this rule wants least of, first."""
+        first = {
+            FIRST: 0,
+            STRONGEST: -(a.max_hp + a.max_shield),
+            WEAKEST: a.max_hp + a.max_shield,
+            FASTEST: -a.pace(s["tick"] + 1, rules.slow_max_bp),
+        }[rule]
+        return first, a.path.length - a.distance, a.id
 
     def in_reach(x: int, y: int, a: Alien, radius: int) -> bool:
         return (a.x - x) ** 2 + (a.y - y) ** 2 <= radius * radius
@@ -352,9 +402,11 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
     def hit(tower: Tower, t, a: Alien) -> None:
         a.last_hit = s["tick"]
         a.regen = 0
-        a.shield, hull = hit_result(level_damage(t, up, tower.level), t.rating_bp[a.class_index], a.class_index == CLOAKED,
+        a.shield, hull = hit_result(level_damage(t, up, tower.level), t.rating_bp[a.class_index], hidden(a),
                                     t.unrevealed_bp, a.shield, t.shield_mult_bp, enemies[a.type_index].armor,
-                                    t.pierce_bp, rules)
+                                    t.pierce_bp, rules, rules.mark_bp if a.marked else 0)
+        if t.slow_bp:
+            a.slows[tower.id] = (t.slow_bp, s["tick"], t.slow_ticks)
         a.hp -= hull
         if hull and a.hp <= 0:
             a.dead = True
@@ -379,13 +431,19 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
                   len(towers)):
             add(v)
         for t in towers:
-            for v in (t.id, t.type_index, t.level, t.col, t.row, t.charge, t.target, t.next_pick, t.spent):
+            for v in (t.id, t.type_index, t.level, t.col, t.row, t.charge, t.target, t.next_pick, t.spent, t.rule):
                 add(v)
         add(len(aliens))
         for a in aliens:
-            for v in (a.id, a.type_index, a.lane_index, int(a.air), a.distance, a.remainder, a.hp, a.shield, a.x, a.y,
-                      a.regen, a.last_hit, a.kill_credits, a.hp_bp, a.credits_bp, a.wave):
+            for v in (a.id, a.type_index, a.lane_index, int(a.air), a.distance, a.travelled % (TICK_RATE * FULL_BP), a.hp, a.shield, a.x, a.y,
+                      a.regen, a.last_hit, a.kill_credits, a.hp_bp, a.credits_bp, a.wave,
+                      int(a.marked), -1 if a.seen is None else a.seen + rules.reveal_ticks):
                 add(v)
+            slows = a.live_slows(s["tick"])  # the counter names the next move by now
+            add(len(slows))
+            for entry in slows:
+                for v in entry:
+                    add(v)
         add(len(starts))
         for w in range(len(starts)):
             for v in (starts[w], pending[w], leaked_wave[w], done[w]):
@@ -415,7 +473,8 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
             if tower is not None or s["credits"] < cost:
                 s["refused"] += 1
                 return
-            towers.append(Tower(id=s["next_tower"], type_index=cmd.tower_index, col=cmd.col, row=cmd.row, spent=cost))
+            towers.append(Tower(id=s["next_tower"], type_index=cmd.tower_index, col=cmd.col, row=cmd.row, spent=cost,
+                                rule=towers_cfg[cmd.tower_index].targeting))
             on_tile[tile] = s["next_tower"]
             s["next_tower"] += 1
             s["credits"] -= cost
@@ -430,6 +489,11 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
             s["credits"] -= cost
             tower.spent += cost
             tower.level += 1
+        elif cmd.kind == RETARGET:
+            if tower is None:
+                s["refused"] += 1
+                return
+            tower.rule, tower.next_pick = cmd.rule, c
         else:
             if tower is None:
                 s["refused"] += 1
@@ -465,9 +529,8 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
         s["updates"] += len(aliens)
         # 3. Moves
         for a in aliens:
-            a.remainder += a.speed
-            a.distance += a.remainder // TICK_RATE
-            a.remainder %= TICK_RATE
+            a.travelled += a.pace(c, rules.slow_max_bp)
+            a.distance = a.start + a.travelled // (TICK_RATE * FULL_BP)
             if a.distance >= a.path.length:
                 a.distance = a.path.length
                 s["leaked"] += 1
@@ -487,6 +550,13 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
                     a.regen %= TICK_RATE
                     if a.shield >= a.max_shield:
                         a.shield, a.regen = a.max_shield, 0
+        # Beacons
+        beacons = [(b, t, level_range(t, up, b.level)) for b in towers for t in [towers_cfg[b.type_index]] if t.reveals or t.marks]
+        for a in aliens:
+            covering = [t for b, t, reach in beacons if in_reach(b.x, b.y, a, reach)]
+            a.marked = any(t.marks for t in covering)
+            if a.class_index == CLOAKED and any(t.reveals for t in covering):
+                a.seen = c
         # 5. Towers
         for tower in towers:
             t = towers_cfg[tower.type_index]
@@ -499,11 +569,7 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
                         target = kept
                 if target is None:
                     choices = [a for a in aliens if not a.dead and hittable(t, a) and in_reach(tower.x, tower.y, a, reach)]
-                    if t.targeting == STRONGEST:
-                        target = min(choices, key=lambda a: (-(a.max_hp + a.max_shield), a.path.length - a.distance, a.id),
-                                     default=None)
-                    else:
-                        target = min(choices, key=lambda a: (a.path.length - a.distance, a.id), default=None)
+                    target = min(choices, key=lambda a: preference(tower.rule, a), default=None)
                     tower.next_pick = c + rules.retarget_ticks
                     tower.target = target.id if target else 0
                 if target is not None:

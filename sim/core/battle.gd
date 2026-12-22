@@ -1,6 +1,7 @@
 extends RefCounted
 ## One deterministic battle: aliens spawn from the waves and walk their lanes,
-## field towers bought with credits shoot them, and leaks cost lives (D-034).
+## field towers bought with credits shoot them, slow them, reveal and mark them,
+## and leaks cost lives (D-034, D-036, D-041).
 ##
 ## The battle runs in the C++ sim core (sim/native/src/core/battle.cpp), which
 ## the phone and the server's worker both load; see docs/DECISIONS.md D-026.
@@ -23,11 +24,12 @@ const BattleSpec := preload("res://sim/core/battle_spec.gd")
 const CHECKPOINT_TICKS: int = 100
 ## Spawn keys pack the spawn tick above a 20-bit spawn sequence number.
 const SEQ_MASK: int = (1 << 20) - 1
-const COMMAND_KINDS := {"place": 1, "upgrade": 2, "sell": 3, "call_wave": 4}
+const COMMAND_KINDS := {"place": 1, "upgrade": 2, "sell": 3, "call_wave": 4, "retarget": 5}
 
 enum Outcome { RUNNING, CLEARED, TIMED_OUT, LOST }
 ## What happened in the last tick (get_events), as in sim/native/src/core/battle.h.
-enum Event { SHOT = 1, KILL = 2, LEAK = 3, PLACED = 4, UPGRADED = 5, SOLD = 6, REFUSED = 7, WAVE_DONE = 8, CALLED = 9 }
+enum Event { SHOT = 1, KILL = 2, LEAK = 3, PLACED = 4, UPGRADED = 5, SOLD = 6, REFUSED = 7, WAVE_DONE = 8, CALLED = 9,
+	RETARGETED = 10 }
 
 var tick: int:
 	get:
@@ -37,13 +39,16 @@ var outcome: int:
 		return _native.get_outcome()
 ## Live aliens in ascending id order, one Dictionary each: id, type_index,
 ## lane_index, class_index, air, distance_mt, move_accum, hp_x100, max_hp_x100,
-## shield_x100, max_shield_x100, kill_credits_x100, x, y.
+## shield_x100, max_shield_x100, kill_credits_x100, x, y, slow_bp (the share of
+## its speed it loses on its next move), and, for the tick that just ran,
+## revealed (always false for an alien that isn't cloaked) and marked.
 var aliens: Array:
 	get:
 		return _native.get_aliens()
 ## Towers in ascending id order, one Dictionary each: id, type_index, level,
 ## col, row, x, y, charge, target_id, damage_x100, range_mt, spent_x100,
-## refund_x100, upgrade_cost_x100 (-1 at the top level).
+## refund_x100, upgrade_cost_x100 (-1 at the top level), targeting (its rule now,
+## an index into SimConfig.TARGETING).
 var towers: Array:
 	get:
 		return _native.get_towers()
@@ -121,23 +126,30 @@ func setup(config: SimConfig, spec: BattleSpec) -> bool:
 
 
 ## Queues a player command for the next tick to run (or a later tick). kind is
-## place, upgrade or sell; place names a tower id. Returns "" or why it was
-## refused. The battle's state can still refuse it when it applies: not enough
-## credits, a tile that's taken or empty, the top level.
-func queue_command(kind: String, tile: Vector2i, tower_id: String = "", at_tick: int = -1) -> String:
+## place, upgrade, sell, call_wave (its tile is ignored) or retarget. what is the
+## tower id for place and the targeting rule (one of SimConfig.TARGETING) for
+## retarget; the other kinds ignore it. Returns "" or why it was refused. The
+## battle's state can still refuse it when it applies: not enough credits, a tile
+## that's taken or empty, the top level, no wave left to call.
+func queue_command(kind: String, tile: Vector2i, what: String = "", at_tick: int = -1) -> String:
 	if not COMMAND_KINDS.has(kind):
 		return "unknown command %s" % kind
 	if kind == "call_wave":
 		tile = Vector2i.ZERO
 	var tower_index: int = -1
+	var rule: int = -1
 	if kind == "place":
-		var tower_type: SimConfig.TowerType = _config.tower(tower_id) if _config != null else null
+		var tower_type: SimConfig.TowerType = _config.tower(what) if _config != null else null
 		if tower_type == null:
-			return "unknown tower %s" % tower_id
+			return "unknown tower %s" % what
 		tower_index = tower_type.index
+	elif kind == "retarget":
+		rule = SimConfig.TARGETING.find(what)
+		if rule < 0:
+			return "unknown targeting rule %s" % what
 	return _native.queue_command({
 		"tick": tick if at_tick < 0 else at_tick, "kind": COMMAND_KINDS[kind], "tower_index": tower_index,
-		"col": tile.x, "row": tile.y,
+		"col": tile.x, "row": tile.y, "rule": rule,
 	})
 
 
@@ -150,6 +162,8 @@ func command_log() -> Array:
 		var args := {"tile": [c.col, c.row]} if kind != "call_wave" else {}
 		if kind == "place":
 			args["tower"] = names[c.tower_index]
+		elif kind == "retarget":
+			args["rule"] = SimConfig.TARGETING[c.rule]
 		out.append({"tick": c.tick, "type": kind, "args": args})
 	return out
 
@@ -207,14 +221,16 @@ func _config_data(config: SimConfig) -> Dictionary:
 			"cost_credits": t.cost_credits, "damage_x100": t.damage_x100, "shots_per_s_x100": t.shots_per_s_x100,
 			"range_mt": t.range_mt, "splash_mt": t.splash_mt, "shield_mult_bp": t.shield_mult_bp,
 			"pierce_bp": t.armor_pierce_bp, "rating_bp": t.rating_bp, "unrevealed_bp": t.unrevealed_bp,
-			"supported": t.supported, "targeting": t.targeting,
+			"supported": t.supported, "targeting": t.targeting, "slow_bp": t.slow_bp, "slow_ticks": t.slow_ticks,
+			"reveals": t.reveals, "marks": t.marks,
 		})
 	return {
 		"config_hash": config.config_hash, "config_version": config.config_version, "enemies": enemies,
 		"towers": towers_data, "upgrades": config.upgrades, "armor_constant": config.armor_constant,
 		"max_reduction_bp": config.max_reduction_bp, "min_damage_x100": config.min_damage_x100,
 		"regen_per_second_x100": config.regen_per_second_x100, "regen_delay_ticks": config.regen_delay_ticks,
-		"retarget_ticks": config.retarget_ticks,
+		"retarget_ticks": config.retarget_ticks, "slow_max_bp": config.slow_max_bp,
+		"reveal_ticks": config.reveal_ticks, "mark_bp": config.mark_bp,
 	}
 
 
@@ -247,7 +263,7 @@ func _spec_data(config: SimConfig, spec: BattleSpec) -> Dictionary:
 		commands.append({
 			"tick": c.tick, "kind": COMMAND_KINDS[c.kind],
 			"tower_index": config.tower(c.tower_id).index if c.kind == "place" else -1,
-			"col": c.col if c.kind != "call_wave" else 0, "row": c.row if c.kind != "call_wave" else 0,
+			"col": c.col if c.kind != "call_wave" else 0, "row": c.row if c.kind != "call_wave" else 0, "rule": c.rule,
 		})
 	return {
 		"battle_id": spec.battle_id, "seed": spec.battle_seed, "max_ticks": spec.max_ticks,

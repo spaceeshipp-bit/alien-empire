@@ -5,6 +5,7 @@ extends RefCounted
 ## input.
 
 const DataReader := preload("res://sim/core/data_reader.gd")
+const SimConfig := preload("res://sim/core/sim_config.gd")
 const LanePath := preload("res://sim/core/lane_path.gd")
 
 const MAX_SEED: int = 9007199254740991
@@ -19,8 +20,8 @@ const MAX_TILE: int = 999
 const MAX_BUILD_TILES: int = 4096
 const MAX_TOWERS_ALLOWED: int = 64
 const MAX_COMMANDS: int = 100000
-## Command types this sim version understands (D-034).
-const KNOWN_COMMANDS := ["place", "upgrade", "sell", "call_wave"]
+## Command types this sim version understands (D-034, D-036, D-041).
+const KNOWN_COMMANDS := ["place", "upgrade", "sell", "call_wave", "retarget"]
 
 
 class Group:
@@ -41,12 +42,14 @@ class Group:
 class Command:
 	extends RefCounted
 	var tick: int = 0
-	## place, upgrade or sell.
+	## One of KNOWN_COMMANDS.
 	var kind: String = ""
-	## The tower to place; "" for upgrade and sell.
+	## The tower to place; "" for the other kinds.
 	var tower_id: String = ""
 	var col: int = 0
 	var row: int = 0
+	## The targeting rule a retarget sets, an index into SimConfig.TARGETING; -1 for the other kinds.
+	var rule: int = -1
 
 
 var battle_id: String = ""
@@ -241,7 +244,7 @@ func _parse_commands(r: DataReader, list: Array) -> void:
 				r.fail(path + ".args", "call_wave takes no arguments")
 			commands.append(command)
 			continue
-		var allowed: Array = ["tower", "tile"] if command.kind == "place" else ["tile"]
+		var allowed: Array = {"place": ["tower", "tile"], "retarget": ["tile", "rule"]}.get(command.kind, ["tile"])
 		for key in args.keys():
 			if not allowed.has(key):
 				r.fail(path + ".args", "unexpected field %s" % key)
@@ -254,4 +257,8 @@ func _parse_commands(r: DataReader, list: Array) -> void:
 			command.tower_id = r.get_string(args, "tower", path + ".args")
 			if not tower_ids.has(command.tower_id):
 				r.fail(path + ".args.tower", "tower %s isn't allowed in this battle" % command.tower_id)
+		elif command.kind == "retarget":
+			command.rule = SimConfig.TARGETING.find(r.get_string(args, "rule", path + ".args"))
+			if command.rule < 0:
+				r.fail(path + ".args.rule", "expected one of %s" % ", ".join(SimConfig.TARGETING))
 		commands.append(command)

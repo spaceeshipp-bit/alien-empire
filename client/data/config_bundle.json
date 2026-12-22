@@ -1,5 +1,5 @@
 {
- "config_hash": "ae5ac82461c590c64ea2016a5ddc224f4feaf105b75b07dcbb144b49004c9c14",
+ "config_hash": "00cf9882c13542552edd06f1536b5071bdd1a19c566048788360aa305ad0b10b",
  "data": {
   "counters": {
    "counters": {
@@ -214,9 +214,9 @@
    ]
   },
   "manifest": {
-   "config_version": 3,
-   "label": "M1: tower targeting, the Plasma Torch at 2.2 tiles, early calls and clean-wave bonuses",
-   "schema_version": 3
+   "config_version": 4,
+   "label": "M2: all six towers run, with slow, reveal and mark",
+   "schema_version": 4
   },
   "stages": {
    "stages": [
@@ -960,6 +960,7 @@
      "abilities": [
       {
        "slow_bp": 2000,
+       "slow_ms": 2000,
        "type": "slow"
       }
      ],

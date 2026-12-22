@@ -225,3 +225,38 @@ def test_releases_are_one_level_and_once(data, registry):
     carrier = next(e for e in twice["enemies"]["enemies"] if e["id"] == "hive_carrier")
     carrier["abilities"].append({"type": "spawn_on_death", "enemy": "swarmer", "count": 1})
     assert "enemies: hive_carrier lists an ability twice" in ct.validate_balance(twice, registry)
+
+
+def test_a_slow_needs_a_duration_and_a_tower_that_hits(data, registry):
+    slow = next(a for a in tower(data, "ion_disruptor")["abilities"] if a["type"] == "slow")
+    tower(data, "sensor_beacon")["abilities"].append(dict(slow))
+    assert "towers: support tower sensor_beacon never hits, so its slow would do nothing" in ct.validate_balance(data, registry)
+    del slow["slow_ms"]
+    assert ct.validate_balance(data, registry) != []
+
+
+def test_marks_that_stack_are_refused(data, registry):
+    data["status_effects"]["mark"]["stacks"] = True
+    assert any("mark/stacks" in e for e in ct.validate_balance(data, registry))
+
+
+@pytest.mark.parametrize("command, ok", [
+    ({"type": "retarget", "args": {"tile": [2, 3], "rule": "weakest"}}, True),
+    ({"type": "retarget", "args": {"tile": [2, 3], "rule": "nearest"}}, False),
+    ({"type": "retarget", "args": {"tile": [2, 3]}}, False),
+    ({"type": "retarget", "args": {"tile": [2, 3], "rule": "first", "tower": "railgun"}}, False),
+    ({"type": "retarget", "args": {"tile": [0, 0], "rule": "first"}}, False),  # not a build tile
+    ({"type": "sell", "args": {"tile": [2, 3], "rule": "first"}}, False),
+    ({"type": "sell", "args": {"tile": [2, 3]}}, True),
+    ({"type": "place", "args": {"tile": [2, 3]}}, False),
+    ({"type": "place", "args": {"tile": [2, 3], "tower": "railgun"}}, True),
+    ({"type": "call_wave", "args": {}}, True),
+    ({"type": "call_wave", "args": {"tile": [2, 3]}}, False),
+])
+def test_command_arguments(command, ok, registry, tmp_path):
+    golden = ct.REPO / "sim" / "tests" / "golden"
+    spec = ct.load_json(golden / "scenarios" / "g05_field_towers.json")
+    spec["commands"] = [{"tick": 0, **command}]
+    path = tmp_path / "spec.json"
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    assert (ct.validate_battle_file(path, ct.load_json(golden / "config_bundle.json"), registry) == []) == ok

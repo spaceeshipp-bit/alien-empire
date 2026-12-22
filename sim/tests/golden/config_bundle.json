@@ -1,5 +1,5 @@
 {
-  "config_hash": "fb2a5abb6d64ca528e73a4d5e5e30bbe1333688efb3cf24da73d5faa331f147f",
+  "config_hash": "d02b3db9c18535ed21ef34492756ad8848cfb0b4514dbe385a7f465a39c9735a",
   "data": {
     "counters": {
       "counters": {
@@ -785,6 +785,7 @@
           "abilities": [
             {
               "slow_bp": 2000,
+              "slow_ms": 2000,
               "type": "slow"
             }
           ],
