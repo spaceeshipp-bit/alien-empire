@@ -59,3 +59,29 @@ const ALIEN_UNITS := {
 	"phaser": 100,
 	"hive_carrier": 170,
 }
+
+## Raid units: scale against a tile, sprite size in units, and class.
+const UNIT_SCALE := {
+	"trooper_squad": 0.95,
+	"hornet_gunship": 1.0,
+	"aegis_walker": 1.0,
+	"ghost_infiltrator": 0.88,
+	"bulwark_mech": 0.95,
+	"breacher_titan": 1.0,
+}
+const UNIT_UNITS := {
+	"trooper_squad": 100,
+	"hornet_gunship": 100,
+	"aegis_walker": 100,
+	"ghost_infiltrator": 100,
+	"bulwark_mech": 100,
+	"breacher_titan": 170,
+}
+const UNIT_CLASS := {
+	"trooper_squad": "swarm",
+	"hornet_gunship": "air",
+	"aegis_walker": "shielded",
+	"ghost_infiltrator": "cloaked",
+	"bulwark_mech": "armored",
+	"breacher_titan": "titan",
+}

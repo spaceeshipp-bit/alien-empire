@@ -17,12 +17,12 @@ signal wave_called(wave: int, bonus_x100: int)
 const Ground := preload("res://game/ground.gd")
 const AlienView := preload("res://game/alien_view.gd")
 const TowerView := preload("res://game/tower_view.gd")
+const CoreView := preload("res://game/core_view.gd")
 const FxLayer := preload("res://game/fx_layer.gd")
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 const SimConfig := preload("res://sim/core/sim_config.gd")
 const STRIDE := 10
-const CORE_SCALE := 1.05
 ## Slows, reveals and marks come from battle.aliens, which builds a Dictionary for
 ## every alien: read only while a tower that causes them stands, or for STATUS_LINGER
 ## ticks after, and only every STATUS_EVERY ticks.
@@ -67,8 +67,7 @@ var _pick: Node2D  # the picked tile and its range
 var _towers_layer: Node2D
 var _aliens_layer: Node2D
 var _fx: FxLayer
-var _core: Sprite2D
-var _core_glow: Sprite2D
+var _core: CoreView
 var _aliens: Dictionary = {}  # alien id -> AlienView
 var _pool: Array = []
 var _prev: Dictionary = {}  # alien id -> Vector2, before the last tick
@@ -82,7 +81,6 @@ var _enemy_ids: PackedStringArray = PackedStringArray()
 var _tower_ids: PackedStringArray = PackedStringArray()
 var _build_tiles: Dictionary = {}  # Vector2i -> true
 var _time: float = 0.0
-var _core_hit: float = 0.0
 var _origin: Vector2 = Vector2.ZERO
 var _ticks: int = 0
 var _status_until: int = -1  # the tick until which slows, reveals and marks may still show
@@ -123,17 +121,10 @@ func setup(battle: RefCounted, config: SimConfig, stage: Dictionary, tile_size: 
 	_pick.draw.connect(_draw_pick)
 	add_child(_pick)
 	var core_at: Vector2 = (Vector2(float(stage["core"][0]), float(stage["core"][1])) + Vector2(0.5, 0.5)) * tile_px
-	_core_glow = Sprite2D.new()
-	_core_glow.texture = Art.halo()
-	_core_glow.material = Art.additive()
-	_core_glow.position = core_at
-	_core_glow.modulate = Color(Palette.YOU, 0.45)
-	add_child(_core_glow)
-	_core = Sprite2D.new()
-	_core.texture = Art.core()
+	_core = CoreView.new()
 	_core.position = core_at
-	_core.scale = Vector2.ONE * Art.sprite_scale(tile_px) * CORE_SCALE
 	add_child(_core)
+	_core.setup(tile_px)
 	_towers_layer = Node2D.new()
 	add_child(_towers_layer)
 	_aliens_layer = Node2D.new()
@@ -277,7 +268,7 @@ func _play_events(credits_before: int) -> void:
 				kills.append(at)
 			LEAK:
 				Input.vibrate_handheld(60)
-				_core_hit = 1.0
+				_core.hit()
 				_fx.shake = 1.0
 				_fx.ring(_core.position, tile_px * 0.4, tile_px * 1.6, Palette.DANGER, 5.0, 0.5)
 			PLACED:
@@ -386,13 +377,7 @@ func _process(delta: float) -> void:
 		if target != null:
 			tower.aim = (target.position - tower.position).angle()
 		tower.animate(delta)
-	_core_hit = maxf(0.0, _core_hit - delta * 2.0)
-	var pulse: float = 1.0 + 0.04 * sin(_time * 2.2)
-	_core.scale = Vector2.ONE * Art.sprite_scale(tile_px) * CORE_SCALE * pulse
-	_core.modulate = Color.WHITE.lerp(Color(2.0, 0.5, 0.5), _core_hit)
-	var glow_px: float = tile_px * (2.6 + 0.3 * sin(_time * 2.2) + 1.2 * _core_hit)
-	_core_glow.scale = Vector2.ONE * glow_px / (100.0 * Art.PX_PER_UNIT)
-	_core_glow.modulate = Color(Palette.YOU, 0.45).lerp(Color(Palette.DANGER, 0.7), _core_hit)
+	_core.animate(delta)
 	position = _origin + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 6.0 * _fx.shake * _fx.shake
 	_pad_lights.modulate = Color(1.0, 1.0, 1.0, 0.72 + 0.28 * sin(_time * 3.0))
 

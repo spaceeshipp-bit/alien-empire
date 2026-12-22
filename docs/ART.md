@@ -1,6 +1,6 @@
 # Art
 
-How the game looks and the rules its art follows. The art is drawn in code, with final art later (D-031). The previews are [`docs/art/cast_sheet.png`](art/cast_sheet.png) (the Chorus, which the game shows now) and [`docs/art/cast_sheet_hive.png`](art/cast_sheet_hive.png) (the hive).
+How the game looks and the rules its art follows. The art is drawn in code, with final art later (D-031). The previews are [`docs/art/cast_sheet.png`](art/cast_sheet.png) (the Chorus, which the game shows now) [`docs/art/cast_sheet_hive.png`](art/cast_sheet_hive.png) (the hive) and [`docs/art/cast_sheet_raid.png`](art/cast_sheet_raid.png) (raids).
 
 ## The look
 
@@ -48,6 +48,35 @@ Slows, reveals and marks come from `battle.aliens`, which builds a Dictionary fo
 - **Tethers:** cyan lines from pad to pad. They go around lanes, and never lie along the air route.
 - **Growths:** up to nine crystal clusters, glass curls and one rift, off the lanes, pads and tethers. Their glass is never yellow, because yellow marks an alien.
 
+`setup()` takes one of three grounds. Lanes glow in the color of whoever walks them:
+
+| Ground | When | Colony | Lanes | Stone and abyss |
+| --- | --- | --- | --- | --- |
+| `HOME` | Campaign | Cyan | Magenta | Blue-gray over violet |
+| `RAIDED` | A rival attacks you | Cyan | Amber | As at home |
+| `RIVAL_BASE` | You attack a rival | Amber | Cyan | Warm brown over embers |
+
+### Raids
+
+Raid art is ready for a raid view; nothing in the game shows it yet.
+
+- **Two liveries, one drawing.** Units, towers, pads, walls and the Core are drawn in cyan. `Art.livery("rival")` is a shared material that turns the cyan to amber. Never draw amber into one of these sprites (a tool test checks).
+- **Units** (`client/art/units/`, `client/game/unit_view.gd`) walk by how far they are moved, so a unit that stops stands still:
+
+| Unit | Class | Looks like | Moves |
+| --- | --- | --- | --- |
+| Trooper Squad | Swarm | Four soldiers | Marches, and loses a soldier with each quarter of its health |
+| Hornet Gunship | Air | Twin-rotor gunship | Rotors spin; its shadow falls far off |
+| Aegis Walker | Shielded | Two-legged walker with a round emitter | Legs swing; its dome is drawn at its real radius |
+| Ghost Infiltrator | Cloaked | Dark soldier breaking into squares | Flickers. Yours stay easy to follow, a rival's barely show until revealed |
+| Bulwark Mech | Armored | Squat four-legged mech | Opposite legs step together |
+| Breacher Titan | Titan | Tracked siege machine, 1.7 tiles | Treads run and the drill turns |
+
+- **Damage** (`damage_view.gd`): scorches and cracks come up as health falls, smoke starts below half and flames below a quarter. Towers, walls and the Core share it, with a health bar.
+- **Destroyed:** a tower leaves a split, burning plate, and a wall leaves rubble.
+- **Disabled** by a Ghost: the tower's head goes dark and droops, static crawls over it, and a blue ring empties as the lockout runs out.
+- **The Core falls** (`core_view.gd`): it pulls its light in, bursts, and is left dark and burning.
+
 ### Keeping it cheap
 
 - The ground is two vertex-colored meshes (`client/game/sketch.gd`), built once: two draw calls. Only nine mists and the lane sparks move.
@@ -93,9 +122,9 @@ The colors were chosen with a color-vision check (D-032). `python3 tools/art/col
 | What | Where |
 | --- | --- |
 | Source, drawn in code | `tools/art/sprites.py` |
-| The sprites the game loads (generated, don't edit) | `client/art/`: `aliens/<faction>/`, `towers/`, `core/`, `icons/`, `fx/` |
+| The sprites the game loads (generated, don't edit) | `client/art/`: `aliens/<faction>/`, `towers/`, `core/`, `icons/`, `fx/`, `units/`, `walls/` |
 | The palette for game code (generated) | `client/art/palette.gd` |
-| The cast sheet previews | `tools/art/sheets.py`, rendered to `docs/art/cast_sheet.png` and `cast_sheet_hive.png` |
+| The cast sheet previews | `tools/art/sheets.py`, rendered to `docs/art/cast_sheet.png` `cast_sheet_hive.png` and `cast_sheet_raid.png` |
 | The ground, drawn by the game | `client/game/ground.gd`, with `client/game/sketch.gd` |
 
 ```sh
@@ -108,8 +137,8 @@ After adding a sprite, import the client in Godot to create its `.import` file, 
 
 Rules for every sprite:
 
-- **Units.** 100 units is one tile, and a sprite is centered on (0, 0). Aliens are 100 units across (`hive_carrier` 170), tower heads 140, the tower base and the pad 100, the Core 200 and class icons 26.
-- **Facing.** Aliens face down, toward the Core. The Bell, the Lens and the Cathedral stay upright whichever way they travel. Tower heads face up, toward where the aliens come from.
+- **Units.** 100 units is one tile, and a sprite is centered on (0, 0). Aliens are 100 units across (`hive_carrier` 170), raid units 100 (`breacher_titan` 170), tower heads 140, the tower base and the pad 100, the Core 200 and class icons 26.
+- **Facing.** Aliens face down, toward the Core. The Bell, the Lens and the Cathedral stay upright whichever way they travel. Tower heads and raid units are drawn facing up; the game turns units to the way they walk.
 - **Towers have two parts.** `towers/base.svg` stays still. Each tower's head turns to aim, around (0, 0).
 - **Glow is drawn into the sprite** as radial gradients: cores, eyes, spots, nozzles. The game adds each alien's class-colored glow under it, from `fx/light.svg`.
 - **Only what Godot draws.** Godot turns SVG into textures with its built-in renderer (ThorVG) when it imports them. Sprites use shapes (path, circle, ellipse, rect), groups, linear and radial gradients, opacity and dashed lines. They don't use filters, patterns, masks, clip paths, images or text. A tool test enforces the list.

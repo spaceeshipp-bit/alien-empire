@@ -695,6 +695,249 @@ TOWERS = [
 ]
 
 
+# --- Raid units ------------------------------------------------------------------------
+# Human forces in white, steel and cyan. They face up, like tower heads. The game
+# turns their cyan to amber for a rival's (client/game/art.gd, livery), so nothing
+# here is drawn twice. Legs, rotors and the shield dome are their own sprites,
+# because the game moves them.
+
+STEEL = "#6f829e"
+SUIT = "#3a4a66"
+
+
+def _box(x, y, w, h, rx=2.0, fill="url(#metal)", stroke=INK, sw=2.0):
+    return f'<rect x="{f(x - w / 2)}" y="{f(y - h / 2)}" width="{f(w)}" height="{f(h)}" rx="{f(rx)}" fill="{fill}" stroke="{stroke}" stroke-width="{f(sw)}"/>'
+
+
+def _both(draw):
+    """The same part on the left and the right: draw(side) with side -1 and 1."""
+    return draw(-1) + draw(1)
+
+
+def trooper(x, y) -> str:
+    """One soldier from above: pack, shoulders, helmet, rifle held forward."""
+    g = [_box(0, 11, 13, 8, 2.5, fill=STEEL)]
+    g.append(path("M-9 2 L-6 -8 L4 -11 M10 1 L10 -7 L5 -9", stroke=INK, sw=8) + path("M-9 2 L-6 -8 L4 -11 M10 1 L10 -7 L5 -9", stroke=METAL_2, sw=5))
+    g.append(path("M5 2 L5 -19", stroke=INK, sw=6) + path("M5 1 L5 -18", stroke=SUIT, sw=3) + circle(5, -20, 1.8, fill=YOU))
+    g.append(ellipse(0, 3, 14.5, 8.5, fill="url(#metal)", stroke=INK, sw=2.2))
+    g.append(_both(lambda s: circle(s * 11, 2.5, 5.2, fill="#f4f9ff", stroke=INK, sw=1.6) + path(f"M{s * 13.5} 0 L{s * 13.5} 5", stroke=YOU, sw=2.2)))
+    g.append(circle(0, 0, 8.2, fill="url(#metal)", stroke=INK, sw=2.2) + path("M-5.5 -4 Q0 -9 5.5 -4", stroke=YOU, sw=3.4))
+    g.append(path("M0 -1 L0 6", stroke="#8296b2", sw=1.4))
+    return f'<g transform="translate({f(x)} {f(y)})">{"".join(g)}</g>'
+
+
+# Each soldier stays inside a quarter of the sprite, so the game can march, and lose, them one by one.
+def trooper_squad() -> str:
+    return trooper(-24, -23) + trooper(23, -27) + trooper(-23, 28) + trooper(25, 24)
+
+
+def hornet_gunship() -> str:
+    g = [path("M-5 12 L-3 38 L3 38 L5 12 Z", fill=METAL_2, stroke=INK, sw=2)]
+    g.append(poly([(-17, 38), (-3, 32), (3, 32), (17, 38), (18, 46), (4, 42), (-4, 42), (-18, 46)], fill="url(#metal)", stroke=INK, sw=2))
+    g.append(_both(lambda s: path(f"M{s * 17} 36 L{s * 18} 46", stroke=YOU, sw=2.6)))
+    g.append(_both(lambda s: path(f"M{s * 5} -24 L{s * 5} -45", stroke=INK, sw=5) + path(f"M{s * 5} -25 L{s * 5} -44", stroke=STEEL, sw=2.4)))
+    g.append(poly([(-34, -9), (-8, -13), (8, -13), (34, -9), (34, 2), (9, 8), (-9, 8), (-34, 2)], fill="url(#metal)", stroke=INK, sw=2.2))
+    g.append(_both(lambda s: circle(s * 32, -4, 15.6, fill="#0d182c", stroke=INK, sw=6) + circle(s * 32, -4, 15.6, stroke="url(#metal)", sw=3.6)
+                   + path(f"M{s * 32 - 14} -4 L{s * 32 + 14} -4", stroke=SUIT, sw=2)))
+    g.append(path("M0 -36 C8 -30 11 -18 11 -4 C11 8 8 16 5 22 L-5 22 C-8 16 -11 8 -11 -4 C-11 -18 -8 -30 0 -36 Z", fill="url(#metal)", stroke=INK, sw=2.4))
+    g.append(path("M0 -31 C5 -26 6.5 -18 6 -9 L-6 -9 C-6.5 -18 -5 -26 0 -31 Z", fill="#17466a", stroke=INK, sw=1.6))
+    g.append(path("M-3 -24 Q-4 -17 -3.6 -12", stroke=YOU, sw=2) + path("M-6 -18 L6 -18", stroke=INK, sw=1.2))
+    g.append(_box(0, 5, 8, 11, 2, fill=STEEL, sw=1.6) + path("M-2.4 2 L2.4 2 M-2.4 5 L2.4 5 M-2.4 8 L2.4 8", stroke=YOU, sw=1.4))
+    return "".join(g)
+
+
+def rotor() -> str:
+    """The Hornet's fan, spun by the game: blades in a blur."""
+    g = [circle(0, 0, 44, fill=YOU, op=0.16)]
+    for a in (0, 120, 240):
+        g.append(poly(_turn([(-4, -6), (4, -6), (13, -43), (-3, -45)], 0, 0, a), fill="#e8f1ff", stroke=INK, sw=2, op=0.95))
+        g.append(poly(_turn([(3, -30), (10.6, -33), (13, -43), (0, -44)], 0, 0, a), fill=YOU))
+    g.append(circle(0, 0, 10, fill="url(#metal)", stroke=INK, sw=3))
+    return "".join(g)
+
+
+def aegis_walker() -> str:
+    g = []
+    g.append(_both(lambda s: _box(s * 27, -20, 7, 24, 2.5, fill=STEEL) + _box(s * 27, -34, 4.4, 8, 1.4, fill=SUIT, sw=1.6)
+                   + _box(s * 27, 0, 13, 24, 3) + _box(s * 27, 1, 4.6, 12, 1.4, fill=YOU, stroke="#1f9fc0", sw=1.0)
+                   + path(f"M{s * 13} 2 L{s * 21} 2", stroke=INK, sw=9) + path(f"M{s * 13} 2 L{s * 21} 2", stroke=STEEL, sw=5)))
+    g.append(poly([(-9, -27), (9, -27), (19, -15), (21, 8), (12, 23), (-12, 23), (-21, 8), (-19, -15)], fill="url(#metal)", stroke=INK, sw=2.6))
+    g.append(poly([(-7, -29), (7, -29), (10, -18), (-10, -18)], fill=YOU, stroke=INK, sw=2) + path("M-5 -26 L4 -26", stroke="#ffffff", sw=1.8))
+    g.append(path("M-14 -13 L-17 6 L-10 18 M14 -13 L17 6 L10 18", stroke="#8296b2", sw=1.5))
+    g.append(circle(0, 1, 13, fill=INK) + circle(0, 1, 10.6, stroke=METAL, sw=2.4) + circle(0, 1, 16, fill="url(#coreGlow)") + circle(0, 1, 5, fill="#ffffff"))
+    g.append(path("M0 -13 L0 -9 M0 11 L0 15 M-14 1 L-10 1 M10 1 L14 1", stroke=METAL_2, sw=3))
+    return "".join(g)
+
+
+def aegis_walker_legs() -> str:
+    """Left and right halves swing in turn."""
+    return _both(lambda s: path(f"M{s * 12} -4 L{s * 19} 12 L{s * 17} 30", stroke=INK, sw=10) + path(f"M{s * 12} -4 L{s * 19} 12 L{s * 17} 30", stroke=METAL_2, sw=6)
+                 + circle(s * 19, 12, 5, fill=STEEL, stroke=INK, sw=2)
+                 + poly([(s * 11, 28), (s * 23, 28), (s * 26, 42), (s * 17, 38), (s * 8, 42)], fill="url(#metal)", stroke=INK, sw=2.2))
+
+
+def ghost_infiltrator() -> str:
+    g = [circle(4, 2, 40, fill="url(#ghostField)")]
+    g.append(path("M-9 8 L-12 27 M8 10 L11 30", stroke=INK, sw=12) + path("M-9 8 L-12 26 M8 10 L11 29", stroke=SUIT, sw=8))
+    g.append(path("M-17 4 L-13 -12 L2 -20 M18 2 L16 -12 L5 -17", stroke=INK, sw=12) + path("M-17 4 L-13 -12 L2 -20 M18 2 L16 -12 L5 -17", stroke="#8ea3c0", sw=7.4))
+    g.append(path("M3 4 L3 -38", stroke=INK, sw=10) + path("M3 2 L3 -36", stroke=SUIT, sw=6))
+    g.append(_box(3, -25, 8, 17, 2.5, fill=YOU, sw=1.8) + path("M3 -31 L3 -20", stroke="#ffffff", sw=2.2) + circle(3, -40, 9, fill="url(#coreGlow)") + circle(3, -40, 2.6, fill="#ffffff"))
+    g.append(poly([(-22, 0), (-12, -8), (12, -8), (22, 0), (17, 13), (-17, 13)], fill=SUIT, stroke=INK, sw=2.4))
+    g.append(path("M-17 0 L-12 9 M17 0 L12 9", stroke=YOU, sw=2.4) + _box(0, 14, 18, 11, 3, fill=STEEL) + path("M-5 14 L5 14", stroke=YOU, sw=2.4))
+    g.append(path("M-11 5 L-13 -3 L-7 -13 L0 -15 L7 -13 L13 -3 L11 5 L0 9 Z", fill="#8ea3c0", stroke=INK, sw=2.4))
+    g.append(path("M-8 -6 Q0 -14 8 -6 L6 -2 Q0 -7 -6 -2 Z", fill=YOU) + path("M0 0 L0 7", stroke=INK, sw=1.4))
+    # Its right side breaks up into the stealth field.
+    for x, y, size, op in [(20, 6, 6, 1.0), (25, -2, 5, 0.9), (16, 16, 5.5, 0.95), (22, 17, 4, 0.8), (29, 8, 4, 0.8), (28, 23, 3.4, 0.7), (15, 27, 4.4, 0.9),
+                           (21, 33, 3.4, 0.7), (33, -7, 3, 0.65), (35, 15, 3, 0.55), (25, -13, 3.4, 0.7), (31, 31, 2.6, 0.5), (38, 3, 2.4, 0.45), (13, 38, 2.6, 0.5)]:
+        g.append(f'<rect x="{f(x - size / 2)}" y="{f(y - size / 2)}" width="{f(size)}" height="{f(size)}" fill="{YOU}" opacity="{op}"/>')
+    return "".join(g)
+
+
+GHOST_DEFS = f'<radialGradient id="ghostField"><stop offset="0" stop-color="{YOU}" stop-opacity="0.3"/><stop offset="0.8" stop-color="{YOU}" stop-opacity="0.12"/><stop offset="1" stop-color="{YOU}" stop-opacity="0"/></radialGradient>'
+
+
+def bulwark_mech() -> str:
+    g = [_both(lambda s: poly([(s * 24, -20), (s * 37, -17), (s * 41, -4), (s * 41, 8), (s * 36, 19), (s * 24, 17)], fill="url(#metal)", stroke=INK, sw=2.6)
+               + path(f"M{s * 39.5} -4 L{s * 39.5} 8", stroke=YOU, sw=3.4) + path(f"M{s * 30} -13 L{s * 34} -4 L{s * 34} 8 L{s * 30} 14", stroke="#8296b2", sw=1.6))]
+    # A thick wedge of front armor.
+    g.append(poly([(-13, -38), (13, -38), (26, -22), (28, 14), (17, 30), (-17, 30), (-28, 14), (-26, -22)], fill=METAL_2, stroke=INK, sw=3))
+    g.append(poly([(-13, -38), (13, -38), (26, -22), (20, -10), (0, -16), (-20, -10), (-26, -22)], fill="#f4f9ff", stroke=INK, sw=2.4))
+    g.append(poly([(-7, -39), (7, -39), (9, -31), (-9, -31)], fill=YOU, stroke=INK, sw=1.8))
+    g.append(_both(lambda s: path(f"M{s * 14} -31 L{s * 22} -21", stroke=YOU, sw=3)))
+    g.append(poly([(-10, -8), (10, -8), (13, 2), (10, 20), (-10, 20), (-13, 2)], fill="url(#metal)", stroke=INK, sw=2.4))
+    g.append(path("M-4 -1 L-4 10 M4 -1 L4 10", stroke=YOU, sw=2.8) + path("M-7 25 L7 25", stroke=YOU, sw=3))
+    g.append(_both(lambda s: _box(s * 19, 3, 7, 20, 3, fill=STEEL) + _box(s * 19, -9, 5, 7, 1.4, fill=SUIT, sw=1.6)))
+    return "".join(g)
+
+
+def bulwark_mech_legs() -> str:
+    """Four legs, one in each quarter; opposite corners step together."""
+    g = ""
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            d = f"M{sx * 14} {sy * 12} L{sx * 27} {sy * 26} L{sx * 34} {sy * 36}"
+            g += path(d, stroke=INK, sw=13) + path(d, stroke=STEEL, sw=8)
+            g += poly([(sx * 24, sy * 24), (sx * 36, sy * 23), (sx * 44, sy * 36), (sx * 41, sy * 46), (sx * 28, sy * 43)], fill="url(#metal)", stroke=INK, sw=2.6)
+            g += path(f"M{sx * 30} {sy * 29} L{sx * 38} {sy * 38}", stroke="#8296b2", sw=1.8)
+    return g
+
+
+def breacher_titan() -> str:
+    """170 across. The treads and the drill's thread turn, so the game draws those lines."""
+    g = [_both(lambda s: _box(s * 44, 20, 25, 88, 5, fill="#1b263b", sw=3) + _box(s * 44, 30, 31, 46, 6, sw=2.8)
+               + path(f"M{s * 34} 40 L{s * 54} 40 M{s * 34} 20 L{s * 54} 20", stroke="#8296b2", sw=2) + _box(s * 44, 30, 7, 13, 1.6, fill=YOU, sw=1.6))]
+    # Breaker arms.
+    g.append(_both(lambda s: path(f"M{s * 28} -8 L{s * 50} -26 L{s * 49} -52", stroke=INK, sw=19) + path(f"M{s * 28} -8 L{s * 50} -26 L{s * 49} -52", stroke=STEEL, sw=13)
+                   + _box(s * 50, -37, 17, 27, 4, sw=2.6) + path(f"M{s * 54.5} -46 L{s * 54.5} -30", stroke=YOU, sw=3.4)
+                   + circle(s * 50, -21, 9, fill="url(#metal)", stroke=INK, sw=2.8) + circle(s * 50, -21, 3.4, fill=INK)
+                   + poly([(s * 42, -52), (s * 35, -66), (s * 41, -80), (s * 42, -68), (s * 48, -58)], fill=METAL, stroke=INK, sw=2.6)
+                   + poly([(s * 50, -58), (s * 57, -68), (s * 57, -81), (s * 66, -66), (s * 58, -51)], fill=METAL, stroke=INK, sw=2.6)))
+    g.append(poly([(-16, -40), (16, -40), (4, -78), (0, -84), (-4, -78)], fill=METAL_2, stroke=INK, sw=3))
+    g.append(poly([(-16, -40), (-5, -40), (-1, -80), (-4, -78)], fill="#f4f9ff", op=0.8))
+    g.append(_box(0, -38, 38, 11, 3, fill=STEEL, sw=2.6))
+    g.append(poly([(-20, -34), (20, -34), (35, -12), (36, 34), (22, 58), (-22, 58), (-36, 34), (-35, -12)], fill="url(#metal)", stroke=INK, sw=3.4))
+    g.append(_both(lambda s: poly([(s * 14, -28), (s * 21, -26), (s * 29, -13), (s * 27, -3), (s * 15, -13)], fill=YOU, stroke=INK, sw=2)
+                   + path(f"M{s * 31} 6 L{s * 31} 28 L{s * 20} 48", stroke="#8296b2", sw=2)
+                   + path(f"M{s * 17} 24 Q{s * 28} 28 {s * 22} 46", stroke=INK, sw=8) + path(f"M{s * 17} 24 Q{s * 28} 28 {s * 22} 46", stroke=YOU, sw=4.4)))
+    g.append(circle(0, 8, 21, fill=METAL_2, stroke=INK, sw=3) + circle(0, 7, 15, fill="url(#metal)", stroke="#8296b2", sw=1.8))
+    g.append(path("M-9 1 Q0 -8 9 1", stroke="#ffffff", sw=3) + circle(0, 8, 5, fill=YOU, stroke=INK, sw=2))
+    g.append(_box(0, 44, 20, 19, 2.5, fill=SUIT, sw=2.4) + path("M-7 38 L7 38 M-7 43 L7 43 M-7 48 L7 48", stroke=HEAT, sw=2.2))
+    return "".join(g)
+
+
+# (unit id, name, class, drawing, scale against a tile)
+UNITS = [
+    ("trooper_squad", "Trooper Squad", "swarm", trooper_squad, 0.95),
+    ("hornet_gunship", "Hornet Gunship", "air", hornet_gunship, 1.0),
+    ("aegis_walker", "Aegis Walker", "shielded", aegis_walker, 1.0),
+    ("ghost_infiltrator", "Ghost Infiltrator", "cloaked", ghost_infiltrator, 0.88),
+    ("bulwark_mech", "Bulwark Mech", "armored", bulwark_mech, 0.95),
+    ("breacher_titan", "Breacher Titan", "titan", breacher_titan, 1.0),
+]
+UNIT_UNITS = {"breacher_titan": 170}
+UNIT_PARTS = {"aegis_walker_legs": aegis_walker_legs, "bulwark_mech_legs": bulwark_mech_legs, "hornet_rotor": rotor}
+
+
+def whole_unit(key) -> str:
+    """A unit with its moving parts in place, for previews."""
+    draw = {k: d for k, _n, _c, d, _s in UNITS}[key]
+    if key == "hornet_gunship":
+        return draw() + "".join(f'<g transform="translate({x} -4) scale(0.32)">{rotor()}</g>' for x in (-32, 32))
+    legs = UNIT_PARTS.get(key + "_legs")
+    thread = "".join(path(f"M{f(-15 + i * 2.9)} {-45 - i * 8} L{f(15 - i * 2.9)} {-49 - i * 8}", stroke=INK, sw=2.4) for i in range(5)) if key == "breacher_titan" else ""
+    return (legs() if legs else "") + draw() + thread
+
+
+# --- What a raid leaves behind --------------------------------------------------------------
+
+def dome() -> str:
+    """The Aegis shield: a bubble of hexagons, 200 across, drawn at its real radius."""
+    g = [circle(0, 0, 96, fill="url(#domeGlass)")]
+    size, cells = 15.0, []
+    for row in range(-7, 8):
+        for col in range(-7, 8):
+            x, y = (col + (row % 2) * 0.5) * size * math.sqrt(3), row * size * 1.5
+            if math.hypot(x, y) <= 92 - size * 0.4:
+                pts = hexagon(x, y, size - 1.2, 30)
+                pull = lambda px, py: (px * min(1, 93 / max(1, math.hypot(px, py))), py * min(1, 93 / max(1, math.hypot(px, py))))
+                cells.append("M" + " L".join(f"{f(a)} {f(b)}" for a, b in (pull(px, py) for px, py in pts)) + " Z")
+    g.append(path(" ".join(cells), stroke=YOU, sw=1.3, op=0.42))
+    g.append(circle(0, 0, 95, stroke=YOU, sw=6, op=0.25) + circle(0, 0, 95, stroke=YOU, sw=2.6) + circle(0, 0, 92, stroke="#ffffff", sw=0.9, op=0.7))
+    g.append(arc(84, 205, 255, stroke="#ffffff", sw=5, op=0.55) + arc(84, 262, 269, stroke="#ffffff", sw=4, op=0.45))
+    return "".join(g)
+
+
+DOME_DEFS = f'<radialGradient id="domeGlass"><stop offset="0" stop-color="{YOU}" stop-opacity="0.03"/><stop offset="0.75" stop-color="{YOU}" stop-opacity="0.1"/><stop offset="1" stop-color="{YOU}" stop-opacity="0.34"/></radialGradient>'
+SCORCH_DEFS = ('<radialGradient id="scorch"><stop offset="0" stop-color="#05070d" stop-opacity="0.85"/><stop offset="0.6" stop-color="#05070d" stop-opacity="0.5"/>'
+               '<stop offset="1" stop-color="#05070d" stop-opacity="0"/></radialGradient>')
+
+
+def damage() -> str:
+    """Scorches, cracks and embers, laid over anything that's been hit. The game fades it in as health falls."""
+    g = [circle(x, y, rad, fill="url(#scorch)") for x, y, rad in ((-20, -14, 21), (23, 18, 24), (13, -28, 14), (-22, 27, 15))]
+    for d in ("M-37 -22 L-25 -14 L-18 -19 L-7 -5 L-12 3", "M38 24 L25 17 L20 24 L9 12 L12 4", "M16 -38 L12 -27 L18 -19", "M-25 38 L-21 27 L-28 19"):
+        g.append(path(d, stroke="#05070d", sw=4.6) + path(d, stroke=HEAT, sw=1.7))
+    g += [circle(x, y, 6, fill="url(#forgeEmber)") + circle(x, y, 1.7, fill="#ffe3b0") for x, y in ((-18, -19), (20, 24), (12, -27), (-7, -5))]
+    return "".join(g)
+
+
+EMBER_DEFS = f'<radialGradient id="forgeEmber"><stop offset="0" stop-color="{HEAT}" stop-opacity="0.9"/><stop offset="1" stop-color="{HEAT}" stop-opacity="0"/></radialGradient>'
+
+
+def wreck() -> str:
+    """What's left of a tower: a split, blackened plate with torn metal on it."""
+    g = [circle(0, 0, 49, fill="url(#scorch)")]
+    halves = ([(-45, -19), (-19, -46), (2, -44), (-6, -24), (5, -8), (-7, 8), (0, 24), (-10, 45), (-20, 44), (-46, 17)],
+              [(9, -44), (21, -44), (43, -20), (45, 17), (17, 46), (-3, 44), (7, 25), (0, 9), (12, -8), (1, -24)])
+    for half in halves:
+        g.append(poly([(x, y + 4) for x, y in half], fill="#04070d") + poly(half, fill="#1d2738", stroke="#3b4a63", sw=1.8))
+    g.append(circle(1, 0, 25, fill="#0a0f1a", stroke="#3b4a63", sw=2) + circle(1, 0, 24, fill="url(#forgeEmber)", op=0.75))
+    for x, y, size, deg, tone in ((-15, -11, 19, 24, METAL_2), (16, -8, 16, -40, STEEL), (3, 13, 21, 75, METAL_2), (-19, 16, 13, -15, STEEL), (22, 21, 14, 30, METAL_2), (-28, -25, 10, 60, STEEL), (25, -28, 9, 10, METAL_2)):
+        g.append(poly(_turn([(-size * 0.5, -size * 0.25), (size * 0.2, -size * 0.38), (size * 0.55, -size * 0.05), (size * 0.15, size * 0.32), (-size * 0.35, size * 0.22)], x, y, deg), fill=tone, stroke="#0a0f1a", sw=1.8))
+    for d in ("M-2 -20 L4 -9 L-5 3 L2 14", "M-12 2 L-20 5", "M10 3 L18 8"):
+        g.append(path(d, stroke=HEAT, sw=3.4, op=0.6) + path(d, stroke="#ffe3b0", sw=1.2))
+    return "".join(g)
+
+
+def wall(broken=False) -> str:
+    """A barricade across a lane, facing up: three plated posts with gaps units squeeze through."""
+    g = [ellipse(0, 6, 49, 19, fill="url(#shadow)")]
+    for i, x in enumerate((-33, 0, 33)):
+        if broken:
+            deg = (-24, 9, 31)[i]
+            g.append(poly(_turn([(-11, 9), (-12, -2), (-5, -8), (1, -3), (6, -10), (12, 1), (10, 10)], x, 2 + (i % 2) * 5, deg), fill="#4b5b75", stroke=INK, sw=2.4))
+            g.append(path(f"M{x - 4} 4 L{x + 1} 0 L{x + 5} 5", stroke=HEAT, sw=2))
+            g.append(poly(_turn([(-5, -3), (4, -4), (5, 3), (-3, 4)], x + (13, -14, -12)[i], (15, 16, -9)[i], deg * 2), fill=METAL_2, stroke=INK, sw=1.8))
+            continue
+        g.append(poly([(x - 14, -9), (x - 9, -16), (x + 9, -16), (x + 14, -9), (x + 14, 14), (x - 14, 14)], fill="#52657f", stroke=INK, sw=2.6))
+        g.append(poly([(x - 13, -8), (x - 8.5, -15), (x + 8.5, -15), (x + 13, -8), (x + 13, 3), (x - 13, 3)], fill="url(#metal)", stroke=INK, sw=1.8))
+        g.append(path(f"M{x - 7} -9 L{x + 7} -9", stroke=YOU, sw=3.4) + path(f"M{x - 9} 9 L{x + 9} 9", stroke="#2c3b55", sw=3))
+        g.append(circle(x - 9, -1, 1.5, fill=INK) + circle(x + 9, -1, 1.5, fill=INK))
+    if not broken:  # a light beam strung between the posts
+        g.append(path("M-19 -3 L-14 -3 M14 -3 L19 -3", stroke=YOU, sw=6, op=0.35) + path("M-19 -3 L-14 -3 M14 -3 L19 -3", stroke=YOU, sw=2.4))
+    return "".join(g)
+
+
 def core() -> str:
     """The colony's Core: a cyan reactor in a ring of machined blocks, two tiles wide."""
     g = [circle(0, 0, 96, fill="url(#coreGlow)", op=0.35)]
@@ -798,6 +1041,15 @@ def sprite_files() -> dict[str, str]:
     files["towers/pad_light.svg"] = sprite_svg(pad_light(), 100)
     for key, _name, draw in TOWERS:
         files[f"towers/{key}.svg"] = sprite_svg(draw(), 140)
+    for key, _name, _kind, draw, _scale in UNITS:
+        files[f"units/{key}.svg"] = sprite_svg(draw(), UNIT_UNITS.get(key, 100), GHOST_DEFS if key == "ghost_infiltrator" else "")
+    for key, draw in UNIT_PARTS.items():
+        files[f"units/parts/{key}.svg"] = sprite_svg(draw(), 100)
+    files["fx/dome.svg"] = sprite_svg(dome(), 200, DOME_DEFS)
+    files["fx/damage.svg"] = sprite_svg(damage(), 100, SCORCH_DEFS + EMBER_DEFS)
+    files["towers/wreck.svg"] = sprite_svg(wreck(), 100, SCORCH_DEFS + EMBER_DEFS)
+    files["walls/wall.svg"] = sprite_svg(wall(), 100)
+    files["walls/wall_broken.svg"] = sprite_svg(wall(broken=True), 100)
     files["core/core.svg"] = sprite_svg(core(), 200)
     for kind in CLASSES:
         files[f"icons/{kind}.svg"] = sprite_svg(class_icon(kind), 26)

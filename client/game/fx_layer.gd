@@ -77,6 +77,15 @@ func bolt(from: Vector2, to: Vector2, color: Color, width: float, life: float) -
 		at = next
 
 
+## A machine blows up: a flash, a burst of fire, a ring, and metal flying in its side's color.
+func explode(center: Vector2, color: Color, size: float) -> void:
+	_add(SPARK, center, Vector2.ZERO, 0.0, 0.0, size * 0.75, 0.0, 0.0, 0.22, Color(1.0, 0.94, 0.8))
+	flak(center, size * 0.8, Color(1.0, 0.54, 0.24), 0.5)
+	ring(center, size * 0.2, size * 1.1, color, 4.0, 0.4)
+	shatter(center, Color(0.86, 0.91, 0.96), 7, size * 3.4, size * 0.38, 0.7)
+	shatter(center, color, 6, size * 4.2, size * 0.3, 0.6)
+
+
 ## A shell going off in the air: one flash, then puffs spread over its splash.
 func flak(center: Vector2, radius: float, color: Color, life: float) -> void:
 	_add(PUFF, center, Vector2.ZERO, randf() * TAU, 0.0, radius * 1.25, radius * 1.9, 0.9, life * 0.7, color)

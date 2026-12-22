@@ -22,7 +22,9 @@ import sprites  # noqa: E402
 
 ROOT = HERE.parent.parent
 ART = ROOT / "client" / "art"
-PREVIEWS = {"chorus": ROOT / "docs" / "art" / "cast_sheet.png", "hive": ROOT / "docs" / "art" / "cast_sheet_hive.png"}
+DOCS_ART = ROOT / "docs" / "art"
+PREVIEWS = {"cast_sheet.png": lambda: sheets.cast_sheet("chorus"), "cast_sheet_hive.png": lambda: sheets.cast_sheet("hive"),
+            "cast_sheet_raid.png": sheets.raid_sheet}
 
 
 def _godot_color(hex_color: str) -> str:
@@ -55,6 +57,13 @@ def palette_gd() -> str:
     lines += ["}", ""]
     lines += ["## Each alien sprite's size in units, 100 to a tile; textures import at 2 pixels a unit.", "const ALIEN_UNITS := {"]
     lines += [f'\t"{key}": {sprites.ALIEN_UNITS.get(key, 100)},' for key, *_rest in sprites.ALIENS]
+    lines += ["}", ""]
+    lines += ["## Raid units: scale against a tile, sprite size in units, and class.", "const UNIT_SCALE := {"]
+    lines += [f'\t"{key}": {scale},' for key, _name, _kind, _draw, scale in sprites.UNITS]
+    lines += ["}", "const UNIT_UNITS := {"]
+    lines += [f'\t"{key}": {sprites.UNIT_UNITS.get(key, 100)},' for key, *_rest in sprites.UNITS]
+    lines += ["}", "const UNIT_CLASS := {"]
+    lines += [f'\t"{key}": "{kind}",' for key, _name, kind, _draw, _scale in sprites.UNITS]
     lines += ["}", ""]
     return "\n".join(lines)
 
@@ -90,11 +99,12 @@ def write() -> None:
 
 
 def preview() -> None:
-    for faction, out in PREVIEWS.items():
+    for name, sheet in PREVIEWS.items():
+        out = DOCS_ART / name
         out.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory() as tmp:
             svg = Path(tmp) / "cast_sheet.svg"
-            svg.write_text(sheets.cast_sheet(faction), encoding="utf-8")
+            svg.write_text(sheet(), encoding="utf-8")
             w, h = sheets.SIZE
             subprocess.run(["node", str(HERE / "render.cjs"), str(svg), str(out), str(w), str(h)], check=True)
         print(f"rendered {out.relative_to(ROOT)}")
