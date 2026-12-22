@@ -1,0 +1,100 @@
+extends RefCounted
+## What beats what, read from the loaded config (the counter chart, the damage
+## types and the status effects), for the info panel and the hints. Nothing
+## about a tower or an alien is written down here.
+
+const SimConfig := preload("res://sim/core/sim_config.gd")
+const S := preload("res://game/strings.gd")
+
+const FULL_BP := 10000
+
+
+## "strong", "neutral", "weak" or "cant_hit", from a counter rating.
+static func grade(rating_bp: int) -> String:
+	if rating_bp <= 0:
+		return "cant_hit"
+	return "strong" if rating_bp > FULL_BP else ("weak" if rating_bp < FULL_BP else "neutral")
+
+
+## A tower's classes by grade: {"strong": [class, ...], ...}.
+static func by_class(config: SimConfig, tower_id: String) -> Dictionary:
+	var out: Dictionary = {"strong": [], "neutral": [], "weak": [], "cant_hit": []}
+	var rating: PackedInt64Array = config.tower(tower_id).rating_bp
+	for i in rating.size():
+		out[grade(rating[i])].append(SimConfig.CLASSES[i])
+	return out
+
+
+## The towers that fight, by how they do against an alien's class.
+static func by_tower(config: SimConfig, enemy_id: String, tower_ids: Array) -> Dictionary:
+	var out: Dictionary = {"strong": [], "neutral": [], "weak": [], "cant_hit": []}
+	for id: String in tower_ids:
+		if config.tower(id).damage_x100 > 0:
+			out[grade(config.tower(id).rating_bp[config.enemy(enemy_id).class_index])].append(id)
+	return out
+
+
+static func revealers(config: SimConfig, tower_ids: Array) -> Array:
+	return tower_ids.filter(func(id: String) -> bool: return config.tower(id).reveals)
+
+
+## Whether any of the built towers can hurt a class; one that reveals makes a
+## cloaked alien fair game for the others (D-041).
+static func covered(config: SimConfig, built_ids: Array, klass: String) -> bool:
+	var c: int = SimConfig.CLASSES.find(klass)
+	var seen: bool = klass != "cloaked" or not revealers(config, built_ids).is_empty()
+	return built_ids.any(func(id: String) -> bool:
+		var t: SimConfig.TowerType = config.tower(id)
+		return t.damage_x100 > 0 and t.rating_bp[c] > 0 and (seen or t.unrevealed_bp > 0))
+
+
+## What a tower does beyond its counter ratings, a sentence each.
+static func tower_traits(config: SimConfig, id: String) -> PackedStringArray:
+	var t: SimConfig.TowerType = config.tower(id)
+	var out := PackedStringArray()
+	if t.damage_x100 > 0:
+		out.append(S.t("info.damage", [_number(t.damage_x100, 100), _number(t.shots_per_s_x100, 100), _number(t.range_mt, 1000)]))
+	else:
+		out.append(S.t("info.range", [_number(t.range_mt, 1000)]))
+	if t.splash_mt > 0:
+		out.append(S.t("info.splash", [_number(t.splash_mt, 1000)]))
+	if t.armor_pierce_bp > 0:
+		out.append(S.t("info.pierce", [_number(t.armor_pierce_bp, 100)]))
+	if t.damage_x100 > 0 and t.shield_mult_bp != FULL_BP:
+		out.append(S.t("info.shield_mult", [_number(t.shield_mult_bp, FULL_BP)]))
+	if t.slow_bp > 0:
+		out.append(S.t("info.slow", [_number(t.slow_bp, 100), _number(t.slow_ticks, 20)]))
+	if t.reveals:
+		out.append(S.t("info.reveal", [_number(config.reveal_ticks, 20)]))
+	if t.marks:
+		out.append(S.t("info.mark", [_number(config.mark_bp, 100)]))
+	if t.rating_bp[SimConfig.CLASSES.find("cloaked")] > 0:
+		if t.unrevealed_bp <= 0:
+			out.append(S.t("info.needs_reveal"))
+		elif t.unrevealed_bp < FULL_BP:
+			out.append(S.t("info.unrevealed", [_number(t.unrevealed_bp, 100)]))
+	return out
+
+
+static func enemy_traits(config: SimConfig, id: String) -> PackedStringArray:
+	var e: SimConfig.EnemyType = config.enemy(id)
+	var out := PackedStringArray([S.t("info.health", [_number(e.hp_x100, 100), _number(e.speed_mtps, 1000)])])
+	if e.shield_x100 > 0:
+		out.append(S.t("info.shield", [_number(e.shield_x100, 100), _number(config.regen_delay_ticks, 20)]))
+	if e.armor > 0:
+		out.append(S.t("info.armor", [roundi(mini(e.armor * FULL_BP / (e.armor + config.armor_constant), config.max_reduction_bp) / 100.0)]))
+	if e.air:
+		out.append(S.t("info.flies"))
+	if e.enemy_class == "cloaked":
+		out.append(S.t("info.cloaked"))
+	if e.leak_lives > 1:
+		out.append(S.t("info.leak", [e.leak_lives]))
+	if not e.release_id.is_empty():
+		out.append(S.t("info.release", [e.release_count, S.t("enemy." + e.release_id)]))
+	return out
+
+
+## value / unit, with at most two decimals and no trailing zeros.
+static func _number(value: int, unit: int) -> String:
+	var text: String = "%.2f" % (float(value) / unit)
+	return text.rstrip("0").rstrip(".")

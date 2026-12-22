@@ -532,6 +532,29 @@ Every design or technical decision, with its date, the options considered and th
   - let the new-tower gate compare only with the build that skips the tower. Swapping it for another tower is the stronger test: on an early draft of landfall_03, Pulse Turrets in the Ion Disruptors' places did just as well.
 - **Finding for the owner:** on the version 4 model, with a Sensor Beacon standing by, the Railgun holds slightly more Phasers per credit than the Pulse Turret (17.9 against 16.7), so `--check` fails there for the Pulse Turret alone. The build prompt gives neither tower an edge on Cloaked. Either accept that the generalist wins nothing outright, or give it a small edge.
 
+### D-044 · 2026-12-22 · Steadier stages, what-beats-what panels and first-play hints
+
+- **Decision:**
+  - **Landfall 02 and 03 are retuned** (these numbers replace D-043's): group sizes and the reference layouts changed, with 25 more starting credits each (350 and 375). Maps, wave order and Landfall 01 are unchanged. Every nudged version must now clear in CI (`wave_pressure.py --check --robust`).
+
+    | | Landfall 02 | Landfall 03 |
+    | --- | --- | --- |
+    | Waves 1 to 3 | 0.42, 0.45, 0.53 | 0.43, 0.41, 0.47 |
+    | Reference builder | 15 lives | 15 lives |
+    | The 27 nudged versions | all clear, 14 to 18 lives (was 4 to 18) | all clear, 13 to 18 lives (was 23 of 27) |
+    | Pulse Turrets only | lost at 343 s | lost at 340 s |
+    | Best build without a new tower | no Flak: lost at 344 s | no Ion: 7 lives; no Beacon: lost |
+
+  - **A long press explains** (build prompt, Onboarding and UX): on a tower's card, what it's strong and weak against and what else it does; on the next wave in the top bar, every alien in it, against this stage's towers. All of it is read from the loaded config (`client/game/matchups.gd`). The battle holds while a panel is open.
+  - **First-play hints:** picking a pad, building, the first hidden wave, the first air wave, and calling a wave. Each shows once, above the sheet, while the battle runs on. "No more hints" ends them all. They're saved in `user://hints.json`, and autoplay never shows them.
+  - **The open sheet stays true:** it shows the rule the sim's tower follows, and its buttons light up when the credits arrive.
+  - **CI plays a battle by touch** (`tools/ci/tap_battle.gd`): it builds, holds, retargets, changes speed, pauses and reads each hint, then the worker replays it to the same hash. Its screenshots are uploaded with the battle video.
+- **Fixed:** the "nothing you've built can hit cloaked aliens" warning ignored a Sensor Beacon.
+- **Options:**
+  - let the battle run behind the panels: reading would cost lives;
+  - a hint that stops the battle: it interrupts a player who already knows.
+- **Limits:** the group sizes and layouts came from a search over the reference builder's results, which favors that builder. As a check, versions the search never saw (credits up to 40 either way, packs at 85 to 115%, HP 5% either way) also cleared, with 10 to 18 lives. How the stages feel to a person is still for the playtest.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

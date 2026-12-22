@@ -22,6 +22,9 @@ const JsonFile := preload("res://sim/core/json_file.gd")
 const Stage := preload("res://sim/core/stage.gd")
 
 const Campaign := preload("res://game/campaign.gd")
+const Autoplay := preload("res://game/autoplay.gd")
+const Hints := preload("res://game/hints.gd")
+const Matchups := preload("res://game/matchups.gd")
 
 const TICK := 1.0 / 20.0
 const MAX_TICKS_PER_FRAME := 8
@@ -51,6 +54,10 @@ var _speed: int = 1
 ## The tower whose card was tapped once: its range shows, and a second tap builds it.
 var _armed: String = ""
 var _clean_waves: int = 0
+## First-play help; null while autoplay records.
+var _hints: Hints
+## What the open sheet can afford, so it's drawn again when that changes.
+var _sheet_key: Array = []
 
 
 func _ready() -> void:
@@ -91,6 +98,14 @@ func _ready() -> void:
 		_hud.set_speed(_speed)
 	)
 	_hud.call_pressed.connect(_on_call)
+	_hud.tower_info_pressed.connect(func(tower_id: String) -> void:
+		if not _ended:
+			_hud.show_tower_info(_config, tower_id)
+	)
+	_hud.wave_info_pressed.connect(_on_wave_info)
+	_hud.hint_closed.connect(_on_hint_closed)
+	if not _autoplay:
+		_hints = Hints.new()
 	var problem: String = _start()
 	if not problem.is_empty():
 		_ended = true
@@ -139,7 +154,11 @@ func _start() -> String:
 	if not _started:
 		_hud.show_start()
 	_map.command_refused.connect(func(kind: String) -> void:
-		_hud.toast(S.t("hud.no_wave") if kind == "call_wave" else S.t("build.cant_afford"))
+		match kind:
+			"call_wave":
+				_hud.toast(S.t("hud.no_wave"))
+			"place", "upgrade":
+				_hud.toast(S.t("build.cant_afford"))
 	)
 	_map.wave_called.connect(func(wave: int, bonus_x100: int) -> void:
 		_hud.toast(S.t("hud.called", [wave + 1, bonus_x100 / 100]))
@@ -154,7 +173,7 @@ func _start() -> String:
 
 
 func _process(delta: float) -> void:
-	if _ended or _paused or _battle == null:
+	if _ended or _paused or _battle == null or _hud.modal_open():
 		return
 	if not _started:
 		_update_hud()
@@ -179,7 +198,7 @@ func _process(delta: float) -> void:
 
 func _step() -> void:
 	if _autoplay:
-		_autoplay_turn()
+		Autoplay.turn(_battle, _config, _map, _stage["reference_layout"])
 	var credits_before: int = _battle.credits_x100
 	_battle.advance()
 	_map.on_tick(credits_before)
@@ -207,6 +226,92 @@ func _update_hud() -> void:
 	else:
 		_hud.set_next_wave([], [])
 		_hud.set_call(-1, 0, false)
+	_refresh_sheet()
+	if _hints != null:
+		_show_hints(next, next_seconds)
+
+
+## Keeps the open sheet true: the rule the sim's tower follows now, and what the
+## credits can buy. Never while a finger is down: it may be on the sheet.
+func _refresh_sheet() -> void:
+	if _map.selected.x < 0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
+	var key: Array = _affordable()
+	if key != _sheet_key:
+		_show_sheet()
+	var tower: Dictionary = _map.tower_at(_map.selected)
+	if not tower.is_empty() and int(tower.damage_x100) > 0:
+		_hud.set_targeting(_config.TARGETING[_targeting(tower)])
+
+
+## Which tower stands on the picked pad and whether its upgrade is affordable,
+## or which towers are, on an empty pad.
+func _affordable() -> Array:
+	var tower: Dictionary = _map.tower_at(_map.selected)
+	if not tower.is_empty():
+		return [int(tower.id), int(tower.level), _battle.credits_x100 >= int(tower.upgrade_cost_x100)]
+	return Array(_spec.tower_ids).map(func(id: String) -> bool:
+		return _battle.credits_x100 >= _config.tower(id).cost_credits * 100)
+
+
+## Which hints fit this moment (game/hints.gd). next is the next wave's index, or -1.
+func _show_hints(next: int, next_seconds: int) -> void:
+	var classes: Array = _wave_classes(next) if next >= 0 else []
+	var tower_ids: Array = Array(_spec.tower_ids)
+	var picked_empty: bool = _map.selected.x >= 0 and _map.tower_at(_map.selected).is_empty()
+	var id: String = _hints.due({
+		"pad": not picked_empty and _battle.towers.is_empty(),
+		"card": picked_empty,
+		"hidden": classes.has("cloaked") and not Matchups.revealers(_config, tower_ids).is_empty(),
+		"air": classes.has("air"),
+		# Once up it stays until it's read or there's no wave left to call.
+		"call": _started and next > 0 and (_hud.banner() == "call" or (next_seconds > 5 and _field_quiet(next))),
+	})
+	var names: Array = []
+	match id:
+		"hidden":
+			names = Matchups.revealers(_config, tower_ids)
+		"air":
+			names = tower_ids.filter(func(t: String) -> bool: return Matchups.covered(_config, [t], "air"))
+	_hud.show_hint_banner(id, ", ".join(names.map(func(t: String) -> String: return S.t("tower." + t))))
+
+
+## Everything the waves before this one planned has come, and none is left.
+func _field_quiet(next: int) -> bool:
+	var planned: int = 0
+	for w in next:
+		for group: Dictionary in _spec_data["waves"][w]["groups"]:
+			planned += int(group["count"])
+	return _battle.aliens.is_empty() and _battle.spawned_count >= planned
+
+
+## all: the player wants no more hints.
+func _on_hint_closed(id: String, all: bool) -> void:
+	_hints.finish(Hints.ALL if all else [id])
+	_hud.show_hint_banner("", "")
+
+
+## The player did what a hint teaches.
+func _learned(id: String) -> void:
+	if _hints != null:
+		_hints.finish([id])
+
+
+## The next wave's aliens, each with how many come, against the towers of this stage.
+func _on_wave_info() -> void:
+	var starts: PackedInt64Array = _battle.wave_starts if _battle != null else PackedInt64Array()
+	var next: int = -1
+	for i in starts.size():
+		if starts[i] > _battle.tick and (next < 0 or starts[i] < starts[next]):
+			next = i
+	if next < 0 or _ended:
+		return
+	var counts: Dictionary = {}
+	for group: Dictionary in _spec_data["waves"][next]["groups"]:
+		var id: String = group["enemy"]
+		counts[id] = int(counts.get(id, 0)) + int(group["count"])
+	_hud.show_wave_info(_config, next + 1, counts.keys().map(func(id: String) -> Array: return [id, counts[id]]),
+			Array(_spec.tower_ids))
 
 
 ## What calling a wave this many ticks away pays (x100), as the sim works it out (D-036).
@@ -226,6 +331,7 @@ func _on_call() -> void:
 	if not problem.is_empty():
 		_hud.toast(problem)
 		return
+	_learned("call")
 	# The button now names the wave after; a second tap of a double tap must not call it.
 	_hud.lock_call(Hud.CALL_LOCK_MS)
 
@@ -245,15 +351,10 @@ func _uncovered(classes: Array) -> Array:
 	var built: Array = _battle.towers
 	if built.is_empty():
 		return []
+	var ids: Array = built.map(func(t: Dictionary) -> String: return _config.tower_ids()[int(t.type_index)])
 	var out: Array = []
 	for klass: String in classes:
-		var c: int = _config.CLASSES.find(klass)
-		var covered: bool = false
-		for t: Dictionary in built:
-			var tower: RefCounted = _config.tower(_config.tower_ids()[int(t.type_index)])
-			if tower.rating_bp[c] > 0 and (klass != "cloaked" or tower.unrevealed_bp > 0):
-				covered = true
-		if not covered:
+		if not Matchups.covered(_config, ids, klass):
 			out.append(klass)
 	return out
 
@@ -266,6 +367,7 @@ func _on_tile(tile: Vector2i) -> void:
 		return
 	_map.selected = tile
 	_armed = ""
+	_learned("pad")
 	_show_sheet()
 
 
@@ -274,6 +376,7 @@ func _show_sheet() -> void:
 	if tile.x < 0:
 		_hud.show_hint()
 		return
+	_sheet_key = _affordable()
 	var tower: Dictionary = _map.tower_at(tile)
 	var credits: int = _battle.credits_x100 / 100
 	if tower.is_empty():
@@ -333,6 +436,8 @@ func _shown_classes(tower_id: String) -> Array:
 	var air: int = _config.CLASSES.find("air")
 	if t.rating_bp[air] > 0 and not classes.has("air"):
 		classes.append("air")
+	if t.reveals:
+		classes.append("cloaked")
 	return classes
 
 
@@ -363,6 +468,7 @@ func _on_build(tower_id: String) -> void:
 	if not problem.is_empty():
 		_hud.toast(problem)
 		return
+	_learned("card")
 	_run_before_start()
 	_deselect()
 
@@ -405,37 +511,9 @@ func _on_resume() -> void:
 	_hud.hide_overlay()
 
 
-## A simple builder for recordings and the replay check: the stage's reference
-## layout in order, then upgrades in the same order, one command a tick, only
-## when the credits allow, so no command is ever refused.
-func _autoplay_turn() -> void:
-	var credits: int = _battle.credits_x100
-	for place: Dictionary in _stage["reference_layout"]:
-		var tile := Vector2i(int(place["tile"][0]), int(place["tile"][1]))
-		if _map.tower_at(tile).is_empty() and not _queued_this_tick(tile):
-			if credits >= _config.tower(String(place["tower"])).cost_credits * 100:
-				_battle.queue_command("place", tile, String(place["tower"]))
-			return
-	for place: Dictionary in _stage["reference_layout"]:
-		var tile := Vector2i(int(place["tile"][0]), int(place["tile"][1]))
-		var tower: Dictionary = _map.tower_at(tile)
-		var cost: int = int(tower.get("upgrade_cost_x100", -1))
-		if cost >= 0:
-			if credits >= cost and not _queued_this_tick(tile):
-				_battle.queue_command("upgrade", tile)
-			return
-
-
-func _queued_this_tick(tile: Vector2i) -> bool:
-	for c: Dictionary in _battle.command_log():
-		var at: Array = c["args"].get("tile", [])
-		if int(c["tick"]) >= _battle.tick and not at.is_empty() and int(at[0]) == tile.x and int(at[1]) == tile.y:
-			return true
-	return false
-
-
 func _finish() -> void:
 	_ended = true
+	_hud.show_hint_banner("", "")
 	var result: Dictionary = _battle.result()
 	# Only clearing every wave wins; running out of time with aliens left is a loss.
 	var won: bool = _battle.outcome == 1

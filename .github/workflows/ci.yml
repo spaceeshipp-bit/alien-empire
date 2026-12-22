@@ -28,7 +28,7 @@ jobs:
       - name: Check the generated battles are current
         run: python3 tools/gen_battles.py --check
       - name: Wave pressure and the stage playthroughs (D-035)
-        run: python3 tools/wave_pressure.py --check
+        run: python3 tools/wave_pressure.py --check --robust
       - name: Tool tests
         run: python3 -m pytest -q tools/tests
 
@@ -171,6 +171,7 @@ jobs:
           path: |
             build/battle-check/battle.mp4
             build/battle-check/*/client.json
+            build/battle-check/taps/*.png
           if-no-files-found: ignore
 
   android:
