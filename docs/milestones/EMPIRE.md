@@ -22,7 +22,7 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
   - `resources() -> {id: {"amount", "cap", "per_hour", "safe"}}`
   - `buildings() -> [{"id", "type", "level", "slot", "upgrade_ends", "upgrade_cost", "upgrade_s", "blocked"}]` (`blocked` is "" or a reason key)
   - `troops() -> {unit_id: {"home", "away", "wounded", "sheltered", "training", "training_ends"}}`
-  - `world() -> {"width", "height", "sites": [{"id", "kind", "x", "y", "level", "owner", "name", "known"}]}`; kinds: `home`, `rival`, `guild`, `nest`, `monster`, `deposit`, `camp`, `rift`
+  - `world() -> {"width", "height", "sites": [{"id", "kind", "x", "y", "level", "owner", "name", "known"}]}`; kinds: `home`, `rival`, `guild`, `nest`, `monster`, `deposit`, `camp`, `rift`, `gate`, `citadel`
   - `marches() -> [{"id", "owner", "order", "from", "to", "x", "y", "departs", "arrives", "army", "phase"}]`; phases: `out`, `busy`, `back`
   - `reports() -> Array`, newest first; `boosts() -> [{"id", "active", "ends", "ready_at"}]`; `guild() -> Array`
 - Reads the map needs:
@@ -48,6 +48,13 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
   - a battle report on your base has `loot_waiting`: the part of `loot` that was still in the producers
   - who wins an attack on a deposit works it: the march's order becomes `gather`
   - boosts are `war_note` and `ward_note`; `set_boost("")` stops the note. Glass is a third resource, `glass`
+- The world (D-050 to D-052), all in config under `map` and `gates`:
+  - `world(area = [])`: with `[x, y, width, height]` in tiles, only the sites there. It always has `width`, `height`, `land_radius` (the land is round around the middle), `canyons` [{`x`, `y`, `radius`}] and `bridges` [{`id`, `x`, `y`, `between` (two rings), `owner`}]
+  - rings: 0 is the inner land around either citadel, 1 the middle, 2 the outer. Only bridges cross a canyon. A march's and a preview's `path` is its corner points, ends included, in thousandths of a tile; a march moves along it at one speed
+  - **blocking a bridge:** whoever camps on one holds it. Marches not on the holder's side can't set out across it: they go another way, or get `no_way`. Marches already on their way, scouts and everyone going home pass, and the camp can be attacked from both sides. So nobody is trapped, and a block lasts as long as its camp
+  - new kinds: `gate` (has `owner` and `held_since`; `attack` it, `reinforce` it when your side holds it, order `hold` for who took it) and `citadel` (`war_voice`, `ward_voice`; `sealed`). The Chorus's dead at a gate stay dead for 6 hours, so several attacks wear it down. Event `gate_taken`
+  - every site has a `region`, only a name so far
+  - no base stands within 6 tiles of another. Marches go slowly for the first 10 tiles and faster after
 - Commands, each returning "" or a reason key: `upgrade(id)`, `build(type, slot)`, `train(unit, count)`, `heal()`, `send(order, target, army)`, `recall(march_id)`, `shelter(army)`, `unshelter()`, `set_boost(id)`
 - Orders for `send`: `attack`, `scout`, `gather`, `camp` (target is a tile), `reinforce`. Recalling a camp or a reinforcement brings it home.
 
