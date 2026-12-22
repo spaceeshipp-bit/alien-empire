@@ -1,0 +1,75 @@
+extends PanelContainer
+## The first few minutes, one step at a time: collect, upgrade, train, scout, attack.
+## A step is done when the player has done it, however they got there; "Show me"
+## takes them to it. Sits above the navigation, on the base and on the map.
+
+const EmpireRun := preload("res://game/empire_run.gd")
+const Look := preload("res://game/base/look.gd")
+const Palette := preload("res://art/palette.gd")
+const S := preload("res://game/strings.gd")
+
+## What each step waits for: the commands of EmpireRun.did that finish it.
+const STEPS := ["collect", "upgrade", "train", "send_scout", "send_attack"]
+
+var shell: Control
+var _step: String = ""
+var _text: Label
+var _count: Label
+
+
+## The first step not done yet, or "" after the last or once the player closed it.
+static func step() -> String:
+	if EmpireRun.did.has("guide_closed"):
+		return ""
+	for s: String in STEPS:
+		if not EmpireRun.did.has(s):
+			return s
+	return ""
+
+
+func _ready() -> void:
+	add_theme_stylebox_override("panel", Look.box(Color(0.05, 0.10, 0.19, 0.97), 18, Palette.EYE, 2, 14))
+	set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	grow_vertical = Control.GROW_DIRECTION_BEGIN
+	offset_left = 14
+	offset_right = -14
+	offset_bottom = -shell.BOTTOM - 12
+	offset_top = offset_bottom - 96
+	var row: HBoxContainer = Look.row(10)
+	add_child(row)
+	var words: VBoxContainer = Look.column(2)
+	row.add_child(words)
+	_count = Look.label("", 18, Palette.EYE)
+	words.add_child(_count)
+	_text = Look.label("", 21, Palette.TEXT, true)
+	words.add_child(_text)
+	var show_me: Button = Look.button(S.t("guide.show"), func() -> void: _go(), Palette.EYE, 68)
+	show_me.name = "ShowMe"
+	row.add_child(show_me)
+	var shut: Button = Look.button("×", func() -> void:
+		EmpireRun.mark_done("guide_closed")
+		refresh(), Palette.MUTED, 68)
+	shut.name = "CloseGuide"
+	shut.custom_minimum_size.x = 56
+	row.add_child(shut)
+	refresh()
+
+
+func refresh() -> void:
+	_step = step()
+	visible = not _step.is_empty() and not shell.covered()
+	if not _step.is_empty():
+		_count.text = S.t("guide.count", [STEPS.find(_step) + 1, STEPS.size()])
+		_text.text = S.t("guide." + _step)
+
+
+func _go() -> void:
+	match _step:
+		"collect":
+			shell.show_building.emit("alloy_extractor")
+		"upgrade":
+			shell.open_type("command_nexus")
+		"train":
+			shell.open_type("barracks")
+		_:
+			shell.go("map")

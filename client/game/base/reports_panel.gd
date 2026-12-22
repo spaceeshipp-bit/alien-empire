@@ -1,0 +1,207 @@
+extends "res://game/base/panel.gd"
+## What happened: battles and why they went the way they did, scouting, and who
+## scouted you. arg: a report's id, to open that one.
+
+const BuildingPanel := preload("res://game/base/building_panel.gd")
+const FILTERS := ["all", "battles", "scouting"]
+const ICONS := {"battle": "army", "scout": "map", "scouted_by": "alert", "gather": "alloy"}
+
+var _filter: String = "all"
+
+
+func title() -> String:
+	return S.t("reports.title")
+
+
+func build() -> void:
+	if not arg.is_empty():
+		for r: Dictionary in empire().reports():
+			if str(r["id"]) == arg:
+				_open(r)
+				return
+		arg = ""
+	var tabs: HBoxContainer = Look.row(8)
+	add_child(tabs)
+	for f: String in FILTERS:
+		var tab: Button = Look.button(S.t("reports." + f), func() -> void:
+			_filter = f
+			rebuild(), Palette.YOU if f == _filter else Palette.MUTED, 60)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tabs.add_child(tab)
+	var shown: Array = empire().reports().filter(func(r: Dictionary) -> bool:
+		return _filter == "all" or (str(r["kind"]) == "battle") == (_filter == "battles"))
+	if shown.is_empty():
+		note(S.t("reports.none"))
+	for r: Dictionary in shown.slice(0, 40):
+		_line(r)
+
+
+## "Won at Ashfall", "Ashfall raided you", "Scouted Vantage"
+static func headline(r: Dictionary) -> String:
+	var key: String = "report." + str(r["kind"])
+	if str(r["kind"]) == "battle":
+		key += (".attack" if r["attacking"] else ".defend") + (".won" if r["won"] else ".lost")
+	return S.t(key, [str(r["place"])])
+
+
+static func color_of(r: Dictionary) -> Color:
+	if str(r["kind"]) == "battle":
+		return Palette.YOU if r["won"] else Palette.DANGER
+	return Palette.RIVAL if str(r["kind"]) == "scouted_by" else Palette.TEXT
+
+
+func _line(r: Dictionary) -> void:
+	var fresh: bool = not EmpireRun.has_read(r)
+	var color: Color = color_of(r)
+	var line: Button = Look.button("", func() -> void:
+		if shell.locked():
+			return
+		arg = str(r["id"])
+		shell.reopen(), color, 92)
+	line.name = "Report_" + str(r["id"])
+	line.add_theme_stylebox_override("normal", Look.box(Color(Palette.PANEL_2, 0.9 if fresh else 0.45), 14, Color(color, 0.8 if fresh else 0.2), 2))
+	add_child(line)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side: String in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 14)
+	line.add_child(margin)
+	var row: HBoxContainer = Look.row(14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(row)
+	row.add_child(Look.picture(Plan.icon(ICONS.get(str(r["kind"]), "reports")), 42))
+	var box: VBoxContainer = Look.column(2)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(box)
+	box.add_child(Look.label(headline(r), 23, color))
+	var when: Label = Look.label("", 19, Palette.MUTED)
+	box.add_child(when)
+	live(func() -> void: when.text = Clock.ago(int(r["at"]), EmpireRun.now()))
+	if fresh:
+		row.add_child(Look.label(S.t("reports.new"), 19, Palette.EYE))
+
+
+func _open(r: Dictionary) -> void:
+	EmpireRun.mark_read(r)
+	var back: Button = Look.button(S.t("reports.back"), func() -> void:
+		arg = ""
+		shell.reopen(), Palette.MUTED, 60)
+	back.name = "Back"
+	add_child(back)
+	add_child(Look.label(headline(r), 30, color_of(r), true))
+	note(Clock.at(int(r["at"]), EmpireRun.now()))
+	match str(r["kind"]):
+		"battle":
+			_battle(r)
+		"scout":
+			_scouted(r["known"])
+			_act(r)
+		"scouted_by":
+			note(S.t("report.scouted_by.about"), Palette.TEXT)
+			_act(r)
+		"gather":
+			note(S.t("report.gather.about", [Look.words(r["loot"])]), Palette.TEXT)
+
+
+func _battle(r: Dictionary) -> void:
+	# The reasons first: they are what a player can do better next time.
+	if not (r["why"] as Array).is_empty():
+		var card: PanelContainer = Look.card(Color(color_of(r), 0.10), Color(color_of(r), 0.45))
+		add_child(card)
+		var box: VBoxContainer = Look.column(8)
+		card.add_child(box)
+		box.add_child(Look.label(S.t("report.why_won" if r["won"] else "report.why_lost"), 23, color_of(r)))
+		for w: Dictionary in r["why"]:
+			note("•  " + reason_text(w), Palette.TEXT, box)
+	var loot: String = Look.words(r["loot"])
+	if not loot.is_empty():
+		note(S.t("report.loot" if r["attacking"] == r["won"] else "report.robbed", [loot]), Palette.CLAN if r["attacking"] == r["won"] else Palette.RIVAL)
+	for side: String in ["you", "them"]:
+		_side(S.t("report.side." + side), r["sides"].get(side, {}), side == "them")
+	_act(r)
+
+
+## A reason with its unit, tower and resource ids turned into names.
+static func reason_text(w: Dictionary) -> String:
+	var args: Array = []
+	for a: Variant in w.get("args", []):
+		var text: String = str(a)
+		if typeof(a) == TYPE_FLOAT:
+			text = str(int(a))
+		for kind: String in ["unit.%s", "tower.%s", "enemy.%s", "class.%s", "boost.%s"]:
+			if S.has(kind % text):
+				text = S.t(kind % text)
+				break
+		args.append(text)
+	return S.t("why." + str(w["key"]), args)
+
+
+func _side(name_text: String, stacks: Dictionary, rival: bool) -> void:
+	heading(name_text)
+	var any: bool = false
+	for id: String in stacks:
+		var stack: Dictionary = stacks[id]
+		if int(stack.get("sent", 0)) <= 0:
+			continue
+		any = true
+		var row: HBoxContainer = Look.row(12)
+		add_child(row)
+		if S.has("unit." + id):
+			row.add_child(UnitPicture.make(id, 48, "rival" if rival else "yours"))
+			row.add_child(Look.label(S.t("unit.%s.short" % id), 21))
+		else:
+			row.add_child(Look.label(_other_name(id), 21))
+		row.add_child(Look.spacer())
+		row.add_child(Look.label("×%d" % int(stack["sent"]), 22))
+		var lost := PackedStringArray()
+		if int(stack.get("lost", 0)) > 0:
+			lost.append(S.t("report.lost", [int(stack["lost"])]))
+		if int(stack.get("wounded", 0)) > 0:
+			lost.append(S.t("report.wounded", [int(stack["wounded"])]))
+		var losses: Label = Look.label(" ".join(lost) if not lost.is_empty() else S.t("report.unhurt"), 20, Palette.RIVAL if not lost.is_empty() else Palette.MUTED)
+		losses.custom_minimum_size.x = 210
+		losses.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(losses)
+	if not any:
+		note(S.t("report.nobody"))
+
+
+static func _other_name(id: String) -> String:
+	for kind: String in ["tower.", "enemy.", "stack."]:
+		if S.has(kind + id):
+			return S.t(kind + id)
+	return id
+
+
+func _scouted(known: Dictionary) -> void:
+	if known.is_empty():
+		note(S.t("report.scout.empty"))
+		return
+	heading(S.t("report.army"))
+	if (known.get("army", {}) as Dictionary).is_empty():
+		note(S.t("report.nobody"))
+	else:
+		add_child(BuildingPanel.units_strip(known["army"]))
+	var towers: Variant = known.get("towers", {})
+	if typeof(towers) == TYPE_DICTIONARY and not (towers as Dictionary).is_empty():
+		var parts := PackedStringArray()
+		for id: String in towers:
+			if int(towers[id]) > 0:
+				parts.append("%d %s" % [int(towers[id]), _other_name(id)])
+		heading(S.t("report.towers"))
+		note(", ".join(parts), Palette.TEXT)
+	if not (known.get("resources", {}) as Dictionary).is_empty():
+		heading(S.t("report.stock"))
+		add_child(Look.price(known["resources"], {}, 23))
+	for boost: Variant in known.get("boosts", []):
+		note(S.t("report.hears", [S.t("boost." + str(boost))]), Palette.HIVE)
+
+
+## What to do next: go back there.
+func _act(r: Dictionary) -> void:
+	var site: String = str(r.get("site", ""))
+	if site.is_empty() or site == "home":
+		return
+	add_child(Look.button(S.t("report.show"), func() -> void: shell.show_site(site)))

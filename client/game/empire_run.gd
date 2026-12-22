@@ -25,10 +25,16 @@ static var news: Array = []
 ## What happened while the app was closed, for the base to sum up once.
 static var away_events: Array = []
 static var away_seconds: int = 0
+static var away_told: bool = false
+## Every kind of command that ever went through ("collect", "send_scout"), for the guide.
+static var did: Dictionary = {}
 ## Added to the phone's clock: tests and the developer menu move time on with skip().
 static var skew: int = 0
 
 static var _empire: RefCounted
+static var _rules: Dictionary = {}
+static var _supply: Dictionary = {}
+static var _read: Dictionary = {}  # ids of the reports the player opened
 static var _last: int = 0
 static var _path: String = SAVE
 
@@ -64,8 +70,53 @@ static func command(what: String, args: Array = []) -> String:
 		return "no_empire"
 	var refused: String = str(_empire.callv(what, args))
 	if refused.is_empty():
+		did[what + ("_" + str(args[0]) if what == "send" else "")] = true
 		save()
 	return refused
+
+
+## Remembers something the guide or a one-time message waits for.
+static func mark_done(what: String) -> void:
+	did[what] = true
+	save()
+
+
+static func restart_guide() -> void:
+	did.clear()
+	save()
+
+
+## Your own site's id.
+static func home() -> String:
+	for site: Dictionary in current().world()["sites"]:
+		if str(site["kind"]) == "home":
+			return str(site["id"])
+	return "home"
+
+
+## How much of the army limit one of a unit takes.
+static func supply(unit: String) -> int:
+	rules()
+	return int(_supply.get(unit, 1))
+
+
+## The empire's numbers from config/balance/empire.json, for what the screens explain.
+static func rules() -> Dictionary:
+	if _rules.is_empty():
+		var file: Dictionary = JsonFile.read_dict(BUNDLE)
+		if file["ok"]:
+			_rules = file["data"].get("empire", {})
+			for unit: Dictionary in file["data"]["raids"]["units"]:
+				_supply[unit["id"]] = int(unit["supply"])
+	return _rules
+
+
+static func has_read(report: Dictionary) -> bool:
+	return _read.has(str(report["id"]))
+
+
+static func mark_read(report: Dictionary) -> void:
+	_read[str(report["id"])] = true
 
 
 ## Tests and the developer menu: as if this many more seconds had passed.
@@ -76,9 +127,14 @@ static func skip(seconds: int) -> void:
 static func save() -> void:
 	if _empire == null:
 		return
-	var failed: String = SaveFile.write(_path, {"at": now(), "skew": skew, "empire": _empire.save()})
+	var failed: String = SaveFile.write(_path, {"at": now(), "skew": skew, "empire": _empire.save(), "read": _still_there(), "did": did.keys()})
 	if not failed.is_empty():
 		push_warning("empire: can't save: " + failed)
+
+
+## Which of the reports still kept were read, so the list doesn't grow for ever.
+static func _still_there() -> Array:
+	return _empire.reports().filter(has_read).map(func(r: Dictionary) -> String: return str(r["id"]))
 
 
 ## Starts again from nothing. The next current() makes a new game.
@@ -93,6 +149,8 @@ static func reset() -> void:
 ## Lets go of the empire without saving; the next current() reads the save again. path: tests only.
 static func close(path: String = SAVE) -> void:
 	_empire = null
+	_read = {}
+	did = {}
 	_path = path
 	_last = 0
 	skew = 0
@@ -102,6 +160,7 @@ static func close(path: String = SAVE) -> void:
 	news = []
 	away_events = []
 	away_seconds = 0
+	away_told = false
 
 
 static func _open() -> void:
@@ -119,6 +178,10 @@ static func _open() -> void:
 		skew = maxi(0, int(saved.get("skew", 0)))
 		_last = int(saved.get("at", 0))
 		var before: int = _last
+		for id: Variant in saved.get("read", []):
+			_read[str(id)] = true
+		for what: Variant in saved.get("did", []):
+			did[str(what)] = true
 		var failed: String = made.restore(saved["empire"], now())
 		if failed.is_empty():
 			_empire = made

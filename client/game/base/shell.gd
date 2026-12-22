@@ -1,0 +1,488 @@
+extends Control
+## The frame around the empire game's screens: resources and builders along the
+## top, an alarm when an attack is on its way, the navigation along the bottom, and
+## the sheets that open over them (reports, army, guild, buildings). It keeps the
+## empire moving. Put one on a CanvasLayer with current set to "base" or "map"
+## before adding it, and keep TOP and BOTTOM clear.
+
+## What just happened, from Empire.advance(): the screen redraws what it shows.
+signal news(events: Array)
+## Something the player did went through; read the state again.
+signal acted
+## On the map, something asked to see this site (also in EmpireRun.focus_site).
+signal focus(site: String)
+## The guide wants a building pointed out; the base screen glides to it.
+signal show_building(type: String)
+
+const EmpireRun := preload("res://game/empire_run.gd")
+const Look := preload("res://game/base/look.gd")
+const Clock := preload("res://game/base/clock.gd")
+const Plan := preload("res://game/base/plan.gd")
+const Palette := preload("res://art/palette.gd")
+const S := preload("res://game/strings.gd")
+const Panel_ := preload("res://game/base/panel.gd")
+const Guide := preload("res://game/base/guide.gd")
+const PANELS := {
+	"away": "res://game/base/away_panel.gd",
+	"army": "res://game/base/army_panel.gd",
+	"reports": "res://game/base/reports_panel.gd",
+	"guild": "res://game/base/guild_panel.gd",
+	"building": "res://game/base/building_panel.gd",
+	"plot": "res://game/base/plot_panel.gd",
+	"alarm": "res://game/base/alarm_panel.gd",
+	"more": "res://game/base/more_panel.gd",
+}
+
+const TOP := 92.0
+const BOTTOM := 112.0
+const NAV := ["base", "army", "map", "reports", "guild"]
+## A sheet ignores taps for a moment after it opens: a double tap must not also press what appeared.
+const LOCK_MS := 350
+const TOAST_SECONDS := 2.2
+
+var current: String = "base"
+
+var _chips: Dictionary = {}  # resource -> [label, bar]
+var _builders: Label
+var _badge: Label
+var _alarm: Button
+var _nav: Dictionary = {}
+var _toast: PanelContainer
+var _toast_text: Label
+var _toast_left: float = 0.0
+var _toasts: PackedStringArray = []
+var _shade: ColorRect
+var _sheet: PanelContainer
+var _title: Label
+var _scroll: ScrollContainer
+var _panel: Panel_
+var _panel_name: String = ""
+var _opened_ms: int = 0
+var _beat: float = 0.0
+var _guide: Guide
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fit()
+	get_viewport().size_changed.connect(_fit)
+	_make_top()
+	_make_alarm()
+	_guide = Guide.new()
+	_guide.shell = self
+	add_child(_guide)
+	_make_sheet()
+	_make_nav()
+	_make_toast()
+	refresh()
+
+
+func _fit() -> void:
+	position = Vector2.ZERO
+	size = get_viewport_rect().size
+
+
+## The part of the screen the bars leave open.
+func area() -> Rect2:
+	return Rect2(0, TOP, size.x, size.y - TOP - BOTTOM)
+
+
+func _process(delta: float) -> void:
+	if _toast_left > 0.0:
+		_toast_left -= delta
+		_toast.modulate.a = clampf(_toast_left / 0.3, 0.0, 1.0)
+		_toast.visible = _toast_left > 0.0
+	elif not _toasts.is_empty():
+		_show_toast(_toasts[0])
+		_toasts.remove_at(0)
+	_beat += delta
+	if _beat >= 1.0:
+		_beat = 0.0
+		beat()
+
+
+## Once a second, and by tests: moves the empire to now and shows it.
+func beat() -> void:
+	var events: Array = EmpireRun.tick()
+	refresh()
+	if not events.is_empty():
+		_tell(events)
+		news.emit(events)
+		if _panel != null and _panel_name != "alarm":
+			_rebuild()
+	if _panel != null:
+		_panel.tick()
+
+
+## After a command went through: everything on screen reads the state again.
+func changed() -> void:
+	refresh()
+	acted.emit()
+	if _panel != null:
+		_rebuild()
+
+
+## Short news for what the player would want to know at once.
+func _tell(events: Array) -> void:
+	for e: Dictionary in events:
+		var key: String = "news." + str(e["kind"])
+		match str(e["kind"]):
+			"built":
+				toast(S.t(key, [S.t("building." + str(e.get("type", ""))), e.get("level", 1)]))
+			"trained":
+				toast(S.t(key, [e.get("count", 1), S.t("unit.%s.short" % e.get("unit", ""))]))
+			"battle":
+				toast(S.t(key + (".won" if e.get("won", false) else ".lost")))
+			"march_arrived", "attack_incoming":
+				pass  # the map and the alarm show these
+			_:
+				if S.has(key):
+					toast(S.t(key))
+
+
+# --- The bars ----------------------------------------------------------------------
+
+func _make_top() -> void:
+	var bar := PanelContainer.new()
+	bar.name = "TopBar"
+	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bar.custom_minimum_size = Vector2(0, TOP)
+	var style: StyleBoxFlat = Look.box(Color(Palette.GROUND, 0.94), 0, Color.TRANSPARENT, 0, 10)
+	style.border_color = Color(Palette.YOU, 0.3)
+	style.border_width_bottom = 2
+	bar.add_theme_stylebox_override("panel", style)
+	add_child(bar)
+	var row: HBoxContainer = Look.row(8)
+	bar.add_child(row)
+	for id: String in Look.RESOURCES:
+		var chip: PanelContainer = Look.card(Color(Palette.PANEL_2, 0.7))
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.size_flags_stretch_ratio = 0.7 if id == "glass" else 1.0
+		var inside: HBoxContainer = Look.row(8)
+		chip.add_child(inside)
+		inside.add_child(Look.picture(Plan.icon(id), 34))
+		var column: VBoxContainer = Look.column(3)
+		column.alignment = BoxContainer.ALIGNMENT_CENTER
+		inside.add_child(column)
+		var amount: Label = Look.label("0", 23)
+		var full: ProgressBar = Look.bar(Look.RESOURCE_COLORS[id], 6)
+		column.add_child(amount)
+		column.add_child(full)
+		row.add_child(chip)
+		_chips[id] = [amount, full]
+	var crew: PanelContainer = Look.card(Color(Palette.PANEL_2, 0.7))
+	var crew_row: HBoxContainer = Look.row(6)
+	crew.add_child(crew_row)
+	crew_row.add_child(Look.picture(Plan.icon("builder"), 30))
+	_builders = Look.label("0/2", 22)
+	crew_row.add_child(_builders)
+	row.add_child(crew)
+	var more: Button = Look.button("", func() -> void: open("more"), Palette.MUTED, 60)
+	more.name = "More"
+	more.icon = Plan.icon("gear")
+	more.custom_minimum_size.x = 62
+	row.add_child(more)
+
+
+func _make_nav() -> void:
+	var bar := PanelContainer.new()
+	bar.name = "NavBar"
+	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_top = -BOTTOM
+	bar.custom_minimum_size = Vector2(0, BOTTOM)
+	var style: StyleBoxFlat = Look.box(Color(Palette.PANEL, 0.98), 0, Color.TRANSPARENT, 0, 8)
+	style.border_color = Color(Palette.YOU, 0.35)
+	style.border_width_top = 2
+	bar.add_theme_stylebox_override("panel", style)
+	add_child(bar)
+	var row: HBoxContainer = Look.row(6)
+	bar.add_child(row)
+	for id: String in NAV:
+		var b := Button.new()
+		b.name = "Nav_" + id
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+			b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		b.pressed.connect(go.bind(id))
+		var column: VBoxContainer = Look.column(2)
+		column.set_anchors_preset(Control.PRESET_FULL_RECT)
+		column.alignment = BoxContainer.ALIGNMENT_CENTER
+		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(column)
+		column.add_child(Look.picture(Plan.icon(id), 44))
+		var text: Label = Look.label(S.t("nav." + id), 18)
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(text)
+		row.add_child(b)
+		_nav[id] = b
+		if id == "reports":
+			_badge = Look.label("", 17, Color.WHITE)
+			_badge.add_theme_stylebox_override("normal", Look.box(Palette.DANGER, 14, Color.TRANSPARENT, 0, 8))
+			_badge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+			_badge.position += Vector2(12, 0)
+			_badge.visible = false
+			b.add_child(_badge)
+
+
+func _make_alarm() -> void:
+	_alarm = Look.button("", func() -> void: open("alarm"), Palette.DANGER, 70)
+	_alarm.name = "Alarm"
+	_alarm.icon = Plan.icon("alert")
+	_alarm.add_theme_stylebox_override("normal", Look.box(Color(0.32, 0.06, 0.10, 0.96), 14, Palette.DANGER, 3))
+	_alarm.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_alarm.offset_left = 16
+	_alarm.offset_right = -16
+	_alarm.offset_top = TOP + 10
+	_alarm.offset_bottom = TOP + 80
+	_alarm.visible = false
+	add_child(_alarm)
+
+
+func _make_toast() -> void:
+	_toast = PanelContainer.new()
+	_toast.add_theme_stylebox_override("panel", Look.box(Color(0.03, 0.07, 0.14, 0.95), 16, Color(Palette.YOU, 0.5), 2))
+	_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_toast.offset_bottom = -BOTTOM - 16
+	_toast.offset_top = -BOTTOM - 16
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast.visible = false
+	_toast_text = Look.label("", 23)
+	_toast_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.add_child(_toast_text)
+	add_child(_toast)
+
+
+## Shows a short message; at most three wait their turn.
+func toast(text: String) -> void:
+	if _toast_left > 0.0:
+		if text != _toast_text.text and not _toasts.has(text) and _toasts.size() < 3:
+			_toasts.append(text)
+		return
+	_show_toast(text)
+
+
+func _show_toast(text: String) -> void:
+	_toast_text.text = text
+	_toast_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if text.length() > 46 else TextServer.AUTOWRAP_OFF
+	_toast_text.custom_minimum_size.x = 620 if text.length() > 46 else 0
+	_toast.size = Vector2.ZERO
+	_toast.modulate.a = 1.0
+	_toast.visible = true
+	_toast_left = TOAST_SECONDS
+
+
+## Says why a command was refused.
+func refuse(reason: String) -> void:
+	toast(S.t("reason." + reason))
+
+
+func refresh() -> void:
+	var empire: RefCounted = EmpireRun.current()
+	if empire == null:
+		return
+	var have: Dictionary = empire.resources()
+	for id: String in _chips:
+		var r: Dictionary = have.get(id, {"amount": 0, "cap": 1})
+		(_chips[id][0] as Label).text = Clock.number(int(r["amount"]))
+		(_chips[id][1] as ProgressBar).value = float(r["amount"]) / maxf(1.0, float(r["cap"]))
+		var full: bool = int(r["amount"]) >= int(r["cap"])
+		(_chips[id][0] as Label).add_theme_color_override("font_color", Palette.EYE if full else Palette.TEXT)
+	var busy: int = 0
+	for b: Dictionary in empire.buildings():
+		busy += 1 if int(b["upgrade_ends"]) > 0 else 0
+	var crews: int = builders()
+	_builders.text = "%d/%d" % [crews - busy, crews]
+	_builders.add_theme_color_override("font_color", Palette.HEAT if busy < crews else Palette.MUTED)
+	var unread: int = unread_reports()
+	_badge.visible = unread > 0
+	_badge.text = str(mini(unread, 99))
+	for id: String in _nav:
+		var on: bool = id == (_panel_name if _nav.has(_panel_name) else current)
+		(_nav[id] as Button).modulate = Color.WHITE if on else Color(0.62, 0.70, 0.82, 0.85)
+	var coming: Array = attacks()
+	_alarm.visible = not coming.is_empty()
+	if _alarm.visible:
+		_alarm.text = S.t("alarm.bar" if coming.size() == 1 else "alarm.bar_more", [Clock.short(int(coming[0]["arrives"]) - EmpireRun.now()), coming.size()])
+
+
+	_guide.refresh()
+
+
+func builders() -> int:
+	return int(EmpireRun.rules().get("builders", 2))
+
+
+## Enemy marches on their way to you, soonest first.
+func attacks() -> Array:
+	var out: Array = EmpireRun.current().marches().filter(func(m: Dictionary) -> bool: return bool(m.get("hostile", false)))
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["arrives"]) < int(b["arrives"]))
+	return out
+
+
+func own_marches() -> Array:
+	return EmpireRun.current().marches().filter(func(m: Dictionary) -> bool: return str(m["owner"]) == EmpireRun.home())
+
+
+## A site's name for a sentence, or its tile when it's bare ground.
+func site_name(id: String, tile: Variant = null) -> String:
+	for site: Dictionary in EmpireRun.current().world()["sites"]:
+		if str(site["id"]) == id:
+			return S.t("site.home") if str(site["kind"]) == "home" else S.t("site.name", [site_title(site), int(site["level"])])
+	return S.t("site.tile", [int(tile[0]), int(tile[1])]) if tile != null else S.t("site.unknown")
+
+
+static func site_title(site: Dictionary) -> String:
+	var given: String = str(site.get("name", ""))
+	return given if not given.is_empty() else S.t("site." + str(site["kind"]))
+
+
+## Opens the map on a site.
+func show_site(id: String) -> void:
+	EmpireRun.focus_site = id
+	if current == "map":
+		close()
+		focus.emit(id)
+	else:
+		go("map")
+
+
+## Opens the panel of the first building of a type, on the base.
+func open_type(type: String) -> void:
+	for b: Dictionary in EmpireRun.current().buildings():
+		if str(b["type"]) == type:
+			if current == "base":
+				show_building.emit(type)
+				open("building", str(b["id"]))
+			else:
+				EmpireRun.open_panel = str(b["id"])
+				go("base")
+			return
+	toast(S.t("base.not_built", [S.t("building." + type)]))
+
+
+func unread_reports() -> int:
+	return EmpireRun.current().reports().filter(func(r: Dictionary) -> bool: return not EmpireRun.has_read(r)).size()
+
+
+# --- Navigation and sheets ---------------------------------------------------------------
+
+func go(where: String) -> void:
+	if where == "base" or where == "map":
+		if where == current:
+			close()
+		else:
+			EmpireRun.save()
+			get_tree().change_scene_to_file(EmpireRun.BASE_SCENE if where == "base" else EmpireRun.WORLD_SCENE)
+	elif _panel_name == where:
+		close()
+	else:
+		open(where)
+
+
+## Opens a sheet: a name from PANELS. arg: what it's about, such as a building's id.
+func open(what: String, arg: String = "") -> void:
+	if _panel != null:
+		_drop_panel()
+	_panel = (load(PANELS[what]) as GDScript).new()
+	_panel.shell = self
+	_panel.arg = arg
+	_panel_name = what
+	_scroll.add_child(_panel)
+	_scroll.scroll_vertical = 0
+	_rebuild()
+	_shade.visible = true
+	_sheet.visible = true
+	_opened_ms = Time.get_ticks_msec()
+	refresh()
+
+
+## Builds the open sheet again from its top, for a panel that turned to something else.
+func reopen() -> void:
+	_scroll.scroll_vertical = 0
+	_opened_ms = Time.get_ticks_msec()
+	_rebuild()
+	refresh()
+
+
+func close() -> void:
+	if _panel == null:
+		return
+	_drop_panel()
+	_shade.visible = false
+	_sheet.visible = false
+	refresh()
+
+
+func covered() -> bool:
+	return _panel != null
+
+
+func open_name() -> String:
+	return _panel_name
+
+
+## Just opened: taps that were meant for what was there before don't count.
+func locked() -> bool:
+	return Time.get_ticks_msec() - _opened_ms < LOCK_MS
+
+
+func _drop_panel() -> void:
+	_scroll.remove_child(_panel)
+	_panel.queue_free()
+	_panel = null
+	_panel_name = ""
+
+
+func _rebuild() -> void:
+	_panel.rebuild()
+	if _panel != null:  # a panel whose subject is gone may close itself
+		_title.text = _panel.title()
+
+
+func _make_sheet() -> void:
+	_shade = ColorRect.new()
+	_shade.color = Color(0.01, 0.02, 0.06, 0.55)
+	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_shade.offset_top = TOP
+	_shade.visible = false
+	_shade.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and not locked():
+			close())
+	add_child(_shade)
+	_sheet = PanelContainer.new()
+	_sheet.name = "Sheet"
+	_sheet.anchor_top = 0.36
+	_sheet.anchor_bottom = 1.0
+	_sheet.anchor_right = 1.0
+	_sheet.offset_bottom = -BOTTOM
+	var style: StyleBoxFlat = Look.box(Color(Palette.PANEL, 0.98), 24, Color(Palette.YOU, 0.5), 2, 20)
+	style.corner_radius_bottom_left = 0
+	style.corner_radius_bottom_right = 0
+	_sheet.add_theme_stylebox_override("panel", style)
+	_sheet.visible = false
+	add_child(_sheet)
+	var column: VBoxContainer = Look.column(8)
+	_sheet.add_child(column)
+	var head: HBoxContainer = Look.row()
+	column.add_child(head)
+	_title = Look.label("", 30, Palette.YOU)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_title)
+	var shut: Button = Look.button("×", close, Palette.MUTED, 60)
+	shut.name = "Close"
+	shut.custom_minimum_size.x = 68
+	shut.add_theme_font_size_override("font_size", 34)
+	head.add_child(shut)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_child(_scroll)
+
+
+## Taps don't reach a sheet that opened under the finger a moment ago.
+func _input(event: InputEvent) -> void:
+	if _panel != null and locked() and event is InputEventMouseButton and event.pressed and _sheet.get_global_rect().has_point(event.position):
+		get_viewport().set_input_as_handled()

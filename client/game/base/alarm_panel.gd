@@ -1,0 +1,57 @@
+extends "res://game/base/panel.gd"
+## An attack is on its way: who, when, how strong as far as the Watchtower can tell,
+## and what the player can do about it before it lands.
+
+const BuildingPanel := preload("res://game/base/building_panel.gd")
+
+
+func title() -> String:
+	return S.t("alarm.title")
+
+
+func build() -> void:
+	var coming: Array = shell.attacks()
+	if coming.is_empty():
+		note(S.t("alarm.over"), Palette.CLAN)
+		return
+	for m: Dictionary in coming:
+		var card: PanelContainer = Look.card(Color(Palette.DANGER, 0.12), Color(Palette.DANGER, 0.7))
+		add_child(card)
+		var box: VBoxContainer = Look.column(8)
+		card.add_child(box)
+		box.add_child(Look.label(S.t("alarm.from", [shell.site_name(str(m["owner"]), m["from"])]), 25))
+		progress(int(m["arrives"]), int(m["arrives"]) - int(m["departs"]), Palette.DANGER, box)
+		if (m["army"] as Dictionary).is_empty():
+			note(S.t("alarm.unknown"), Palette.MUTED, box)
+		else:
+			box.add_child(BuildingPanel.units_strip(m["army"], 50))
+	heading(S.t("alarm.do"))
+	_ward()
+	var away: Array = shell.own_marches().filter(func(m: Dictionary) -> bool: return str(m["phase"]) != "back" and str(m["order"]) != "scout")
+	if not away.is_empty():
+		add_child(Look.button(S.t("alarm.recall", [away.size()]), func() -> void:
+			for m: Dictionary in away:
+				EmpireRun.command("recall", [m["id"]])
+			shell.changed()))
+	var piled: int = 0
+	for b: Dictionary in empire().buildings():
+		piled += int(b.get("waiting", 0))
+	if piled > 0:
+		var collect: Button = Look.button(S.t("alarm.collect", [Clock.number(piled)]), func() -> void:
+			for b: Dictionary in empire().buildings():
+				if int(b.get("waiting", 0)) > 0:
+					EmpireRun.command("collect", [b["id"]])
+			shell.changed())
+		collect.name = "CollectAll"
+		add_child(collect)
+	BuildingPanel.shelter_card(self, self)
+
+
+func _ward() -> void:
+	for boost: Dictionary in empire().boosts():
+		if str(boost["id"]) != "ward_note":
+			continue
+		if bool(boost["active"]):
+			note(S.t("alarm.ward_on"), Palette.CLAN)
+			return
+		add_child(Look.button(S.t("alarm.ward"), func() -> void: shell.open_type("resonance_chamber"), Palette.ION))
