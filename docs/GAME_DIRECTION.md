@@ -1,0 +1,63 @@
+# Game direction: map and base first (draft)
+
+Status: draft, 2026-12-22. The first section is what the owner said. Everything after it is the builder's proposal and isn't approved yet. It changes the order of work in `docs/BUILD_PROMPT.md`, whose source is the owner's own doc; that copy changes when the doc does.
+
+## What the owner said
+
+- The game is a tower defense 4X map game in the style of mobile empire games. The lane battles are a mini-game inside the base, or a battle sequence for a special type of enemy.
+- Attack and defense between players happen outside the base, seen from above.
+- Troops aren't steered in real time. They take orders: attack, recall, retreat to base, set up camp, and reinforce members of your guild.
+- Troops can hide, and go in and out of the base to heal. The base turns on defense and aggression bonuses.
+- Players send out scouts.
+- Attacks vary by the troops and vehicles trained in the base.
+- The base has a wide variety of buildings that are critical and special to this game.
+
+## Proposed: how a fight goes
+
+1. Scout a target and get a report: troops, defenses, resources, active boosts. The target is warned.
+2. Pick an army from what's trained, and march. Marches cross the map in real time and can be recalled.
+3. The fight resolves on its own from troop types, numbers, commanders and boosts.
+4. Survivors carry loot home. The wounded go to the Hospital.
+
+A base whose owner is offline defends with the troops at home, guild reinforcements and any boost still running.
+
+## Proposed: buildings
+
+"Plan" means the building is in the build prompt already.
+
+| Group | Building | Job | Source |
+| --- | --- | --- | --- |
+| Core | Command Nexus | Base level; unlocks and caps the rest | Plan |
+| Economy | Alloy Extractor, Fusion Reactor, Xenite Refinery | The three resources | Plan |
+| Economy | Warehouse | Storage; keeps a fixed amount safe from raids | Plan |
+| Army | Barracks | Troopers and Ghosts | Plan |
+| Army | Vehicle Factory | Aegis, Bulwark, Breacher | New |
+| Army | Airfield | Hornets | New |
+| Army | Hospital | Heals the wounded | Plan |
+| Army | March Command | How many marches at once, and their size | New |
+| Army | Command Academy | Commanders | Plan |
+| Knowledge | Research Lab, Foundry | Research; better towers | Plan |
+| Defense | Wall and Gate, tower pads, Defense Grid | What attackers must break | Grid in plan |
+| Defense | Watchtower | Scouts, their reports, and warnings of incoming marches | New |
+| Defense | Deep Shelter | Hides troops from attack and from scouts | New |
+| Guild | Relay Hall | Holds guild reinforcements; calls guild attacks | New |
+
+### Only in this game
+
+| Building | Job |
+| --- | --- |
+| The Rift Gate | A tear into the abyss at the edge of the base. Lane battles against the Chorus happen here, and winning them brings home Chorus glass. |
+| Resonance Chamber | Tunes Chorus glass to one note at a time: the War Note (aggression) or the Ward Note (defense). It takes time to switch, and scouts can hear which is playing. |
+| Glassworks | Shapes Chorus glass into special gear for troops and towers. |
+| Veil Spire | Shows false numbers to enemy scouts for a while. |
+| Listening Post | Hears the Chorus on the map: finds hidden nests and warns of swarms. |
+| Simulation Dome | Home of the two planned mini-games, Red Team and Par Drills. |
+
+Chorus glass ties the side mode to the main game. It must stay inside the build prompt's rules: bonuses count toward the soft-capped pool, and none of it is sold.
+
+## Proposed: the first version, on the phone only
+
+- One map with the player's base, computer-run rivals and guildmates, monsters and resource spots.
+- The five orders, scouts, and all six trained units.
+- Twelve buildings: Command Nexus, Alloy Extractor, Fusion Reactor, Warehouse, Barracks, Vehicle Factory, Airfield, Hospital, Watchtower, Relay Hall, Resonance Chamber and the Rift Gate.
+- Later: guild attacks, the other buildings, then real players online.
