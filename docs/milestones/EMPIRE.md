@@ -25,6 +25,12 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
   - `world() -> {"width", "height", "sites": [{"id", "kind", "x", "y", "level", "owner", "name", "known"}]}`; kinds: `home`, `rival`, `guild`, `nest`, `monster`, `deposit`, `camp`, `rift`
   - `marches() -> [{"id", "owner", "order", "from", "to", "x", "y", "departs", "arrives", "army", "phase"}]`; phases: `out`, `busy`, `back`
   - `reports() -> Array`, newest first; `boosts() -> [{"id", "active", "ends", "ready_at"}]`; `guild() -> Array`
+- Reads the map needs:
+  - `preview(order, target, army) -> {"seconds", "supply", "supply_limit", "carry", "blocked"}`: what `send` would do, without sending
+  - `march_slots() -> {"used", "max"}`
+  - a site's `known` is its last scout report: `{}` or `{"at", "army", "towers", "resources", "boosts"}`; deposits also have `resource`, monsters `alien`
+  - site `x`, `y` are whole tiles; a march's `from` and `to` are `[x, y]` tiles, with `from_site` and `to_site` ids ("" for bare ground), and its own `x`, `y` are thousandths of a tile
+  - `marches()` includes others' marches, with the owner's site id in `owner`; the army of one that isn't yours stays hidden unless your scouts or Watchtower would know it
 - Commands, each returning "" or a reason key: `upgrade(id)`, `build(type, slot)`, `train(unit, count)`, `heal()`, `send(order, target, army)`, `recall(march_id)`, `shelter(army)`, `unshelter()`, `set_boost(id)`
 - Orders for `send`: `attack`, `scout`, `gather`, `camp` (target is a tile), `reinforce`. Recalling a camp or a reinforcement brings it home.
 
