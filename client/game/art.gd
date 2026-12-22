@@ -26,8 +26,8 @@ const MARK := Rect2(608, 8, 184, 184)
 const PUFF := Rect2(620, 220, 160, 160)
 const SOLID := Rect2(608, 210, 8, 8)
 
-## Whose something is. Your things are drawn in cyan; livery() turns that cyan to
-## a rival's amber on the GPU, so no sprite is drawn twice.
+## Whose something is. Your things are drawn in cyan; livery() turns that cyan,
+## and the pale plating around it, to a rival's amber on the GPU, so no sprite is drawn twice.
 const YOURS := "yours"
 const RIVAL := "rival"
 const LIVERY_SHADER := "shader_type canvas_item;
@@ -39,6 +39,11 @@ void fragment() {
 	float cyan = min(c.g, c.b) - c.r;
 	float lit = max(0.0, cyan - 0.03);
 	vec3 amber = c.rgb + lit * vec3(1.02, -0.62, -1.95);
+	// And its plating: pale gray metal takes on a brassy amber, dark parts don't.
+	float top = max(c.r, max(c.g, c.b));
+	float gray = 1.0 - smoothstep(0.12, 0.42, (top - min(c.r, min(c.g, c.b))) / max(top, 0.001));
+	float plate = gray * smoothstep(0.3, 0.62, top);
+	amber = mix(amber, vec3(top) * vec3(1.06, 0.73, 0.33), plate * 0.72);
 	COLOR = vec4(max(amber, vec3(0.0)), c.a) * tint;
 }"
 

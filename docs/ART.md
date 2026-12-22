@@ -37,7 +37,7 @@ The Chorus breaks into glass splinters when killed; the hive bursts into sparks.
 | Flak Battery | A burst with puffs across its real splash radius, and a ring at the edge |
 | Sensor Beacon | A cyan fan turning over its real range, with a thin rim. The fan is only for looks: the whole circle reveals and marks all the time |
 
-Slows, reveals and marks come from `battle.aliens`, which builds a Dictionary for each alien. The map reads it every third tick, and only while an Ion Disruptor or Sensor Beacon stands (or for four seconds after).
+Slows, reveals and marks come from `battle.aliens`, which builds a Dictionary for each alien. The map reads it every third tick (every tenth in a crowd), and only while an Ion Disruptor or Sensor Beacon stands (or for four seconds after).
 
 ### The ground
 
@@ -60,7 +60,7 @@ Slows, reveals and marks come from `battle.aliens`, which builds a Dictionary fo
 
 Raid art is ready for a raid view; nothing in the game shows it yet.
 
-- **Two liveries, one drawing.** Units, towers, pads, walls and the Core are drawn in cyan. `Art.livery("rival")` is a shared material that turns the cyan to amber. Never draw amber into one of these sprites (a tool test checks).
+- **Two liveries, one drawing.** Units, towers, pads, walls and the Core are drawn in cyan. `Art.livery("rival")` is a shared material that turns the cyan to amber and the pale plating to brass. Never draw amber into one of these sprites (a tool test checks).
 - **Units** (`client/art/units/`, `client/game/unit_view.gd`) walk by how far they are moved, so a unit that stops stands still:
 
 | Unit | Class | Looks like | Moves |
@@ -80,10 +80,13 @@ Raid art is ready for a raid view; nothing in the game shows it yet.
 ### Keeping it cheap
 
 - The ground is two vertex-colored meshes (`client/game/sketch.gd`), built once: two draw calls. Only nine mists and the lane sparks move.
-- Glows, sound rings, tracers, sparks and splinters are cells of one texture, `fx/light.svg`. Effects live in fixed arrays of 420 slots; when they are full, new ones are dropped.
+- Glows, sound rings, tracers, sparks and splinters are cells of one texture, `fx/light.svg`. Each effect is one of 420 instances of one mesh. It is written once, and a shader flies, turns and fades it by its age, so playing effects cost no script time.
+- In a crowd (over 90 aliens or 40 raid units), each body moves every other frame, half of them at a time. They still travel every frame.
 - Aliens are drawn up to 0.42 of a tile from where the sim has them, to spread packs out. Shots, bursts and kills go to where they are drawn; nothing feeds back.
 - Set an alien's color in what it draws, not with `modulate`: each different `modulate` splits the batch.
-- The performance screen's 300 entities take about 115 draw calls on the desktop renderer; the art before this took about 1,330.
+- **Low detail** (`client/game/detail.gd`) drops what only decorates: about 60% of the sparks and splinters, plain glows, sound rings, cast shadows, the drifting mist and the lane sparks. It comes on by itself once at least half the frames take over 21 ms for four seconds in a row, and stays on until the app restarts. `Detail.set_mode(AUTO, HIGH or LOW)` is the player's switch, saved on the phone.
+- **The performance screen** (`client/scenes/perf.gd`) measures a crowded real battle (300 entities) and a raid (60 units a side), each at full and low detail, and ends with one RESULT line. Its draw calls were about 1,330 before the Chorus art; the crowded battle now takes about 120.
+- **Its worst moment is reading statuses:** `battle.aliens` builds a Dictionary for every alien, 2 to 3 ms for 280 on a desktop. The map does it at most twice a second in a crowd. A packed list from the sim would remove it.
 
 ## Colors
 

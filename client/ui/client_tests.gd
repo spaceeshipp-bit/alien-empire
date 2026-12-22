@@ -7,6 +7,7 @@ const Hud := preload("res://game/hud.gd")
 const JsonFile := preload("res://sim/core/json_file.gd")
 const MapView := preload("res://game/map_view.gd")
 const Hints := preload("res://game/hints.gd")
+const Detail := preload("res://game/detail.gd")
 const Matchups := preload("res://game/matchups.gd")
 const SimConfig := preload("res://sim/core/sim_config.gd")
 const S := preload("res://game/strings.gd")
@@ -121,7 +122,33 @@ static func run(host: Node) -> PackedStringArray:
 	_toasts(host, expect)
 	_statuses(host, bundle, expect)
 	_a_lost_battle(host, expect)
+	_low_detail(expect)
 	return failures
+
+
+## Low detail comes on when frames stay slow, not for a stall or a bad moment.
+static func _low_detail(expect: Callable) -> void:
+	var was: Detail.Mode = Detail.mode
+	var saved: Variant = FileAccess.get_file_as_string(Detail.SAVE) if FileAccess.file_exists(Detail.SAVE) else null
+	Detail.set_mode(Detail.Mode.AUTO)
+	for i in 600:
+		Detail.count(16.7)
+	Detail.count(900.0)
+	for i in 90:
+		Detail.count(33.3)
+	for i in 120:
+		Detail.count(16.7)
+	expect.call(Detail.low, false, "full detail through a stall and three slow seconds")
+	for i in 130:
+		Detail.count(33.3)
+	expect.call(Detail.low, true, "low detail once frames stay slow")
+	Detail.set_mode(Detail.Mode.HIGH)
+	expect.call(Detail.low, false, "the player's choice wins")
+	Detail.set_mode(was)
+	if saved == null:
+		DirAccess.remove_absolute(Detail.SAVE)
+	else:
+		FileAccess.open(Detail.SAVE, FileAccess.WRITE).store_string(saved)
 
 
 ## News about waves replaces older news instead of queueing up behind the battle.

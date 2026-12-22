@@ -12,6 +12,7 @@ extends Node2D
 
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
+const Detail := preload("res://game/detail.gd")
 
 enum Motion { WALK, SPIN, ROLL, SWAY, WAVE, SHIMMER, PULSE }
 
@@ -29,6 +30,13 @@ const Z_GLOW := 1
 const Z_BODY := {"hive_carrier": 2, "carapace_brute": 3, "shield_drone": 4, "phaser": 5, "swarmer": 6, "skimmer": 8}
 const Z_BARS := 9
 const FLASH_S := 0.09
+## With more than this many on screen, each one moves its body every other frame,
+## half of them at a time. They still travel every frame.
+const CROWD := 90
+
+static var _frame: int = -1
+static var _seen: int = 0  # how many have been animated this frame
+static var _crowd: int = 0  # and in the frame before
 
 ## Bends a sprite sideways in a wave that travels down it, on the GPU.
 const WAVE_SHADER := "shader_type canvas_item;
@@ -90,6 +98,14 @@ var shield_ratio: float = 0.0
 var has_shield: bool = false
 var air: bool = false
 var flash: float = 0.0
+## Where the map keeps what the sim said: the last two ticks' places, the way it
+## heads, its health as the sim counts it, and the last tick it was there.
+var from: Vector2 = Vector2.ZERO
+var to: Vector2 = Vector2.ZERO
+var heading: float = 0.0
+var hp: int = -1
+var shield: int = -1
+var tick: int = 0
 var _body: Sprite2D
 var _light: Node2D  # the glow under the alien, and its ring of sound
 var _glow: Color = Color.WHITE
@@ -109,6 +125,11 @@ var _last: Vector2 = Vector2.ZERO
 var _roll: Quaternion = Quaternion.IDENTITY
 var _slow: float = 0.0  # the share of its speed it has lost
 var _revealed: bool = false
+var _owed: float = 0.0  # time since it last moved its body
+var _drawn_low: bool = false  # whether the glow was last drawn for low detail
+var _drawn_facing: float = 0.0
+var _stray: Vector2 = Vector2.ZERO
+var _stray_facing: float = INF
 var _marked: bool = false
 
 
@@ -143,6 +164,8 @@ func setup(alien_id: int, type_id: String, klass: String, is_air: bool, tile_px:
 	_body.position = Vector2.ZERO  # a pooled view may last have been a flyer
 	_clock = float(alien_id % 29)
 	_last = Vector2.INF
+	_owed = 0.0
+	_stray_facing = INF
 	_slow = 0.0
 	_revealed = false
 	_marked = false
@@ -151,6 +174,9 @@ func setup(alien_id: int, type_id: String, klass: String, is_air: bool, tile_px:
 	_roll = Quaternion(Vector3(0.6, 0.8, 0.0), float(alien_id % 7))
 	_body.z_index = int(Z_BODY.get(type_id, 3))
 	facing = 0.0
+	heading = 0.0
+	hp = -1
+	shield = -1
 	_turn = float(alien_id % 13) * 0.5
 	color = Art.class_color(klass)
 	var glow: float = 0.35 if air else (0.2 if _motion == Motion.SHIMMER or _motion == Motion.SPIN else 0.5)
@@ -189,7 +215,12 @@ static func _ball() -> ShaderMaterial:
 
 ## How far this one is drawn from where the sim has it, in pixels: its place in its pack. Only for looks.
 func stray() -> Vector2:
-	return _rank.rotated(facing) if _rank != Vector2.ZERO else Vector2.ZERO
+	if _rank == Vector2.ZERO:
+		return Vector2.ZERO
+	if facing != _stray_facing:
+		_stray_facing = facing
+		_stray = _rank.rotated(facing)
+	return _stray
 
 
 ## What the towers are doing to it. Returns true when a cloaked alien was just revealed.
@@ -206,10 +237,10 @@ func set_status(slow_bp: int, revealed: bool, marked: bool) -> bool:
 	return fresh
 
 
-func set_health(hp: float, shield: float, shielded: bool) -> void:
-	if not is_equal_approx(hp, hp_ratio) or not is_equal_approx(shield, shield_ratio) or shielded != has_shield:
-		hp_ratio = hp
-		shield_ratio = shield
+func set_health(hp_share: float, shield_share: float, shielded: bool) -> void:
+	if not is_equal_approx(hp_share, hp_ratio) or not is_equal_approx(shield_share, shield_ratio) or shielded != has_shield:
+		hp_ratio = hp_share
+		shield_ratio = shield_share
 		has_shield = shielded
 		queue_redraw()
 
@@ -219,6 +250,18 @@ func hit() -> void:
 
 
 func animate(_t: float, delta: float) -> void:
+	var frame: int = Engine.get_process_frames()
+	if frame != _frame:
+		_frame = frame
+		_crowd = _seen
+		_seen = 0
+	_seen += 1
+	if _crowd > CROWD or Detail.low:
+		_owed += delta
+		if (frame + id) % 2 != 0:
+			return
+		delta = _owed
+	_owed = 0.0
 	delta *= 1.0 - minf(0.75, _slow * 2.0)
 	_clock += delta
 	var t: float = _clock
@@ -261,7 +304,8 @@ func animate(_t: float, delta: float) -> void:
 			_sound(fposmod((t * 2.6 + _phase - PI / 2.0) / TAU, 1.0), Vector2(0.7, 1.75), 0.7, 0.6)
 	if air:
 		_body.position = Vector2(0, -_radius * 0.12 * (1.0 + sin(t * 2.4 + _phase)))
-	if _slow > 0.0:
+	# The trail behind a slowed alien turns with it; otherwise it can stay as drawn.
+	if (_slow > 0.0 and absf(facing - _drawn_facing) > 0.05) or _drawn_low != Detail.low:
 		_light.queue_redraw()
 	var tint: Color = Color(1.0, 1.0, 1.0, alpha) if _slow <= 0.0 else Color(SLOW_TINT, alpha)
 	if flash > 0.0:
@@ -275,6 +319,8 @@ func animate(_t: float, delta: float) -> void:
 ## A ring of sound spreading over the ground: at is 0 to 1 through its life,
 ## reach its first and last size against the body, flat how much the view squashes it.
 func _sound(at: float, reach: Vector2, strength: float, flat: float) -> void:
+	if Detail.low:
+		return
 	var across: float = _radius * 2.8 * lerpf(reach.x, reach.y, at)
 	var size := Vector2(across, across * flat)
 	_ring_rect = Rect2(Vector2(0, _radius * 0.62) - size / 2.0, size)
@@ -284,10 +330,12 @@ func _sound(at: float, reach: Vector2, strength: float, flat: float) -> void:
 
 func _draw_light() -> void:
 	var light: Texture2D = Art.light()
+	_drawn_low = Detail.low
+	_drawn_facing = facing
 	var cloaked: bool = _motion == Motion.SHIMMER and not _revealed
-	if not cloaked:
+	if not cloaked and not _drawn_low:
 		_light.draw_texture_rect_region(light, _square(_glow_px), Art.GLOW, _glow)
-	if _rings:
+	if _rings and not _drawn_low:
 		_light.draw_texture_rect_region(light, _ring_rect, Art.SONG, _ring_color)
 	if _motion == Motion.SHIMMER and _revealed:  # your light holds it in place
 		_light.draw_texture_rect_region(light, _square(_radius * 3.1), Art.GLOW, Color(Palette.YOU, 0.4))
@@ -296,8 +344,8 @@ func _draw_light() -> void:
 		var back: Vector2 = Vector2.UP.rotated(facing)
 		var strength: float = clampf(0.45 + _slow, 0.0, 0.85)
 		_light.draw_texture_rect_region(light, _square(_radius * 3.0), Art.GLOW, Color(Palette.ION, strength))
-		for i in 4:
-			var far: float = _radius * (0.8 + 0.42 * i + 0.15 * sin(_clock * 9.0 + i))
+		for i in (2 if _drawn_low else 4):
+			var far: float = _radius * (0.85 + 0.42 * i)
 			var size: float = _radius * (1.8 - 0.32 * i)
 			_light.draw_texture_rect_region(light, Rect2(back * far - Vector2(size, size) / 2.0, Vector2(size, size)), Art.SPARK, Color(Palette.ION, strength * (0.75 - 0.16 * i)))
 

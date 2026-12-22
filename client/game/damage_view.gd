@@ -5,14 +5,17 @@ extends Node2D
 
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
+const Detail := preload("res://game/detail.gd")
 const SMOKE_BELOW := 0.5
 const FLAMES_BELOW := 0.25
+const REDRAW_S := 0.05
 
 var ratio: float = 1.0
 var ruined: bool = false
 var _size: float = 80.0
 var _bar_y: float = -44.0
 var _time: float = 0.0
+var _owed: float = 0.0
 
 
 ## size_px is how wide the damaged thing is; its bar sits bar_y above its middle (a negative number is up).
@@ -40,7 +43,10 @@ func ruin() -> void:
 func animate(delta: float) -> void:
 	if ruined or ratio < SMOKE_BELOW:
 		_time += delta
-		queue_redraw()
+		_owed += delta
+		if _owed >= REDRAW_S:  # smoke is slow: 20 pictures a second are plenty
+			_owed = 0.0
+			queue_redraw()
 
 
 func _draw() -> void:
@@ -52,8 +58,8 @@ func _draw() -> void:
 		draw_texture_rect(Art.damage(), Rect2(-_size / 2.0, -_size / 2.0, _size, _size), false, Color(1.0, 1.0, 1.0, wear))
 	if ruined or ratio < SMOKE_BELOW:
 		var thick: float = 0.5 if ruined else clampf((SMOKE_BELOW - ratio) * 1.6, 0.15, 0.7)
-		for i in 4:
-			var up: float = fposmod(_time * 0.45 + i * 0.25, 1.0)
+		for i in (2 if Detail.low else 4):
+			var up: float = fposmod(_time * 0.45 + i * (0.5 if Detail.low else 0.25), 1.0)
 			var wide: float = _size * (0.3 + 0.5 * up)
 			var at := Vector2(sin(i * 2.4) * 0.16 + up * 0.14, -0.06 - up * 0.62) * _size
 			draw_texture_rect_region(light, Rect2(at - Vector2(wide, wide) / 2.0, Vector2(wide, wide)), Art.GLOW, Color(0.09, 0.09, 0.12, thick * (1.0 - up) * minf(1.0, up * 5.0)))
