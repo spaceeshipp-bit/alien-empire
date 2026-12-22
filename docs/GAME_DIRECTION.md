@@ -12,6 +12,17 @@ Status: draft, 2026-12-22. The first section is what the owner said. Everything 
 - Attacks vary by the troops and vehicles trained in the base.
 - The base has a wide variety of buildings that are critical and special to this game.
 - The tower defense is a game inside the base. Its levels get harder and harder, how strong your commanders are matters to it, and it produces resources and other items you need to succeed.
+- This isn't a casual game. It should be tense and competitive.
+
+## Proposed: what tense and competitive means here
+
+- **Real stakes.** Lost fights cost troops, unsecured resources and ground. Wins are worth the risk.
+- **Pressure you can read.** Incoming marches show a countdown. There is always an answer, and never time for all of them: reinforce, shelter, switch the note, recall an army, or strike back.
+- **Hard choices.** Few march slots, so an army sent out is an army not at home. One note at a time. Scouts give away interest.
+- **Contested ground.** The best deposits, nests and camp sites are few, and rivals want them.
+- **Rivals worth fearing.** Computer rivals scout, pick counters, hit when your army is out, and remember who attacked them.
+- **Standing.** Rankings by power, raids and Rift depth, for players and guilds, with seasons later.
+- **Skill decides.** Scouting, timing and the right army beat a bigger careless one. Tense never means unfair: the build prompt's pillars and fairness targets, new-player protection and secured resources stay.
 
 ## Proposed: how a fight goes
 
