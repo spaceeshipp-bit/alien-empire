@@ -82,6 +82,33 @@ func _ready() -> void:
 	refresh()
 
 
+func _enter_tree() -> void:
+	get_tree().quit_on_go_back = false
+
+
+func _exit_tree() -> void:
+	get_tree().quit_on_go_back = true
+
+
+## The phone's back button closes what's open, then leads to the base, then out.
+## Leaving the app saves, so the time away counts from then.
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			if covered():
+				close()
+			elif current == "map":
+				go("base")
+			else:
+				EmpireRun.save()
+				get_tree().quit()
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
+			EmpireRun.save()
+		NOTIFICATION_APPLICATION_RESUMED:
+			if is_node_ready():
+				beat()
+
+
 func _fit() -> void:
 	position = Vector2.ZERO
 	size = get_viewport_rect().size
