@@ -31,6 +31,8 @@ const TARGETING := ["first", "strongest", "weakest", "fastest"]
 ## can't be built.
 const TOWER_ABILITIES_RUN := ["slow", "reveal", "mark"]
 const ENEMY_ABILITIES_RUN := ["spawn_on_death"]
+const MAX_UNIT_TYPES: int = 64
+const MAX_UNITS: int = 1000
 
 
 class EnemyType:
@@ -85,6 +87,34 @@ class TowerType:
 	var supported: bool = true
 
 
+## A raid unit (D-044), its PvP multipliers already applied to the alien it's based on.
+class UnitType:
+	extends RefCounted
+	var id: String = ""
+	## Position in id order.
+	var index: int = 0
+	var alien_id: String = ""
+	var unit_class: String = ""
+	var class_index: int = 0
+	var hp_x100: int = 0
+	var armor: int = 0
+	var shield_x100: int = 0
+	var speed_mtps: int = 0
+	var air: bool = false
+	var supply: int = 1
+	## At most this many in one army; 0 for no limit but supply.
+	var max_per_army: int = 0
+	var damage_x100: int = 0
+	var attacks_per_s_x100: int = 0
+	var range_mt: int = 0
+	var structure_bp: int = 10000
+	var siege: bool = false
+	var aura_radius_mt: int = 0
+	var aura_shield_x100: int = 0
+	var disable_reach_mt: int = 0
+	var disable_ticks: int = 0
+
+
 var config_version: int = 0
 var config_hash: String = ""
 var errors: PackedStringArray = PackedStringArray()
@@ -106,6 +136,17 @@ var _enemies: Dictionary = {}  # id -> EnemyType
 var _enemy_ids: PackedStringArray = PackedStringArray()
 var _towers: Dictionary = {}  # id -> TowerType
 var _tower_ids: PackedStringArray = PackedStringArray()
+## Raids (D-044). False for a config without raids.json: it runs PvE only.
+var has_raids: bool = false
+var supply_base: int = 0
+var supply_per_nexus_level: int = 0
+var raid_max_ticks: int = 0
+## The core's raid rules: versus_bp (36 values, shooter's class by target's),
+## tower_hp_x100 (by tower index), tower_hp_growth_bp, wall_hp_x100,
+## wall_hold_ticks and garrison_interval_ticks.
+var raid_rules: Dictionary = {}
+var _units: Dictionary = {}  # id -> UnitType
+var _unit_ids: PackedStringArray = PackedStringArray()
 
 
 ## Reads a parsed bundle. Returns false and fills errors if anything is wrong.
@@ -123,6 +164,11 @@ func load_bundle(bundle: Dictionary) -> bool:
 	_read_damage(r, damage)
 	_read_towers(r, r.get_dict(data, "towers", "data"), r.get_dict(data, "counters", "data"), damage)
 	_read_effects(r, r.get_dict(data, "status_effects", "data"))
+	has_raids = data.has("raids")
+	_units = {}
+	_unit_ids = PackedStringArray()
+	if has_raids:
+		_read_raids(r, r.get_dict(data, "raids", "data"))
 	errors = r.errors
 	return errors.is_empty()
 
@@ -149,6 +195,21 @@ func tower(id: String) -> TowerType:
 ## All tower ids in sorted order.
 func tower_ids() -> PackedStringArray:
 	return _tower_ids
+
+
+## The raid unit with this id, or null.
+func unit(id: String) -> UnitType:
+	return _units.get(id, null)
+
+
+## All raid unit ids in sorted order.
+func unit_ids() -> PackedStringArray:
+	return _unit_ids
+
+
+## What an army may weigh at this Nexus level.
+func supply_limit(nexus_level: int) -> int:
+	return supply_base + supply_per_nexus_level * nexus_level
 
 
 ## What taking a tower of this type from level to level + 1 costs, x100: the
@@ -329,3 +390,100 @@ func _read_effects(r: DataReader, effects: Dictionary) -> void:
 	var regen: Dictionary = r.get_dict(effects, "shield_regen", "data.status_effects")
 	regen_per_second_x100 = r.get_int(regen, "per_second_x100", "data.status_effects.shield_regen", 0, MAX_STAT)
 	regen_delay_ticks = r.get_ticks(regen, "delay_ms", "data.status_effects.shield_regen", 0, MAX_MS)
+
+
+func _read_raids(r: DataReader, part: Dictionary) -> void:
+	var path: String = "data.raids"
+	var supply: Dictionary = r.get_dict(part, "supply", path)
+	supply_base = r.get_int(supply, "base", path + ".supply", 0, 1000000)
+	supply_per_nexus_level = r.get_int(supply, "per_nexus_level", path + ".supply", 0, 1000000)
+	raid_max_ticks = r.get_ticks(part, "time_limit_ms", path, 50, MAX_MS)
+	var ratings: Dictionary = r.get_dict(part, "ratings_bp", path)
+	var rating_bp := {}
+	for name in ["strong", "neutral", "weak"]:
+		rating_bp[name] = r.get_int(ratings, name, path + ".ratings_bp", 0, MAX_MULT_BP)
+	var versus: Dictionary = r.get_dict(part, "versus", path)
+	var versus_bp := PackedInt64Array()
+	for shooter: String in CLASSES:
+		var row: Dictionary = r.get_dict(versus, shooter, path + ".versus")
+		for target: String in CLASSES:
+			var rating: String = r.get_string(row, target, "%s.versus.%s" % [path, shooter])
+			if not rating_bp.has(rating):
+				r.fail("%s.versus.%s.%s" % [path, shooter, target], "unknown rating %s" % rating)
+			versus_bp.append(rating_bp.get(rating, 0))
+	var tower_part: Dictionary = r.get_dict(part, "towers", path)
+	var hp: Dictionary = r.get_dict(tower_part, "hp_x100", path + ".towers")
+	var tower_hp := PackedInt64Array()
+	for id in _tower_ids:
+		tower_hp.append(r.get_int(hp, id, path + ".towers.hp_x100", 1, MAX_STAT))
+	var walls: Dictionary = r.get_dict(part, "walls", path)
+	raid_rules = {
+		"versus_bp": versus_bp, "tower_hp_x100": tower_hp,
+		"tower_hp_growth_bp": r.get_int(tower_part, "hp_growth_bp", path + ".towers", 0, MAX_SCALE_BP),
+		"wall_hp_x100": r.get_int(walls, "hp_x100", path + ".walls", 1, MAX_STAT),
+		"wall_hold_ticks": r.get_ticks(walls, "hold_ms", path + ".walls", 0, MAX_MS),
+		"garrison_interval_ticks": r.get_ticks(part, "garrison_interval_ms", path, 50, MAX_MS),
+	}
+	var list: Array = r.get_array(part, "units", path)
+	if list.size() > MAX_UNIT_TYPES:
+		r.fail(path + ".units", "more than %d unit types" % MAX_UNIT_TYPES)
+	for i in list.size():
+		var d: Dictionary = r.item_dict(list, i, path + ".units")
+		if not d.is_empty():
+			_read_unit(r, d, "%s.units[%d]" % [path, i])
+	var ids: Array = _units.keys()
+	ids.sort()
+	_unit_ids = PackedStringArray(ids)
+	for i in ids.size():
+		var u: UnitType = _units[ids[i]]
+		u.index = i
+
+
+func _read_unit(r: DataReader, d: Dictionary, path: String) -> void:
+	var u := UnitType.new()
+	u.id = r.get_string(d, "id", path)
+	u.alien_id = r.get_string(d, "alien", path)
+	var alien: EnemyType = enemy(u.alien_id)
+	if alien == null:
+		r.fail(path + ".alien", "unknown enemy %s" % u.alien_id)
+		return
+	var pvp: Dictionary = r.get_dict(d, "pvp", path)
+	u.unit_class = alien.enemy_class
+	u.class_index = alien.class_index
+	u.armor = alien.armor
+	u.air = alien.air
+	u.hp_x100 = _scaled(r, alien.hp_x100, pvp, "hp_bp", path, 1)
+	u.shield_x100 = _scaled(r, alien.shield_x100, pvp, "shield_bp", path, 0)
+	u.speed_mtps = _scaled(r, alien.speed_mtps, pvp, "speed_bp", path, 1)
+	u.supply = r.get_int(d, "supply", path, 1, 1000000)
+	u.max_per_army = r.get_int(d, "max_per_army", path, 0, MAX_UNITS)
+	u.damage_x100 = r.get_int(d, "damage_x100", path, 0, MAX_STAT)
+	u.attacks_per_s_x100 = r.get_int(d, "attacks_per_s_x100", path, 0, MAX_STAT)
+	u.range_mt = r.get_int(d, "range_mt", path, 0, MAX_STAT)
+	u.structure_bp = r.get_int(d, "structure_bp", path, 0, MAX_MULT_BP)
+	u.siege = r.get_bool(d, "siege", path)
+	var abilities: Array = r.get_array(d, "abilities", path)
+	var seen: Array = []
+	for k in abilities.size():
+		var where: String = "%s.abilities[%d]" % [path, k]
+		var a: Dictionary = r.item_dict(abilities, k, path + ".abilities")
+		var kind: String = r.get_string(a, "type", where)
+		if seen.has(kind):
+			r.fail(where, "a second %s" % kind)
+		seen.append(kind)
+		match kind:
+			"shield_aura":
+				u.aura_radius_mt = r.get_int(a, "radius_mt", where, 0, MAX_STAT)
+				u.aura_shield_x100 = r.get_int(a, "shield_x100", where, 1, MAX_STAT)
+			"disable_tower":
+				u.disable_reach_mt = r.get_int(a, "reach_mt", where, 0, MAX_STAT)
+				u.disable_ticks = r.get_ticks(a, "duration_ms", where, 50, MAX_MS)
+			_:
+				r.fail(where, "unknown ability %s" % kind)
+	if _units.has(u.id):
+		r.fail(path + ".id", "duplicate id %s" % u.id)
+	_units[u.id] = u
+
+
+func _scaled(r: DataReader, value: int, pvp: Dictionary, key: String, path: String, least: int) -> int:
+	return maxi(least, mini(value * r.get_int(pvp, key, path + ".pvp", 0, MAX_SCALE_BP) / 10000, MAX_STAT))

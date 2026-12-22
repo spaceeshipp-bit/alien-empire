@@ -13,7 +13,9 @@ new rule too; check_sim_native.py refuses to compare across versions.
 Every division below works on values that can't be negative, so floor division
 is the same as the core's truncation toward zero.
 
-The rules of sim version 4 (version 3's, plus D-041's: slow, reveal, mark, the
+A raid plays by raid_model.py, whose rules build on these (D-044).
+
+The rules of a PvE battle in sim version 5, which are version 4's (version 3's, plus D-041's: slow, reveal, mark, the
 Weakest and Fastest targeting rules, and the retarget command). The tick
 counter c starts at 0; a tick does, in order:
 
@@ -127,7 +129,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 from gen_vectors import Rng  # noqa: E402  (the Python twin of the sim's generator)
 
-MODEL_SIM_VERSION = 4
+MODEL_SIM_VERSION = 5
 TICK_RATE = 20
 CHECKPOINT_TICKS = 100
 SHOT_CHARGE = 2000
@@ -267,6 +269,11 @@ class Result:
     # What core_check's battle_reuse sees: were aliens on the field when it
     # stopped the first run (at tick 50 or later, or at the end)?
     reuse_had_aliens: bool = False
+    # Raids only.
+    core_hp_x100: int = 0
+    garrison_lost: int = 0
+    towers_down: int = 0
+    attackers_left: int = 0
     bot_commands: list = field(default_factory=list)
 
     def line(self) -> str:
@@ -328,6 +335,9 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
     tick; the commands it returns apply after the case's own for that tick, as
     if queued live, and land in result.bot_commands. Both are for tools that
     plan play (tools/wave_pressure.py); neither changes a rule."""
+    if case.raid is not None:
+        from reference import raid_model  # it builds on this module
+        return raid_model.run(case)
     paths = []
     for lane in case.lanes:
         ground = build_path(lane.ground)

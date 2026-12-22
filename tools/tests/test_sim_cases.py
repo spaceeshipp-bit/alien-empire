@@ -16,9 +16,9 @@ def test_a_case_rebuilds_from_its_seed_and_index():
     assert sim_cases.random_case(5, 17, BUNDLE) != sim_cases.random_case(6, 17, BUNDLE)
 
 
-def test_every_profile_appears_in_any_ten_cases():
+def test_every_profile_appears_in_a_full_cycle_of_cases():
     for start in (0, 3, 7):
-        profiles = {sim_cases.random_case(1, i, BUNDLE).profile for i in range(start, start + 10)}
+        profiles = {sim_cases.random_case(1, i, BUNDLE).profile for i in range(start, start + len(sim_cases.PROFILE_CYCLE))}
         assert profiles == set(sim_cases.PROFILE_CYCLE)
 
 
@@ -56,7 +56,7 @@ def test_valid_cases_stay_inside_the_loader_limits():
 
 
 def test_invalid_cases_say_what_they_break():
-    invalid = [c for c in (sim_cases.random_case(2, i, BUNDLE) for i in range(200)) if not c.valid]
+    invalid = [c for c in (sim_cases.random_case(2, i, BUNDLE) for i in range(240)) if not c.valid]
     assert len(invalid) == 20
     assert all(c.broken for c in invalid)
     assert len({c.broken.split()[0] for c in invalid}) >= 4  # several kinds of limit

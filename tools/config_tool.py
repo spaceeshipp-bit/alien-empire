@@ -22,13 +22,14 @@ from typing import Any
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
+import raids as raid_rules
 import stages as stage_rules
 
 REPO = Path(__file__).resolve().parent.parent
 SCHEMA_DIR = REPO / "config" / "schema"
 BALANCE_DIR = REPO / "config" / "balance"
 SCHEMA_BASE = "https://schemas.alien-empire-td.invalid/"
-PARTS = ("manifest", "towers", "enemies", "counters", "damage", "status_effects", "stages")
+PARTS = ("manifest", "towers", "enemies", "counters", "damage", "status_effects", "stages", "raids")
 CLASSES = ("swarm", "armored", "shielded", "air", "cloaked", "titan")
 BUNDLE_FORMAT = 1
 # Command types the sim accepts (D-034, D-036, D-041).
@@ -178,6 +179,9 @@ def check_references(data: dict[str, Any]) -> list[str]:
     if "stages" in data:
         errors += stage_rules.check_stages(data["stages"]["stages"], enemy_by_id, set(tower_by_id))
 
+    if "raids" in data:
+        errors += raid_rules.check_raids(data["raids"], enemy_by_id, set(tower_by_id), data["towers"]["field_upgrades"]["max_level"])
+
     return errors
 
 
@@ -264,8 +268,35 @@ def check_battle(spec: dict[str, Any], data: dict[str, Any]) -> list[str]:
     return errors
 
 
+def check_raid(spec: dict[str, Any], data: dict[str, Any]) -> list[str]:
+    bid = spec["battle_id"]
+    if "raids" not in data:
+        return [f"{bid}: this config has no raids"]
+    raids = data["raids"]
+    errors = raid_rules.army_errors(raids, spec["army"], f"{bid}: army")
+    errors += raid_rules.base_errors(spec["base"], {t["id"] for t in data["towers"]["towers"]}, {u["id"] for u in raids["units"]},
+                                     data["towers"]["field_upgrades"]["max_level"], f"{bid}: base")
+    if spec["max_ms"] > raids["time_limit_ms"]:
+        errors.append(f"{bid}: longer than a raid's {raids['time_limit_ms']} ms")
+    ticks = [c["tick"] for c in spec["commands"]]
+    if ticks != sorted(ticks):
+        errors.append(f"{bid}: commands must be in tick order")
+    lanes = {lane["id"] for lane in spec["base"]["lanes"]}
+    units = {e["unit"] for e in spec["army"]["units"]}
+    for i, command in enumerate(spec["commands"]):
+        if command["tick"] > spec["max_ms"] // MS_PER_TICK - 1:
+            errors.append(f"{bid}: command {i}: tick {command['tick']} is at or after the battle's last tick")
+        if command["args"]["unit"] not in units:
+            errors.append(f"{bid}: command {i}: {command['args']['unit']} isn't in the army")
+        if command["args"]["lane"] not in lanes:
+            errors.append(f"{bid}: command {i}: unknown lane {command['args']['lane']}")
+    return errors
+
+
 def validate_battle_file(path: Path, bundle: dict[str, Any], registry: Registry) -> list[str]:
     spec = load_json(path)
+    if isinstance(spec, dict) and spec.get("mode") == "raid":
+        return schema_errors("raid", spec, registry, path.name) or check_raid(spec, bundle["data"])
     errors = schema_errors("battle", spec, registry, path.name)
     if errors:
         return errors

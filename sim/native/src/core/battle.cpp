@@ -2,55 +2,16 @@
 
 #include <algorithm>
 
+#include "core/battle_math.h"
 #include "core/fx.h"
 #include "core/state_hasher.h"
 
 namespace aetd::sim {
 namespace {
 
-// 1,000 tiles, as battle_spec.gd allows: far beyond any map, and small enough
-// that squared distances can't overflow.
-constexpr int64_t MAX_COORD_MT = 1000000;
-constexpr int64_t MAX_STAT = Battle::MAX_STAT;
-constexpr int64_t MAX_TICKS = 72000;
-// Multipliers in the damage pipeline stay at or below 10x, scaling factors for
-// levels and waves at or below 100x, so no product can overflow (D-034).
-constexpr int64_t MAX_MULT_BP = 100000;
-constexpr int64_t MAX_SCALE_BP = 1000000;
-constexpr int64_t MAX_TILE = 999;
-constexpr int64_t MAX_BUILD_TILES = 4096;
-constexpr int64_t MAX_LEVEL = 10;
-constexpr int64_t MAX_TOWER_TYPES = 64;
-constexpr int64_t MAX_COMMANDS = 100000;
-constexpr int64_t MAX_RELEASE = 100;
-// Movement is counted in mt x TICK_RATE x 10000: a second is TICK_RATE ticks,
-// and a speed under a slow is a share in basis points.
-constexpr int64_t MOVE_UNITS = TICK_RATE * 10000;
 // The grid has at most this many cells a side, and cells at least a tile wide.
 constexpr int64_t GRID_SIDE = 64;
 constexpr int64_t MIN_CELL_MT = 1000;
-
-bool in_range(int64_t v, int64_t lo, int64_t hi) { return v >= lo && v <= hi; }
-
-int64_t cap(int64_t v) { return std::min(v, MAX_STAT); }
-
-bool coords_ok(const LanePath &path) {
-	for (size_t i = 0; i < path.xs.size(); i++) {
-		if (!in_range(path.xs[i], 0, MAX_COORD_MT) || !in_range(path.ys[i], 0, MAX_COORD_MT)) {
-			return false;
-		}
-	}
-	return path.xs.size() >= 2;
-}
-
-bool within(int64_t x0, int64_t y0, int64_t x1, int64_t y1, int64_t radius) {
-	const int64_t dx = x1 - x0;
-	const int64_t dy = y1 - y0;
-	return dx * dx + dy * dy <= radius * radius;
-}
-
-// Speed under its slows, in mt per second x 10000: exact, never rounded.
-int64_t speed_now(const Alien &a) { return a.speed_mtps * (10000 - a.slow_bp); }
 
 int64_t tile_key(int64_t col, int64_t row) { return row * (MAX_TILE + 1) + col; }
 
@@ -91,9 +52,17 @@ void Battle::reset() {
 	tile_lookup_.clear();
 	allowed_.clear();
 	attacks_.clear();
-	grid_.clear();
-	grid_tick_ = -1;
-	found_.clear();
+	alien_grid_.clear();
+	garrison_grid_.clear();
+	garrison.clear();
+	walls.clear();
+	core_hp_x100 = 0;
+	army_left.clear();
+	garrison_lost = 0;
+	lane_walls_.clear();
+	garrison_cursor_ = 0;
+	next_garrison_tick_ = 0;
+	fronts_.clear();
 }
 
 bool Battle::setup(BattleConfig config, BattleSpec spec) {
@@ -259,6 +228,9 @@ bool Battle::setup(BattleConfig config, BattleSpec spec) {
 			errors.push_back("wave " + std::to_string(w) + ": has no group");
 		}
 	}
+	if (spec_.raid) {
+		check_raid();
+	}
 	if (int64_t(commands.size()) > MAX_COMMANDS) {
 		errors.push_back("too many commands");
 	}
@@ -280,8 +252,11 @@ bool Battle::setup(BattleConfig config, BattleSpec spec) {
 	for (const SpawnGroup &group : spec_.groups) {
 		wave_pending[size_t(group.wave_index)] += group.count;
 	}
-	set_up_grid();
+	alien_grid_.set_up(spec_.lanes);
 	build_spawn_plan();
+	if (spec_.raid) {
+		set_up_raid();
+	}
 	ready_ = true;
 	for (size_t i = 0; i < commands.size(); i++) {
 		const std::string problem = queue_command(commands[i]);
@@ -317,6 +292,16 @@ std::string Battle::queue_command(const Command &command) {
 	if (int64_t(spec_.commands.size()) >= MAX_COMMANDS) {
 		return "too many commands";
 	}
+	if (spec_.raid || command.kind == DEPLOY) {
+		const std::string problem = check_deploy(command);
+		if (problem.empty()) {
+			spec_.commands.push_back(command);
+		}
+		return problem;
+	}
+	if (command.unit_index != -1 || command.lane_index != -1) {
+		return "only deploy names a unit or a lane";
+	}
 	if (command.kind == CALL_WAVE) {
 		if (command.tower_index != -1 || command.col != 0 || command.row != 0 || command.rule != -1) {
 			return "call_wave takes no tower, tile or rule";
@@ -351,12 +336,16 @@ void Battle::advance() {
 	}
 	events.clear();
 	apply_commands();
+	if (spec_.raid) {
+		advance_raid();
+		return;
+	}
 	spawn_due();
 	entity_updates += int64_t(aliens.size());
 	if (move_aliens()) {
 		aliens.erase(std::remove_if(aliens.begin(), aliens.end(), [](const Alien &a) { return a.leaked; }), aliens.end());
 	}
-	regenerate_shields();
+	regenerate_shields(aliens);
 	beacons_act();
 	const int64_t kills_before = kills;
 	towers_act();
@@ -420,30 +409,7 @@ std::string Battle::state_hash() const {
 	}
 	h.add_int(int64_t(aliens.size()));
 	for (const Alien &a : aliens) {
-		h.add_int(a.id);
-		h.add_int(a.type_index);
-		h.add_int(a.lane_index);
-		h.add_int(a.air ? 1 : 0);
-		h.add_int(a.distance_mt);
-		h.add_int(a.move_accum);
-		h.add_int(a.hp_x100);
-		h.add_int(a.shield_x100);
-		h.add_int(a.x);
-		h.add_int(a.y);
-		h.add_int(a.regen_accum);
-		h.add_int(a.last_hit_tick);
-		h.add_int(a.kill_credits_x100);
-		h.add_int(a.hp_bp);
-		h.add_int(a.credits_bp);
-		h.add_int(a.wave_index);
-		h.add_int(a.marked ? 1 : 0);
-		h.add_int(a.revealed_until);
-		h.add_int(int64_t(a.slows.size()));
-		for (const Slow &s : a.slows) {
-			h.add_int(s.tower_id);
-			h.add_int(s.bp);
-			h.add_int(s.last_tick);
-		}
+		hash_alien(h, a);
 	}
 	h.add_int(int64_t(wave_starts.size()));
 	for (size_t w = 0; w < wave_starts.size(); w++) {
@@ -452,7 +418,37 @@ std::string Battle::state_hash() const {
 		h.add_int(wave_leaked[w]);
 		h.add_int(wave_done[w]);
 	}
+	if (spec_.raid) {
+		hash_raid(h);
+	}
 	return h.finish_hex();
+}
+
+void Battle::hash_alien(StateHasher &h, const Alien &a) const {
+	h.add_int(a.id);
+	h.add_int(a.type_index);
+	h.add_int(a.lane_index);
+	h.add_int(a.air ? 1 : 0);
+	h.add_int(a.distance_mt);
+	h.add_int(a.move_accum);
+	h.add_int(a.hp_x100);
+	h.add_int(a.shield_x100);
+	h.add_int(a.x);
+	h.add_int(a.y);
+	h.add_int(a.regen_accum);
+	h.add_int(a.last_hit_tick);
+	h.add_int(a.kill_credits_x100);
+	h.add_int(a.hp_bp);
+	h.add_int(a.credits_bp);
+	h.add_int(a.wave_index);
+	h.add_int(a.marked ? 1 : 0);
+	h.add_int(a.revealed_until);
+	h.add_int(int64_t(a.slows.size()));
+	for (const Slow &s : a.slows) {
+		h.add_int(s.tower_id);
+		h.add_int(s.bp);
+		h.add_int(s.last_tick);
+	}
 }
 
 int64_t Battle::upgrade_cost_x100(int64_t type_index, int64_t level) const {
@@ -548,6 +544,7 @@ void Battle::add_alien(int64_t enemy_index, int64_t lane_index, int64_t hp_bp, i
 	a.path = type.air ? &*lane.air : &lane.ground;
 	a.distance_mt = distance_mt;
 	a.speed_mtps = type.speed_mtps;
+	a.armor = type.armor;
 	a.hp_x100 = std::max<int64_t>(1, cap(type.hp_x100 * hp_bp / 10000));
 	a.max_hp_x100 = a.hp_x100;
 	a.shield_x100 = type.shield_x100;
@@ -602,13 +599,7 @@ bool Battle::move_aliens() {
 		const Point p = a.path->position_at(a.distance_mt);
 		a.x = p.x;
 		a.y = p.y;
-		if (!a.slows.empty()) {
-			const size_t before = a.slows.size();
-			a.slows.erase(std::remove_if(a.slows.begin(), a.slows.end(), [this](const Slow &s) { return s.last_tick <= tick; }), a.slows.end());
-			if (a.slows.size() != before) {
-				total_slows(a);
-			}
-		}
+		drop_slows(a);
 		if (a.leaked) {
 			events.push_back({ LEAK, a.id, 0, a.x, a.y });
 		}
@@ -616,11 +607,21 @@ bool Battle::move_aliens() {
 	return any_leaked;
 }
 
-void Battle::regenerate_shields() {
+// Drops the slows that ended with this tick's move.
+void Battle::drop_slows(Alien &alien) const {
+	const size_t before = alien.slows.size();
+	alien.slows.erase(std::remove_if(alien.slows.begin(), alien.slows.end(), [this](const Slow &s) { return s.last_tick <= tick; }),
+			alien.slows.end());
+	if (alien.slows.size() != before) {
+		total_slows(alien);
+	}
+}
+
+void Battle::regenerate_shields(std::vector<Alien> &side) const {
 	if (config_.regen_per_second_x100 == 0) {
 		return;
 	}
-	for (Alien &a : aliens) {
+	for (Alien &a : side) {
 		if (a.shield_x100 >= a.max_shield_x100 || tick - a.last_hit_tick < config_.regen_delay_ticks) {
 			continue;
 		}
@@ -644,11 +645,10 @@ void Battle::beacons_act() {
 	}
 	for (const Tower &t : towers) {
 		const TowerType &type = config_.towers[size_t(t.type_index)];
-		if (!type.reveals && !type.marks) {
+		if ((!type.reveals && !type.marks) || t.down || tick <= t.disabled_until) {
 			continue;
 		}
-		search(t.x, t.y, t.range_mt);
-		for (int32_t index : found_) {
+		for (int32_t index : search(t.x, t.y, t.range_mt)) {
 			Alien &a = aliens[size_t(index)];
 			if (!within(t.x, t.y, a.x, a.y, t.range_mt)) {
 				continue;
@@ -692,6 +692,10 @@ void Battle::apply_commands() {
 void Battle::apply(const Command &command, int64_t index) {
 	if (command.kind == CALL_WAVE) {
 		call_wave(index);
+		return;
+	}
+	if (command.kind == DEPLOY) {
+		deploy(command, index);
 		return;
 	}
 	const int64_t tile = tile_index(command.col, command.row);
@@ -818,79 +822,82 @@ void Battle::finish_waves() {
 	}
 }
 
-void Battle::set_up_grid() {
+void Grid::clear() {
+	*this = Grid();
+}
+
+void Grid::set_up(const std::vector<LaneSpec> &lanes) {
 	bool first = true;
-	for (const LaneSpec &lane : spec_.lanes) {
+	for (const LaneSpec &lane : lanes) {
 		for (const LanePath *path : { &lane.ground, lane.air ? &*lane.air : nullptr }) {
 			if (path == nullptr) {
 				continue;
 			}
 			for (size_t i = 0; i < path->xs.size(); i++) {
 				if (first) {
-					grid_min_x_ = grid_max_x_ = path->xs[i];
-					grid_min_y_ = grid_max_y_ = path->ys[i];
+					min_x_ = max_x_ = path->xs[i];
+					min_y_ = max_y_ = path->ys[i];
 					first = false;
 				}
-				grid_min_x_ = std::min(grid_min_x_, path->xs[i]);
-				grid_max_x_ = std::max(grid_max_x_, path->xs[i]);
-				grid_min_y_ = std::min(grid_min_y_, path->ys[i]);
-				grid_max_y_ = std::max(grid_max_y_, path->ys[i]);
+				min_x_ = std::min(min_x_, path->xs[i]);
+				max_x_ = std::max(max_x_, path->xs[i]);
+				min_y_ = std::min(min_y_, path->ys[i]);
+				max_y_ = std::max(max_y_, path->ys[i]);
 			}
 		}
 	}
-	const int64_t span = std::max(grid_max_x_ - grid_min_x_, grid_max_y_ - grid_min_y_) + 1;
-	grid_cell_ = std::max(MIN_CELL_MT, (span + GRID_SIDE - 1) / GRID_SIDE);
-	grid_cols_ = (grid_max_x_ - grid_min_x_) / grid_cell_ + 1;
-	grid_rows_ = (grid_max_y_ - grid_min_y_) / grid_cell_ + 1;
-	grid_.assign(size_t(grid_cols_ * grid_rows_), {});
-	grid_tick_ = -1;
+	const int64_t span = std::max(max_x_ - min_x_, max_y_ - min_y_) + 1;
+	cell_ = std::max(MIN_CELL_MT, (span + GRID_SIDE - 1) / GRID_SIDE);
+	cols_ = (max_x_ - min_x_) / cell_ + 1;
+	rows_ = (max_y_ - min_y_) / cell_ + 1;
+	cells_.assign(size_t(cols_ * rows_), {});
+	filled_at_ = -1;
 }
 
-void Battle::fill_grid() {
-	for (auto &cell : grid_) {
+void Grid::fill(const std::vector<Alien> &list) {
+	for (auto &cell : cells_) {
 		cell.clear();
 	}
-	for (size_t i = 0; i < aliens.size(); i++) {
-		const Alien &a = aliens[i];
+	for (size_t i = 0; i < list.size(); i++) {
+		const Alien &a = list[i];
 		if (a.dead) {
 			continue;
 		}
-		const int64_t cx = std::clamp((a.x - grid_min_x_) / grid_cell_, int64_t(0), grid_cols_ - 1);
-		const int64_t cy = std::clamp((a.y - grid_min_y_) / grid_cell_, int64_t(0), grid_rows_ - 1);
-		grid_[size_t(cy * grid_cols_ + cx)].push_back(int32_t(i));
+		const int64_t cx = std::clamp((a.x - min_x_) / cell_, int64_t(0), cols_ - 1);
+		const int64_t cy = std::clamp((a.y - min_y_) / cell_, int64_t(0), rows_ - 1);
+		cells_[size_t(cy * cols_ + cx)].push_back(int32_t(i));
 	}
-	grid_tick_ = tick;
 }
 
-// Alien indices in every cell that meets the square around (x, y), in no
-// particular order: callers check the exact distance.
-void Battle::search(int64_t x, int64_t y, int64_t radius) {
+const std::vector<int32_t> &Grid::search(const std::vector<Alien> &list, int64_t now, int64_t x, int64_t y, int64_t radius) {
 	found_.clear();
-	if (grid_tick_ != tick) {
-		fill_grid();
+	if (filled_at_ != now) {
+		fill(list);
+		filled_at_ = now;
 	}
-	const int64_t x0 = std::max(x - radius, grid_min_x_);
-	const int64_t x1 = std::min(x + radius, grid_max_x_);
-	const int64_t y0 = std::max(y - radius, grid_min_y_);
-	const int64_t y1 = std::min(y + radius, grid_max_y_);
+	const int64_t x0 = std::max(x - radius, min_x_);
+	const int64_t x1 = std::min(x + radius, max_x_);
+	const int64_t y0 = std::max(y - radius, min_y_);
+	const int64_t y1 = std::min(y + radius, max_y_);
 	if (x0 > x1 || y0 > y1) {
-		return;
+		return found_;
 	}
-	const int64_t cx0 = (x0 - grid_min_x_) / grid_cell_;
-	const int64_t cx1 = (x1 - grid_min_x_) / grid_cell_;
-	const int64_t cy0 = (y0 - grid_min_y_) / grid_cell_;
-	const int64_t cy1 = (y1 - grid_min_y_) / grid_cell_;
+	const int64_t cx0 = (x0 - min_x_) / cell_;
+	const int64_t cx1 = (x1 - min_x_) / cell_;
+	const int64_t cy0 = (y0 - min_y_) / cell_;
+	const int64_t cy1 = (y1 - min_y_) / cell_;
 	for (int64_t cy = cy0; cy <= cy1; cy++) {
 		for (int64_t cx = cx0; cx <= cx1; cx++) {
-			const auto &cell = grid_[size_t(cy * grid_cols_ + cx)];
+			const auto &cell = cells_[size_t(cy * cols_ + cx)];
 			found_.insert(found_.end(), cell.begin(), cell.end());
 		}
 	}
+	return found_;
 }
 
-Alien *Battle::find_alien(int64_t id) {
-	auto it = std::lower_bound(aliens.begin(), aliens.end(), id, [](const Alien &a, int64_t v) { return a.id < v; });
-	return it != aliens.end() && it->id == id ? &*it : nullptr;
+const Alien *Battle::find_in(const std::vector<Alien> &side, int64_t id) {
+	const auto it = std::lower_bound(side.begin(), side.end(), id, [](const Alien &a, int64_t v) { return a.id < v; });
+	return it != side.end() && it->id == id ? &*it : nullptr;
 }
 
 // A cloaked alien nothing reveals can be hit only by a tower with an unrevealed share (D-034, D-041).
@@ -909,11 +916,10 @@ Alien *Battle::pick_target(const Tower &tower, const TowerType &type) {
 	if (!attacks_[size_t(tower.type_index)]) {
 		return nullptr;
 	}
-	search(tower.x, tower.y, tower.range_mt);
 	Alien *best = nullptr;
 	int64_t best_left = 0;
 	int64_t best_score = 0;
-	for (int32_t index : found_) {
+	for (int32_t index : search(tower.x, tower.y, tower.range_mt)) {
 		Alien &a = aliens[size_t(index)];
 		if (a.dead || !can_hit(type, a) || !within(tower.x, tower.y, a.x, a.y, tower.range_mt)) {
 			continue;
@@ -939,6 +945,9 @@ Alien *Battle::pick_target(const Tower &tower, const TowerType &type) {
 
 void Battle::towers_act() {
 	for (Tower &t : towers) {
+		if (t.down || tick <= t.disabled_until) {
+			continue;  // off: it neither shoots nor charges
+		}
 		const TowerType &type = config_.towers[size_t(t.type_index)];
 		if (t.charge >= SHOT_CHARGE) {
 			Alien *target = nullptr;
@@ -970,10 +979,10 @@ void Battle::fire(const Tower &tower, const TowerType &type, Alien &target) {
 	}
 	const int64_t x = target.x;
 	const int64_t y = target.y;
-	search(x, y, type.splash_mt);
+	splashed_ = search(x, y, type.splash_mt);
 	// Alien indices follow id order, so sorting them puts the hits in id order.
-	std::sort(found_.begin(), found_.end());
-	for (int32_t index : found_) {
+	std::sort(splashed_.begin(), splashed_.end());
+	for (int32_t index : splashed_) {
 		Alien &a = aliens[size_t(index)];
 		if (!a.dead && can_hit(type, a) && within(x, y, a.x, a.y, type.splash_mt)) {
 			hit(tower, type, a);
@@ -989,42 +998,51 @@ void Battle::hit(const Tower &tower, const TowerType &type, Alien &alien) {
 	if (!visible(alien)) {
 		damage = damage * type.unrevealed_bp / 10000;
 	}
-	if (alien.marked) {
-		damage = damage * (10000 + config_.effects.mark_bp) / 10000;
-	}
 	if (type.slow_bp > 0) {
 		slow(tower, type, alien);
+	}
+	if (!strike(alien, damage, type.shield_mult_bp, type.pierce_bp)) {
+		return;
+	}
+	kills += 1;
+	events.push_back({ KILL, alien.id, tower.id, alien.x, alien.y });
+	if (spec_.raid) {
+		return;
+	}
+	credits_x100 += alien.kill_credits_x100;
+	wave_pending[size_t(alien.wave_index)] -= 1;
+	if (config_.enemies[size_t(alien.type_index)].release_index >= 0) {
+		releases_.push_back(alien.id);
+	}
+}
+
+// The pipeline from the mark on: what the target does to a hit, whoever shot
+// it. Returns true if it died.
+bool Battle::strike(Alien &alien, int64_t damage, int64_t shield_mult_bp, int64_t pierce_bp) {
+	if (alien.marked) {
+		damage = damage * (10000 + config_.effects.mark_bp) / 10000;
 	}
 	alien.last_hit_tick = tick;
 	alien.regen_accum = 0;
 	const DamageRules &rules = config_.damage;
 	if (alien.shield_x100 > 0) {
-		const int64_t on_shield = damage * type.shield_mult_bp / 10000;
+		const int64_t on_shield = damage * shield_mult_bp / 10000;
 		if (on_shield < alien.shield_x100) {
 			alien.shield_x100 = std::max<int64_t>(0, alien.shield_x100 - std::max(on_shield, rules.min_damage_x100));
-			return;
+			return false;
 		}
 		const int64_t excess = on_shield - alien.shield_x100;
 		alien.shield_x100 = 0;
-		damage = excess * 10000 / type.shield_mult_bp;
+		damage = excess * 10000 / shield_mult_bp;
 		if (damage <= 0) {
-			return;
+			return false;
 		}
 	}
-	const int64_t armor = config_.enemies[size_t(alien.type_index)].armor * (10000 - type.pierce_bp) / 10000;
+	const int64_t armor = alien.armor * (10000 - pierce_bp) / 10000;
 	const int64_t reduction = std::min(armor * 10000 / (armor + rules.armor_constant), rules.max_reduction_bp);
-	const int64_t hull = std::max(damage * (10000 - reduction) / 10000, rules.min_damage_x100);
-	alien.hp_x100 -= hull;
-	if (alien.hp_x100 <= 0) {
-		alien.dead = true;
-		credits_x100 += alien.kill_credits_x100;
-		kills += 1;
-		wave_pending[size_t(alien.wave_index)] -= 1;
-		events.push_back({ KILL, alien.id, tower.id, alien.x, alien.y });
-		if (config_.enemies[size_t(alien.type_index)].release_index >= 0) {
-			releases_.push_back(alien.id);
-		}
-	}
+	alien.hp_x100 -= std::max(damage * (10000 - reduction) / 10000, rules.min_damage_x100);
+	alien.dead = alien.hp_x100 <= 0;
+	return alien.dead;
 }
 
 } // namespace aetd::sim

@@ -1,5 +1,5 @@
 {
-  "config_version": 4,
-  "schema_version": 4,
-  "label": "M2: all six towers run, with slow, reveal and mark"
+  "config_version": 5,
+  "schema_version": 5,
+  "label": "M2: the offline raid prototype"
 }

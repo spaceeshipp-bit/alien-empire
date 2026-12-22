@@ -13,6 +13,9 @@ extends RefCounted
 ##   var battle := Battle.new()
 ##   if battle.setup(config, spec):
 ##       var result := battle.run()
+## A raid (D-044) is the same class with a raid spec (sim/core/raid.gd builds
+## one): battle.deploy("trooper_squad", "west") sends units, and unit_view(),
+## walls, core_hp_x100 and army_left() show the fight.
 ## or, live: battle.queue_command("place", Vector2i(2, 3), "pulse_turret"),
 ## then battle.advance() once per tick.
 
@@ -24,12 +27,17 @@ const BattleSpec := preload("res://sim/core/battle_spec.gd")
 const CHECKPOINT_TICKS: int = 100
 ## Spawn keys pack the spawn tick above a 20-bit spawn sequence number.
 const SEQ_MASK: int = (1 << 20) - 1
-const COMMAND_KINDS := {"place": 1, "upgrade": 2, "sell": 3, "call_wave": 4, "retarget": 5}
+const COMMAND_KINDS := {"place": 1, "upgrade": 2, "sell": 3, "call_wave": 4, "retarget": 5, "deploy": 6}
 
-enum Outcome { RUNNING, CLEARED, TIMED_OUT, LOST }
+## BREACHED: the raid's Core fell, and the attacker won. REPELLED, or a raid that
+## times out: the defender held.
+enum Outcome { RUNNING, CLEARED, TIMED_OUT, LOST, BREACHED, REPELLED }
 ## What happened in the last tick (get_events), as in sim/native/src/core/battle.h.
 enum Event { SHOT = 1, KILL = 2, LEAK = 3, PLACED = 4, UPGRADED = 5, SOLD = 6, REFUSED = 7, WAVE_DONE = 8, CALLED = 9,
-	RETARGETED = 10 }
+	RETARGETED = 10, UNIT_SHOT = 11, TOWER_HIT = 12, WALL_HIT = 13, CORE_HIT = 14, DEPLOYED = 15, EMERGED = 16,
+	FELL = 17, TOWER_DOWN = 18, WALL_DOWN = 19, TOWER_DISABLED = 20 }
+## Values per unit in unit_view().
+const UNIT_VIEW_STRIDE: int = 14
 
 var tick: int:
 	get:
@@ -48,7 +56,8 @@ var aliens: Array:
 ## Towers in ascending id order, one Dictionary each: id, type_index, level,
 ## col, row, x, y, charge, target_id, damage_x100, range_mt, spent_x100,
 ## refund_x100, upgrade_cost_x100 (-1 at the top level), targeting (its rule now,
-## an index into SimConfig.TARGETING).
+## an index into SimConfig.TARGETING). In a raid also hp_x100, max_hp_x100, down
+## (it fell, and stays in the list) and disabled (a Ghost turned it off).
 var towers: Array:
 	get:
 		return _native.get_towers()
@@ -77,6 +86,25 @@ var refused_commands: int:
 var wave_starts: PackedInt64Array:
 	get:
 		return _native.get_wave_starts()
+## Raids: the Core's HP, x100, now and at the start.
+var core_hp_x100: int:
+	get:
+		return _native.get_core_hp_x100()
+var core_max_hp_x100: int:
+	get:
+		return _spec.core_hp_x100 if _spec != null else 0
+## Raids: the walls in the base's order, one Dictionary each: lane_index, at_mt,
+## x, y, hp_x100, max_hp_x100, down.
+var walls: Array:
+	get:
+		return _native.get_walls()
+## Raids: garrison units killed, and those still inside the Core. Attackers killed are kills.
+var garrison_lost: int:
+	get:
+		return _native.get_garrison_lost()
+var garrison_waiting: int:
+	get:
+		return _native.get_garrison_waiting()
 var checkpoints: PackedStringArray:
 	get:
 		return _native.get_checkpoints()
@@ -100,6 +128,8 @@ func setup(config: SimConfig, spec: BattleSpec) -> bool:
 	_config = config
 	_spec = spec
 	errors = PackedStringArray()
+	if spec.is_raid:
+		_check_raid(config, spec)
 	if spec.total_spawns > SEQ_MASK:
 		errors.append("too many spawns: %d" % spec.total_spawns)
 	for gi in spec.groups.size():
@@ -132,8 +162,8 @@ func setup(config: SimConfig, spec: BattleSpec) -> bool:
 ## battle's state can still refuse it when it applies: not enough credits, a tile
 ## that's taken or empty, the top level, no wave left to call.
 func queue_command(kind: String, tile: Vector2i, what: String = "", at_tick: int = -1) -> String:
-	if not COMMAND_KINDS.has(kind):
-		return "unknown command %s" % kind
+	if not COMMAND_KINDS.has(kind) or kind == "deploy":
+		return "unknown command %s" % kind  # deploy() deploys
 	if kind == "call_wave":
 		tile = Vector2i.ZERO
 	var tower_index: int = -1
@@ -149,8 +179,41 @@ func queue_command(kind: String, tile: Vector2i, what: String = "", at_tick: int
 			return "unknown targeting rule %s" % what
 	return _native.queue_command({
 		"tick": tick if at_tick < 0 else at_tick, "kind": COMMAND_KINDS[kind], "tower_index": tower_index,
-		"col": tile.x, "row": tile.y, "rule": rule,
+		"col": tile.x, "row": tile.y, "rule": rule, "unit_index": -1, "lane_index": -1,
 	})
+
+
+## Raids: queues one unit of the army to deploy at the entrance of a lane, on
+## the next tick to run or a later one. Returns "" or why it was refused. The
+## battle can still refuse it when it applies: no unit of that type is left.
+func deploy(unit_id: String, lane_id: String, at_tick: int = -1) -> String:
+	var unit_type: SimConfig.UnitType = _config.unit(unit_id) if _config != null else null
+	if unit_type == null:
+		return "unknown unit %s" % unit_id
+	return _native.queue_command({
+		"tick": tick if at_tick < 0 else at_tick, "kind": COMMAND_KINDS["deploy"], "tower_index": -1, "col": 0, "row": 0,
+		"rule": -1, "unit_index": unit_type.index, "lane_index": _spec.lane_ids.find(lane_id),
+	})
+
+
+## Raids: how many units of each type the attacker can still deploy, by unit id.
+func army_left() -> Dictionary:
+	var out := {}
+	var left: PackedInt64Array = _native.get_army_left()
+	var ids: PackedStringArray = _config.unit_ids() if _config != null else PackedStringArray()
+	for i in left.size():
+		if _spec.army.has(ids[i]):
+			out[ids[i]] = left[i]
+	return out
+
+
+## Raids: every unit on the field for drawing, UNIT_VIEW_STRIDE values each, the
+## attackers and then the garrison, each in id order: id, side (0 attacker, 1
+## garrison), type_index (into SimConfig.unit_ids()), class_index, air, x, y,
+## hp_x100, max_hp_x100, shield_x100, max_shield_x100, slow_bp, held (1 while a
+## wall holds it) and target_kind (0 none, 1 unit, 2 tower, 3 wall, 4 Core).
+func unit_view() -> PackedInt64Array:
+	return _native.get_unit_view()
 
 
 ## The commands so far, in the spec's JSON form: what a replay of this battle needs.
@@ -160,7 +223,9 @@ func command_log() -> Array:
 	for c: Dictionary in _native.get_commands():
 		var kind: String = COMMAND_KINDS.find_key(c.kind)
 		var args := {"tile": [c.col, c.row]} if kind != "call_wave" else {}
-		if kind == "place":
+		if kind == "deploy":
+			args = {"unit": _config.unit_ids()[c.unit_index], "lane": _spec.lane_ids[c.lane_index]}
+		elif kind == "place":
 			args["tower"] = names[c.tower_index]
 		elif kind == "retarget":
 			args["rule"] = SimConfig.TARGETING[c.rule]
@@ -191,9 +256,11 @@ func run() -> Dictionary:
 
 
 ## battle_id, sim_version, config_version, config_hash, outcome ("running",
-## "cleared", "timed_out" or "lost"), ticks, spawned, leaked, leaked_lives,
+## "cleared", "timed_out", "lost", or in a raid "breached" or "repelled"), ticks, spawned, leaked, leaked_lives,
 ## lives, credits_x100, kills, refused, final_hash, checkpoints and
-## entity_updates.
+## entity_updates. A raid adds attacker_won, core_hp_x100, garrison_lost,
+## towers_down and attackers_left (alive or never deployed); its lives, credits
+## and leaks mean nothing.
 func result() -> Dictionary:
 	return _native.result()
 
@@ -224,13 +291,70 @@ func _config_data(config: SimConfig) -> Dictionary:
 			"supported": t.supported, "targeting": t.targeting, "slow_bp": t.slow_bp, "slow_ticks": t.slow_ticks,
 			"reveals": t.reveals, "marks": t.marks,
 		})
-	return {
+	var out := {
 		"config_hash": config.config_hash, "config_version": config.config_version, "enemies": enemies,
 		"towers": towers_data, "upgrades": config.upgrades, "armor_constant": config.armor_constant,
 		"max_reduction_bp": config.max_reduction_bp, "min_damage_x100": config.min_damage_x100,
 		"regen_per_second_x100": config.regen_per_second_x100, "regen_delay_ticks": config.regen_delay_ticks,
 		"retarget_ticks": config.retarget_ticks, "slow_max_bp": config.slow_max_bp,
 		"reveal_ticks": config.reveal_ticks, "mark_bp": config.mark_bp,
+	}
+	if config.has_raids:
+		out["raid"] = config.raid_rules
+		out["units"] = _units_data(config)
+	return out
+
+
+func _units_data(config: SimConfig) -> Array:
+	var units: Array = []
+	for id in config.unit_ids():
+		var u: SimConfig.UnitType = config.unit(id)
+		units.append({
+			"hp_x100": u.hp_x100, "armor": u.armor, "shield_x100": u.shield_x100, "speed_mtps": u.speed_mtps, "air": u.air,
+			"class_index": u.class_index, "supply": u.supply, "max_count": u.max_per_army, "damage_x100": u.damage_x100,
+			"attacks_per_s_x100": u.attacks_per_s_x100, "range_mt": u.range_mt, "structure_bp": u.structure_bp,
+			"siege": u.siege, "aura_radius_mt": u.aura_radius_mt, "aura_shield_x100": u.aura_shield_x100,
+			"disable_reach_mt": u.disable_reach_mt, "disable_ticks": u.disable_ticks,
+		})
+	return units
+
+
+## What a raid spec needs from this config. The core checks the rest.
+func _check_raid(config: SimConfig, spec: BattleSpec) -> void:
+	if not config.has_raids:
+		errors.append("this config has no raids")
+		return
+	if spec.max_ticks > config.raid_max_ticks:
+		errors.append("longer than a raid's %d ticks" % config.raid_max_ticks)
+	for t: BattleSpec.BaseTower in spec.base_towers:
+		if config.tower(t.tower_id) == null:
+			errors.append("base: unknown tower %s" % t.tower_id)
+	for id in spec.garrison:
+		if config.unit(id) == null:
+			errors.append("garrison: unknown unit %s" % id)
+	for id: String in spec.army:
+		if config.unit(id) == null:
+			errors.append("army: unknown unit %s" % id)
+
+
+func _raid_data(config: SimConfig, spec: BattleSpec) -> Dictionary:
+	var base_towers: Array = []
+	for t: BattleSpec.BaseTower in spec.base_towers:
+		base_towers.append({"tower_index": config.tower(t.tower_id).index, "col": t.tile.x, "row": t.tile.y,
+			"level": t.level, "targeting": t.targeting})
+	var wall_data := PackedInt64Array()
+	for w: BattleSpec.Wall in spec.walls:
+		wall_data.append(w.lane_index)
+		wall_data.append(w.at_mt)
+	var waiting := PackedInt64Array()
+	for id in spec.garrison:
+		waiting.append(config.unit(id).index)
+	var army := PackedInt64Array()
+	for id in config.unit_ids():
+		army.append(spec.army.get(id, 0))
+	return {
+		"core_col": spec.core.x, "core_row": spec.core.y, "core_hp_x100": spec.core_hp_x100, "towers": base_towers,
+		"walls": wall_data, "garrison": waiting, "army": army, "supply_limit": config.supply_limit(spec.attacker_nexus_level),
 	}
 
 
@@ -264,11 +388,15 @@ func _spec_data(config: SimConfig, spec: BattleSpec) -> Dictionary:
 			"tick": c.tick, "kind": COMMAND_KINDS[c.kind],
 			"tower_index": config.tower(c.tower_id).index if c.kind == "place" else -1,
 			"col": c.col if c.kind != "call_wave" else 0, "row": c.row if c.kind != "call_wave" else 0, "rule": c.rule,
+			"unit_index": config.unit(c.unit_id).index if c.kind == "deploy" else -1, "lane_index": c.lane_index,
 		})
-	return {
+	var out := {
 		"battle_id": spec.battle_id, "seed": spec.battle_seed, "max_ticks": spec.max_ticks,
-		"lives": spec.lives, "credits": spec.credits, "tower_set": tower_set, "build_tiles": tiles,
+		"lives": spec.lives if not spec.is_raid else 1, "credits": spec.credits, "tower_set": tower_set, "build_tiles": tiles,
 		"wave_starts": spec.wave_starts, "call_credits_per_s": spec.call_credits_per_s,
 		"call_credits_max": spec.call_credits_max, "clean_wave_credits": spec.clean_wave_credits,
 		"lanes": lanes, "groups": groups, "commands": commands,
 	}
+	if spec.is_raid:
+		out["raid"] = _raid_data(config, spec)
+	return out

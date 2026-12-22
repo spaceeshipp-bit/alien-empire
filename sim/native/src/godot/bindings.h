@@ -90,7 +90,8 @@ protected:
 
 public:
 	bool setup(const godot::Dictionary &config, const godot::Dictionary &spec);
-	// Queues a player command ({tick, kind, tower_index, col, row, rule}) for this tick
+	// Queues a player command ({tick, kind, tower_index, col, row, rule,
+	// unit_index, lane_index}) for this tick
 	// or later. Returns "" or why it was refused.
 	godot::String queue_command(const godot::Dictionary &command);
 	void advance();
@@ -120,11 +121,18 @@ public:
 	// type_index, class_index, air, x, y, hp_x100, max_hp_x100, shield_x100,
 	// max_shield_x100.
 	godot::PackedInt64Array get_alien_view() const;
+	// A raid's units of both sides, 14 values each (sim/core/battle.gd names them).
+	godot::PackedInt64Array get_unit_view() const;
+	godot::Array get_walls() const;
+	godot::PackedInt64Array get_army_left() const;
+	int64_t get_core_hp_x100() const { return battle.core_hp_x100; }
+	int64_t get_garrison_lost() const { return battle.garrison_lost; }
+	int64_t get_garrison_waiting() const;
 	// The last tick's events, 5 values each: kind, a, b, x, y (core/battle.h).
 	godot::PackedInt64Array get_events() const;
 	// What upgrading a tower of this type from this level costs, x100.
 	int64_t upgrade_cost_x100(int64_t type_index, int64_t level) const;
-	// The commands so far, as {tick, kind, tower_index, col, row, rule}: the
+	// The commands so far, as the same Dictionaries: the
 	// log a replay needs.
 	godot::Array get_commands() const;
 

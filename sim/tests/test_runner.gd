@@ -10,6 +10,7 @@ const TEST_SCRIPTS := [
 	"res://sim/tests/unit/test_config.gd",
 	"res://sim/tests/unit/test_battle.gd",
 	"res://sim/tests/unit/test_stage.gd",
+	"res://sim/tests/unit/test_raid.gd",
 ]
 
 

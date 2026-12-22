@@ -1,6 +1,7 @@
 extends RefCounted
 ## A battle's inputs besides the config: seed, map lanes, waves and the command
-## log (config/schema/battle.schema.json). Parsing re-checks every type and
+## log (config/schema/battle.schema.json), or for a raid the base, the army and
+## its deploy commands (config/schema/raid.schema.json). Parsing re-checks every type and
 ## range, because the server will feed the sim worker specs built from player
 ## input.
 
@@ -22,6 +23,8 @@ const MAX_TOWERS_ALLOWED: int = 64
 const MAX_COMMANDS: int = 100000
 ## Command types this sim version understands (D-034, D-036, D-041).
 const KNOWN_COMMANDS := ["place", "upgrade", "sell", "call_wave", "retarget"]
+const MAX_WALLS: int = 1000
+const MAX_NEXUS_LEVEL: int = 100
 
 
 class Group:
@@ -50,6 +53,24 @@ class Command:
 	var row: int = 0
 	## The targeting rule a retarget sets, an index into SimConfig.TARGETING; -1 for the other kinds.
 	var rule: int = -1
+	## The unit a deploy sends and its lane; "" and -1 for the other kinds.
+	var unit_id: String = ""
+	var lane_index: int = -1
+
+
+class BaseTower:
+	extends RefCounted
+	var tower_id: String = ""
+	var tile := Vector2i.ZERO
+	var level: int = 1
+	## An index into SimConfig.TARGETING.
+	var targeting: int = 0
+
+
+class Wall:
+	extends RefCounted
+	var lane_index: int = 0
+	var at_mt: int = 0
 
 
 var battle_id: String = ""
@@ -76,6 +97,16 @@ var air_paths: Array = []
 var groups: Array[Group] = []
 var commands: Array[Command] = []
 var total_spawns: int = 0
+## Raids only (mode "raid", D-044).
+var is_raid: bool = false
+var core := Vector2i.ZERO
+var core_hp_x100: int = 0
+var base_towers: Array[BaseTower] = []
+var walls: Array[Wall] = []
+## Unit ids, in the order they leave the Core.
+var garrison: PackedStringArray = PackedStringArray()
+var attacker_nexus_level: int = 0
+var army: Dictionary = {}  # unit id -> count
 var errors: PackedStringArray = PackedStringArray()
 
 
@@ -84,10 +115,20 @@ func parse(spec: Dictionary) -> bool:
 	var r := DataReader.new()
 	battle_id = r.get_string(spec, "battle_id", "spec")
 	mode = r.get_string(spec, "mode", "spec")
-	if mode != "pve":
-		r.fail("spec.mode", "this sim version only runs pve battles")
+	is_raid = mode == "raid"
+	if mode != "pve" and not is_raid:
+		r.fail("spec.mode", "expected pve or raid")
 	battle_seed = r.get_int(spec, "seed", "spec", 0, MAX_SEED)
 	max_ticks = r.get_ticks(spec, "max_ms", "spec", 50, MAX_BATTLE_MS)
+	if is_raid:
+		tower_ids = PackedStringArray()
+		build_tiles = []
+		wave_starts = PackedInt64Array()
+		groups = []
+		total_spawns = 0
+		_parse_raid(r, spec)
+		errors = r.errors
+		return errors.is_empty()
 	lives = r.get_int(spec, "lives", "spec", 1, MAX_STAT)
 	credits = r.get_int(spec, "credits", "spec", 0, MAX_STAT)
 	call_credits_per_s = r.get_int(spec, "call_credits_per_s", "spec", 0, MAX_STAT)
@@ -131,9 +172,6 @@ func _parse_tile(r: DataReader, value: Variant, path: String) -> Vector2i:
 
 
 func _parse_map(r: DataReader, map_data: Dictionary) -> void:
-	lane_ids = PackedStringArray()
-	ground_paths = []
-	air_paths = []
 	build_tiles = []
 	var tiles: Array = r.get_array(map_data, "build_tiles", "spec.map")
 	if tiles.size() > MAX_BUILD_TILES:
@@ -143,12 +181,19 @@ func _parse_map(r: DataReader, map_data: Dictionary) -> void:
 		if build_tiles.has(tile):
 			r.fail("spec.map.build_tiles[%d]" % i, "tile %s is listed twice" % tile)
 		build_tiles.append(tile)
-	var lanes: Array = r.get_array(map_data, "lanes", "spec.map")
+	_parse_lanes(r, map_data, "spec.map")
+
+
+func _parse_lanes(r: DataReader, holder: Dictionary, where: String) -> void:
+	lane_ids = PackedStringArray()
+	ground_paths = []
+	air_paths = []
+	var lanes: Array = r.get_array(holder, "lanes", where)
 	if lanes.is_empty():
-		r.fail("spec.map.lanes", "needs at least one lane")
+		r.fail(where + ".lanes", "needs at least one lane")
 	for i in lanes.size():
-		var path: String = "spec.map.lanes[%d]" % i
-		var lane: Dictionary = r.item_dict(lanes, i, "spec.map.lanes")
+		var path: String = "%s.lanes[%d]" % [where, i]
+		var lane: Dictionary = r.item_dict(lanes, i, where + ".lanes")
 		var id: String = r.get_string(lane, "id", path)
 		if lane_ids.has(id):
 			r.fail(path + ".id", "duplicate lane id %s" % id)
@@ -261,4 +306,101 @@ func _parse_commands(r: DataReader, list: Array) -> void:
 			command.rule = SimConfig.TARGETING.find(r.get_string(args, "rule", path + ".args"))
 			if command.rule < 0:
 				r.fail(path + ".args.rule", "expected one of %s" % ", ".join(SimConfig.TARGETING))
+		commands.append(command)
+
+
+func _parse_raid(r: DataReader, spec: Dictionary) -> void:
+	var base: Dictionary = r.get_dict(spec, "base", "spec")
+	core = _parse_tile(r, base.get("core"), "spec.base.core")
+	core_hp_x100 = r.get_int(base, "core_hp_x100", "spec.base", 1, MAX_STAT)
+	_parse_lanes(r, base, "spec.base")
+	for i in air_paths.size():
+		if air_paths[i] == null:
+			r.fail("spec.base.lanes[%d].air" % i, "a raid's lane needs an air route")
+	base_towers = []
+	var tiles: Array[Vector2i] = []
+	var towers: Array = r.get_array(base, "towers", "spec.base")
+	if towers.size() > MAX_BUILD_TILES:
+		r.fail("spec.base.towers", "more than %d towers" % MAX_BUILD_TILES)
+	for i in towers.size():
+		var path: String = "spec.base.towers[%d]" % i
+		var d: Dictionary = r.item_dict(towers, i, "spec.base.towers")
+		var tower := BaseTower.new()
+		tower.tower_id = r.get_string(d, "tower", path)
+		tower.tile = _parse_tile(r, d.get("tile"), path + ".tile")
+		tower.level = r.get_int(d, "level", path, 1, SimConfig.MAX_LEVEL)
+		tower.targeting = SimConfig.TARGETING.find(r.get_string(d, "targeting", path))
+		if tower.targeting < 0:
+			r.fail(path + ".targeting", "expected one of %s" % ", ".join(SimConfig.TARGETING))
+		if tiles.has(tower.tile):
+			r.fail(path + ".tile", "two towers on tile %s" % tower.tile)
+		tiles.append(tower.tile)
+		base_towers.append(tower)
+	walls = []
+	var wall_list: Array = r.get_array(base, "walls", "spec.base")
+	if wall_list.size() > MAX_WALLS:
+		r.fail("spec.base.walls", "more than %d walls" % MAX_WALLS)
+	for i in wall_list.size():
+		var path: String = "spec.base.walls[%d]" % i
+		var d: Dictionary = r.item_dict(wall_list, i, "spec.base.walls")
+		var wall := Wall.new()
+		wall.lane_index = lane_ids.find(r.get_string(d, "lane", path))
+		wall.at_mt = r.get_int(d, "at_mt", path, 1, MAX_STAT)
+		if wall.lane_index < 0:
+			r.fail(path + ".lane", "unknown lane")
+		walls.append(wall)
+	garrison = PackedStringArray()
+	var troops: Array = r.get_array(base, "garrison", "spec.base")
+	for i in troops.size():
+		var path: String = "spec.base.garrison[%d]" % i
+		var d: Dictionary = r.item_dict(troops, i, "spec.base.garrison")
+		var unit_id: String = r.get_string(d, "unit", path)
+		for _n in r.get_int(d, "count", path, 1, SimConfig.MAX_UNITS):
+			garrison.append(unit_id)
+		if garrison.size() > SimConfig.MAX_UNITS:
+			r.fail("spec.base.garrison", "more than %d units" % SimConfig.MAX_UNITS)
+			break
+	var army_part: Dictionary = r.get_dict(spec, "army", "spec")
+	attacker_nexus_level = r.get_int(army_part, "nexus_level", "spec.army", 0, MAX_NEXUS_LEVEL)
+	army = {}
+	var units: Array = r.get_array(army_part, "units", "spec.army")
+	if units.is_empty():
+		r.fail("spec.army.units", "needs at least one unit")
+	for i in units.size():
+		var path: String = "spec.army.units[%d]" % i
+		var d: Dictionary = r.item_dict(units, i, "spec.army.units")
+		var unit_id: String = r.get_string(d, "unit", path)
+		if army.has(unit_id):
+			r.fail(path + ".unit", "%s is listed twice" % unit_id)
+		army[unit_id] = r.get_int(d, "count", path, 1, SimConfig.MAX_UNITS)
+	_parse_deploys(r, r.get_array(spec, "commands", "spec"))
+
+
+func _parse_deploys(r: DataReader, list: Array) -> void:
+	commands = []
+	var previous_tick: int = 0
+	if list.size() > MAX_COMMANDS:
+		r.fail("spec.commands", "more than %d commands" % MAX_COMMANDS)
+	for i in list.size():
+		var path: String = "spec.commands[%d]" % i
+		var d: Dictionary = r.item_dict(list, i, "spec.commands")
+		var command := Command.new()
+		command.tick = r.get_int(d, "tick", path, 0, maxi(0, max_ticks - 1))
+		command.kind = r.get_string(d, "type", path)
+		if command.tick < previous_tick:
+			r.fail(path + ".tick", "commands must be in tick order")
+		previous_tick = command.tick
+		if command.kind != "deploy":
+			r.fail(path + ".type", "a raid takes only deploy commands, not %s" % command.kind)
+			continue
+		var args: Dictionary = r.get_dict(d, "args", path)
+		for key in args.keys():
+			if key != "unit" and key != "lane":
+				r.fail(path + ".args", "unexpected field %s" % key)
+		command.unit_id = r.get_string(args, "unit", path + ".args")
+		command.lane_index = lane_ids.find(r.get_string(args, "lane", path + ".args"))
+		if not army.has(command.unit_id):
+			r.fail(path + ".args.unit", "%s isn't in the army" % command.unit_id)
+		if command.lane_index < 0:
+			r.fail(path + ".args.lane", "unknown lane")
 		commands.append(command)
