@@ -72,7 +72,7 @@ func _draw_over() -> void:
 	_over.draw_texture_rect(WorldArt.icon("return" if march["phase"] == "back" else march["order"]), Rect2(at - Vector2(8.5, 8.5), Vector2(17, 17)), false, Color(0.03, 0.05, 0.1))
 	if _left < 0:
 		return
-	var text: String = Clock.left(_left)
+	var text: String = Clock.ticking(_left)
 	var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(Palette.DANGER.darkened(0.45), 0.95) if danger else Color(0.03, 0.05, 0.1, 0.85)

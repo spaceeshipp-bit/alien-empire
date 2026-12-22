@@ -53,6 +53,7 @@ var _hold_next: float = 0.0  # when it counts again
 var _armies := VBoxContainer.new()
 var _army_buttons: Dictionary = {}
 var _arrows := Control.new()
+var _places := PackedVector2Array()  # where each pointer is drawn
 var _pointers: Array = []  # [map spot, screen spot, color, icon, text]
 var top: float = TOP  # what the shared frame takes above, with its alarm
 var low: float = BOTTOM  # what the shared frame takes at the bottom just now
@@ -205,7 +206,7 @@ func show_site(site: Dictionary, whose: String, tiles_away: int, orders: Array, 
 		if S.has(hint):
 			column.add_child(_wrapped(S.t(hint), 21, Palette.MUTED))
 	if int(site.get("amount", 0)) > 0:
-		column.add_child(_label(S.t("world.holds", [WorldText.amount(int(site["amount"]))]), 22))
+		column.add_child(_label(S.t("world.holds", [Clock.number(int(site["amount"]))]), 22))
 	if not holder.is_empty():
 		column.add_child(_label(S.t("world.held_by", [holder]), 22, Palette.RIVAL))
 	_add_orders(column, orders, refused)
@@ -256,7 +257,7 @@ func show_march(march: Dictionary, whose: String, danger: bool, from: String, to
 func tick(now: int) -> void:
 	for entry: Array in _timers:
 		if is_instance_valid(entry[0]):
-			(entry[0] as Label).text = S.t(entry[1], [Clock.left(maxi(0, entry[2] - now)), Clock.at(entry[2])])
+			(entry[0] as Label).text = S.t(entry[1], [Clock.ticking(maxi(0, entry[2] - now)), Clock.at(entry[2], now)])
 
 
 func _add_orders(column: VBoxContainer, orders: Array, refused: Dictionary = {}) -> void:
@@ -349,7 +350,7 @@ func _chip(texture: Texture2D, count: int) -> Control:
 	var chip := HBoxContainer.new()
 	chip.add_theme_constant_override("separation", 4)
 	chip.add_child(_icon(texture, 40))
-	chip.add_child(_label("×%d" % count if count < 1000 else WorldText.amount(count), 22))
+	chip.add_child(_label("×%d" % count if count < 1000 else Clock.number(count), 22))
 	return chip
 
 
@@ -457,14 +458,14 @@ func show_preview(preview: Dictionary, now: int, reason: String) -> void:
 				_matchup.add_child(_icon(Art.icon(klass), 28))
 			_matchup.add_child(_gap(16))
 	var seconds: int = int(preview.get("seconds", 0))
-	_facts.text = "" if seconds <= 0 else S.t("world.travel", [Clock.left(seconds), Clock.at(now + seconds)])
+	_facts.text = "" if seconds <= 0 else S.t("world.travel", [Clock.ticking(seconds), Clock.at(now + seconds, now)])
 	if _order in ["attack", "gather"] and int(preview.get("carry", 0)) > 0:
-		_facts.text += "  ·  " + S.t("world.carry", [WorldText.amount(int(preview["carry"]))])
+		_facts.text += "  ·  " + S.t("world.carry", [Clock.number(int(preview["carry"]))])
 	if used > 0 and not reason.is_empty():
 		_facts.text = reason
 	_facts.add_theme_color_override("font_color", Palette.RIVAL if used > 0 and not reason.is_empty() else Palette.TEXT)
 	_go.disabled = used == 0 or not reason.is_empty()
-	_go.text = S.t("world.send") if seconds <= 0 or used == 0 else S.t("world.send_in", [Clock.left(seconds)])
+	_go.text = S.t("world.send") if seconds <= 0 or used == 0 else S.t("world.send_in", [Clock.ticking(seconds)])
 
 
 ## The next free commander, and after the last one nobody.
@@ -626,8 +627,21 @@ func point_to(spots: Array) -> void:
 	var inside: Rect2 = _clear_view()
 	var before: int = _pointers.size()
 	_pointers = spots.filter(func(p: Array) -> bool: return not inside.grow(24.0).has_point(p[1]))
+	_places.clear()
+	for p: Array in _pointers:  # two for the same way stand beside each other
+		var at: Vector2 = _pointer_at(p[1])
+		while _crowded(at):
+			at.y += ARROW * 2.7 if at.y < inside.get_center().y else -ARROW * 2.7
+		_places.append(at)
 	if before > 0 or not _pointers.is_empty():
 		_arrows.queue_redraw()
+
+
+func _crowded(at: Vector2) -> bool:
+	for other: Vector2 in _places:
+		if other.distance_to(at) < ARROW * 2.6:
+			return true
+	return false
 
 
 func _clear_view() -> Rect2:
@@ -646,8 +660,9 @@ func _pointer_at(spot: Vector2) -> Vector2:
 
 func _draw_arrows() -> void:
 	var font: Font = ThemeDB.fallback_font
-	for p: Array in _pointers:
-		var at: Vector2 = _pointer_at(p[1])
+	for i in _pointers.size():
+		var p: Array = _pointers[i]
+		var at: Vector2 = _places[i]
 		var way: Vector2 = (p[1] - at).normalized()
 		var tip: Vector2 = at + way * (ARROW + 13.0)
 		_arrows.draw_circle(at, ARROW + 3.0, Color(0, 0, 0, 0.4))
@@ -664,8 +679,8 @@ func _draw_arrows() -> void:
 
 ## A tap on an arrow takes you there. Returns true when it hit one.
 func tap_pointer(at: Vector2) -> bool:
-	for p: Array in _pointers:
-		if _pointer_at(p[1]).distance_to(at) < ARROW + 12.0:
-			spot_chosen.emit(p[0])
+	for i in _pointers.size():
+		if _places[i].distance_to(at) < ARROW + 12.0:
+			spot_chosen.emit(_pointers[i][0])
 			return true
 	return false

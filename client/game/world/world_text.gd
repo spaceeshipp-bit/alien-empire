@@ -31,11 +31,3 @@ static func whose(site: Dictionary, side: String) -> String:
 ## When an army is next due: at its goal, done with what it's doing there, or home.
 static func due(march: Dictionary) -> int:
 	return int(march.get("ends", march["arrives"])) if march["phase"] == "busy" else int(march["arrives"])
-
-
-static func amount(value: int) -> String:
-	if value >= 1000000:
-		return "%.1fM" % (value / 1000000.0)
-	if value >= 10000:
-		return "%.1fk" % (value / 1000.0)
-	return str(value)

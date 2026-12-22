@@ -120,7 +120,7 @@ func _refresh() -> void:
 	for march: Dictionary in _empire.marches():
 		if _view.whose_march(march) == WorldArt.YOURS:
 			entries.append([march["id"], "return" if march["phase"] == "back" else march["order"],
-				Clock.left(WorldText.due(march) - now) if WorldText.due(march) > now else S.t("world.there")])
+				Clock.ticking(WorldText.due(march) - now) if WorldText.due(march) > now else S.t("world.there")])
 	var slots: Dictionary = _empire.march_slots()
 	_hud.show_armies(entries, S.t("world.armies", [slots["used"], slots["max"]]))
 	_hud.tick(now)
@@ -137,7 +137,7 @@ func _point() -> void:
 	for id: Variant in _view.incoming:
 		var march: Dictionary = _view.find_march(id)
 		var at: Vector2 = _view.where(march, _clock)
-		spots.append([at, _view.to_screen(at), Palette.DANGER, "danger", Clock.left(maxi(0, int(march["arrives"]) - now))])
+		spots.append([at, _view.to_screen(at), Palette.DANGER, "danger", Clock.ticking(maxi(0, int(march["arrives"]) - now))])
 	if _view.sites.has(_view.home_id):
 		var home: Vector2 = _view.spot_of(_view.home_id)
 		spots.append([home, _view.to_screen(home), Palette.YOU, "home", ""])
