@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The cast sheets: every sprite on one page, with the glow a browser can add,
 one sheet per alien faction (docs/art/cast_sheet.png shows the Chorus and
-cast_sheet_hive.png the hive). Preview only; the game loads the sprites from
+cast_sheet_hive.png the hive), and cast_sheet_raid.png for raids. Preview only; the game loads the sprites from
 client/art/."""
 from __future__ import annotations
 
@@ -109,6 +109,49 @@ def cast_sheet(faction: str) -> str:
     for i, (_, _, draw) in enumerate(c.TOWERS[:5]):
         b.append(glowing_tower(c.tower(draw), gx + (i + 0.5) * t, gy + 1.5 * t, 1.2))
     return c.doc(W, H, "".join(b), GLOW_DEFS + c.CHORUS_DEFS)
+
+
+def amber(drawing: str) -> str:
+    """A rival's livery, near enough for a preview: the game does it in a shader (client/game/art.gd)."""
+    return drawing.replace(c.YOU, c.RIVAL).replace("url(#coreGlow)", "url(#rivalGlow)").replace("#17466a", "#5a3a12")
+
+
+def raid_sheet() -> str:
+    W, H = SIZE
+    b = [f'<rect width="{W}" height="{H}" fill="{c.GROUND}"/>']
+    b.append(text(48, 74, "ALIEN EMPIRE TD", 40, c.YOU, 800, "start", 'letter-spacing="4"'))
+    b.append(text(48, 112, "Raid art · drawn in code · final art comes later", 24, c.MUTED, 500, "start"))
+    b.append(text(48, 178, "YOUR RAID UNITS", 26, c.YOU, 800, "start", 'letter-spacing="3"'))
+    cw, ch = 312, 300
+    for i, (key, name, kind, _draw, _scale) in enumerate(c.UNITS):
+        x, y = 48 + i % 3 * (cw + 24), 200 + i // 3 * (ch + 24)
+        b.append(card(x, y, cw, ch))
+        b.append(f'<g transform="translate({c.f(x + cw / 2)} {y + 122}) scale({1.25 if key == "breacher_titan" else 2.05})"><g filter="url(#bloom)">{c.whole_unit(key)}</g></g>')
+        b.append(text(x + cw / 2, y + 252, name, 27, c.TEXT, 700))
+        b.append(c.class_icon(kind, x + cw / 2 - 52, y + 278, 0.85))
+        b.append(text(x + cw / 2 - 34, y + 286, c.CLASSES[kind]["name"].upper(), 18, c.CLASSES[kind]["color"], 700, "start", 'letter-spacing="2"'))
+    y0 = 878
+    b.append(text(48, y0, "AT PHONE SIZE · YOURS IN CYAN, A RIVAL'S IN AMBER", 26, c.RIVAL, 800, "start", 'letter-spacing="2"'))
+    for row in range(2):
+        b.append(card(48, y0 + 24 + row * 230, 984, 210))
+        x = 120
+        for key, _name, _kind, _draw, scale in c.UNITS:
+            drawing = c.whole_unit(key)
+            big = key == "breacher_titan"
+            x += 40 if big else 0
+            b.append(f'<g transform="translate({x} {y0 + 129 + row * 230}) scale({1.2 * scale})">{amber(drawing) if row else drawing}</g>')
+            x += 158
+    y1 = y0 + 530
+    b.append(text(48, y1, "A RIVAL'S BASE, AND WHAT A RAID DOES TO IT", 26, c.RIVAL, 800, "start", 'letter-spacing="2"'))
+    pieces = [("Tower", amber(c.tower(c.pulse_turret)), 1.5), ("Damaged", amber(c.tower(c.pulse_turret)) + c.damage(), 1.5), ("Destroyed", c.wreck(), 1.5),
+              ("Wall", amber(c.wall()), 1.7), ("Wall down", amber(c.wall(broken=True)), 1.7), ("Core", amber(c.core()), 1.0)]
+    for i, (name, drawing, scale) in enumerate(pieces):
+        x, y = 48 + i % 3 * (cw + 24), y1 + 24 + i // 3 * 284
+        b.append(card(x, y, cw, 260))
+        b.append(f'<g transform="translate({c.f(x + cw / 2)} {y + 118}) scale({scale})">{drawing}</g>')
+        b.append(text(x + cw / 2, y + 238, name, 27, c.TEXT, 700))
+    glow = f'<radialGradient id="rivalGlow"><stop offset="0" stop-color="#ffffff"/><stop offset="0.35" stop-color="{c.RIVAL}"/><stop offset="1" stop-color="{c.RIVAL}" stop-opacity="0"/></radialGradient>'
+    return c.doc(W, H, "".join(b), GLOW_DEFS + c.GHOST_DEFS + c.SCORCH_DEFS + c.EMBER_DEFS + glow)
 
 
 SIZE = (1080, 2060)

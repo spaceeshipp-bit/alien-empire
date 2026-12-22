@@ -44,6 +44,8 @@ def test_every_sprite_and_icon_is_generated():
             assert f"aliens/{faction}/{key}.svg" in files
     for key, _name, _draw in sprites.TOWERS:
         assert f"towers/{key}.svg" in files
+    for key, _name, _kind, _draw, _scale in sprites.UNITS:
+        assert f"units/{key}.svg" in files
     for kind in sprites.CLASSES:
         assert f"icons/{kind}.svg" in files
 
@@ -124,6 +126,25 @@ def test_every_alien_has_a_yellow_core_and_its_class_light(faction):
 def test_factions_share_no_drawing():
     drawings = [draw() for cast in sprites.FACTIONS.values() for _k, _n, _c, draw, _s in cast]
     assert len(set(drawings)) == len(drawings)
+
+
+def test_raid_units_cover_the_build_prompt():
+    """docs/BUILD_PROMPT.md, "Raid units": one unit for each class."""
+    assert {key: kind for key, _n, kind, _d, _s in sprites.UNITS} == {
+        "trooper_squad": "swarm", "hornet_gunship": "air", "aegis_walker": "shielded",
+        "ghost_infiltrator": "cloaked", "bulwark_mech": "armored", "breacher_titan": "titan"}
+
+
+def test_what_changes_sides_is_drawn_in_cyan_only():
+    """client/game/art.gd's livery turns cyan to a rival's amber, so amber drawn in would stay amber for both."""
+    drawings = {key: sprites.whole_unit(key) for key, *_rest in sprites.UNITS}
+    drawings |= {key: draw() for key, _n, draw in sprites.TOWERS}
+    drawings |= {"base": sprites.tower_base(), "pad": sprites.pad() + sprites.pad_light(), "pad_light": sprites.pad_light(), "core": sprites.core(),
+                 "wall": sprites.wall(), "dome": sprites.dome()}
+    for key, drawing in drawings.items():
+        # The Plasma Torch is all metal and heat; its base carries the side.
+        assert key == "plasma_torch" or sprites.YOU in drawing or "url(#coreGlow)" in drawing, key
+        assert sprites.RIVAL not in drawing, key
 
 
 def test_light_cells_match_the_game():

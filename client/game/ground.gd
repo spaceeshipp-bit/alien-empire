@@ -1,8 +1,8 @@
 extends Node2D
 ## The stage's ground (D-042): dark stone plates floating over a violet abyss,
 ## with the lanes cut into them as channels of magenta light (magenta marks the
-## aliens), crystal growths and a rift on the bare stone, and cyan tethers
-## linking the pads (cyan marks you). It is worked out from the stage's layout
+## aliens, cyan you and amber a rival), crystal growths and a rift on the bare stone, and cyan tethers
+## linking the pads. It is worked out from the stage's layout
 ## alone, so any stage gets it, and the same stage always looks the same.
 ##
 ## Everything still is two meshes built once. Only the mist under the plates and
@@ -26,23 +26,41 @@ const RUNNERS_PER_LANE := 5
 ## The Core's little machines, in tiles from it.
 const DRONES := [Vector2(-2.6, 0.7), Vector2(2.6, 0.7), Vector2(-3.4, 1.0), Vector2(3.4, 1.0), Vector2(-1.9, 1.15), Vector2(1.9, 1.15)]
 
-const STONE := Color(0.215, 0.285, 0.385)
 const SEAM := Color(0.034, 0.045, 0.088)
-const EDGE_LIT := Color(0.5, 0.62, 0.76)
-const CLIFF := Color(0.105, 0.105, 0.2)
-const CLIFF_LOW := Color(0.2, 0.075, 0.36)
-const VOID := Color(0.2, 0.065, 0.36)
-const VOID_DEEP := Color(0.095, 0.035, 0.2)
-const VOID_GLOW := Color(0.58, 0.24, 0.95)
-const LANE_FLOOR := Color(0.115, 0.055, 0.165)
-## Glass on the ground is paler and bluer than the aliens' amethyst, and never yellow.
-const GLASS_TONES := [[Color(0.84, 0.76, 1.0), Color(0.55, 0.72, 0.96), Color(0.45, 0.28, 0.85)],
+const HOME := "home"  # the campaign: your colony, and the aliens' magenta lanes
+const RAIDED := "raided"  # your colony with a rival coming: their amber lights the lanes
+const RIVAL_BASE := "rival_base"  # a rival's colony: amber, over embers, with your cyan on the way in
+
+## What changes from one ground to another. Lanes glow in the color of whoever walks them.
+const HOME_LOOK := {
+	"stone": Color(0.215, 0.285, 0.385), "stone_2": Color(0.2, 0.19, 0.33), "rim": Color(0.5, 0.62, 0.76),
+	"cliff": Color(0.105, 0.105, 0.2), "cliff_low": Color(0.2, 0.075, 0.36), "cliff_rim": Color(0.62, 0.32, 0.95),
+	"void": Color(0.2, 0.065, 0.36), "void_deep": Color(0.095, 0.035, 0.2), "mist": Color(0.58, 0.24, 0.95),
+	"lane": Palette.HIVE, "lane_floor": Color(0.115, 0.055, 0.165),
+	"colony": Palette.YOU, "colony_deep": Palette.YOU_DEEP, "plaza": Color(0.05, 0.13, 0.2),
+	"aura": Color(0.6, 0.4, 1.0), "rift": true,
+	# Glass on the ground is paler and bluer than the aliens' amethyst, and never yellow.
+	"glass": [[Color(0.84, 0.76, 1.0), Color(0.55, 0.72, 0.96), Color(0.45, 0.28, 0.85)],
 		[Color(0.68, 0.92, 0.98), Color(0.64, 0.5, 0.98), Color(0.33, 0.22, 0.74)],
-		[Color(0.92, 0.7, 0.98), Color(0.58, 0.42, 0.95), Color(0.26, 0.42, 0.78)]]
+		[Color(0.92, 0.7, 0.98), Color(0.58, 0.42, 0.95), Color(0.26, 0.42, 0.78)]],
+}
+const RIVAL_LOOK := {
+	"stone": Color(0.325, 0.275, 0.265), "stone_2": Color(0.27, 0.2, 0.24), "rim": Color(0.78, 0.64, 0.5),
+	"cliff": Color(0.17, 0.1, 0.1), "cliff_low": Color(0.34, 0.12, 0.05), "cliff_rim": Color(0.95, 0.45, 0.16),
+	"void": Color(0.27, 0.09, 0.045), "void_deep": Color(0.12, 0.035, 0.04), "mist": Color(0.85, 0.34, 0.08),
+	"lane": Palette.YOU, "lane_floor": Color(0.04, 0.09, 0.14),
+	"colony": Palette.RIVAL, "colony_deep": Color(0.62, 0.34, 0.08), "plaza": Color(0.17, 0.11, 0.06),
+	"aura": Color(0.9, 0.5, 0.25), "rift": false,
+	"glass": [[Color(1.0, 0.88, 0.78), Color(0.86, 0.6, 0.52), Color(0.5, 0.26, 0.3)],
+		[Color(0.98, 0.8, 0.72), Color(0.74, 0.5, 0.56), Color(0.4, 0.22, 0.34)],
+		[Color(1.0, 0.92, 0.84), Color(0.8, 0.52, 0.42), Color(0.46, 0.22, 0.22)]],
+}
 
 var stage: Dictionary = {}
 var tile: float = 80.0
 var k: float = 0.08
+var _look: Dictionary = HOME_LOOK
+var _lane: Color = Palette.HIVE
 var _rng := RandomNumberGenerator.new()
 var _lanes: Array = []  # each lane's path in tiles, as Vector2s
 var _pads: Array = []  # each pad's middle in tiles
@@ -54,7 +72,9 @@ var _runners: Array = []  # [Sprite2D, path in px, length, offset]
 var _time: float = 0.0
 
 
-func setup(stage_data: Dictionary, tile_px: float) -> void:
+func setup(stage_data: Dictionary, tile_px: float, ground: String = HOME) -> void:
+	_look = RIVAL_LOOK if ground == RIVAL_BASE else HOME_LOOK
+	_lane = Palette.RIVAL if ground == RAIDED else _look["lane"]
 	stage = stage_data
 	tile = tile_px
 	k = tile_px / 1000.0
@@ -252,8 +272,8 @@ func _draw_abyss(sketch: Sketch) -> void:
 	var from: Vector2 = -BLEED * tile
 	var to: Vector2 = (_size() + BLEED) * tile
 	var half: float = (from.y + to.y) / 2.0
-	sketch.quad(from, Vector2(to.x, from.y), Vector2(to.x, half), Vector2(from.x, half), VOID_DEEP, VOID_DEEP, VOID, VOID)
-	sketch.quad(Vector2(from.x, half), Vector2(to.x, half), to, Vector2(from.x, to.y), VOID, VOID, VOID.lightened(0.06), VOID.lightened(0.06))
+	sketch.quad(from, Vector2(to.x, from.y), Vector2(to.x, half), Vector2(from.x, half), (_look["void_deep"] as Color), (_look["void_deep"] as Color), (_look["void"] as Color), (_look["void"] as Color))
+	sketch.quad(Vector2(from.x, half), Vector2(to.x, half), to, Vector2(from.x, to.y), (_look["void"] as Color), (_look["void"] as Color), (_look["void"] as Color).lightened(0.06), (_look["void"] as Color).lightened(0.06))
 	for at: Vector2 in _voids:
 		for i in 5:
 			var star: Vector2 = (at + Vector2(_rng.randf_range(-0.7, 0.7), _rng.randf_range(-0.7, 0.7))) * tile
@@ -273,7 +293,7 @@ func _add_mists() -> void:
 		if crowded or not inside:
 			continue
 		var mist: Sprite2D = Art.light_sprite(Art.GLOW)
-		mist.modulate = VOID_GLOW
+		mist.modulate = (_look["mist"] as Color)
 		mist.scale = Vector2(1.0, 0.8) * tile * _rng.randf_range(3.0, 4.2) / Art.CELL_PX
 		mist.position = at * tile
 		add_child(mist)
@@ -322,14 +342,14 @@ func _draw_cliff(sketch: Sketch, plate: PackedVector2Array, depth: Vector2) -> v
 		if out.y < 0.02:
 			out = -out  # an upper edge: its wall is hidden, but keep the shape whole
 		var shade: float = 0.75 + 0.5 * maxf(0.0, -out.x)
-		sketch.quad(a, b, b + depth, a + depth, CLIFF * shade, CLIFF * shade, CLIFF_LOW * shade, CLIFF_LOW * shade)
+		sketch.quad(a, b, b + depth, a + depth, (_look["cliff"] as Color) * shade, (_look["cliff"] as Color) * shade, (_look["cliff_low"] as Color) * shade, (_look["cliff_low"] as Color) * shade)
 		sketch.line(PackedVector2Array([a, a + depth]), 0.6, Color(SEAM, 0.5))
-		sketch.line(PackedVector2Array([a + depth, b + depth]), 1.0, Color(0.62, 0.32, 0.95, 0.35), false, 1.5)
+		sketch.line(PackedVector2Array([a + depth, b + depth]), 1.0, Color(_look["cliff_rim"], 0.35), false, 1.5)
 
 
 ## The plate's face: lit from the upper left, with a bright rim there and a worn facet or a crack.
 func _draw_plate_top(sketch: Sketch, top: PackedVector2Array, middle: Vector2, bright: float) -> void:
-	var tint: Color = STONE.lerp(Color(0.2, 0.19, 0.33), _rng.randf() * 0.35) * bright
+	var tint: Color = (_look["stone"] as Color).lerp((_look["stone_2"] as Color), _rng.randf() * 0.35) * bright
 	tint.a = 1.0
 	var colors := PackedColorArray()
 	for p: Vector2 in top:
@@ -356,7 +376,7 @@ func _draw_plate_top(sketch: Sketch, top: PackedVector2Array, middle: Vector2, b
 		var a: Vector2 = top[i]
 		var b: Vector2 = top[(i + 1) % n]
 		var lit: float = ((a + b) / 2.0 - middle).normalized().dot(Vector2(-0.55, -0.83))
-		sketch.line(PackedVector2Array([a, b]), 1.0, Color(EDGE_LIT, 0.22 + 0.5 * maxf(0.0, lit)))
+		sketch.line(PackedVector2Array([a, b]), 1.0, Color((_look["rim"] as Color), 0.22 + 0.5 * maxf(0.0, lit)))
 
 
 # --- Lanes ------------------------------------------------------------------------------
@@ -439,35 +459,35 @@ func _roughened(shape: PackedVector2Array) -> PackedVector2Array:
 
 func _draw_lanes(sketch: Sketch) -> void:
 	var edges: Array = _lane_edges()
-	var glow := Color(Palette.HIVE, 0.0)
+	var glow := Color(_lane, 0.0)
 	var rings: bool = edges.any(func(edge: PackedVector2Array) -> bool: return Geometry2D.is_polygon_clockwise(edge))
 	for edge: PackedVector2Array in edges:  # light spilling onto the stone
 		# In-out: which side of the outline is stone.
 		var sideways: PackedVector2Array = _outward(edge)
-		_glow_band(sketch, edge, sideways, tile * 0.36, Color(Palette.HIVE, 0.4))
+		_glow_band(sketch, edge, sideways, tile * 0.36, Color(_lane, 0.4))
 	if rings:  # an island can't be cut out of one fill, so lay the floor along each lane
 		for path: PackedVector2Array in _lanes:
 			var middle: PackedVector2Array = _lane_middle(path)
 			var half: float = (LANE_HALF - 0.01) * tile
-			sketch.band(middle, Sketch.normals(middle, false), -half, half, LANE_FLOOR, LANE_FLOOR, false)
+			sketch.band(middle, Sketch.normals(middle, false), -half, half, (_look["lane_floor"] as Color), (_look["lane_floor"] as Color), false)
 	else:
 		for edge: PackedVector2Array in edges:
-			sketch.fill(edge, LANE_FLOOR)
+			sketch.fill(edge, (_look["lane_floor"] as Color))
 	for edge: PackedVector2Array in edges:
 		var sideways: PackedVector2Array = _outward(edge)
-		_glow_band(sketch, edge, sideways, -tile * 0.27, Color(Palette.HIVE, 0.55))
-		sketch.band(edge, sideways, 0.0, -tile * 0.1, Color(Palette.HIVE, 0.45), glow, true)
+		_glow_band(sketch, edge, sideways, -tile * 0.27, Color(_lane, 0.55))
+		sketch.band(edge, sideways, 0.0, -tile * 0.1, Color(_lane, 0.45), glow, true)
 		sketch.line(edge, tile * 0.075, Color(0.05, 0.02, 0.09, 0.85), true, tile * 0.02)
-		sketch.line(edge, tile * 0.045, Color(Palette.HIVE, 1.0), true, tile * 0.03)
-		sketch.line(edge, tile * 0.012, Color(1.0, 0.8, 0.96, 0.9), true)
+		sketch.line(edge, tile * 0.045, Color(_lane, 1.0), true, tile * 0.03)
+		sketch.line(edge, tile * 0.012, Color(_lane.lerp(Color.WHITE, 0.75), 0.9), true)
 	for path: PackedVector2Array in _lanes:
 		var middle: PackedVector2Array = _lane_middle(path)
-		sketch.line(middle, tile * 0.03, Color(Palette.HIVE, 0.3), false, tile * 0.12)
-		sketch.line(middle, tile * 0.025, Color(1.0, 0.42, 0.88, 0.75))
+		sketch.line(middle, tile * 0.03, Color(_lane, 0.3), false, tile * 0.12)
+		sketch.line(middle, tile * 0.025, Color(_lane.lerp(Color.WHITE, 0.12), 0.75))
 		_draw_chevrons(sketch, path)
 		# The way in from beyond the map glows brightest.
 		var into: Vector2 = (path[1] - path[0]).normalized()
-		sketch.disc(path[0] * tile, Vector2(1.5, 1.9) * tile, Color(Palette.HIVE, 0.42), glow, into.angle() - PI / 2.0)
+		sketch.disc(path[0] * tile, Vector2(1.5, 1.9) * tile, Color(_lane, 0.42), glow, into.angle() - PI / 2.0)
 
 
 ## Light fading away from an outline. Its far edge is smoothed so it doesn't fold over itself at corners.
@@ -521,8 +541,8 @@ func _draw_chevrons(sketch: Sketch, path: PackedVector2Array) -> void:
 			var tip: Vector2 = a + dir * (d + tile * 0.07)
 			var back: Vector2 = tip - dir * tile * 0.14
 			var mark := PackedVector2Array([back + side, tip, back - side])
-			sketch.line(mark, tile * 0.03, Color(Palette.HIVE, 0.35), false, tile * 0.05)
-			sketch.line(mark, tile * 0.034, Color(1.0, 0.5, 0.9, 0.95))
+			sketch.line(mark, tile * 0.03, Color(_lane, 0.35), false, tile * 0.05)
+			sketch.line(mark, tile * 0.034, Color(_lane.lerp(Color.WHITE, 0.22), 0.95))
 			d += tile
 
 
@@ -536,7 +556,7 @@ func _add_runners() -> void:
 			length += middle[i].distance_to(middle[i + 1])
 		for i in RUNNERS_PER_LANE:
 			var spark: Sprite2D = Art.light_sprite(Art.SPARK)
-			spark.modulate = Palette.HIVE
+			spark.modulate = _lane
 			spark.scale = Vector2.ONE * tile * 0.42 / Art.CELL_PX
 			add_child(spark)
 			_runners.append([spark, middle, length, length * i / RUNNERS_PER_LANE])
@@ -632,13 +652,13 @@ func _draw_tether(sketch: Sketch, path: Array, reach: float = 0.5) -> void:
 			continue
 		points.append((at + a * 0.3) * tile)  # a cut corner
 		points.append((at + b * 0.3) * tile)
-	sketch.line(points, tile * 0.03, Color(Palette.YOU, 0.2), false, tile * 0.09)
+	sketch.line(points, tile * 0.03, Color(_look["colony"], 0.2), false, tile * 0.09)
 	sketch.line(points, tile * 0.06, Color(SEAM, 0.8))
-	sketch.line(points, tile * 0.026, Color(Palette.YOU, 0.8))
+	sketch.line(points, tile * 0.026, Color(_look["colony"], 0.8))
 	for end: Vector2 in [points[0], points[points.size() - 1]]:
 		var size: float = tile * 0.055
 		sketch.fill(PackedVector2Array([end + Vector2(-size, -size), end + Vector2(size, -size), end + Vector2(size, size), end + Vector2(-size, size)]), Color(0.33, 0.42, 0.54))
-		sketch.disc(end, Vector2.ONE * size * 0.7, Color.WHITE, Palette.YOU, 0.0, 8)
+		sketch.disc(end, Vector2.ONE * size * 0.7, Color.WHITE, _look["colony"], 0.0, 8)
 
 
 # --- Growths ---------------------------------------------------------------------------------
@@ -668,7 +688,7 @@ func _draw_growths(sketch: Sketch) -> void:
 			grown += 1
 		elif _free(at, 0.45) and _spread(at, growths, 0.9) and _rng.randf() < 0.3:
 			if _rng.randf() < 0.45:
-				sketch.splinter(at * tile, tile * _rng.randf_range(0.14, 0.26), _rng.randf() * TAU, GLASS_TONES[_rng.randi() % 3])
+				sketch.splinter(at * tile, tile * _rng.randf_range(0.14, 0.26), _rng.randf() * TAU, _look["glass"][_rng.randi() % 3])
 			else:
 				var size: float = tile * _rng.randf_range(0.05, 0.11)
 				var pebble: PackedVector2Array = Sketch.oval(at * tile, Vector2(size, size * 0.85), _rng.randf() * TAU, 6)
@@ -685,14 +705,17 @@ static func _spread(at: Vector2, growths: Array, apart: float = 2.3) -> bool:
 
 func _draw_growth(sketch: Sketch, at: Vector2, room: float, index: int) -> void:
 	var size: float = clampf(room, tile * 0.42, tile * 0.8)
-	match index % 5 if index != 6 else 2:  # one rift is a wonder, two are wallpaper
+	var kind: int = index % 5
+	if kind == 1 and (index != 1 or not _look["rift"]):  # one rift is a wonder, two are wallpaper
+		kind = 2
+	match kind:
 		1:
 			_draw_rift(sketch, at, size)
 		3:
 			_draw_curl(sketch, at, size)
 			_draw_cluster(sketch, at + Vector2(size * 0.3, size * 0.55), size * 0.5, 3, index)
 		_:
-			if index % 5 == 2:  # a pool of still glass
+			if kind == 2:  # a pool of still glass
 				sketch.disc(at + Vector2(size * 0.35, size * 0.55), Vector2(size * 0.75, size * 0.36), Color(0.5, 0.62, 0.86, 0.75), Color(0.72, 0.8, 1.0, 0.45), -0.15)
 				sketch.line(Sketch.oval(at + Vector2(size * 0.35, size * 0.55), Vector2(size * 0.75, size * 0.36), -0.15), 1.2, Color(0.88, 0.92, 1.0, 0.8), true)
 			_draw_cluster(sketch, at + Vector2(0, size * 0.45), size, 7, index)
@@ -704,7 +727,7 @@ func _draw_growth(sketch: Sketch, at: Vector2, room: float, index: int) -> void:
 
 ## Crystals fanned out from one foot, the tallest in the middle, the front ones last.
 func _draw_cluster(sketch: Sketch, foot: Vector2, size: float, count: int, index: int) -> void:
-	sketch.disc(foot, Vector2(size * 1.25, size * 0.7), Color(0.6, 0.4, 1.0, 0.4), Color(0.5, 0.3, 1.0, 0.0))
+	sketch.disc(foot, Vector2(size * 1.25, size * 0.7), Color(_look["aura"], 0.4), Color(_look["aura"], 0.0))
 	sketch.disc(foot + Vector2(0, size * 0.06), Vector2(size * 0.7, size * 0.2), Color(0.03, 0.03, 0.08, 0.6), Color(0.03, 0.03, 0.08, 0.0))
 	var order: Array = range(count)
 	order.sort_custom(func(a: int, b: int) -> bool: return absf(a - (count - 1) / 2.0) < absf(b - (count - 1) / 2.0))
@@ -712,10 +735,10 @@ func _draw_cluster(sketch: Sketch, foot: Vector2, size: float, count: int, index
 		var off: float = (i - (count - 1) / 2.0) / maxf(1.0, (count - 1) / 2.0)
 		var height: float = size * (1.35 - 0.85 * absf(off)) * _rng.randf_range(0.85, 1.1)
 		sketch.crystal(foot + Vector2(off * size * 0.42, absf(off) * size * 0.16), size * _rng.randf_range(0.2, 0.27) * (1.2 - 0.35 * absf(off)),
-				height, off * 0.95 + _rng.randf_range(-0.08, 0.08), GLASS_TONES[(i + index) % 3])
+				height, off * 0.95 + _rng.randf_range(-0.08, 0.08), _look["glass"][(i + index) % 3])
 	for i in 4:
 		var angle: float = _rng.randf() * TAU
-		sketch.splinter(foot + Vector2(cos(angle) * size * _rng.randf_range(0.6, 0.95), sin(angle) * size * 0.35), size * _rng.randf_range(0.14, 0.24), _rng.randf() * TAU, GLASS_TONES[i % 3])
+		sketch.splinter(foot + Vector2(cos(angle) * size * _rng.randf_range(0.6, 0.95), sin(angle) * size * 0.35), size * _rng.randf_range(0.14, 0.24), _rng.randf() * TAU, _look["glass"][i % 3])
 
 
 ## A tear in the air: black inside, violet at its lips.
@@ -754,7 +777,7 @@ func _draw_curl(sketch: Sketch, at: Vector2, size: float) -> void:
 			middle.append(p)
 			left.append(p + Vector2(-width, 0))
 			right.append(p + Vector2(width, 0))
-		var tones: Array = GLASS_TONES[strand]
+		var tones: Array = _look["glass"][strand]
 		for i in 21:
 			sketch.quad(left[i], left[i + 1], middle[i + 1], middle[i], Color(tones[0], 0.92), Color(tones[0], 0.92), Color(tones[1], 0.85), Color(tones[1], 0.85))
 			sketch.quad(middle[i], middle[i + 1], right[i + 1], right[i], Color(tones[1], 0.85), Color(tones[1], 0.85), Color(tones[2], 0.9), Color(tones[2], 0.9))
@@ -766,14 +789,14 @@ func _draw_curl(sketch: Sketch, at: Vector2, size: float) -> void:
 ## A lit plaza around the Core, and the little machines that tend it.
 func _draw_colony(sketch: Sketch) -> void:
 	var core: Vector2 = _core * tile
-	var clear := Color(Palette.YOU_DEEP, 0.0)
-	sketch.disc(core, Vector2.ONE * tile * 2.1, Color(Palette.YOU_DEEP, 0.75), clear, 0.0, 48)
-	sketch.disc(core, Vector2.ONE * tile * 1.32, Color(0.05, 0.12, 0.19, 0.9), Color(0.05, 0.14, 0.21, 0.75), 0.0, 48)
+	var clear := Color(_look["colony_deep"], 0.0)
+	sketch.disc(core, Vector2.ONE * tile * 2.1, Color(_look["colony_deep"], 0.75), clear, 0.0, 48)
+	sketch.disc(core, Vector2.ONE * tile * 1.32, Color(_look["plaza"], 0.9), Color(_look["plaza"], 0.75), 0.0, 48)
 	for ring: Array in [[1.32, 1.6, 0.7], [1.42, 0.9, 0.4], [1.62, 1.0, 0.28]]:
-		sketch.line(Sketch.oval(core, Vector2.ONE * tile * float(ring[0]), 0.0, 56), float(ring[1]), Color(Palette.YOU, float(ring[2])), true)
+		sketch.line(Sketch.oval(core, Vector2.ONE * tile * float(ring[0]), 0.0, 56), float(ring[1]), Color(_look["colony"], float(ring[2])), true)
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		var at: Vector2 = core + corner * tile * 1.5
-		sketch.line(PackedVector2Array([at - Vector2(0, corner.y * tile * 0.28), at, at - Vector2(corner.x * tile * 0.28, 0)]), 1.6, Color(Palette.YOU, 0.45))
+		sketch.line(PackedVector2Array([at - Vector2(0, corner.y * tile * 0.28), at, at - Vector2(corner.x * tile * 0.28, 0)]), 1.6, Color(_look["colony"], 0.45))
 	for spot: Vector2 in DRONES:
 		_draw_drone(sketch, core + spot * tile, tile * 0.27)
 
@@ -790,5 +813,5 @@ func _draw_drone(sketch: Sketch, at: Vector2, size: float) -> void:
 	sketch.line(shell, 0.9, Color(0.1, 0.16, 0.26, 0.9), true)
 	sketch.line(PackedVector2Array([at + Vector2(-size, 0), at + Vector2(size, 0)]), 0.8, Color(0.25, 0.33, 0.45, 0.8))
 	sketch.disc(at, Vector2.ONE * size * 0.46, Color(0.07, 0.13, 0.22), Color(0.1, 0.18, 0.28), 0.0, 18)
-	sketch.disc(at, Vector2.ONE * size * 0.62, Color(Palette.YOU, 0.6), Color(Palette.YOU, 0.0), 0.0, 16)
-	sketch.disc(at, Vector2.ONE * size * 0.24, Color.WHITE, Palette.YOU, 0.0, 14)
+	sketch.disc(at, Vector2.ONE * size * 0.62, Color(_look["colony"], 0.6), Color(_look["colony"], 0.0), 0.0, 16)
+	sketch.disc(at, Vector2.ONE * size * 0.24, Color.WHITE, _look["colony"], 0.0, 14)

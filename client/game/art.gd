@@ -26,7 +26,24 @@ const MARK := Rect2(608, 8, 184, 184)
 const PUFF := Rect2(620, 220, 160, 160)
 const SOLID := Rect2(608, 210, 8, 8)
 
+## Whose something is. Your things are drawn in cyan; livery() turns that cyan to
+## a rival's amber on the GPU, so no sprite is drawn twice.
+const YOURS := "yours"
+const RIVAL := "rival"
+const LIVERY_SHADER := "shader_type canvas_item;
+varying vec4 tint;
+void vertex() { tint = COLOR; }
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	// How cyan it is: metal is barely, lights and trim fully.
+	float cyan = min(c.g, c.b) - c.r;
+	float lit = max(0.0, cyan - 0.03);
+	vec3 amber = c.rgb + lit * vec3(1.02, -0.62, -1.95);
+	COLOR = vec4(max(amber, vec3(0.0)), c.a) * tint;
+}"
+
 static var _cache: Dictionary = {}
+static var _livery: ShaderMaterial = null
 static var _additive: CanvasItemMaterial = null
 
 
@@ -63,6 +80,45 @@ static func pad() -> Texture2D:
 
 static func pad_light() -> Texture2D:
 	return texture("res://art/towers/pad_light.svg")
+
+
+static func tower_wreck() -> Texture2D:
+	return texture("res://art/towers/wreck.svg")
+
+
+static func unit(id: String) -> Texture2D:
+	return texture("res://art/units/%s.svg" % id)
+
+
+static func unit_part(id: String) -> Texture2D:
+	return texture("res://art/units/parts/%s.svg" % id)
+
+
+static func wall(broken: bool) -> Texture2D:
+	return texture("res://art/walls/wall_broken.svg" if broken else "res://art/walls/wall.svg")
+
+
+static func dome() -> Texture2D:
+	return texture("res://art/fx/dome.svg")
+
+
+static func damage() -> Texture2D:
+	return texture("res://art/fx/damage.svg")
+
+
+static func side_color(side: String) -> Color:
+	return Palette.RIVAL if side == RIVAL else Palette.YOU
+
+
+## The material that draws a side's things: null for yours, whose sprites are already cyan.
+static func livery(side: String) -> ShaderMaterial:
+	if side != RIVAL:
+		return null
+	if _livery == null:
+		_livery = ShaderMaterial.new()
+		_livery.shader = Shader.new()
+		_livery.shader.code = LIVERY_SHADER
+	return _livery
 
 
 static func core() -> Texture2D:
