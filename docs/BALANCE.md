@@ -54,7 +54,7 @@ The aim is about one raid in four succeeding against a careful player. Two thing
 
 7. **Two raids a day.** The build prompt limits computer raids on a base to 2 a day. One or two real threats an hour cannot come from them. It needs a higher limit, or threats away from the base that cost something, or real players. Invasions now add about 4 a day, but the player chooses when.
 8. **Hospital beds.** The prompt grows beds 30% a level; armies grow by a few supply a level. From about Nexus 8 the Hospital holds the whole army and nobody dies for lack of a bed. Starting at 6 beds (now applied) only delays that.
-9. **Farming.** The build prompt fixes the cut for hitting down at 20% a level beyond 2, with a 10% floor. With that cut the 25% target cannot be met below level 12. One of the two has to change. Recommendation: 35% a level beyond 2.
+9. **Farming.** The build prompt fixes the cut for hitting down at 20% a level beyond 2, with a 10% floor. With that cut the 25% target cannot be met below level 12. One of the two has to change. Recommendation: 29% a level beyond 2 (`modifiers.loot_down_per_level_bp` 2000 to 2900), which gives 22% at level 7, 13% at 9, 6% at 12 and 5% at 15 in the model.
 10. Items 2 and 3 have been applied by the rules agent as recommended: hitting down shrinks the carry, and a lost attack is a hit only at 40% base damage or a quarter of the garrison. The owner can still say no.
 
 **Not measured at this commit:** Nexus 15 against day 70 (a 12-hour, 30-day, 2-seed run was started), the hour-by-hour activity table, the gates and long marches in play, and anything beyond 12 days at 4 hours.
