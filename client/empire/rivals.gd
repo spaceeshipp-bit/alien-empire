@@ -109,10 +109,11 @@ static func _train(e: RefCounted, site: Dictionary, share_bp: int, pays: bool) -
 ## Trains up to count of a unit, as far as the colony can pay. Returns the seconds the player would need for it.
 static func _hire(e: RefCounted, site: Dictionary, id: String, count: int, pays: bool = true) -> int:
 	if pays:
-		for resource: String in e._units[id]["cost"]:
-			count = mini(count, int(site["res"][resource]) / HOUR / int(e._units[id]["cost"][resource]))
-		for resource: String in e._units[id]["cost"]:
-			site["res"][resource] = int(site["res"][resource]) - count * int(e._units[id]["cost"][resource]) * HOUR
+		var cost: Dictionary = e._unit_cost(id, site["level"])
+		for resource: String in cost:
+			count = mini(count, int(site["res"][resource]) / HOUR / int(cost[resource]))
+		for resource: String in cost:
+			site["res"][resource] = int(site["res"][resource]) - count * int(cost[resource]) * HOUR
 	if count <= 0:
 		return 0
 	site["units"][id] = int(site["units"].get(id, 0)) + count

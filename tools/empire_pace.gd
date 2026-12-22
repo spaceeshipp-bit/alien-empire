@@ -128,6 +128,9 @@ func _visit(t: int) -> void:
 		_did(t, "collect")
 	if _e.help()["blocked"] == "" and _e.call_help() == "":
 		_did(t, "call help")
+	var weak: bool = int(_e.status()["army_supply"]) * 10 < int(_e.status()["army_limit"]) * 7
+	if weak and t > 180:  # an army first: without one there's nothing to win
+		_train(t)
 	_upgrade(t)
 	for building: Dictionary in _e.buildings():
 		var left: int = int(building["upgrade_ends"]) - _e.clock()
@@ -137,7 +140,8 @@ func _visit(t: int) -> void:
 			break
 	if _e.heal() == "":
 		_did(t, "heal")
-	_train(t)
+	if not weak and _e.resources()["alloy"]["amount"] >= 250:
+		_train(t)
 	_rift(t)
 	_march(t)
 
@@ -177,8 +181,6 @@ func _price(building: Dictionary) -> int:
 
 
 func _train(t: int) -> void:
-	if _e.resources()["alloy"]["amount"] < 250:
-		return
 	for option: Dictionary in _e.trainable():
 		if option["blocked"] != "" or not MIX.has(option["unit"]):
 			continue
@@ -198,7 +200,7 @@ func _rift(t: int) -> void:
 	_playing_until = t + RIFT_BATTLE
 	var rift: Dictionary = _e.rift()
 	if rift["blocked"] == "":
-		var level: int = rift["level"] if int(rift["level"]) <= int(_e.nexus()) * 3 else rift["best"]
+		var level: int = rift["level"] if int(rift["level"]) <= 5 + int(_e.nexus()) * 2 else rift["best"]
 		_e.finish_rift(level, "bastion", {"cleared": true, "stars": 3})
 		_did(t, "rift")
 
@@ -274,11 +276,11 @@ func _wins(army: Dictionary, site: Dictionary) -> bool:
 	var ours: Array = []
 	var theirs: Array = []
 	for id: String in army:
-		ours.append(_e._unit_stack(id, army[id], 10000, 10000))
+		ours.append(_e._unit_stack(id, army[id], 10000, 10000, _e.nexus()))
 	var real: Dictionary = _e._site(site["id"])
 	var units: Dictionary = real["units"] if site["kind"] in ["monster", "nest"] else site["known"]["army"]
 	for id: String in units:
-		theirs.append(_e._unit_stack(id, units[id], real.get("power_bp", 10000), real.get("power_bp", 10000)))
+		theirs.append(_e._unit_stack(id, units[id], real.get("power_bp", 10000), real.get("power_bp", 10000), int(site["level"]) if site["kind"] == "rival" else 1))
 	if site["kind"] == "rival":
 		_e._tower_stacks(site["level"], site["known"]["towers"], 10000, theirs)
 	if not Fight.resolve(_e._c["fight"], ours, theirs)["won"]:

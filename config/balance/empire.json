@@ -118,8 +118,9 @@
   },
   "army": {
     "limit_supply": 40,
-    "limit_supply_per_barracks_level": 4,
-    "limit_supply_per_nexus_level": 5,
+    "limit_supply_per_barracks_level": 2,
+    "limit_supply_per_nexus_level": 3,
+    "cost_growth_bp": 12500,
     "train_speed_per_level_bp": 800,
     "shelter_supply": 30,
     "shelter_supply_per_nexus_level": 10,
@@ -131,7 +132,7 @@
       "id": "trooper_squad",
       "building": "barracks",
       "building_level": 1,
-      "cost": { "alloy": 13, "energy": 5 },
+      "cost": { "alloy": 32, "energy": 12 },
       "train_s": 8,
       "load": 20,
       "hp_x100": 10000,
@@ -143,7 +144,7 @@
       "id": "ghost_infiltrator",
       "building": "barracks",
       "building_level": 3,
-      "cost": { "alloy": 26, "energy": 19 },
+      "cost": { "alloy": 65, "energy": 47 },
       "train_s": 22,
       "load": 15,
       "hp_x100": 17000,
@@ -155,7 +156,7 @@
       "id": "aegis_walker",
       "building": "vehicle_factory",
       "building_level": 1,
-      "cost": { "alloy": 28, "energy": 17 },
+      "cost": { "alloy": 70, "energy": 42 },
       "train_s": 22,
       "load": 30,
       "hp_x100": 35000,
@@ -167,7 +168,7 @@
       "id": "bulwark_mech",
       "building": "vehicle_factory",
       "building_level": 2,
-      "cost": { "alloy": 40, "energy": 14 },
+      "cost": { "alloy": 100, "energy": 35 },
       "train_s": 26,
       "load": 60,
       "hp_x100": 44000,
@@ -179,7 +180,7 @@
       "id": "hornet_gunship",
       "building": "airfield",
       "building_level": 1,
-      "cost": { "alloy": 18, "energy": 18 },
+      "cost": { "alloy": 45, "energy": 45 },
       "train_s": 18,
       "load": 10,
       "hp_x100": 14000,
@@ -191,7 +192,7 @@
       "id": "breacher_titan",
       "building": "vehicle_factory",
       "building_level": 5,
-      "cost": { "alloy": 110, "energy": 60 },
+      "cost": { "alloy": 275, "energy": 150 },
       "train_s": 90,
       "load": 0,
       "hp_x100": 90000,
@@ -220,11 +221,11 @@
   "base_defense": {
     "slots": 10,
     "nexus_levels_per_slot": 3,
-    "towers_at_level_1": 1,
+    "towers_at_level_1": 3,
     "levels_per_tower": 3,
-    "level_growth_bp": 10600,
-    "tower_hp_x100": 26000,
-    "tower_attack_x100": { "pulse_turret": 1500, "plasma_torch": 1700, "railgun": 2000, "ion_disruptor": 1500, "flak_battery": 2600 },
+    "level_growth_bp": 10290,
+    "tower_hp_x100": 20800,
+    "tower_attack_x100": { "pulse_turret": 1200, "plasma_torch": 1360, "railgun": 1600, "ion_disruptor": 1200, "flak_battery": 2080 },
     "wall_hp_x100": 40000,
     "core_hp_x100": 60000,
     "order": [ "pulse_turret", "plasma_torch", "flak_battery", "ion_disruptor", "railgun" ]
@@ -335,8 +336,18 @@
       }
     ],
     "citadels": [
-      { "id": "war_voice", "x": 80, "y": 120 },
-      { "id": "ward_voice", "x": 160, "y": 120 }
+      {
+        "id": "war_voice",
+        "x": 80,
+        "y": 120,
+        "bonus": { "attack_bp": 1000, "defense_bp": 0, "march_speed_bp": 1500, "heal_time_bp": 0, "gather_bp": 0 }
+      },
+      {
+        "id": "ward_voice",
+        "x": 160,
+        "y": 120,
+        "bonus": { "attack_bp": 0, "defense_bp": 1000, "march_speed_bp": 0, "heal_time_bp": 2500, "gather_bp": 2500 }
+      }
     ],
     "regions": [
       { "id": "pale_waste", "x": 48, "y": 44 },
@@ -370,7 +381,8 @@
     "monster_supply_per_tier": 2,
     "nest_supply": 24,
     "nest_supply_per_tier": 3,
-    "alien_growth_bp": 10200,
+    "alien_growth_bp": 10500,
+    "pay_by_ring_bp": [ 34000, 20000, 10000 ],
     "monster_reward": { "alloy": 260, "energy": 120 },
     "nest_reward": { "alloy": 460, "energy": 240, "glass": 1 },
     "deposit_amount": 1500,
@@ -384,8 +396,8 @@
   "rivals": {
     "think_min_s": 1500,
     "think_max_s": 3600,
-    "garrison_supply": 18,
-    "garrison_supply_per_level": 2,
+    "garrison_supply": 34,
+    "garrison_supply_per_level": 1,
     "muster_bp": 20000,
     "regrow_bp": 2500,
     "level_up_s": 43200,
@@ -493,11 +505,11 @@
     ]
   },
   "rift": {
-    "difficulty_growth_bp": 10900,
+    "difficulty_step_bp": 200,
     "boss_every": 5,
     "stages": [ "landfall_01", "landfall_02", "landfall_03" ],
     "boss_stage": "landfall_04",
-    "first_clear": { "alloy": 120, "energy": 75, "glass": 3, "xp": 60 },
+    "first_clear": { "alloy": 80, "energy": 50, "glass": 3, "xp": 60 },
     "first_clear_growth_bp": 10800,
     "first_clear_growth_levels": 30,
     "repeat_bp": 2500,
