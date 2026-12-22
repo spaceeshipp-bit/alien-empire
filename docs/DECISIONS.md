@@ -666,6 +666,13 @@ Every design or technical decision, with its date, the options considered and th
 - **Departs from the build prompt:** its longest march is 20 minutes, across the whole map; `docs/ART.md`'s flat style. The owner's doc changes first.
 - **Before release:** confirm that the Higgsfield plan's terms allow commercial use of any AI-made art the game would ship.
 
+### D-051 · 2026-12-22 · Two thrones instead of one
+
+- **Decision (owner):** the world has two main objectives, not one, so that there is always conflict and equal opportunity to rule. Each gives its rulers its own bonus.
+- **Builder's proposal:** the War Voice (attack and marching) and the Ward Voice (defense, healing and gathering). One guild can't hold both. Everything about them is equal except the kind of bonus.
+- **To prove before it ships:** neither bonus is better (guilds should want both about equally), holding a citadel doesn't snowball, and the holder can be beaten.
+- **Replaces:** the single center in D-050 and the build prompt's Hive Core. The owner's doc changes first.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

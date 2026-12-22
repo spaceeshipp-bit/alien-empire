@@ -27,12 +27,17 @@ Status: draft, 2026-12-22. The first section is what the owner said. Everything 
 
 ## Proposed: the world
 
-Three rings, as in the build prompt, seen in `docs/art/concept/world_map_labeled.jpg`. Names are working names.
+Outer, middle and inner land, as in the build prompt's rings, but the inner land now surrounds each of two citadels. Names are working names.
 
 - **Outer ring:** new players start here, with small deposits, nests and rivals.
-- **Middle ring:** strongholds, big deposits, resonance storms that slow and wound armies, and six Relic Gates that guilds capture and hold. Holding gates opens the way inward.
+- **Middle ring:** strongholds, big deposits, resonance storms that slow and wound armies, and six relic gates that guilds capture and hold. Holding gates opens the way inward.
 - **Inner ring:** the richest and deadliest ground, for late-game bases and guild camps.
-- **The First Voice, at the center:** the citadel the Chorus sings from. It opens months into a server's life. Guilds fight their way in, then hold the throne against everyone else, season after season. It replaces the build prompt's Hive Core.
+- **Two citadels, not one center** (owner's decision, D-051), equal in size, reward and difficulty, the same distance from the outer ring:
+  - **The War Voice, in the west:** its rulers fight and march better. Red, jagged, loud.
+  - **The Ward Voice, in the east:** its rulers defend, heal and gather better. Pale, smooth, calm.
+  - A guild can hold only one, so there are always at least two ruling guilds, each with something the other wants. Both open at the same time, months into a server's life.
+  - Three relic gates guard the way to each. Between them lies no man's land, with the canyon bridges both sides need.
+  - The bonuses count toward the soft-capped pool, last only while the citadel is held, and are never sold. Exact numbers wait for the balance agent.
 - **Land bridges** are the only ways between rings, so they are worth blocking, camping on and breaking through.
 
 ## Proposed: how a fight goes
