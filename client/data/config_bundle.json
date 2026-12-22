@@ -1,5 +1,5 @@
 {
- "config_hash": "955ba82efb3616e529097e1274a8d0ab13ded4e991a621dd9387b69cbacdb7bb",
+ "config_hash": "2bd52cc1c21c6eada21902bc0fc9949a723859b3e517bac5e10e8d2f08f25361",
  "data": {
   "counters": {
    "counters": {
@@ -364,14 +364,16 @@
    },
    "economy": {
     "alloy_per_hour": 64,
+    "beds_without_hospital": 4,
     "energy_per_hour": 42,
     "glass_cap": 1000,
     "held_s": 28800,
-    "hospital_beds": 30,
+    "hospital_beds": 10,
     "secured": 1000,
     "storage": 5000
    },
    "fairness": {
+    "ai_field_raids_per_day": 6,
     "ai_raids_per_day": 2,
     "gatherer_loss_max_bp": 3000,
     "hits_per_attacker": 3,
@@ -447,10 +449,11 @@
     "alien_growth_bp": 10200,
     "deposit_amount": 1500,
     "deposit_respawn_s": 1800,
-    "deposits": 14,
+    "deposits": 10,
     "guildmates": 4,
     "height": 40,
-    "monster_respawn_s": 3600,
+    "hunts_per_tier": 8,
+    "monster_respawn_s": 1200,
     "monster_reward": {
      "alloy": 260,
      "energy": 120
@@ -541,6 +544,7 @@
      "landfall_02",
      "landfall_03"
     ],
+    "tired_repeat_bp": 1000,
     "yield_hours_max": 8,
     "yield_levels_max": 40,
     "yield_per_level": {
@@ -549,13 +553,17 @@
     }
    },
    "rivals": {
-    "dare_ratio_bp": 8000,
+    "dare_odds_bp": 9500,
     "garrison_supply": 18,
     "garrison_supply_per_level": 2,
+    "grudge_max": 30,
+    "grudge_per_hit": 10,
+    "guess_left_bp": 6000,
     "guild_gift_reinforce": 25,
-    "help_bp": 6000,
+    "help_bp": 3000,
     "level_up_growth_bp": 12500,
     "level_up_s": 43200,
+    "memory_s": 21600,
     "muster_bp": 20000,
     "names": {
      "guild": [
@@ -650,6 +658,21 @@
      "trooper_squad": 16
     },
     "waiting_s": 3600
+   },
+   "taper": {
+    "hunts_steps": [
+     20,
+     50
+    ],
+    "pays_bp": [
+     10000,
+     5000,
+     2000
+    ],
+    "raids_steps": [
+     15,
+     30
+    ]
    },
    "units": [
     {
