@@ -430,6 +430,12 @@ Every design or technical decision, with its date, the options considered and th
   - These are references, not assets: nothing from them ships until it is redrawn or cleared.
   - They were made with Higgsfield on the owner's plan. Before any of this art, or anything traced from it, ships, the plan's commercial-use terms must be confirmed and the shipped files logged in `docs/ASSET_LOG.md`.
 
+### D-040 · 2026-12-22 · M2 starts before the M0 phone check and the M1 playtest
+
+- **Decision:** M2 is built now on the session branch. The plan and its status are in `docs/milestones/M2.md`.
+- **Options:** wait for the phone check and the playtest.
+- **Reason:** the owner asked to continue building. As in D-033, this departs from the build prompt's rule to finish a milestone before the next. Nothing merges into `main` until M0 passes on the owner's phone, and M1's playtest and 60 fps check still have to happen. M2's APK contains everything M1 has, so one playtest can cover both.
+
 ### D-041 · 2026-12-22 · The combat rules of sim version 4: slow, reveal, mark, and a targeting rule per tower
 
 - **Decision:** version 3's rules (D-034, D-036) plus the build prompt's status effects and targeting choice, as `tools/reference/sim_model.py` states them in full. All six towers can now be built.

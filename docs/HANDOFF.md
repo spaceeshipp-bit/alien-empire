@@ -1,24 +1,14 @@
 # Builder handoff
 
-Updated 2026-11-23. Read this first, then `docs/ENGINEERING.md` (the standing rules and quality bar), `docs/milestones/M0.md`, `docs/DECISIONS.md` and the "Working rules for the AI builder" in `docs/BUILD_PROMPT.md`. This file is the current plan only: replace each step as it lands. Commits are named by subject, because cherry-picks give them new IDs on the milestone branch.
+Updated 2026-12-22. Read this first, then `docs/ENGINEERING.md` (the standing rules and quality bar), `docs/milestones/M0.md` and `M2.md`, `docs/DECISIONS.md` and the "Working rules for the AI builder" in `docs/BUILD_PROMPT.md`. This file is the current plan only: replace each step as it lands. Commits are named by subject, because cherry-picks give them new IDs on the milestone branch.
 
 ## Where things stand
 
-- **Paused, 2026-12-19.** The owner is finishing another project first and will come back to this one. Nothing is in flight:
-  - the session branch is pushed, and its last code commit is green in CI (run 53);
-  - the concept art for the planned look is saved and approved (D-039).
-
-  When work resumes, start with the owner actions below:
-  - the M0 phone check;
-  - the playtest of run 51's APK;
-  - the Performance test screenshot;
-  - D-038's build prompt wording.
-
-  Then continue with Step 3.
+- **Resumed, 2026-12-22, and M2 is under way** on the session branch (D-040). `docs/milestones/M2.md` says what's built, what isn't, and the known problems. The game now has three stages and an offline raid against three bases, on sim version 5.
 - **M0 is built and green in CI** on `m0-foundations`. `docs/milestones/M0.md` names the green `m0-foundations` run for this code.
 - **M0 is not done.** It's done when the owner's phone shows **Sim tests: ALL CHECKS PASS** and every Plugin Lab check passes (`docs/PLUGINS.md`). Nothing merges into `main` before that. Don't put M1 code on `m0-foundations`.
 - **M1 has started, on the builder's session branch** (D-033). The owner asked to be told when the game is ready to test, so M1 uses the recommended answers in `docs/milestones/M1.md`. The session branch no longer matches `m0-foundations`. A fix for M0 goes on the session branch as its own commit and is cherry-picked onto `m0-foundations`; M1 commits are never cherry-picked there.
-- **M1's battle runs on sim version 3** (D-036). The owner approved every design-review recommendation (D-038):
+- **M1's battle was built on sim version 3** (D-036). The owner approved every design-review recommendation (D-038):
   - the Railgun targets the toughest alien;
   - the next wave can be called early for a bonus;
   - a wave with no leak pays a bonus;
@@ -27,7 +17,7 @@ Updated 2026-11-23. Read this first, then `docs/ENGINEERING.md` (the standing ru
   The battle screen has the matching buttons. Every result is checked three ways: the core, the Python model, and the GDScript loaders with the library. The next step is the owner's playtest.
 - **Placeholder art is in** (D-031, D-032). Sprites drawn in code by `tools/art/sprites.py` are written to `client/art/`, with class colors checked for color-blind players. Final art comes later, when the owner says. The rules are in `docs/ART.md`.
 - **The sim is C++ in a GDExtension** (D-026). GDScript parses and checks inputs and wraps the core. The build prompt's "pure GDScript" line waits on the owner's doc (see Owner actions).
-- **What the phone checks now:**
+- **What the phone checks on `m0-foundations`:**
   - 35 unit tests;
   - 4 hand-written goldens;
   - 40 generated battles whose results come from an independent reference model (D-028), with 912 checkpoints.
@@ -63,7 +53,7 @@ After the phone passes, only docs may change before the merge. Anything else mea
 3. Run the review protocol over everything since the last review (`docs/ENGINEERING.md`). If a fix touches anything but docs, it needs a new APK and phone run first.
 4. Ask the owner to confirm. Then merge `m0-foundations` into `main` with a merge commit, and branch `m1-pve-slice` from `main`.
 
-### Step 3. M1 PvE slice (in progress)
+### Step 3. M1 PvE slice (built, waiting on the owner's playtest)
 
 The plan is `docs/milestones/M1.md`: scope, the questions with the recommendations M1 uses for now (D-033), defaults, systems with their files and tests, order of work and risks.
 
@@ -72,6 +62,13 @@ The plan is `docs/milestones/M1.md`: scope, the questions with the recommendatio
 3. CI builds an APK for every push, the session branch included. When the battle is playable, tell the owner it's ready to test and which run's APK to install.
 4. If the owner changes an answer, record it in `docs/DECISIONS.md` and update M1.md and the config.
 5. Once M0 has merged into `main`, branch `m1-pve-slice` from `main` (with the owner's go-ahead to push it) and bring the M1 commits across.
+
+### Step 4. M2 full combat (in progress)
+
+Follow `docs/milestones/M2.md`. Next:
+1. A stage with the Titan.
+2. The raid balance proposal, then the owner's answer.
+3. The owner's playtest of defending and raiding, and the phone's 60 fps check.
 
 ### Later milestones
 
@@ -96,7 +93,7 @@ Follow the build prompt's order. Standing concerns to carry forward:
 | Update your build prompt's Sim core line | D-026 changed it; the proposed wording is in D-026 | Your build prompt doc |
 | Change any of M1's answers if you want: M1 uses the recommendations for now (D-033) | Optional, any time before the M1 playtest ends | `docs/milestones/M1.md` |
 | Share the concept boards, if you'd like the placeholders to follow them more closely | Optional; final art later (D-031) | `docs/ART.md` |
-| Play the M1 battle from the newest green CI run on the session branch, and run Performance test on your low-end phone | M1's playtest and its 60 fps check | `docs/milestones/M1.md` |
+| Play the three stages and the raids from the newest green CI run on the session branch, and run Performance test on your low-end phone | M1's and M2's playtest and the 60 fps check | `docs/milestones/M2.md` |
 | Fold your design-review approvals into your build prompt: tower targeting defaults, calling a wave early, the clean-wave bonus, the Plasma Torch's 2.2 tiles and the mini-game rules | They change the build prompt (working rule 4); the proposed wording is in D-038 | Your build prompt doc |
 | Say which phone is your low-end test phone (M1-D) | M1 must hold 60 fps on a low-end phone | `docs/milestones/M1.md` |
 | Q8, Gradle cache terms | Optional | `docs/DECISIONS.md` |

@@ -19,7 +19,7 @@ func _ready() -> void:
 		get_tree().quit(0 if sim_ok and lab_ok and client_ok else 1)
 		return
 	var column: VBoxContainer = Ui.screen(self, "Alien Empire TD")
-	column.add_child(Ui.label("M1 test build · %s · %s · Godot %s" % [
+	column.add_child(Ui.label("M2 test build · %s · %s · Godot %s" % [
 		BuildInfo.label(), SimLibrary.label(), Engine.get_version_info()["string"],
 	], 22, Ui.MUTED))
 	column.add_child(Ui.button(Strings.t("menu.play"), func() -> void:
