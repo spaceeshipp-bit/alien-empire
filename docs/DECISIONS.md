@@ -430,6 +430,51 @@ Every design or technical decision, with its date, the options considered and th
   - These are references, not assets: nothing from them ships until it is redrawn or cleared.
   - They were made with Higgsfield on the owner's plan. Before any of this art, or anything traced from it, ships, the plan's commercial-use terms must be confirmed and the shipped files logged in `docs/ASSET_LOG.md`.
 
+### D-041 · 2026-12-22 · The combat rules of sim version 4: slow, reveal, mark, and a targeting rule per tower
+
+- **Decision:** version 3's rules (D-034, D-036) plus the build prompt's status effects and targeting choice, as `tools/reference/sim_model.py` states them in full. All six towers can now be built.
+  - **Order within a tick:** commands, spawns, moves, shield regen, **beacons**, tower shots, then releases and the rest as before. Beacons see where the aliens stand after this tick's moves, and every shot of the tick sees the beacons' work. A beacon counts from the tick it's placed and stops on the tick it's sold.
+  - **Slow** (Ion Disruptor, 20% for 2 s):
+    - Every hit slows, whatever its damage. A hit on tick *h* slows the moves of ticks *h* + 1 to *h* + 40. A splash would slow everything it hits.
+    - Each tower has one slow on an alien. Its next hit starts the time again and never adds to it. Slows of different towers add, up to `slow.max_total_bp` (40%).
+    - A slow outlives the tower that caused it. Upgrades don't change it.
+    - Movement counts in thousandths of a tile × 20 ticks × 10,000 and carries the remainder, so a slowed speed is never rounded.
+    - The duration is the ability's `slow_ms`, a new required field. 2,000 ms is a default until the owner answers Q5.
+  - **Reveal** (Sensor Beacon):
+    - A cloaked alien in range is revealed on that tick and for `reveal.linger_ms` (3 s, 60 ticks) after its last tick in range, even if the beacon is sold.
+    - Any tower whose counter rating against cloaked aliens isn't 0 can target a revealed one, and splash hits it too. It takes full damage: `unrevealed_damage_bp` no longer applies.
+  - **Mark** (Sensor Beacon):
+    - An alien in range on this tick takes `mark.damage_taken_bp` (10%) more from every hit. Two beacons mark no harder than one, and the mark ends as the alien leaves.
+    - **In the damage pipeline:** level damage, counter, cloak share, **mark**, shield, armor, floor. Damage × (10,000 + 1,000) ÷ 10,000, truncated once. So shield and hull both take the extra, and the 1-point floor stays 1 point.
+    - A beacon marks every class, cloaked and air included. The sim refuses `mark.stacks: true`.
+  - **Targeting:** First, Strongest, **Weakest** (the least full HP plus full shield) and **Fastest** (the highest speed under its slows, hits from earlier in the same tick included). Every rule breaks ties by the least distance left, then the lower id.
+  - **Retarget:** a fifth command, `retarget`, with a tile and a rule.
+    - It's free. On an empty tile it's refused and counted.
+    - It sets the tower's re-pick time to now, so its next shot picks by the new rule.
+    - A new tower starts with its type's rule; upgrades keep the player's choice.
+  - **Hash:** adds each tower's rule, and each alien's mark, the last tick it's revealed, and its live slows (tower, share, last tick) in tower id order.
+  - **Golden config:** re-frozen with `slow_ms` as its only change. New golden scenario: `g06_status_effects`. `SIM_VERSION` 4; the goldens are re-recorded through CI (D-008).
+- **Options:**
+  - one slow per alien, the strongest or the latest;
+  - a slowed speed rounded to whole thousandths a second;
+  - a mark that lasts a while after a hit or after leaving range;
+  - the mark on hull damage only, after armor;
+  - beacons that act after the towers or in id order among them;
+  - Weakest by HP left;
+  - a retarget that waits for the next re-pick, or costs credits.
+- **Reason:**
+  - **One slow per tower, added and capped:** the build prompt says slows stack from all sources to 40%. Two Disruptors reach the cap; a tower stacking with itself would reach it alone.
+  - **2 s:** a Disruptor fires every 0.625 s, so an alien stays slowed throughout its range and for 2 s past it. That rewards placing it ahead of the guns without holding a whole lane.
+  - **Mark while in range:** it needs no timer, and the beacon's range ring shows exactly where it works.
+  - **Mark before the shield:** "damage taken" covers shields too, and one multiplication on the raw hit rounds once.
+  - **Beacons before shots:** a tower never misses an alien the player can see inside a beacon's ring, and tower ids don't matter.
+  - **Weakest by full values:** it mirrors Strongest (D-036), so a tower finishes what it starts.
+- **Checks:**
+  - The fuzz compares the core with the model on battles with cloaked aliens under beacons, several slows, retargets and misuse. Its random configs now include evenly matched ones: before, only 2 of 500 battles had a slowed speed that wasn't a whole number, and a planted rounding bug went unseen.
+  - 16 planted bugs in the core, each caught: a slow one move too long; the cap ignored; the total not redone when a slow ends; a hit that doesn't restart its slow; a linger one tick short; marks that cancel in pairs; a mark that outlasts its range; the mark after the shield; beacons after the shots; a revealed alien still at the unrevealed share; Fastest blind to slows; Weakest by HP left; a retarget that waits for the old re-pick; Strongest read from the type, not the tower; a rounded slowed speed; an unchecked rule in the queue.
+  - **Landfall 01 is unchanged:** none of its towers has an effect. The reference builder still clears with 14 lives.
+  - **Speed:** on the builder's x86-64 workspace, a 180 s battle with 60 towers (10 beacons, 20 Disruptors) and 300 aliens too tough to die replays in about 50 ms, process start included. With 1,200 such aliens it takes about 125 ms, where the same battle without effect towers takes 104 ms and took 90 ms in version 3. Beacons search the spatial grid, and a tower that can't hit anything never searches.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |
@@ -438,7 +483,7 @@ Every design or technical decision, with its date, the options considered and th
 | Q2 | How many lives does a PvE stage start with? | 20 (D-033) | M1 playtest |
 | Q3 | Should real waves use spawn jitter (seeded, 0 to a few hundred ms per spawn)? | Off (D-033) | M1 playtest |
 | Q4 | Field tower range: +5% of base per level, or compounding? Sell refund: 70% of everything spent, or of the build cost? | Base, everything spent (D-033) | M1 playtest |
-| Q5 | How long does the Ion Disruptor's slow last, and does the Sensor Beacon mark while in range or per hit? | Not set | M2 |
+| Q5 | How long does the Ion Disruptor's slow last, and does the Sensor Beacon mark while in range or per hit? | 2 s, a knob in `towers.json`; it marks while in range (D-041) | M2 playtest |
 | Q6 | The game's package name (needs the title). | Test app uses `com.alienempiretd.pluginlab` | First Play upload of the game |
 | Q8 | CI's Gradle cache: keep the MIT-licensed basic cache, or accept Gradle's terms for the enhanced one (D-023)? | Basic | Any time |
 | Q9 | This project's own code and assets have no license: the repository is public, but all rights are reserved. Keep that, or choose a license, such as one for the code only? | All rights reserved | Before anyone outside contributes, and before release (M9) |
