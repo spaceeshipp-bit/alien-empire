@@ -707,6 +707,10 @@ Every design or technical decision, with its date, the options considered and th
   - A lost attack counts as a hit on a colony only if it did partial-breach damage or killed a quarter of the garrison's HP. The build prompt counts every hit, which would let a player use up a rival's daily hits with tiny armies.
   - A lost attack's report shows only what it fought.
   - Marches take half as long at Nexus 1 and 2, and three quarters at 3.
+  - Hitting down cuts loot 29% per level beyond 2, to the 10% floor. **Departs from the build prompt**, which has 20%: with that, farming far weaker colonies still paid too well.
+  - No invasion arrives once the player has been away for an hour. Computer raids on a base stay at 2 a day. The rest of the danger is on the map, where rivals may attack the player's camps and gathering teams up to 16 times a day.
+  - From Nexus 5, the next Nexus level needs every other building at the Nexus's level. Without that a player could rush the Nexus alone and reach 15 in about three weeks; the build prompt wants nobody there before day 70. Build time also grows 1.44 times a level instead of 1.4.
+  - Camps, gathering teams and gates cost a little alloy to hold.
 
 ## Open questions for the owner
 

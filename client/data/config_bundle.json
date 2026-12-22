@@ -1,5 +1,5 @@
 {
- "config_hash": "28597f01b330d6124bc7ad7091a321a60da1dce318414600a540b561d6410cfd",
+ "config_hash": "5abde482d182b0ddbd901225896354e61e011124d314772c78dd6bba8f2a47b0",
  "data": {
   "counters": {
    "counters": {
@@ -397,16 +397,18 @@
     "alloy_per_hour": 64,
     "beds_without_hospital": 3,
     "energy_per_hour": 42,
+    "gate_upkeep_bp": 1000,
     "glass_cap": 1000,
     "held_s": 28800,
     "hospital_beds": 6,
     "secured": 1000,
+    "site_upkeep_bp": 200,
     "storage": 5000
    },
    "fairness": {
-    "ai_field_raids_per_day": 6,
+    "ai_field_raids_per_day": 16,
     "ai_raids_per_day": 2,
-    "gatherer_loss_max_bp": 3000,
+    "gatherer_loss_max_bp": 6000,
     "hit_garrison_bp": 2500,
     "hits_per_attacker": 3,
     "hits_per_attacker_s": 43200,
@@ -495,7 +497,7 @@
    },
    "growth": {
     "beds_bp": 13000,
-    "build_time_bp": 14000,
+    "build_time_bp": 14400,
     "cost_bp": 14200,
     "early_cost_bp": [
      4000,
@@ -520,11 +522,13 @@
     ],
     "load_bp": 14200,
     "nexus_multiplier_bp": 20000,
+    "nexus_needs_others_from": 5,
     "production_bp": 12500,
     "secured_bp": 13500,
     "storage_bp": 14500
    },
    "invasions": {
+    "away_s": 3600,
     "back_s": 120,
     "call_every_s": 7200,
     "called_growth_bp": 1500,
@@ -723,7 +727,7 @@
     "dig_in_s": 43200,
     "loot_bonus_max_bp": 7500,
     "loot_down_free_levels": 2,
-    "loot_down_per_level_bp": 2000,
+    "loot_down_per_level_bp": 2900,
     "loot_min_bp": 1000,
     "loot_revenge_bp": 2500,
     "loot_up_max_bp": 5000,
