@@ -537,7 +537,7 @@ func trainable() -> Array:
 	var out: Array = []
 	for id: String in _units:
 		var unit: Dictionary = _units[id]
-		out.append({"unit": id, "building": unit["building"], "building_level": unit["building_level"], "cost": unit["cost"].duplicate(), "train_s": _train_seconds(id, 1),
+		out.append({"unit": id, "building": unit["building"], "building_level": unit["building_level"], "cost": _unit_cost(id, nexus()), "train_s": _train_seconds(id, 1),
 			"supply": unit["supply"], "class": unit["class"], "load": _carry_of({id: 1}, nexus()), "max": _train_max(id), "blocked": _train_blocked(id, 1)})
 	return out
 
@@ -581,6 +581,9 @@ func world(area: Array = []) -> Dictionary:
 			row["held_since"] = _holder(id).get("starts", 0)
 		elif site["kind"] == "citadel":
 			row["sealed"] = true
+			for voice: Dictionary in _c["map"]["citadels"]:
+				if voice["id"] == id:
+					row["bonus"] = voice["bonus"].duplicate()
 		out.append(row)
 	var held: Array = Roads.holders(self)
 	var ways: Array = []
@@ -755,7 +758,7 @@ func _power(id: String) -> int:
 	var stacks: Array = []
 	_tower_stacks(_owner_level(id), _towers_of(_owner_level(id), _c["base_defense"]["order"] if id == HOME else _site(id)["towers"]), FULL, stacks)
 	for unit: String in units:
-		stacks.append(_unit_stack(unit, units[unit], FULL, FULL))
+		stacks.append(_unit_stack(unit, units[unit], FULL, FULL, _owner_level(id)))
 	var sum: int = 0
 	for stack: Dictionary in stacks:
 		sum += int(stack["count"]) * Fight.isqrt(int(stack["hp_x100"]) * int(stack["attack_x100"]))
@@ -917,6 +920,14 @@ func _train_seconds(id: String, count: int) -> int:
 	return maxi(int(_units[id]["train_s"]) * count * FULL / speed, 1)
 
 
+## What one unit costs a colony of a level. Units grow stronger with the Nexus, as towers do, and dearer with it, so losing an army always hurts.
+func _unit_cost(id: String, level: int) -> Dictionary:
+	var out: Dictionary = {}
+	for resource: String in _units[id]["cost"]:
+		out[resource] = _grow(_units[id]["cost"][resource], _c["army"]["cost_growth_bp"], level - 1)
+	return out
+
+
 func _train_max(id: String) -> int:
 	var army: Dictionary = _c["army"]
 	var level: int = _level_of(_units[id]["building"])
@@ -924,8 +935,9 @@ func _train_max(id: String) -> int:
 		return 0
 	var supply: int = mini(int(army["max_batch_supply"]) + int(army["max_batch_supply_per_level"]) * (level - 1), _army_limit() - _army_supply())
 	var most: int = maxi(supply, 0) / int(_units[id]["supply"])
-	for resource: String in _units[id]["cost"]:
-		most = mini(most, int(_s["res"][resource]) / HOUR / int(_units[id]["cost"][resource]))
+	var cost: Dictionary = _unit_cost(id, nexus())
+	for resource: String in cost:
+		most = mini(most, int(_s["res"][resource]) / HOUR / int(cost[resource]))
 	return most
 
 
@@ -941,8 +953,9 @@ func _train_blocked(id: String, count: int) -> String:
 		if batch["building"] == building:
 			return "queue_busy"
 	var cost: Dictionary = {}
-	for resource: String in _units[id]["cost"]:
-		cost[resource] = int(_units[id]["cost"][resource]) * count
+	var one: Dictionary = _unit_cost(id, nexus())
+	for resource: String in one:
+		cost[resource] = int(one[resource]) * count
 	var why: String = _lacks(cost)
 	if why != "":
 		return why
@@ -960,8 +973,9 @@ func train(unit: String, count: int) -> String:
 	if why != "":
 		return why
 	var cost: Dictionary = {}
-	for resource: String in _units[unit]["cost"]:
-		cost[resource] = int(_units[unit]["cost"][resource]) * count
+	var one: Dictionary = _unit_cost(unit, nexus())
+	for resource: String in one:
+		cost[resource] = int(one[resource]) * count
 	_pay(cost)
 	_s["training"].append({"unit": unit, "count": count, "building": _units[unit]["building"], "starts": _s["clock"], "ends": int(_s["clock"]) + _train_seconds(unit, count)})
 	return ""
@@ -978,8 +992,9 @@ func _wounded() -> Dictionary:
 func _heal_cost(army: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for id: String in army:
-		for resource: String in _units[id]["cost"]:
-			out[resource] = int(out.get(resource, 0)) + int(army[id]) * int(_units[id]["cost"][resource])
+		var one: Dictionary = _unit_cost(id, nexus())
+		for resource: String in one:
+			out[resource] = int(out.get(resource, 0)) + int(army[id]) * int(one[resource])
 	for resource: String in out:
 		out[resource] = maxi(int(out[resource]) * int(_c["fight"]["heal_cost_bp"]) / FULL, 1)
 	return out
@@ -1383,14 +1398,14 @@ func _known_odds(target: String, army: Dictionary, commander: String) -> int:
 		if known["boosts"].has(boost["id"]):
 			ward = int(boost["defense_bp"])
 	return _odds(_attack_stacks(HOME, army, who, int(site["level"]) if is_base else 0, is_base and _grudge(HOME, target)),
-		_seen_stacks(known, site["level"], is_base, FULL + ward, FULL if is_base or not (site["kind"] in ["nest", "monster", "gate"]) else WorldMap.power_bp(self, site["level"])))
+		_seen_stacks(known, site["level"], is_base, FULL + ward, FULL if is_base or not (site["kind"] in ["nest", "monster", "gate"]) else WorldMap.power_bp(self, site["level"]), not (site["kind"] in ["nest", "monster", "gate"])))
 
 
 ## The defenders in a scout report, as stacks for the resolver.
-func _seen_stacks(seen: Dictionary, level: int, is_base: bool, stand_bp: int, growth_bp: int = FULL) -> Array:
+func _seen_stacks(seen: Dictionary, level: int, is_base: bool, stand_bp: int, growth_bp: int = FULL, site_has_owner: bool = true) -> Array:
 	var out: Array = []
 	for unit: String in seen["army"]:
-		out.append(_unit_stack(unit, seen["army"][unit], stand_bp * growth_bp / FULL, growth_bp))
+		out.append(_unit_stack(unit, seen["army"][unit], stand_bp * growth_bp / FULL, growth_bp, level if site_has_owner else 1))
 	if is_base:
 		_tower_stacks(level, seen["towers"], stand_bp, out)
 	return out
@@ -1425,7 +1440,7 @@ func _attack_stacks(owner: String, army: Dictionary, commander: String, their_le
 	var out: Array = []
 	for unit: String in army:
 		var bonus: int = _pool(_note(owner, "attack_bp") + _gates_of(owner) * int(_c["gates"]["attack_bp_each"]) + Rift.passive(self, owner, commander, _units[unit]["class"]))
-		out.append(_unit_stack(unit, army[unit], (FULL + bonus) * (FULL + attack_mod) / FULL, FULL + underdog))
+		out.append(_unit_stack(unit, army[unit], (FULL + bonus) * (FULL + attack_mod) / FULL, FULL + underdog, _owner_level(owner)))
 	return out
 
 
@@ -1780,7 +1795,7 @@ func _reward(site: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	var base: Dictionary = _c["map"][String(site["kind"]) + "_reward"]
 	for id: String in base:
-		out[id] = _grow(base[id], _c["map"]["reward_growth_bp"], int(site["level"]) - 1) if id != "glass" else int(base[id])
+		out[id] = WorldMap.far_pay(self, _grow(base[id], _c["map"]["reward_growth_bp"], int(site["level"]) - 1), site) if id != "glass" else int(base[id])
 	return out
 
 
@@ -1791,10 +1806,11 @@ func _pool(bonus_bp: int) -> int:
 	return full + (clampi(bonus_bp, rules["pool_full_bp"], rules["pool_half_until_bp"]) - int(rules["pool_full_bp"])) / 2
 
 
-## One stack for the resolver. boost_bp multiplies both its damage and its HP.
-func _unit_stack(id: String, count: int, attack_bp: int, hp_bp: int) -> Dictionary:
+## One stack for the resolver, with its owner's bonuses and level. Units grow by level as walls and towers do.
+func _unit_stack(id: String, count: int, attack_bp: int, hp_bp: int, level: int = 1) -> Dictionary:
 	var unit: Dictionary = _units[_aliens.get(id, id)]
-	return {"id": id, "kind": "unit", "class": unit["class"], "count": count, "hp_x100": int(unit["hp_x100"]) * hp_bp / FULL, "attack_x100": int(unit["attack_x100"]) * attack_bp / FULL,
+	var growth: int = _c["base_defense"]["level_growth_bp"]
+	return {"id": id, "kind": "unit", "class": unit["class"], "count": count, "hp_x100": _grow(unit["hp_x100"], growth, level - 1) * hp_bp / FULL, "attack_x100": _grow(unit["attack_x100"], growth, level - 1) * attack_bp / FULL,
 		"threat_bp": unit["threat_bp"], "siege_bp": unit["siege_bp"], "row": _unit_rows[unit["class"]], "boost_bp": (attack_bp + hp_bp) / 2}
 
 
@@ -1838,7 +1854,7 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 		group["stacks"] = []
 		for unit: String in group["units"]:
 			var growth: int = FULL if other != "" else int(site.get("power_bp", FULL))
-			var stack: Dictionary = _unit_stack(unit, group["units"][unit], stand * growth / FULL, growth)
+			var stack: Dictionary = _unit_stack(unit, group["units"][unit], stand * growth / FULL, growth, _owner_level(group["owner"]) if group["owner"] != "" else 1)
 			group["stacks"].append(stack)
 			defenders.append(stack)
 	if is_base:
