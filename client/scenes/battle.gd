@@ -4,6 +4,8 @@ extends Node2D
 ## next tick, the same commands a replay of the battle needs (D-034).
 ##
 ## User arguments, for CI and recordings:
+##   --stage <id>          which stage to play (default: the one picked on the
+##                         stage select, or the first)
 ##   --autoplay            a simple builder plays: the stage's reference layout,
 ##                         then upgrades, whenever the credits allow
 ##   --fast                run the whole battle at once (no waiting on frames)
@@ -19,8 +21,8 @@ const SimLibrary := preload("res://ui/sim_library.gd")
 const JsonFile := preload("res://sim/core/json_file.gd")
 const Stage := preload("res://sim/core/stage.gd")
 
-const STAGE_ID := "landfall_01"
-const BUNDLE := "res://data/config_bundle.json"
+const Campaign := preload("res://game/campaign.gd")
+
 const TICK := 1.0 / 20.0
 const MAX_TICKS_PER_FRAME := 8
 
@@ -29,6 +31,12 @@ var _config: RefCounted
 var _spec: RefCounted
 var _spec_data: Dictionary = {}
 var _stage: Dictionary = {}
+## The stage to play and every stage in order.
+var _stage_id: String = ""
+var _order: PackedStringArray = PackedStringArray()
+## The targeting rule each tower was just told to take, by tower id, until the
+## sim shows it: a second tap before the next tick cycles on from here.
+var _retargeted: Dictionary = {}
 var _map: MapView
 var _hud: Hud
 var _accumulator: float = 0.0
@@ -53,6 +61,10 @@ func _ready() -> void:
 	var out_at: int = args.find("--replay-out")
 	if out_at >= 0 and out_at + 1 < args.size():
 		_replay_out = args[out_at + 1]
+	_stage_id = Campaign.chosen
+	var stage_at: int = args.find("--stage")
+	if _stage_id.is_empty() and stage_at >= 0 and stage_at + 1 < args.size():
+		_stage_id = args[stage_at + 1]
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	_hud = Hud.new()
@@ -60,10 +72,15 @@ func _ready() -> void:
 	_hud.pause_pressed.connect(_on_pause)
 	_hud.resume_pressed.connect(_on_resume)
 	_hud.restart_pressed.connect(func() -> void: get_tree().reload_current_scene())
-	_hud.quit_pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/boot.tscn"))
+	_hud.quit_pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/stage_select.tscn"))
+	_hud.next_pressed.connect(func() -> void:
+		Campaign.chosen = Campaign.next_after(_order, _stage_id)
+		get_tree().reload_current_scene()
+	)
 	_hud.build_pressed.connect(_on_build)
 	_hud.upgrade_pressed.connect(_on_upgrade)
 	_hud.sell_pressed.connect(_on_sell)
+	_hud.retarget_pressed.connect(_on_retarget)
 	_hud.sheet_closed.connect(_deselect)
 	_hud.start_pressed.connect(func() -> void:
 		_started = true
@@ -87,16 +104,19 @@ func _ready() -> void:
 func _start() -> String:
 	if not SimLibrary.loaded():
 		return S.t("error.no_sim")
-	var bundle_file: Dictionary = JsonFile.read_dict(BUNDLE)
+	var bundle_file: Dictionary = JsonFile.read_dict(Campaign.BUNDLE)
 	if not bundle_file["ok"]:
 		return S.t("error.setup", [bundle_file["error"]])
 	var bundle: Dictionary = bundle_file["data"]
 	_config = load("res://sim/core/sim_config.gd").new()
 	if not _config.load_bundle(bundle):
 		return S.t("error.setup", ["; ".join(_config.errors)])
-	_stage = Stage.find(bundle, STAGE_ID)
+	_order = Campaign.ids(bundle)
+	if _stage_id.is_empty() and not _order.is_empty():
+		_stage_id = _order[0]
+	_stage = Stage.find(bundle, _stage_id)
 	if _stage.is_empty():
-		return S.t("error.setup", ["no stage " + STAGE_ID])
+		return S.t("error.setup", ["no stage " + _stage_id])
 	# Waves have no jitter in M1 (D-033), so the seed changes nothing yet; the
 	# server issues it from M4.
 	_spec_data = Stage.build_spec(_stage, 1 + (Time.get_ticks_usec() % 1000000))
@@ -163,6 +183,7 @@ func _step() -> void:
 	var credits_before: int = _battle.credits_x100
 	_battle.advance()
 	_map.on_tick(credits_before)
+	_retargeted.clear()  # every command queued before this tick has now run
 	if _battle.outcome != 0:
 		_finish()
 
@@ -264,9 +285,42 @@ func _show_sheet() -> void:
 		return
 	var tower_type: String = _config.tower_ids()[int(tower.type_index)]
 	var upgrade: int = int(tower.upgrade_cost_x100)
-	var targeting: String = _config.TARGETING[_config.tower(tower_type).targeting]
+	# The control shows once the sim has rules to choose from, on towers that shoot.
+	var can_retarget: bool = _config.TARGETING.size() > 2 and int(tower.damage_x100) > 0
 	_hud.show_tower(tower_type, int(tower.level), float(tower.damage_x100) / 100.0, float(tower.range_mt) / 1000.0,
-			-1 if upgrade < 0 else int(ceil(upgrade / 100.0)), int(tower.refund_x100) / 100, credits, targeting)
+			-1 if upgrade < 0 else int(ceil(upgrade / 100.0)), int(tower.refund_x100) / 100, credits,
+			_config.TARGETING[_targeting(tower)], can_retarget)
+
+
+## The rule a tower aims by, as an index into TARGETING: what the player just
+## asked for, else the sim's, else (a sim that doesn't say) its type's default.
+func _targeting(tower: Dictionary) -> int:
+	var default: int = _config.tower(_config.tower_ids()[int(tower.type_index)]).targeting
+	return int(_retargeted.get(int(tower.id), tower.get("targeting", default)))
+
+
+## Cycles the selected tower to the next targeting rule. The sheet stays as it
+## is, with its text changed in place, so nothing moves under the finger.
+func _on_retarget() -> void:
+	var tower: Dictionary = _map.tower_at(_map.selected)
+	if tower.is_empty() or _ended:
+		return
+	var rule: int = (_targeting(tower) + 1) % _config.TARGETING.size()
+	var problem: String = _battle.queue_command("retarget", _map.selected, _config.TARGETING[rule])
+	if not problem.is_empty():
+		_hud.toast(problem)
+		return
+	_retargeted[int(tower.id)] = rule
+	_run_before_start()
+	_hud.set_targeting(_config.TARGETING[rule])
+
+
+## Before the first wave the battle stands still, so a command would wait unseen
+## until Start: the tower wouldn't show and its credits wouldn't leave. One tick
+## runs it now, and takes 50 ms off the countdown to wave 1.
+func _run_before_start() -> void:
+	if not _started and not _ended:
+		_step()
 
 
 ## The class icons a tower's card shows: what it's strong against, and air if it can hit air.
@@ -309,6 +363,7 @@ func _on_build(tower_id: String) -> void:
 	if not problem.is_empty():
 		_hud.toast(problem)
 		return
+	_run_before_start()
 	_deselect()
 
 
@@ -323,6 +378,7 @@ func _on_upgrade() -> void:
 	if not problem.is_empty():
 		_hud.toast(problem)
 		return
+	_run_before_start()
 	_deselect()
 
 
@@ -333,6 +389,7 @@ func _on_sell() -> void:
 	if not problem.is_empty():
 		_hud.toast(problem)
 		return
+	_run_before_start()
 	_deselect()
 
 
@@ -382,10 +439,11 @@ func _finish() -> void:
 	var result: Dictionary = _battle.result()
 	# Only clearing every wave wins; running out of time with aliens left is a loss.
 	var won: bool = _battle.outcome == 1
-	# Stars for lives kept (build prompt, Story campaign): all three for 90% or
-	# more, two for half or more, one for clearing.
-	var kept: float = float(_battle.lives) / float(_spec_data["lives"])
-	var stars: int = 0 if not won else (3 if kept >= 0.9 else (2 if kept >= 0.5 else 1))
+	var stars: int = Campaign.stars_for(won, _battle.lives, int(_spec_data["lives"]))
+	if not _autoplay:  # a recording isn't the player's win
+		var save_problem: String = Campaign.record(_stage_id, stars)
+		if not save_problem.is_empty():
+			_hud.toast(S.t("error.save", [save_problem]))
 	var lines: PackedStringArray = PackedStringArray([S.t("end.stars", [stars]),
 			S.t("end.stats", [result["kills"], result["lives"], int(result["credits_x100"]) / 100]),
 			S.t("end.clean", [_clean_waves, _battle.wave_starts.size()])])
@@ -395,7 +453,8 @@ func _finish() -> void:
 			best_id = id
 	if best_id >= 0 and _map.built.has(best_id):
 		lines.append(S.t("end.best", [S.t("tower." + String(_map.built[best_id][0])), _map.kills_by_tower[best_id]]))
-	_hud.show_end(won, "\n".join(lines))
+	var next: String = Campaign.next_after(_order, _stage_id) if won else ""
+	_hud.show_end(won, "\n".join(lines), S.t("stage." + next) if not next.is_empty() else "")
 	print("Battle %s: %s at tick %d, lives %d, kills %d, credits %d, hash %s" % [
 		_stage["id"], result["outcome"], result["ticks"], result["lives"], result["kills"],
 		int(result["credits_x100"]) / 100, result["final_hash"]])

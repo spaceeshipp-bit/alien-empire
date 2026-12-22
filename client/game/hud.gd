@@ -7,6 +7,7 @@ extends Control
 signal build_pressed(tower_id: String)
 signal upgrade_pressed
 signal sell_pressed
+signal retarget_pressed
 signal sheet_closed
 signal pause_pressed
 signal start_pressed
@@ -15,6 +16,7 @@ signal speed_pressed
 signal resume_pressed
 signal restart_pressed
 signal quit_pressed
+signal next_pressed
 
 const Palette := preload("res://art/palette.gd")
 const Art := preload("res://game/art.gd")
@@ -24,6 +26,9 @@ const TOP_HEIGHT := 92.0
 const SHEET_HEIGHT := 178.0
 ## How long the call button stays off after the sheet changes or a wave is called.
 const CALL_LOCK_MS := 600
+## How long the end screen's buttons stay off: it opens by itself, under whatever
+## the player was tapping.
+const END_LOCK_MS := 600
 const TOAST_SECONDS := 1.6
 
 var _wave_label: Label
@@ -43,6 +48,11 @@ var _armed_card: String = ""
 var _last_lives: int = -1
 ## The idle sheet's button that calls the next wave early, while that sheet shows.
 var _call_button: Button
+## The tower sheet's targeting button and the line that spells the rule out,
+## while that sheet shows.
+var _aim_button: Button
+var _stats_label: Label
+var _stats_text: String = ""
 var _call_state: Array = [-1, 0, false]  # wave number, bonus, enabled
 ## Until this time (Time.get_ticks_msec()), the call button stays off: it shows
 ## where Start, Upgrade and Sell were a moment ago, so a double tap on one of
@@ -128,6 +138,15 @@ func _button(text: String, on_press: Callable, accent: Color = Palette.YOU) -> B
 	return button
 
 
+## Less padding, so a button can be 48 px tall and the tower sheet keeps to SHEET_HEIGHT.
+func _compact(button: Button) -> void:
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		var style := button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+		style.content_margin_top = 2
+		style.content_margin_bottom = 2
+		button.add_theme_stylebox_override(state, style)
+
+
 func _build_top_bar() -> void:
 	var bar := PanelContainer.new()
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -200,6 +219,8 @@ func _set_sheet(body: Control) -> void:
 	if _sheet_body != null:
 		_sheet_body.queue_free()
 	_call_button = null
+	_aim_button = null
+	_stats_label = null
 	_sheet_body = body
 	_sheet.add_child(body)
 
@@ -212,8 +233,10 @@ func show_start() -> void:
 	var hint := _label(S.t("build.start_hint"), 20, Palette.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(hint)
-	box.add_child(_button(S.t("build.start"), func() -> void: start_pressed.emit(), Palette.HIVE))
+	var start := _button(S.t("build.start"), func() -> void: start_pressed.emit(), Palette.HIVE)
+	box.add_child(start)
 	_set_sheet(box)
+	_lock_buttons([start], CALL_LOCK_MS)  # it lands where the build cards were
 
 
 func set_speed(speed: int) -> void:
@@ -296,7 +319,8 @@ func show_build(towers: Array, credits: int, armed: String = "") -> void:
 	row.add_theme_constant_override("separation", 10)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for t: Dictionary in towers:
-		row.add_child(_tower_card(t, credits >= int(t.cost)))
+		# Names shrink so five or six cards still fit side by side.
+		row.add_child(_tower_card(t, credits >= int(t.cost), 19 if towers.size() <= 4 else (16 if towers.size() == 5 else 14)))
 	var close := _button("×", func() -> void: sheet_closed.emit(), Palette.MUTED)
 	close.custom_minimum_size = Vector2(64, 0)
 	row.add_child(close)
@@ -304,7 +328,7 @@ func show_build(towers: Array, credits: int, armed: String = "") -> void:
 	_set_sheet(box)
 
 
-func _tower_card(t: Dictionary, affordable: bool) -> Control:
+func _tower_card(t: Dictionary, affordable: bool, name_size: int) -> Control:
 	var card := Button.new()
 	card.custom_minimum_size = Vector2(0, 150)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -352,7 +376,7 @@ func _tower_card(t: Dictionary, affordable: bool) -> Control:
 				Color.WHITE if affordable else Color(1, 1, 1, 0.35))
 	)
 	column.add_child(picture)
-	var name_label := _label(S.t("tower." + String(t.id)), 19, Palette.TEXT if affordable else Palette.MUTED)
+	var name_label := _label(S.t("tower." + String(t.id)), name_size, Palette.TEXT if affordable else Palette.MUTED)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(name_label)
 	var cost_text: String = S.t("build.confirm") if String(t.id) == _armed_card else S.t("build.cost", [t.cost])
@@ -374,21 +398,31 @@ func _tower_card(t: Dictionary, affordable: bool) -> Control:
 	return card
 
 
-## The tower menu: its name and level, its stats and what it aims at, upgrade and sell.
+## The tower menu: its name and level, a button that changes what it aims at (up
+## here, away from Sell), its stats, upgrade and sell.
 func show_tower(tower_id: String, level: int, damage: float, range_tiles: float, upgrade_cost: int,
-		refund: int, credits: int, targeting: String) -> void:
+		refund: int, credits: int, targeting: String, can_retarget: bool = false) -> void:
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 4)
 	var title_row := HBoxContainer.new()
 	var title := _label("%s · %s" % [S.t("tower." + tower_id), S.t("tower.level", [level])], 26, Palette.YOU)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_theme_constant_override("separation", 12)
 	title_row.add_child(title)
+	var aim: Button = null
+	if can_retarget:
+		aim = _button("", func() -> void: retarget_pressed.emit(), Palette.EYE)
+		aim.custom_minimum_size = Vector2(210, 48)
+		aim.add_theme_font_size_override("font_size", 22)
+		_compact(aim)
+		title_row.add_child(aim)
 	var close := _button("×", func() -> void: sheet_closed.emit(), Palette.MUTED)
 	close.custom_minimum_size = Vector2(56, 48)
+	_compact(close)
 	title_row.add_child(close)
 	box.add_child(title_row)
-	box.add_child(_label("%s · %s" % [S.t("tower.stats", ["%.1f" % damage, "%.2f" % range_tiles]),
-			S.t("tower.targets", [S.t("targeting." + targeting)])], 20, Palette.MUTED))
+	var stats := _label("", 20, Palette.MUTED)
+	box.add_child(stats)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 12)
 	var upgrade: Button
@@ -404,7 +438,21 @@ func show_tower(tower_id: String, level: int, damage: float, range_tiles: float,
 	sell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(sell)
 	box.add_child(buttons)
-	_set_sheet(box)
+	_set_sheet(box)  # clears the old sheet's parts first
+	_aim_button = aim
+	_stats_label = stats
+	_stats_text = S.t("tower.stats", ["%.1f" % damage, "%.2f" % range_tiles]) if damage > 0.0 else S.t(
+			"tower.support", ["%.2f" % range_tiles])
+	set_targeting(targeting if damage > 0.0 else "")
+
+
+## Changes the open tower sheet's targeting in place ("" for a tower that doesn't shoot).
+func set_targeting(rule: String) -> void:
+	if _aim_button != null and is_instance_valid(_aim_button):
+		_aim_button.text = S.t("tower.aim", [S.t("targeting.%s.short" % rule)])
+	if _stats_label != null and is_instance_valid(_stats_label):
+		_stats_label.text = _stats_text if rule.is_empty() else "%s · %s" % [
+				_stats_text, S.t("tower.targets", [S.t("targeting." + rule)])]
 
 
 func set_status(wave: int, waves: int, next_wave_seconds: int, lives: int, credits: int) -> void:
@@ -454,11 +502,15 @@ func show_pause() -> void:
 	], Palette.YOU)
 
 
-func show_end(won: bool, stats: String) -> void:
-	_show_overlay(S.t("end.won") if won else S.t("end.lost"), stats, [
-		[S.t("end.again"), func() -> void: restart_pressed.emit()],
-		[S.t("end.menu"), func() -> void: quit_pressed.emit()],
-	], Palette.YOU if won else Palette.DANGER)
+## next_stage names the stage a win leads to, or "" for none.
+func show_end(won: bool, stats: String, next_stage: String = "") -> void:
+	var actions: Array = []
+	if not next_stage.is_empty():
+		actions.append([S.t("end.next", [next_stage]), func() -> void: next_pressed.emit()])
+	actions.append([S.t("end.again"), func() -> void: restart_pressed.emit()])
+	actions.append([S.t("end.stages"), func() -> void: quit_pressed.emit()])
+	_show_overlay(S.t("end.won") if won else S.t("end.lost"), stats, actions,
+			Palette.YOU if won else Palette.DANGER, END_LOCK_MS)
 
 
 func hide_overlay() -> void:
@@ -467,7 +519,8 @@ func hide_overlay() -> void:
 		_overlay = null
 
 
-func _show_overlay(title: String, detail: String, actions: Array, accent: Color) -> void:
+## With lock_ms, the buttons turn on only after that long.
+func _show_overlay(title: String, detail: String, actions: Array, accent: Color, lock_ms: int = 0) -> void:
 	hide_overlay()
 	_overlay = ColorRect.new()
 	(_overlay as ColorRect).color = Color(0.02, 0.04, 0.08, 0.82)
@@ -489,5 +542,21 @@ func _show_overlay(title: String, detail: String, actions: Array, accent: Color)
 		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(info)
+	var buttons: Array = []
 	for action: Array in actions:
-		column.add_child(_button(action[0], action[1], accent))
+		var button := _button(action[0], action[1], accent)
+		column.add_child(button)
+		buttons.append(button)
+	if lock_ms > 0:
+		_lock_buttons(buttons, lock_ms)
+
+
+## Keeps buttons that just appeared off for ms milliseconds, so a tap meant for
+## what was there before can't press them. They may be gone by the time it ends.
+func _lock_buttons(buttons: Array, ms: int) -> void:
+	for button: Button in buttons:
+		button.disabled = true
+	await get_tree().create_timer(ms / 1000.0).timeout
+	for button: Variant in buttons:
+		if is_instance_valid(button):
+			button.disabled = false
