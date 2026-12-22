@@ -11,6 +11,7 @@ Status: draft, 2026-12-22. The first section is what the owner said. Everything 
 - Players send out scouts.
 - Attacks vary by the troops and vehicles trained in the base.
 - The base has a wide variety of buildings that are critical and special to this game.
+- The tower defense is a game inside the base. Its levels get harder and harder, how strong your commanders are matters to it, and it produces resources and other items you need to succeed.
 
 ## Proposed: how a fight goes
 
@@ -54,6 +55,14 @@ A base whose owner is offline defends with the troops at home, guild reinforceme
 | Simulation Dome | Home of the two planned mini-games, Red Team and Par Drills. |
 
 Chorus glass ties the side mode to the main game. It must stay inside the build prompt's rules: bonuses count toward the soft-capped pool, and none of it is sold.
+
+## Proposed: the Rift, the tower defense inside the base
+
+- **Levels without end.** Opened from the Rift Gate, one after another, each harder than the last. The four stages built so far are the first maps; later levels reuse and vary them, with a Cathedral every few levels.
+- **Commanders carry you further.** You pick one for each level. Their strength boosts your towers, and their ability can be fired during the battle. Difficulty depends on the level alone, never on your commanders, so a stronger commander always helps.
+- **Rewards.** A first clear pays the most: resources, Chorus glass, commander XP and sometimes a commander's shards. The deepest level cleared also sets an hourly yield the Rift Gate collects for you, so going deeper keeps paying.
+- **The loop.** Rift battles strengthen commanders and pay for the army; the same commanders lead marches on the map; the map pays for upgrades that take you deeper.
+- **Limits.** Repeats pay little, the yield has a cap, and commanders are never sold (build prompt). This replaces the rule that mini-games pay only from the daily budget (D-038, item 9) for the Rift; the owner's build prompt needs the same change.
 
 ## Proposed: the first version, on the phone only
 

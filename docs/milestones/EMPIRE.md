@@ -34,6 +34,11 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
 - Commands, each returning "" or a reason key: `upgrade(id)`, `build(type, slot)`, `train(unit, count)`, `heal()`, `send(order, target, army)`, `recall(march_id)`, `shelter(army)`, `unshelter()`, `set_boost(id)`
 - Orders for `send`: `attack`, `scout`, `gather`, `camp` (target is a tile), `reinforce`. Recalling a camp or a reinforcement brings it home.
 
+- The Rift and commanders (`docs/GAME_DIRECTION.md`), after the rest of the contract works:
+  - `commanders() -> [{"id", "level", "xp", "xp_next", "passive", "ability", "busy"}]`; `send` takes one as an optional last argument
+  - `rift() -> {"level", "best", "stage", "difficulty_bp", "first_clear", "repeat", "yield_per_hour", "waiting"}`
+  - `finish_rift(level, commander, result) -> Dictionary` of what was earned; `collect_rift()`
+
 A fight resolves by itself from unit types (the build prompt's cycle), numbers, towers, walls and boosts, and returns a report a player can learn from. The special enemy on the map (`rift`) and the Rift Gate building open the existing lane stages.
 
 First version: the twelve buildings listed in `docs/GAME_DIRECTION.md`. Numbers come from the build prompt where it has them; the rest are knobs in config, marked provisional.
