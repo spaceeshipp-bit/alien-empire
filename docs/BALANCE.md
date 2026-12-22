@@ -1,10 +1,57 @@
 # Competitive balance: what is measured, what fails, what the owner decides
 
-This is the balance record for the empire game (D-048 to D-052). It says what was measured, with what, how sure the result is, and what is still wrong. The numbers are for `config/balance/empire.json` at wt-sim commit `a2e91a7`. Rerun the checks after any change to that file.
+This is the balance record for the empire game (D-048 to D-052). It says what was measured, with what, how sure the result is, and what is still wrong. Sections 2 to 10 are for `config/balance/empire.json` at wt-sim commit `a2e91a7`; section 0 is for `5213fe4`. Rerun the checks after any change to that file.
 
-**The game is not balanced yet.** Five of the eleven fairness targets that can be checked today fail. Section 2 lists them. Nothing here should be read as "balanced" because one check passes.
+**The game is not balanced yet.** At the latest commit measured, three of the eleven checkable fairness targets fail, and raids on the player almost never succeed. Section 0 has the current state; section 2 has the state before the fixes. Nothing here should be read as "balanced" because one check passes.
 
 Every number the build prompt does not give is **provisional**: it is a starting point from a model, not from players.
+
+## 0. Where it stands now (wt-sim `5213fe4`)
+
+Sections 2 to 7 describe the game at `a2e91a7`, before the package in section 4 went in. They are kept because they are the evidence for the package. This section is the current state. It was measured in the real game with `tools/empire_balance_pace.py` (the rules agent's pace player, 4 hours a day, 12 days, 3 seeds per setting, at `513f99c`; `5213fe4` changes only the first four Nexus levels) and in the model, which agrees with the game at `5213fe4`.
+
+**Fixed by the package**
+
+| Target or measure | Before | Now |
+| --- | --- | --- |
+| Strength gap | passed only with defense unbeatable | 20.4% to 34.6% raw, 17.0% after modifiers: pass |
+| Underdog, 3 and 5 levels | 10% and 18% | 95% and 35%: pass (35% is exactly the target) |
+| Armies that beat a garrison of 40 / 60 / 80% of a march | level 13: 0 / 0 / 0 | 96 / 56 / 1 at level 5, 97 / 50 / 1 at 9, 91 / 39 / 0 at 13: no drift with level |
+| Even mix against rival bases | 100% at level 5, 0% at 13 | 72%, 37%, 47% at levels 5, 9, 13. Scouted: 100%. A careless player loses money |
+| Rift | hard wall at level 2 to 7 | linear, +2% a level |
+
+**Still failing**
+
+| What | Measured | Proposed, provisional |
+| --- | --- | --- |
+| Raiding pays (target 5 times) | Model: 1.3 to 3.8 times. Real game: 140 raids on rivals brought 3,127 loot for 64,800 of dead troops | Halve unit costs and double loads: 5.3 to 15.3 times in the model. Rivals now spend their own stock on troops and have nothing left to take: that is the rules agent's to fix |
+| Farming (target 25%) | 116% at level 7, 78% at 9, 38% at 12, 23% at 15 | Doubling loads gives 67 / 41 / 19 / 15%. Low levels also need a smaller share when hitting down |
+| Raids on the player succeed | 2 of 58 (3%). The coordinator's aim is about one in four | See below |
+| Economy | Sources 0.81 of sinks at Nexus 1 and 2, 1.05 to 1.42 after | Not addressed |
+
+I recommended unit costs of 4 times the old ones. **That was wrong**: it broke "Raiding pays". The halving above corrects it. A full army then costs 2.6 hours of production at Nexus 1, 6 at Nexus 5 and 9 at Nexus 9.
+
+**Raids on the player's base, real game.** Raiders bring one march. The player at home holds 2.7 marches at Nexus 9, and more with each level, so the threat fades as the player grows.
+
+| Army limit: supply per training-building level, per Nexus level | Raids | Fell | Fell while asleep | Worst night, hours of production |
+| --- | --- | --- | --- | --- |
+| 3, 4 (configured) | 58 | 2 (3%) | 0 of 32 | 1.6 |
+| 2, 3 | 50 | 3 (6%) | 1 of 26 | 2.6 |
+| 1, 2 (proposed) | 48 | 15 (31%) | 3 of 15 | 1.8 |
+
+At 1 and 2 the three seeds lost 10, 3 and 2 of 16 raids. Three seeds are too few to call 31% settled; the direction is not in doubt.
+
+**A night asleep.** Proposed limit, provisional: one night may cost at most **8 hours of production** (loot taken plus troops killed), which is what the base makes in that night. `empire_balance_pace.py` prints pass or fail against it. Worst night seen under any setting: 2.6 hours. Nights hurt a little (5 to 7 nights in 11 had a loss) and ruin nobody. Stores, buildings and secured stock are untouched by design.
+
+**Threats per hour.** 0.6 per active hour, counting fights for the player's camps and deposits. Those were lost 26 times in 31 and all together cost under one hour of production, so they are not real threats.
+
+**For the owner, added to section 8**
+
+7. **Two raids a day.** The build prompt limits computer raids on a base to 2 a day. The aim of one or two real threats an hour cannot be met by them. It needs either a higher limit, or threats away from the base that cost something (camps, gatherers, gates), or real players.
+8. **Hospital beds.** The prompt grows beds 30% a level. Armies grow by a few supply a level. From about Nexus 8 the Hospital holds the whole army and nobody ever dies for lack of a bed. Proposed start of 6 beds (from 10) only delays that.
+9. Item 2 (farming) and item 3 (sham hits) have been applied by the rules agent as recommended: hitting down shrinks the carry, and a lost attack is a hit only at 40% base damage or a quarter of the garrison. The owner can still say no.
+
+**Not measured at this commit:** earned speed-ups against the level-pace target (a 12-hour, 35-day run was started), the hour-by-hour activity table, and anything beyond 12 days.
 
 ## 1. How it is measured
 
@@ -15,6 +62,7 @@ Every number the build prompt does not give is **provisional**: it is a starting
 | `tools/empire_balance.py fight` | Units, best mixed strategies, numbers against quality, scouting, rival bases, exploits | 70 s |
 | `tools/empire_balance_world.py targets` | The fairness targets as pass or fail checks | 110 s |
 | `tools/empire_balance_world.py economy`, `raids`, `population`, `marathon`, `citadels`, `rift`, `thresholds` | The tables in this file. `--set a.b=value` tries a config change without editing the file | up to 110 s |
+| `tools/empire_balance_pace.py` | The real game on several seeds at once: every battle report, raids asleep and awake, what a night costs. `--set` tries a number | 3 to 5 min for 12 days, 3 seeds |
 | `tools/tests/test_empire_balance.py` | 12 tests of the tools themselves | 15 s |
 | `tools/empire_pace.gd` (the rules agent's) | One player in the real game for 60 days | 10 to 25 min |
 
