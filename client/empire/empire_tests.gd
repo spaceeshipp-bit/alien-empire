@@ -628,6 +628,13 @@ static func _rift(expect: Callable) -> void:
 	var rift: Dictionary = e.rift()
 	expect.call([rift["level"], rift["best"], rift["difficulty_bp"], rift["yield_per_hour"]["alloy"]], [1, 0, 10000, 0], "the first level")
 	expect.call(e.finish_rift(3, "bastion", {"cleared": true})["blocked"], "too_deep", "no skipping")
+	e._s["commanders"]["bastion"]["level"] = 11
+	var lane: Dictionary = e.rift_battle(6, "bastion")
+	expect.call([lane["stage"], lane["rift"]["difficulty_bp"], lane["rift"]["all_towers_bp"], lane["rift"]["tower_bonus_bp"]], ["landfall_03", 11000, 3000, {"railgun": 586}],
+		"level 6 with a level 11 commander")
+	expect.call([lane["rift"]["ability"]["type"], lane["rift"]["ability"]["damage_x100"]], ["orbital_strike", 26000], "whose strike grows too")
+	expect.call(e.rift_battle(1, "")["rift"], {"difficulty_bp": 10000, "all_towers_bp": 0, "tower_bonus_bp": {}}, "nobody commands")
+	e._s["commanders"]["bastion"]["level"] = 1
 	expect.call(e.finish_rift(1, "bastion", {"cleared": false})["resources"], {}, "a loss pays nothing")
 	var paid: Dictionary = e.finish_rift(1, "bastion", {"cleared": true, "stars": 2})
 	expect.call([paid["first"], paid["resources"], paid["xp"]], [true, {"alloy": rift["first_clear"]["alloy"], "energy": rift["first_clear"]["energy"], "glass": rift["first_clear"]["glass"]}, rift["first_clear"]["xp"]], "a first clear pays what it said")

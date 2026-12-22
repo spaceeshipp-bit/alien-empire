@@ -113,6 +113,21 @@ counter c starts at 0; a tick does, in order:
    the outcome is decided. The battle is lost at 0 lives; otherwise cleared when
    every planned alien has spawned and none is left; otherwise it times out when
    the counter reaches max_ticks.
+
+A Rift level adds three things (D-054):
+- Difficulty: after its wave's scaling, an alien's HP and shield are x
+  difficulty_bp // 10000, the HP at least 1 and both at most 1,000,000,000.
+- The commander's damage share: a tower's level damage x its type's share //
+  10000, at most 1,000,000,000, before the counter rating.
+- The ability, a command in step 1. Before its ready tick it's refused; it's
+  ready again cooldown_ticks after a use. A strike hits every alien within its
+  radius of the tile's center, cloaked or not, with its damage: the mark counts,
+  then shield and hull as for a tower without a multiplier or pierce. Its kills
+  pay and count, and what they release joins at once, before step 2. A pulse
+  sets the shield of every alien in its radius to 0, counts as a hit for regen,
+  and holds it: its speed is 0 on this move and the next duration_ticks - 1. A
+  rally makes every tower gain shots_per_s_x100 x (10000 + rate) // 10000 on
+  this tick and the next duration_ticks - 1.
 """
 from __future__ import annotations
 
@@ -129,7 +144,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 from gen_vectors import Rng  # noqa: E402  (the Python twin of the sim's generator)
 
-MODEL_SIM_VERSION = 5
+MODEL_SIM_VERSION = 6
 TICK_RATE = 20
 CHECKPOINT_TICKS = 100
 SHOT_CHARGE = 2000
@@ -137,7 +152,8 @@ MAX_STAT = 1_000_000_000
 CLOAKED = 4
 OUTCOMES = ("running", "cleared", "timed_out", "lost")
 RUNNING, CLEARED, TIMED_OUT, LOST = 0, 1, 2, 3
-PLACE, UPGRADE, SELL, CALL_WAVE, RETARGET = 1, 2, 3, 4, 5
+PLACE, UPGRADE, SELL, CALL_WAVE, RETARGET, USE_ABILITY = 1, 2, 3, 4, 5, 7
+STRIKE, PULSE, RALLY = 1, 2, 3
 FIRST, STRONGEST, WEAKEST, FASTEST = 0, 1, 2, 3
 FULL_BP = 10000
 
@@ -220,6 +236,7 @@ class Alien:
     slows: dict = field(default_factory=dict)  # tower id -> (share, tick of its last hit, ticks it lasts)
     seen: int | None = None  # the last tick a beacon had it in range, if it's cloaked
     marked: bool = False
+    held_until: int = 0  # it stands still on the moves of every tick before this
 
     def live_slows(self, move_tick: int) -> list[tuple[int, int, int]]:
         """(tower id, share, last tick) of each slow on the move of move_tick, by tower id."""
@@ -227,6 +244,8 @@ class Alien:
 
     def pace(self, move_tick: int, slow_max_bp: int) -> int:
         """Its speed on the move of move_tick, in mt per second x 10000."""
+        if move_tick < self.held_until:
+            return 0
         return self.speed * (FULL_BP - min(slow_max_bp, sum(bp for _, bp, _ in self.live_slows(move_tick))))
 
 
@@ -366,7 +385,9 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
     aliens: list[Alien] = []
     towers: list[Tower] = []
     s = {"tick": 0, "next_id": 1, "next_tower": 1, "plan": 0, "cmd": 0, "spawned": 0, "leaked": 0,
-         "leaked_lives": 0, "lives": case.lives, "credits": case.credits * 100, "kills": 0, "refused": 0, "updates": 0}
+         "leaked_lives": 0, "lives": case.lives, "credits": case.credits * 100, "kills": 0, "refused": 0, "updates": 0,
+         "ready": 0, "rally": 0}
+    rift = case.rift
 
     def new_alien(enemy_index: int, lane_index: int, hp_bp: int, credits_bp: int, distance: int, wave: int) -> None:
         e = enemies[enemy_index]
@@ -381,6 +402,9 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
             kill_credits=min(e.kill_credits_x100 * credits_bp // 10000, MAX_STAT), hp_bp=hp_bp, credits_bp=credits_bp,
             last_hit=s["tick"], start=distance, distance=distance, wave=wave,
         )
+        if rift is not None:
+            a.hp = max(1, min(a.hp * rift.difficulty_bp // 10000, MAX_STAT))
+            a.shield = a.max_shield = min(a.shield * rift.difficulty_bp // 10000, MAX_STAT)
         a.max_hp = a.hp
         a.x, a.y = path.position(distance)
         s["next_id"] += 1
@@ -409,22 +433,64 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
 
     released: list[Alien] = []
 
+    def damage_of(tower: Tower) -> int:
+        damage = level_damage(towers_cfg[tower.type_index], up, tower.level)
+        return damage if rift is None else min(damage * rift.tower_bp[tower.type_index] // 10000, MAX_STAT)
+
+    def killed(a: Alien) -> None:
+        a.dead = True
+        s["credits"] += a.kill_credits
+        s["kills"] += 1
+        pending[a.wave] -= 1
+        if enemies[a.type_index].release_index >= 0:
+            released.append(a)
+
+    def resolve_deaths() -> None:
+        for a in released:
+            e = enemies[a.type_index]
+            for _ in range(e.release_count):
+                new_alien(e.release_index, a.lane_index, a.hp_bp, a.credits_bp, a.distance, a.wave)
+            pending[a.wave] += e.release_count
+        released.clear()
+        aliens[:] = [a for a in aliens if not a.dead]
+
+    def use_ability(cmd, c: int) -> None:
+        if c < s["ready"]:
+            s["refused"] += 1
+            return
+        power = rift.ability
+        s["ready"] = c + power.cooldown_ticks
+        if power.kind == RALLY:
+            s["rally"] = c + power.duration_ticks
+            return
+        x, y = cmd.col * 1000 + 500, cmd.row * 1000 + 500
+        for a in aliens:
+            if not in_reach(x, y, a, power.radius_mt):
+                continue
+            a.last_hit = c
+            a.regen = 0
+            if power.kind == PULSE:
+                a.shield = 0
+                a.held_until = max(a.held_until, c + power.duration_ticks)
+                continue
+            a.shield, hull = hit_result(power.damage_x100, 10000, False, 0, a.shield, 10000, enemies[a.type_index].armor,
+                                        0, rules, rules.mark_bp if a.marked else 0)
+            a.hp -= hull
+            if hull and a.hp <= 0:
+                killed(a)
+        resolve_deaths()
+
     def hit(tower: Tower, t, a: Alien) -> None:
         a.last_hit = s["tick"]
         a.regen = 0
-        a.shield, hull = hit_result(level_damage(t, up, tower.level), t.rating_bp[a.class_index], hidden(a),
+        a.shield, hull = hit_result(damage_of(tower), t.rating_bp[a.class_index], hidden(a),
                                     t.unrevealed_bp, a.shield, t.shield_mult_bp, enemies[a.type_index].armor,
                                     t.pierce_bp, rules, rules.mark_bp if a.marked else 0)
         if t.slow_bp:
             a.slows[tower.id] = (t.slow_bp, s["tick"], t.slow_ticks)
         a.hp -= hull
         if hull and a.hp <= 0:
-            a.dead = True
-            s["credits"] += a.kill_credits
-            s["kills"] += 1
-            pending[a.wave] -= 1
-            if enemies[a.type_index].release_index >= 0:
-                released.append(a)
+            killed(a)
 
     def state_hash(outcome: int) -> str:
         out = bytearray()
@@ -458,6 +524,9 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
         for w in range(len(starts)):
             for v in (starts[w], pending[w], leaked_wave[w], done[w]):
                 add(v)
+        if rift is not None:
+            for v in (s["ready"], s["rally"], *(a.held_until for a in aliens)):
+                add(v)
         return hashlib.sha256(bytes(out)).hexdigest()
 
     def apply_command(cmd, c: int) -> None:
@@ -473,6 +542,9 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
             rest = [(t - skip if grp.wave_index in waiting else t, pos, grp) for t, pos, grp in plan[s["plan"]:]]
             plan[s["plan"]:] = sorted(rest, key=lambda e: (e[0], e[1]))
             s["credits"] += min(skip * case.call_credits_per_s * 100 // TICK_RATE, case.call_credits_max * 100)
+            return
+        if cmd.kind == USE_ABILITY:
+            use_ability(cmd, c)
             return
         tile = (cmd.col, cmd.row)
         assert tile in tiles, "the model only plays battles the core accepts"
@@ -591,15 +663,12 @@ def run(case, credits_trace: list | None = None, bot=None) -> Result:
                                 hit(tower, t, a)
                     else:
                         hit(tower, t, target)
-            tower.charge = min(tower.charge + t.shots_per_s_x100, SHOT_CHARGE)
+            gain = t.shots_per_s_x100
+            if c < s["rally"]:
+                gain = gain * (FULL_BP + rift.ability.rate_bp) // FULL_BP
+            tower.charge = min(tower.charge + gain, SHOT_CHARGE)
         # 6. Released aliens join; the dead leave
-        for a in released:
-            e = enemies[a.type_index]
-            for _ in range(e.release_count):
-                new_alien(e.release_index, a.lane_index, a.hp_bp, a.credits_bp, a.distance, a.wave)
-            pending[a.wave] += e.release_count
-        released.clear()
-        aliens[:] = [a for a in aliens if not a.dead]
+        resolve_deaths()
         # 6b. Waves finish, in index order: a clean one pays its bonus.
         for w in range(len(starts)):
             if not done[w] and pending[w] == 0:

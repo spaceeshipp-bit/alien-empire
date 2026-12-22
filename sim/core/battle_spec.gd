@@ -22,7 +22,10 @@ const MAX_BUILD_TILES: int = 4096
 const MAX_TOWERS_ALLOWED: int = 64
 const MAX_COMMANDS: int = 100000
 ## Command types this sim version understands (D-034, D-036, D-041).
-const KNOWN_COMMANDS := ["place", "upgrade", "sell", "call_wave", "retarget"]
+const KNOWN_COMMANDS := ["place", "upgrade", "sell", "call_wave", "retarget", "ability"]
+## A commander's abilities, by their number in the core (D-054).
+const ABILITIES := {"orbital_strike": 1, "emp_pulse": 2, "rally": 3}
+const MAX_BONUS_BP: int = 90000
 const MAX_WALLS: int = 1000
 const MAX_NEXUS_LEVEL: int = 100
 
@@ -56,6 +59,22 @@ class Command:
 	## The unit a deploy sends and its lane; "" and -1 for the other kinds.
 	var unit_id: String = ""
 	var lane_index: int = -1
+
+
+## A Rift level: its difficulty and what the commander brings (D-054).
+class Rift:
+	extends RefCounted
+	var difficulty_bp: int = 10000
+	## Added to every tower's damage, and to one type's by tower id.
+	var all_towers_bp: int = 0
+	var tower_bonus_bp: Dictionary = {}
+	## A key of ABILITIES, or "" for none.
+	var ability: String = ""
+	var cooldown_ticks: int = 1
+	var radius_mt: int = 0
+	var damage_x100: int = 0
+	var duration_ticks: int = 0
+	var rate_bp: int = 0
 
 
 class BaseTower:
@@ -97,6 +116,8 @@ var air_paths: Array = []
 var groups: Array[Group] = []
 var commands: Array[Command] = []
 var total_spawns: int = 0
+## Set for a Rift level, or null.
+var rift: Rift = null
 ## Raids only (mode "raid", D-045).
 var is_raid: bool = false
 var core := Vector2i.ZERO
@@ -120,6 +141,9 @@ func parse(spec: Dictionary) -> bool:
 		r.fail("spec.mode", "expected pve or raid")
 	battle_seed = r.get_int(spec, "seed", "spec", 0, MAX_SEED)
 	max_ticks = r.get_ticks(spec, "max_ms", "spec", 50, MAX_BATTLE_MS)
+	rift = null
+	if spec.has("rift") and is_raid:
+		r.fail("spec.rift", "a raid has none")
 	if is_raid:
 		tower_ids = PackedStringArray()
 		build_tiles = []
@@ -137,6 +161,8 @@ func parse(spec: Dictionary) -> bool:
 	_parse_towers(r, r.get_array(spec, "towers", "spec"))
 	_parse_map(r, r.get_dict(spec, "map", "spec"))
 	_parse_waves(r, r.get_array(spec, "waves", "spec"))
+	if spec.has("rift"):
+		_parse_rift(r, r.get_dict(spec, "rift", "spec"))
 	_parse_commands(r, r.get_array(spec, "commands", "spec"))
 	errors = r.errors
 	return errors.is_empty()
@@ -266,6 +292,28 @@ func _parse_waves(r: DataReader, waves: Array) -> void:
 		r.fail("spec.waves", "%d spawns is over the limit of %d" % [total_spawns, MAX_SPAWNS])
 
 
+func _parse_rift(r: DataReader, d: Dictionary) -> void:
+	rift = Rift.new()
+	rift.difficulty_bp = r.get_int(d, "difficulty_bp", "spec.rift", 1, MAX_SCALE_BP)
+	rift.all_towers_bp = r.get_int(d, "all_towers_bp", "spec.rift", 0, MAX_BONUS_BP / 2)
+	var bonuses: Dictionary = r.get_dict(d, "tower_bonus_bp", "spec.rift")
+	for id: Variant in bonuses:
+		rift.tower_bonus_bp[String(id)] = r.get_int(bonuses, String(id), "spec.rift.tower_bonus_bp", 0, MAX_BONUS_BP / 2)
+	if not d.has("ability"):
+		return
+	var a: Dictionary = r.get_dict(d, "ability", "spec.rift")
+	var path: String = "spec.rift.ability"
+	rift.ability = r.get_string(a, "type", path)
+	if not ABILITIES.has(rift.ability):
+		r.fail(path + ".type", "expected one of %s" % ", ".join(ABILITIES.keys()))
+		rift.ability = ""
+	rift.cooldown_ticks = r.get_ticks(a, "cooldown_ms", path, 50, MAX_BATTLE_MS)
+	rift.radius_mt = r.get_int(a, "radius_mt", path, 0, MAX_STAT)
+	rift.damage_x100 = r.get_int(a, "damage_x100", path, 0, MAX_STAT)
+	rift.duration_ticks = r.get_ticks(a, "duration_ms", path, 0, MAX_BATTLE_MS)
+	rift.rate_bp = r.get_int(a, "rate_bp", path, 0, SimConfig.MAX_MULT_BP)
+
+
 func _parse_commands(r: DataReader, list: Array) -> void:
 	commands = []
 	var previous_tick: int = 0
@@ -289,6 +337,10 @@ func _parse_commands(r: DataReader, list: Array) -> void:
 				r.fail(path + ".args", "call_wave takes no arguments")
 			commands.append(command)
 			continue
+		if command.kind == "ability":
+			_parse_ability(r, args, command, path + ".args")
+			commands.append(command)
+			continue
 		var allowed: Array = {"place": ["tower", "tile"], "retarget": ["tile", "rule"]}.get(command.kind, ["tile"])
 		for key in args.keys():
 			if not allowed.has(key):
@@ -307,6 +359,21 @@ func _parse_commands(r: DataReader, list: Array) -> void:
 			if command.rule < 0:
 				r.fail(path + ".args.rule", "expected one of %s" % ", ".join(SimConfig.TARGETING))
 		commands.append(command)
+
+
+## A strike or a pulse names the tile it's centered on, any tile of the map; a rally names nothing.
+func _parse_ability(r: DataReader, args: Dictionary, command: Command, path: String) -> void:
+	if rift == null or rift.ability.is_empty():
+		r.fail(path, "this battle has no ability")
+		return
+	var aimed: bool = rift.ability != "rally"
+	for key: Variant in args:
+		if not aimed or key != "tile":
+			r.fail(path, "unexpected field %s" % key)
+	if aimed:
+		var tile: Vector2i = _parse_tile(r, args.get("tile"), path + ".tile")
+		command.col = tile.x
+		command.row = tile.y
 
 
 func _parse_raid(r: DataReader, spec: Dictionary) -> void:

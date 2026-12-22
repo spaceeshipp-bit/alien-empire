@@ -1,5 +1,5 @@
 {
- "config_hash": "7ff8764815d754eab541ccfa13c9632e1f8c6e682fe8ff25eff6ebb217eb4cc1",
+ "config_hash": "cdf4f53473020ee845edba811ef4a8e07d271f0409046d23d71b3a39141c50f5",
  "data": {
   "counters": {
    "counters": {
@@ -328,6 +328,29 @@
     }
    ],
    "commanders": {
+    "abilities": {
+     "emp_pulse": {
+      "cooldown_ms": 45000,
+      "damage_x100": 0,
+      "duration_ms": 3000,
+      "radius_mt": 4000,
+      "rate_bp": 0
+     },
+     "orbital_strike": {
+      "cooldown_ms": 45000,
+      "damage_x100": 20000,
+      "duration_ms": 0,
+      "radius_mt": 2500,
+      "rate_bp": 0
+     },
+     "rally": {
+      "cooldown_ms": 45000,
+      "damage_x100": 0,
+      "duration_ms": 8000,
+      "radius_mt": 0,
+      "rate_bp": 5000
+     }
+    },
     "levels_per_nexus": 2,
     "list": [
      {
@@ -365,6 +388,7 @@
      }
     ],
     "max_level": 15,
+    "rift_tower_bp_per_level": 300,
     "xp_base": 100,
     "xp_growth_bp": 13500,
     "xp_per_enemy_supply": 2

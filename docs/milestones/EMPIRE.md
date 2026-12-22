@@ -73,6 +73,7 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
 - The Rift and commanders (`docs/GAME_DIRECTION.md`), after the rest of the contract works:
   - `commanders() -> [{"id", "level", "xp", "xp_next", "passive", "ability", "busy"}]`; `send` takes one as an optional last argument
   - `rift() -> {"level", "best", "stage", "difficulty_bp", "first_clear", "repeat", "yield_per_hour", "waiting"}`
+  - `rift_battle(level, commander) -> {"stage", "rift"}`: put `rift` into the spec `Stage.build_spec` makes, and the lane battle has the level's difficulty and the commander's bonus and ability (D-054). Send the ability with `queue_command("ability", tile)`; `ability_ready_tick` says when it's ready again
   - `finish_rift(level, commander, result) -> Dictionary` of what was earned; `collect_rift()`
 
 A fight resolves by itself from unit types (the build prompt's cycle), numbers, towers, walls and boosts, and returns a report a player can learn from. The special enemy on the map (`rift`) and the Rift Gate building open the existing lane stages.

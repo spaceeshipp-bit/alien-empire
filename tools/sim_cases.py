@@ -39,7 +39,8 @@ CLASSES = ("swarm", "armored", "shielded", "air", "cloaked", "titan")
 # Abilities this sim version runs (D-034, D-041).
 SUPPORTED_TOWER_ABILITIES = frozenset({"slow", "reveal", "mark"})
 SUPPORTED_ENEMY_ABILITIES = frozenset({"spawn_on_death"})
-KINDS = {"place": 1, "upgrade": 2, "sell": 3, "call_wave": 4, "retarget": 5, "deploy": 6}
+KINDS = {"place": 1, "upgrade": 2, "sell": 3, "call_wave": 4, "retarget": 5, "deploy": 6, "ability": 7}
+ABILITIES = {"orbital_strike": 1, "emp_pulse": 2, "rally": 3}
 TARGETING = {"first": 0, "strongest": 1, "weakest": 2, "fastest": 3}
 
 
@@ -188,6 +189,24 @@ class Raid:
 
 
 @dataclass(frozen=True)
+class Ability:
+    kind: int = 0  # ABILITIES, or 0 for none
+    cooldown_ticks: int = 1
+    radius_mt: int = 0
+    damage_x100: int = 0
+    duration_ticks: int = 0
+    rate_bp: int = 0
+
+
+@dataclass(frozen=True)
+class Rift:
+    """A Rift level's difficulty and what the commander brings (D-054)."""
+    tower_bp: tuple[int, ...]  # each tower type's damage share
+    difficulty_bp: int = 10000
+    ability: Ability = Ability()
+
+
+@dataclass(frozen=True)
 class Case:
     name: str
     config_hash: str
@@ -211,6 +230,7 @@ class Case:
     call_credits_max: int = 0
     clean_wave_credits: int = 0
     raid: Raid | None = None
+    rift: Rift | None = None
     # False for a case built to break one of the core's limits; the core must refuse it.
     valid: bool = True
     profile: str = "spec"
@@ -342,6 +362,21 @@ def _raid_from_spec(bundle: dict, spec: dict, name: str) -> Case:
     )
 
 
+def _rift_from_spec(spec: dict, tower_index: dict[str, int]) -> Rift | None:
+    if "rift" not in spec:
+        return None
+    r = spec["rift"]
+    shares = [10000 + r["all_towers_bp"]] * len(tower_index)
+    for tower, bp in r["tower_bonus_bp"].items():
+        shares[tower_index[tower]] += bp
+    ability = Ability()
+    if "ability" in r:
+        a = r["ability"]
+        ability = Ability(ABILITIES[a["type"]], ticks(a["cooldown_ms"]), a["radius_mt"], a["damage_x100"],
+                          ticks(a["duration_ms"]), a["rate_bp"])
+    return Rift(tuple(shares), r["difficulty_bp"], ability)
+
+
 def case_from_spec(bundle: dict, spec: dict, name: str = "") -> Case:
     if spec["mode"] == "raid":
         return _raid_from_spec(bundle, spec, name)
@@ -364,7 +399,7 @@ def case_from_spec(bundle: dict, spec: dict, name: str = "") -> Case:
         kind = KINDS[c["type"]]
         if kind == KINDS["call_wave"] and c["args"]:
             raise ValueError("call_wave takes no arguments")  # as battle_spec.gd refuses them
-        col, row = c["args"]["tile"] if kind != KINDS["call_wave"] else (0, 0)
+        col, row = c["args"].get("tile", (0, 0)) if kind in (KINDS["call_wave"], KINDS["ability"]) else c["args"]["tile"]
         commands.append(Command(c["tick"], kind, tower_index[c["args"]["tower"]] if kind == 1 else -1, col, row,
                                 TARGETING[c["args"]["rule"]] if kind == KINDS["retarget"] else -1))
     upgrades, rules = bundle_rules(bundle)
@@ -393,6 +428,7 @@ def case_from_spec(bundle: dict, spec: dict, name: str = "") -> Case:
         call_credits_per_s=spec["call_credits_per_s"],
         call_credits_max=spec["call_credits_max"],
         clean_wave_credits=spec["clean_wave_credits"],
+        rift=_rift_from_spec(spec, tower_index),
     )
 
 
@@ -429,6 +465,9 @@ def driver_lines(case: Case) -> list[str]:
     for g in case.groups:
         lines.append(f"group {g.enemy_index} {g.lane_index} {g.count} {g.first_tick} {g.interval_ticks} {g.jitter_ticks} "
                      f"{g.hp_bp} {g.credits_bp} {g.wave_index}")
+    if case.rift:
+        r, a = case.rift, case.rift.ability
+        lines.append(" ".join(str(v) for v in ("rift", r.difficulty_bp, *dataclasses.astuple(a), len(r.tower_bp), *r.tower_bp)))
     if case.raid:
         r = case.raid
         for u in r.units:
@@ -857,8 +896,9 @@ def random_spec(rnd: random.Random, bundle: dict, profile: str, battle_id: str) 
     # Now and then the player calls a wave early (D-036), sometimes when none is left.
     for _ in range(rnd.choice((0, 0, 1, 2, 4))):
         commands.append({"tick": rnd.randint(0, min(last_tick, rnd.choice((100, 1200, 4000)))), "type": "call_wave", "args": {}})
+    rift = _random_rift(rnd, lanes, tower_set, commands, last_tick) if rnd.random() < 0.4 else {}
     commands.sort(key=lambda c: c["tick"])  # stable: same-tick commands keep their order
-    return {
+    return rift | {
         "battle_id": battle_id, "mode": "pve", "seed": _seed(rnd), "max_ms": max_ms,
         "call_credits_per_s": rnd.choice((0, 1, 1, 3)) if not edges else rnd.choice((0, MAX_STAT)),
         "call_credits_max": rnd.choice((0, 15, 15, 100)) if not edges else rnd.choice((0, 1, MAX_STAT)),
@@ -869,6 +909,31 @@ def random_spec(rnd: random.Random, bundle: dict, profile: str, battle_id: str) 
         "towers": tower_set,
         "map": {"lanes": lanes, "build_tiles": tiles}, "waves": waves, "commands": commands,
     }
+
+
+def _random_rift(rnd: random.Random, lanes: list[dict], tower_set: list[str], commands: list[dict], last_tick: int) -> dict:
+    """A Rift level's part of a spec, and the commander's uses of the ability, added to commands:
+    aimed near the lanes, some before it's ready again."""
+    rift: dict = {
+        "difficulty_bp": rnd.choice((1, 10000, 10200, 14000, rnd.randint(1, 60_000), CORE_MAX_SCALE_BP)),
+        "all_towers_bp": rnd.choice((0, 300, 4500, 9999)),
+        "tower_bonus_bp": {t: rnd.choice((53, 800, 10_000)) for t in tower_set if rnd.random() < 0.3},
+    }
+    if rnd.random() < 0.8:
+        kind = rnd.choice(tuple(ABILITIES))
+        rift["ability"] = {
+            "type": kind, "cooldown_ms": rnd.choice((50, 5000, _ms(rnd, 50, 60_000))),
+            "radius_mt": rnd.choice((0, 2000, 6000, rnd.randint(500, 30_000), MAX_STAT)) if kind != "rally" else 0,
+            "damage_x100": rnd.choice((0, 5000, rnd.randint(1, 200_000), MAX_STAT)) if kind == "orbital_strike" else 0,
+            "duration_ms": rnd.choice((50, 3000, _ms(rnd, 0, 20_000))) if kind != "orbital_strike" else 0,
+            "rate_bp": rnd.choice((0, 5000, 9999, 100_000)) if kind == "rally" else 0,
+        }
+        for _ in range(rnd.randint(1, 6)):
+            x, y = rnd.choice(rnd.choice(lanes)["ground"])
+            tile = [min(max(v // 1000 + rnd.randint(-2, 2), 0), CORE_MAX_TILE) for v in (x, y)]
+            commands.append({"tick": rnd.randint(0, min(last_tick, rnd.choice((200, 1200, 4000)))), "type": "ability",
+                             "args": {"tile": tile} if kind != "rally" else {}})
+    return {"rift": rift}
 
 
 def random_raid_spec(rnd: random.Random, bundle: dict, battle_id: str) -> dict:
@@ -1000,9 +1065,15 @@ def misuse_cases(seed: int, frozen_bundle: dict) -> list[Case]:
         stage = case_from_spec(frozen_bundle, random_spec(rnd, frozen_bundle, "combat", "misuse"), "misuse")
         if stage.build_tiles:
             break
-    stage = dataclasses.replace(stage, commands=())
-    return _raid_breaks(raid) + [dataclasses.replace(stage, commands=(bad,), valid=False, broken=f"command: {what}")
-                                 for what, bad in _bad_commands(stage)]
+    stage = dataclasses.replace(stage, commands=(), rift=None)
+    rift = Rift(tuple(10000 for _ in stage.towers))
+    levels = {name: dataclasses.replace(stage, rift=dataclasses.replace(rift, ability=Ability(kind)))
+              for name, kind in {"a Rift level without an ability": 0, **ABILITIES}.items()}
+    out = _raid_breaks(raid) + _rift_breaks(stage)
+    out.append(dataclasses.replace(raid, rift=rift, valid=False, broken="rift: in a raid"))
+    out += [dataclasses.replace(stage, commands=(bad,), valid=False, broken=f"command: {what}") for what, bad in _bad_commands(stage)]
+    return out + [dataclasses.replace(level, commands=(bad,), valid=False, broken=f"command: {what} ({name})")
+                  for name, level in levels.items() for what, bad in _bad_commands(level) if what.startswith("ability")]
 
 
 def _break_one(rnd: random.Random, case: Case) -> Case:
@@ -1168,7 +1239,24 @@ def _bad_commands(case: Case) -> list[tuple[str, Command]]:
         ("upgrade names a rule", Command(0, 2, -1, col, row, 0)),
         ("deploy outside a raid", Command(0, KINDS["deploy"], -1, 0, 0, -1, 0, 0)),
         ("call_wave names a rule", Command(0, KINDS["call_wave"], -1, 0, 0, 0)),
+        *([("ability in a battle without one", Command(0, KINDS["ability"], -1, 0, 0))] if not case.rift or not case.rift.ability.kind else [
+            ("ability names a tower", Command(0, KINDS["ability"], 0, 0, 0)),
+            ("ability names a rule", Command(0, KINDS["ability"], -1, 0, 0, 0)),
+            ("ability off the map", Command(0, KINDS["ability"], -1, -1, 0)),
+        ]),
     ]
+
+
+def _rift_breaks(case: Case) -> list[Case]:
+    """The case as a Rift level, with each of the level's inputs pushed past the core's limits."""
+    good = Rift(tuple(10000 for _ in case.towers))
+    out = [(f"ability {stat}", dataclasses.replace(good, ability=dataclasses.replace(good.ability, **{stat: bad}))) for stat, bad in (
+        ("kind", len(ABILITIES) + 1), ("cooldown_ticks", 0), ("radius_mt", -1), ("damage_x100", MAX_STAT + 1),
+        ("duration_ticks", CORE_MAX_TICKS + 1), ("rate_bp", CORE_MAX_MULT_BP + 1))]
+    out += [("difficulty 0", dataclasses.replace(good, difficulty_bp=0)),
+            ("a tower share too many", dataclasses.replace(good, tower_bp=good.tower_bp + (10000,))),
+            ("a tower share below 0", dataclasses.replace(good, tower_bp=(-1,) + good.tower_bp[1:]))]
+    return [dataclasses.replace(case, rift=rift, valid=False, broken=f"rift: {what}") for what, rift in out]
 
 
 def _break_command(rnd: random.Random, case: Case) -> Case:
@@ -1284,6 +1372,8 @@ def _smaller(case: Case):
         yield dataclasses.replace(case, tower_set=tower_set)
     if case.seed != 0:
         yield dataclasses.replace(case, seed=0)
+    if case.rift and not any(c.kind == KINDS["ability"] for c in commands):
+        yield dataclasses.replace(case, rift=None)
     if case.raid:
         raid = case.raid
         for name in ("towers", "walls", "garrison"):

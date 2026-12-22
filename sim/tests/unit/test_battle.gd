@@ -691,3 +691,71 @@ func test_retarget_live() -> bool:
 	expect_eq(_events_of(battle, Battle.Event.RETARGETED), [[1, SimConfig.TARGETING.find("fastest")]], "the event names the tower and the rule")
 	expect_eq(battle.command_log()[-1], {"tick": 2, "type": "retarget", "args": {"tile": [2, 5], "rule": "fastest"}}, "the log a replay needs")
 	return true
+
+
+func _rift(kind: String, difficulty_bp: int = 10000) -> Dictionary:
+	var ability := {"type": kind, "cooldown_ms": 1000, "radius_mt": 3000, "damage_x100": 0, "duration_ms": 0, "rate_bp": 0}
+	match kind:
+		"orbital_strike":
+			ability["damage_x100"] = 1000000
+		"emp_pulse":
+			ability["duration_ms"] = 500
+		"rally":
+			ability["duration_ms"] = 500
+			ability["rate_bp"] = 5000
+	return {"difficulty_bp": difficulty_bp, "all_towers_bp": 0, "tower_bonus_bp": {}, "ability": ability}
+
+
+func test_a_rift_level_is_harder_and_the_commander_helps() -> bool:
+	var spec_data: Dictionary = _armed([_group("shield_drone", 1)], [_command(0, "place", [2, 5], "pulse_turret")])
+	var plain: Battle = _battle(spec_data)
+	_until_hit(plain)
+	var harder: Dictionary = spec_data.duplicate(true)
+	harder["rift"] = _rift("rally", 15000)
+	harder["rift"]["all_towers_bp"] = 3000
+	harder["rift"]["tower_bonus_bp"] = {"pulse_turret": 2000}
+	var battle: Battle = _battle(harder)
+	_until_hit(battle)
+	expect_eq(battle.aliens[0].max_hp_x100, plain.aliens[0].max_hp_x100 * 3 / 2, "half again the HP")
+	expect_eq(battle.aliens[0].max_shield_x100, plain.aliens[0].max_shield_x100 * 3 / 2, "and the shield")
+	expect_eq(battle.aliens[0].max_shield_x100 - battle.aliens[0].shield_x100, (plain.aliens[0].max_shield_x100 - plain.aliens[0].shield_x100) * 3 / 2,
+		"the tower's hit has both bonuses")
+	return true
+
+
+func test_the_commanders_abilities() -> bool:
+	var spec_data: Dictionary = _spec([_group("shield_drone", 1)])
+	spec_data["rift"] = _rift("emp_pulse")
+	var battle: Battle = _battle(spec_data)
+	for t in 20:
+		battle.advance()
+	var at: Vector2i = Vector2i(1, battle.aliens[0].distance_mt / 1000)
+	expect_eq(battle.queue_command("ability", at), "", "a pulse")
+	battle.advance()
+	var stopped: int = battle.aliens[0].distance_mt
+	expect_eq(battle.aliens[0].shield_x100, 0, "takes the shield")
+	expect_eq(battle.ability_ready_tick, 40, "ready again 20 ticks after tick 20")
+	expect_eq(battle.queue_command("ability", at), "", "too soon")
+	for t in 9:
+		battle.advance()
+	expect_eq([battle.refused_commands, battle.aliens[0].distance_mt], [1, stopped], "is refused, and the alien stands still for 10 ticks")
+	battle.advance()
+	expect_true(battle.aliens[0].distance_mt > stopped, "then walks on")
+	expect_eq(battle.command_log()[0], {"tick": 20, "type": "ability", "args": {"tile": [at.x, at.y]}}, "the log a replay needs")
+
+	spec_data["rift"] = _rift("orbital_strike")
+	battle = _battle(spec_data)
+	for t in 20:
+		battle.advance()
+	expect_eq(battle.queue_command("ability", at), "", "a strike")
+	battle.advance()
+	expect_eq([battle.kills, battle.aliens.size()], [1, 0], "kills what's under it")
+
+	spec_data["rift"] = _rift("rally")
+	battle = _battle(spec_data)
+	expect_eq(battle.queue_command("ability", Vector2i(9, 9)), "", "a rally ignores the tile")
+	battle.advance()
+	expect_eq(battle.rally_until, 10, "ten ticks")
+	expect_eq(battle.command_log()[0], {"tick": 0, "type": "ability", "args": {}}, "and logs none")
+	expect_true(_battle(_spec([_group("swarmer", 1)])).queue_command("ability", at) != "", "no ability outside the Rift")
+	return true

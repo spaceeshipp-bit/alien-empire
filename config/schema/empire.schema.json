@@ -1923,6 +1923,8 @@
         "xp_base",
         "xp_growth_bp",
         "xp_per_enemy_supply",
+        "rift_tower_bp_per_level",
+        "abilities",
         "list"
       ],
       "properties": {
@@ -1948,6 +1950,124 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
+        },
+        "rift_tower_bp_per_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "abilities": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "orbital_strike",
+            "emp_pulse",
+            "rally"
+          ],
+          "properties": {
+            "orbital_strike": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "cooldown_ms",
+                "radius_mt",
+                "damage_x100",
+                "duration_ms",
+                "rate_bp"
+              ],
+              "properties": {
+                "cooldown_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "radius_mt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "damage_x100": {
+                  "$ref": "common.schema.json#/$defs/x100"
+                },
+                "duration_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "rate_bp": {
+                  "$ref": "common.schema.json#/$defs/bp"
+                }
+              }
+            },
+            "emp_pulse": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "cooldown_ms",
+                "radius_mt",
+                "damage_x100",
+                "duration_ms",
+                "rate_bp"
+              ],
+              "properties": {
+                "cooldown_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "radius_mt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "damage_x100": {
+                  "$ref": "common.schema.json#/$defs/x100"
+                },
+                "duration_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "rate_bp": {
+                  "$ref": "common.schema.json#/$defs/bp"
+                }
+              }
+            },
+            "rally": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "cooldown_ms",
+                "radius_mt",
+                "damage_x100",
+                "duration_ms",
+                "rate_bp"
+              ],
+              "properties": {
+                "cooldown_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "radius_mt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "damage_x100": {
+                  "$ref": "common.schema.json#/$defs/x100"
+                },
+                "duration_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "rate_bp": {
+                  "$ref": "common.schema.json#/$defs/bp"
+                }
+              }
+            }
+          }
         },
         "list": {
           "type": "array",

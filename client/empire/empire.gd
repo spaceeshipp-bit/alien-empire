@@ -792,6 +792,11 @@ func rift() -> Dictionary:
 	return Rift.status(self)
 
 
+## What playing a level with this commander ("" for none) needs: {"stage", "rift"}. "rift" goes into the lane battle's spec.
+func rift_battle(level: int, commander: String) -> Dictionary:
+	return Rift.battle(self, level, commander)
+
+
 func finish_rift(level: int, commander: String, result: Dictionary) -> Dictionary:
 	return Rift.finish(self, level, commander, result)
 
