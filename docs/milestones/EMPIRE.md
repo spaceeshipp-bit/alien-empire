@@ -31,6 +31,11 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
   - a site's `known` is its last scout report: `{}` or `{"at", "army", "towers", "resources", "boosts"}`; deposits also have `resource`, monsters `alien`
   - site `x`, `y` are whole tiles; a march's `from` and `to` are `[x, y]` tiles, with `from_site` and `to_site` ids ("" for bare ground), and its own `x`, `y` are thousandths of a tile
   - `marches()` includes others' marches, with the owner's site id in `owner`; the army of one that isn't yours stays hidden unless your scouts or Watchtower would know it
+- Reads the base needs:
+  - tap to collect: each producer in `buildings()` has `waiting` and `waiting_cap` (it stops there, about 8 hours of production); the command `collect(building_id)` moves it to resources, up to the storage cap. A new game starts with some waiting. Raiders can take what is waiting, so it isn't a safe store
+  - `buildable() -> [{"type", "cost", "build_s", "blocked"}]`
+  - `trainable() -> [{"unit", "building", "cost", "train_s", "max", "blocked"}]`: `max` is the most `train` would accept now
+  - `hospital() -> {"beds", "wounded", "heal_cost", "heal_s", "heal_ends", "blocked"}`
 - Commands, each returning "" or a reason key: `upgrade(id)`, `build(type, slot)`, `train(unit, count)`, `heal()`, `send(order, target, army)`, `recall(march_id)`, `shelter(army)`, `unshelter()`, `set_boost(id)`
 - Orders for `send`: `attack`, `scout`, `gather`, `camp` (target is a tile), `reinforce`. Recalling a camp or a reinforcement brings it home.
 
