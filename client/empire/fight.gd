@@ -174,7 +174,7 @@ static func reasons(attackers: Array, defenders: Array, won: bool) -> Array:
 	if absi(ratio - FULL) >= 1000:
 		add.call("numbers", ratio > FULL, mini(ratio, 100000), mini(_away(ratio), 40000))
 	var match_bp: int = _rating(attackers) * FULL / maxi(_rating(defenders), 1)
-	if absi(match_bp - FULL) >= 500:
+	if absi(match_bp - FULL) >= 1500:
 		add.call("matchups", match_bp > FULL, match_bp, _away(match_bp) * 2)
 	var boosts: int = _boost(attackers) * FULL / maxi(_boost(defenders), 1)
 	if absi(boosts - FULL) >= 300:

@@ -49,6 +49,8 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
   - a lost attack that did too little to count as a hit tells only of those it killed: `sides.them` has those alone, and `towers` is `{}`
   - every battle report has `no_bed` {unit: n}: wounded of yours who died because the Hospital was full. For an army away from home it fills in when that army is back, and the report is unread again. Your attacks have `scouted`: whether you had a fresh report on the place when the army left. Attacks on your base have `integrity`: what is left after it, 0 if it was overrun
   - who wins an attack on a deposit works it: the march's order becomes `gather`
+  - a beginner can always start again: healing is free below Nexus 3 (`fight.heal_free_below_nexus`), units and Nexus 3 are cheap early (`early_cost_bp`), and no site at the door is above tier 2
+  - `bad_matchups` and `good_matchups` list a unit only when its match-up is at least 15% off even
   - speed-ups are earned by winning fights and work on anything: `speedups() -> {"seconds"}` and the command `speed_up(what, id, seconds)`: `build` with a building id, `train` with a unit id, `heal` with "". It takes no more than the work needs. A battle report has the `speedup_s` it won
   - boosts are `war_note` and `ward_note`; `set_boost("")` stops the note. Glass is a third resource, `glass`
 - The world (D-050 to D-052), all in config under `map` and `gates`:

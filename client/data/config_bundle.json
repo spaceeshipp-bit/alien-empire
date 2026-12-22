@@ -1,5 +1,5 @@
 {
- "config_hash": "6bf5a2ce3dd7067dddcea2c6e0f1f02fe4a61e149897624ae593f08ee0662c9b",
+ "config_hash": "b9f946ea1b64f7d1dbc7f89ea9125efedaf0b96906c64871d0999a123ccd5682",
  "data": {
   "counters": {
    "counters": {
@@ -134,6 +134,12 @@
   "empire": {
    "army": {
     "cost_growth_bp": 12500,
+    "early_cost_bp": [
+     4000,
+     5000,
+     6500,
+     8000
+    ],
     "limit_supply": 40,
     "limit_supply_per_barracks_level": 3,
     "limit_supply_per_nexus_level": 4,
@@ -416,6 +422,7 @@
     },
     "focus_bp": 10000,
     "heal_cost_bp": 1000,
+    "heal_free_below_nexus": 3,
     "heal_time_bp": 2500,
     "max_rounds": 60,
     "siege_focus_bp": 90000,
@@ -469,9 +476,9 @@
     "early_cost_bp": [
      4000,
      4000,
-     5000,
-     6500,
-     8000
+     2600,
+     4500,
+     7500
     ],
     "early_time_bp": [
      75,

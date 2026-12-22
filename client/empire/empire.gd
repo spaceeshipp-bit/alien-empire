@@ -923,8 +923,11 @@ func _train_seconds(id: String, count: int) -> int:
 ## What one unit costs a colony of a level. Units grow stronger with the Nexus, as towers do, and dearer with it, so losing an army always hurts.
 func _unit_cost(id: String, level: int) -> Dictionary:
 	var out: Dictionary = {}
+	var early: Array = _c["army"]["early_cost_bp"]
 	for resource: String in _units[id]["cost"]:
 		out[resource] = _grow(_units[id]["cost"][resource], _c["army"]["cost_growth_bp"], level - 1)
+		if level <= early.size():
+			out[resource] = maxi(int(out[resource]) * int(early[level - 1]) / FULL, 1)
 	return out
 
 
@@ -995,8 +998,9 @@ func _heal_cost(army: Dictionary) -> Dictionary:
 		var one: Dictionary = _unit_cost(id, nexus())
 		for resource: String in one:
 			out[resource] = int(out.get(resource, 0)) + int(army[id]) * int(one[resource])
+	var free: bool = nexus() < int(_c["fight"]["heal_free_below_nexus"])  # a beginner can always start again
 	for resource: String in out:
-		out[resource] = maxi(int(out[resource]) * int(_c["fight"]["heal_cost_bp"]) / FULL, 1)
+		out[resource] = 0 if free else maxi(int(out[resource]) * int(_c["fight"]["heal_cost_bp"]) / FULL, 1)
 	return out
 
 
