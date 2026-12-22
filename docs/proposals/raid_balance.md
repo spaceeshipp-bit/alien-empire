@@ -2,6 +2,8 @@
 
 A proposal for the owner to decide on after playing. Nothing here is applied: `config/balance/raids.json` is unchanged, and no rule was built.
 
+> **Builder's note, 2026-12-22: not recommended as it stands.** The build prompt gives the Breacher triple damage to towers and walls. This version takes that away and gives it to the Bulwark, which changes what both units are for. Beside other units the Breacher then costs an army win rate on two of three bases. A second version that keeps the Breacher's triple damage is being worked out.
+
 ## What's wrong now
 
 Measured with `tools/raid_balance.py`, which plays about 7,000 raids in the C++ core in under half a minute:
