@@ -66,7 +66,7 @@ The plan is `docs/milestones/M1.md`: scope, the questions with the recommendatio
 ### Step 4. M2 full combat (in progress)
 
 Follow `docs/milestones/M2.md`. Next:
-1. The raid balance proposal, then the owner's answer.
+1. The owner's answer on raid balance: version B in `docs/proposals/raid_balance.md`.
 2. The owner's playtest of defending and raiding, and the phone's 60 fps check.
 
 ### Later milestones
