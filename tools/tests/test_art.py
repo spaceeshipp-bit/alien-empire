@@ -139,7 +139,7 @@ def test_what_changes_sides_is_drawn_in_cyan_only():
     """client/game/art.gd's livery turns cyan to a rival's amber, so amber drawn in would stay amber for both."""
     drawings = {key: sprites.whole_unit(key) for key, *_rest in sprites.UNITS}
     drawings |= {key: draw() for key, _n, draw in sprites.TOWERS}
-    drawings |= {"base": sprites.tower_base(), "pad": sprites.pad(), "pad_light": sprites.pad_light(), "core": sprites.core(),
+    drawings |= {"base": sprites.tower_base(), "pad": sprites.pad() + sprites.pad_light(), "pad_light": sprites.pad_light(), "core": sprites.core(),
                  "wall": sprites.wall(), "dome": sprites.dome()}
     for key, drawing in drawings.items():
         # The Plasma Torch is all metal and heat; its base carries the side.
