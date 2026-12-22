@@ -17,7 +17,7 @@ static func fill(e: RefCounted) -> void:
 	var home: Array = corners[e._roll(4)]
 	e._s["sites"][HOME] = {"kind": "home", "x": home[0], "y": home[1], "level": 1, "owner": HOME, "name": "", "known": {}}
 	var near: int = map["near_tiles"]
-	for what: Array in [["monster", 1], ["deposit", 1, "alloy"], ["guild", 2], ["rival", 1], ["nest", 1], ["deposit", 1, "energy"], ["rift", 1], ["monster", 1], ["rival", 2]]:
+	for what: Array in [["monster", 1], ["deposit", 1, "alloy"], ["guild", 2], ["rival", 1], ["nest", 1], ["deposit", 1, "energy"], ["rift", 1], ["monster", 1], ["monster", 1], ["monster", 2], ["nest", 2], ["rival", 2]]:
 		_add(e, what[0], _near(e, home, 3, near), what[1], what[2] if what.size() > 2 else "")
 	for kind: String in ["rival", "guild", "nest", "monster", "deposit", "rift"]:
 		var wanted: int = map[{"rival": "rivals", "guild": "guildmates", "nest": "nests", "monster": "monsters", "deposit": "deposits", "rift": "rifts"}[kind]]
@@ -26,12 +26,12 @@ static func fill(e: RefCounted) -> void:
 			tries -= 1
 			var spot: Array = free_spot(e, home, near + 1 if kind == "rival" else 0)
 			_add(e, kind, spot, _tier_at(e, spot, kind))
-	var busy: int = 0  # a few marches are out already, so the map moves from the first minute
+	e._s["sites"].sort()
+	# A few marches are out already, so the map moves from the first minute.
 	for id: String in e._s["sites"].keys():
 		var site: Dictionary = e._s["sites"][id]
-		if busy < 4 and site.has("mix"):
+		if e._s["marches"].size() < 4 and site.has("mix"):
 			e.Rivals._gather(e, site, id)
-			busy += 1
 
 
 static func _count(e: RefCounted, kind: String) -> int:

@@ -22,6 +22,7 @@ from typing import Any
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
+import empire_rules
 import raids as raid_rules
 import stages as stage_rules
 
@@ -181,6 +182,9 @@ def check_references(data: dict[str, Any]) -> list[str]:
 
     if "raids" in data:
         errors += raid_rules.check_raids(data["raids"], enemy_by_id, set(tower_by_id), data["towers"]["field_upgrades"]["max_level"])
+
+    if "empire" in data:
+        errors += empire_rules.check_empire(data["empire"], data["raids"], set(tower_by_id), counters, {s["id"] for s in data["stages"]["stages"]})
 
     return errors
 
