@@ -972,6 +972,7 @@ static func _invasions(expect: Callable) -> void:
 		expect.call([e.call_invasion(), e.invasion()["coming"], e.invasion()["first"]], ["", true, false], "the player can call one")
 		e.advance(e.invasion()["arrives"])
 		expect.call(e.call_invasion(), "too_soon", "not one after another")
+		expect.call(e.invasion()["next_called_bp"], 11500, "the next one called today is bigger")
 
 
 static func _losses_told(expect: Callable) -> void:

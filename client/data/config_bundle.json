@@ -1,5 +1,5 @@
 {
- "config_hash": "cdf4f53473020ee845edba811ef4a8e07d271f0409046d23d71b3a39141c50f5",
+ "config_hash": "28597f01b330d6124bc7ad7091a321a60da1dce318414600a540b561d6410cfd",
  "data": {
   "counters": {
    "counters": {
@@ -527,6 +527,7 @@
    "invasions": {
     "back_s": 120,
     "call_every_s": 7200,
+    "called_growth_bp": 1500,
     "every_s": 28800,
     "first_march_s": 180,
     "first_s": 600,
@@ -543,8 +544,8 @@
      "energy": 400,
      "glass": 2
     },
-    "share_bp": 10000,
-    "speedup_per_level_s": 600
+    "share_bp": 12500,
+    "speedup_per_level_s": 200
    },
    "map": {
     "alien_growth_bp": 10500,

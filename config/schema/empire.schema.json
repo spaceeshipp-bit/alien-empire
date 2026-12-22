@@ -1124,6 +1124,7 @@
         "back_s",
         "first_share_bp",
         "share_bp",
+        "called_growth_bp",
         "mix_percent",
         "reward",
         "speedup_per_level_s"
@@ -1168,6 +1169,9 @@
           "$ref": "common.schema.json#/$defs/bp"
         },
         "share_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "called_growth_bp": {
           "$ref": "common.schema.json#/$defs/bp"
         },
         "mix_percent": {

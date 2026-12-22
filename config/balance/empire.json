@@ -316,10 +316,11 @@
     "call_every_s": 7200,
     "back_s": 120,
     "first_share_bp": 7000,
-    "share_bp": 10000,
+    "share_bp": 12500,
+    "called_growth_bp": 1500,
     "mix_percent": [ 50, 30, 20 ],
     "reward": { "alloy": 700, "energy": 400, "glass": 2 },
-    "speedup_per_level_s": 600
+    "speedup_per_level_s": 200
   },
   "speedups": {
     "per_level_s": { "monster": 90, "nest": 120, "rival": 240, "gate": 450 }

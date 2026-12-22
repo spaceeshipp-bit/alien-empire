@@ -26,7 +26,6 @@ var _done: Array = []  # [second, what] of everything the player did
 var _built: Array = []
 var _rift_free_at: int = 0
 var _playing_until: int = 0
-var _sped: int = 0
 var _raids: Dictionary = {}
 
 
@@ -112,7 +111,10 @@ func _visit(t: int) -> void:
 		if event["kind"] == "built":
 			_built.append([int(event["at"]) - START, event["type"], event["level"]])
 		elif event["kind"] == "battle":
-			var kind: String = _e.reports()[0]["site_kind"]
+			var kind: String = ""
+			for report: Dictionary in _e.reports():
+				if report["id"] == event["report"]:
+					kind = report["site_kind"]
 			if event["attacking"]:
 				_raids["won" if event["won"] else "lost"] += 1
 			elif kind != "home":
@@ -138,7 +140,6 @@ func _visit(t: int) -> void:
 		var left: int = int(building["upgrade_ends"]) - _e.clock()
 		if left > 0 and (left <= int(_e.speedups()["seconds"]) or left > 4 * HOUR) and _e.speed_up("build", building["id"], left) == "":
 			_did(t, "speed up")
-			_sped += left
 			break
 	if _e.heal() == "":
 		_did(t, "heal")
@@ -333,6 +334,9 @@ func _print_line(label: String, t: int) -> void:
 	print("%s: Nexus %d, army %d of %d supply, alloy %d energy %d (cap %d), %d upgrades, Rift %d, battles won %d lost %d, raids on us held %d fell %d, fights for our camps and teams %d, help came %d, the Chorus beaten %d lost to %d" % [label, _e.nexus(),
 		_e.status()["army_supply"], _e.status()["army_limit"], res["alloy"]["amount"], res["energy"]["amount"], res["alloy"]["cap"], _built.size(), _e.rift()["best"],
 		_raids["won"], _raids["lost"], _raids["held"], _raids["fell"], _raids["ground"], _raids["guild"], _raids["beaten"], _raids["lost to"]])
+	var sum: Dictionary = _e._s["totals"]
+	print("    speed-ups: %d h won, %d%% of all building time skipped" % [int(sum.get("speedup_won_s", 0)) / HOUR,
+		int(sum.get("speedup_build_s", 0)) * 100 / maxi(int(sum.get("speedup_build_s", 0)) + int(sum.get("built_s", 0)), 1)])
 	print("   ", ", ".join(levels))
 
 

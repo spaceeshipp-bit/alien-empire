@@ -54,7 +54,8 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
     - it isn't in `marches()`. Guildmates, `call_help()`, the shelter and the Ward Note work as in a raid
     - its report is a battle report on `home` with `invasion` true and `them.site` "". `loot` is the reward, {} when lost
     - losing costs the reward and wounds. No resources, no Integrity, and nobody dies: those without a bed fight on
-    - about 75% of a full army at home holds it, and 40% the first time
+    - each one called in the 24 hours from the first call is 15% bigger than the last: `next_called_bp` in `invasion()` is the size of the next (10000 is the usual size). What they pay counts as a hunt for the reward taper
+    - about 90% of a full army at home holds one that comes by itself, and 40% the first time
   - a beginner can always start again: healing is free below Nexus 3 (`fight.heal_free_below_nexus`), units and Nexus 3 are cheap early (`early_cost_bp`), and no site at the door is above tier 2
   - **builder's choices the owner can change** (provisional): the cuts for hitting far weaker colonies and for hitting the same one again also shrink what the army can carry; a lost attack counts as a hit on a colony only if it did partial-breach damage or killed a quarter of the garrison's HP; marches are half as long at Nexus 1 and 2 (`march.early_travel_bp`)
   - a report's reasons name `bad_matchups` or `good_matchups` only when the troops' match-ups differ by at least 15%
