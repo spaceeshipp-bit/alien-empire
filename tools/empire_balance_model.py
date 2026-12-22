@@ -186,6 +186,17 @@ class Rules:
         share = min(share, FULL + m["loot_bonus_max_bp"])
         return share * self.fight["breach"][breach]["loot_bp"] // FULL
 
+    def carry_cut_bp(self, level: int, their_level: int, hits_before: int = 0) -> int:
+        """Hitting down and hitting again shrink what an army may carry, as they shrink the share (empire.gd's _loot)."""
+        m, gap = self.c["modifiers"], their_level - level
+        cut = FULL
+        if -gap > m["loot_down_free_levels"]:
+            cut = max(FULL - (-gap - m["loot_down_free_levels"]) * m["loot_down_per_level_bp"], m["loot_min_bp"])
+        if -gap >= self.c["fairness"]["stronger_by_levels"]:
+            repeat = m["repeat_loot_bp"]
+            cut = cut * repeat[min(hits_before, len(repeat) - 1)] // FULL
+        return cut
+
     # --- economy --------------------------------------------------------------
 
     def building_cost(self, kind: str, level: int) -> dict[str, int]:

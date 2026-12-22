@@ -224,7 +224,7 @@ def raid_value(rules: Rules, r: dict[str, Any], level: int, their_level: int, op
     """(loot, cost to be whole again, loot minus cost) of one attack on a base holding `open_stock` unsecured."""
     loot = 0
     if r["won"]:
-        loot = min(rules.carry_of(r["survivors"], level), open_stock * rules.loot_share_bp(level, their_level, r["breach"]) // FULL)
+        loot = min(rules.carry_of(r["survivors"], level) * rules.carry_cut_bp(level, their_level) // FULL, open_stock * rules.loot_share_bp(level, their_level, r["breach"]) // FULL)
     cost = rules.loss_cost(r["fallen"], r["wounded"], level)
     return loot, cost, loot - cost
 
