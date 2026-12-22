@@ -50,8 +50,8 @@ const ROCK := """
 vec3 rock(vec3 color, vec2 at) {
 	float deep = clamp((color.b - max(color.r, color.g) * 1.3) * 5.0, 0.0, 1.0);
 	float light = dot(color, vec3(0.35, 0.45, 0.2));
-	color = color * (mix(2.5, 0.88, smoothstep(0.0, 0.15, light)) + 0.75 * smoothstep(0.17, 0.42, light));
-	color = mix(vec3(dot(color, vec3(0.35, 0.45, 0.2))), color, 0.8) * vec3(1.0, 0.97, 1.0);
+	color = color * (mix(2.5, 0.78, smoothstep(0.0, 0.15, light)) + 0.18 * smoothstep(0.17, 0.42, light));
+	color = mix(vec3(dot(color, vec3(0.35, 0.45, 0.2))), color, 0.62) * vec3(0.98, 0.98, 1.0);
 	float drift = texture(mist, at * vec2(0.0011, 0.0016) + vec2(clock * -0.004, clock * 0.009)).r;
 	return mix(color, color * vec3(0.95, 0.85, 0.8) * (0.4 + 0.9 * drift) + vec3(0.21, 0.13, 0.31) * smoothstep(0.42, 0.95, drift), deep);
 }
