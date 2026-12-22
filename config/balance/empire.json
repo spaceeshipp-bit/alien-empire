@@ -301,7 +301,7 @@
     "tier_below_nexus": 5,
     "hunts_per_tier": 8,
     "nest_respawn_s": 1800,
-    "monster_respawn_s": 1200,
+    "monster_respawn_s": 900,
     "deposit_respawn_s": 1800,
     "monster_supply": 14,
     "monster_supply_per_tier": 2,

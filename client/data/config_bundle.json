@@ -1,5 +1,5 @@
 {
- "config_hash": "2bd52cc1c21c6eada21902bc0fc9949a723859b3e517bac5e10e8d2f08f25361",
+ "config_hash": "3784a8cef64f27f9d17eb2a33342028d7cb703de58b50a488df4d513aff7690f",
  "data": {
   "counters": {
    "counters": {
@@ -453,7 +453,7 @@
     "guildmates": 4,
     "height": 40,
     "hunts_per_tier": 8,
-    "monster_respawn_s": 1200,
+    "monster_respawn_s": 900,
     "monster_reward": {
      "alloy": 260,
      "energy": 120
