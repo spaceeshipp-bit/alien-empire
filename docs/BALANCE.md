@@ -50,6 +50,8 @@ The aim is about one raid in four succeeding against a careful player. Two thing
 
 **Earned speed-ups.** The build prompt wants them to cover at least a quarter of build time. Not measured: the pace player's counter adds what it asked for, not what it got. The rules agent has been asked to record seconds earned and spent. Invasions alone give about 5 hours of speed-up a day at Nexus 8; proposed 200 seconds a level, from 600.
 
+**The first 30 minutes** (the base agent's play-through, 8 runs on 4 seeds at `5213fe4`, and one touch run at `df88395`). Every run reached Nexus 3 inside 30 minutes and lost no fight. From about minute 8 each seed had 4 to 7 gaps of 90 seconds to 5 minutes with nothing to choose. The first invasion arrives in the first quarter hour against a base at about twice its strength and pays about 1.5 times the biggest hunt seen: the same "too easy" as above, from the first session.
+
 **For the owner, added to section 8**
 
 7. **Two raids a day.** The build prompt limits computer raids on a base to 2 a day. One or two real threats an hour cannot come from them. It needs a higher limit, or threats away from the base that cost something, or real players. Invasions now add about 4 a day, but the player chooses when.
