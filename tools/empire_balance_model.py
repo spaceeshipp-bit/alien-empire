@@ -328,7 +328,9 @@ def resolve(rules: dict[str, Any], attackers: list[dict[str, Any]], defenders: l
     damage_bp, breach = 0, "none"
     if has_base:
         damage_bp = (structure0 - sum(s["hp"] for s in defenders if s["kind"] != "unit")) * FULL // structure0
-        if core is not None and core["hp"] <= 0:
+        if not any(s["hp"] > 0 for s in attackers):
+            pass  # a breach needs a survivor: nobody is left to hold what they broke
+        elif core is not None and core["hp"] <= 0:
             breach, damage_bp = "total", FULL
         elif damage_bp >= rules["breach"]["major"]["damage_bp"]:
             breach = "major"
