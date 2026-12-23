@@ -299,7 +299,8 @@ static func _orders(expect: Callable) -> void:
 
 	# A camp, and the shorter way from it
 	var there: Array = [_site(e, "rival")["x"], _site(e, "rival")["y"]]
-	var tile: Array = e.WorldMap._near(e, there, 2, 4)
+	var tile: Array = [[2, 2], [-2, 2], [2, -2], [-2, -2]].map(func(by: Array) -> Array: return [int(there[0]) + by[0], int(there[1]) + by[1]]).filter(func(at: Array) -> bool:
+		return e.Roads.is_ground(e, at) and e._site_at(at) == "")[0]
 	var slow: int = e.preview("attack", _site(e, "rival")["id"], army)["seconds"]
 	expect.call(e.send("camp", tile, army), "", "making camp")
 	expect.call(_kinds(e.advance(int(e.marches()[0]["arrives"]))), ["march_arrived", "camp_set"], "camp set")
@@ -792,7 +793,7 @@ static func _joint_raids(expect: Callable) -> void:
 		e._s["units"][unit]["home"] = 0
 	e._site(ally)["units"] = {"trooper_squad": 25}
 	e.Rivals._raid(e, [{"site": e._site(id), "army": {"trooper_squad": 20}}, {"site": e._site(ally), "army": {"trooper_squad": 20}}])
-	var pair: Array = e.marches()
+	var pair: Array = e.marches().filter(func(march: Dictionary) -> bool: return march["with"] != "")
 	expect.call([pair.size(), pair[0]["with"], pair[1]["with"]], [2, pair[1]["id"], pair[0]["id"]], "they name each other")
 	expect.call(int(pair[1]["arrives"]) - int(pair[0]["arrives"]), e._c["rivals"]["joint_gap_s"], "and land one after the other")
 	e.advance(int(pair[1]["arrives"]))
@@ -1186,11 +1187,13 @@ static func _world_roads(expect: Callable) -> void:
 				problems.append("%s isn't on ground" % site["id"])
 			if e.Roads.way(e, home, at, []).is_empty():
 				problems.append("no way to %s" % site["id"])
-			if e.WorldMap.BASES.has(site["kind"]):
-				for other: Array in bases:
-					if maxi(absi(other[0] - at[0]), absi(other[1] - at[1])) < int(e._c["map"]["base_apart_tiles"]):
-						problems.append("bases side by side at %s" % [at])
-				bases.append(at)
+			if site["kind"] == "camp":
+				continue
+			var base: bool = e.WorldMap.BASES.has(site["kind"])
+			for other: Array in bases:
+				if maxi(absi(other[0] - at[0]), absi(other[1] - at[1])) < int(e._c["map"]["base_apart_tiles" if base and other[2] else ("base_clear_tiles" if base or other[2] else "clear_tiles")]):
+					problems.append("%s crowds %s" % [site["id"], other])
+			bases.append([at[0], at[1], base])
 		expect.call(problems, [], "map %d: on ground, apart and within reach" % seed)
 		var ways: Array = ["war_voice", "ward_voice"].map(func(id: String) -> int: return e.Roads.way(e, home, e._spot(id), [])["length"])
 		expect.call(absi(ways[0] - ways[1]) <= 20, true, "map %d: both citadels equally far, %s" % [seed, ways])
