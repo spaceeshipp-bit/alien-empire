@@ -15,7 +15,7 @@ const FLAT := 0.8  # how much the slant squeezes the ground
 const BLEED := Vector2(560, 620)
 const RING_X := [314.0, 646.0]
 const TOP := 440.0
-const BOTTOM := 1560.0
+const BOTTOM := 1820.0
 const STONE := Color(0.155, 0.205, 0.315)
 const SEAM := Color(0.045, 0.07, 0.125)
 const ROAD := Color(0.085, 0.12, 0.195)
@@ -70,8 +70,8 @@ static func roads() -> Array:
 				out.append(PackedVector2Array([at + Vector2(20, 76), Vector2(RING_X[0] - 34, at.y + 76), Vector2(RING_X[0], maxf(at.y + 48, TOP + 44))]))
 			elif at.x > RING_X[1] + 20:
 				out.append(PackedVector2Array([at + Vector2(-20, 76), Vector2(RING_X[1] + 34, at.y + 76), Vector2(RING_X[1], maxf(at.y + 48, TOP + 44))]))
-			elif at.y > BOTTOM:
-				out.append(PackedVector2Array([at, Vector2(at.x + (60 if at.x < 480 else -60), BOTTOM - 20)]))
+			elif at.y > BOTTOM - 200.0:  # the last in the middle: straight down to the ring
+				out.append(PackedVector2Array([at, Vector2(at.x, BOTTOM - 20)]))
 			elif at.y > TOP:
 				out.append(PackedVector2Array([Vector2(RING_X[0], at.y + 92), Vector2(RING_X[0] + 40, at.y + 118), Vector2(RING_X[1] - 40, at.y + 118), Vector2(RING_X[1], at.y + 92)]))
 	out.append(PackedVector2Array([Vector2(480, 200), Vector2(480, TOP - 40)]))
@@ -112,7 +112,7 @@ func _draw_abyss(sketch: Sketch) -> void:
 
 
 func _add_mists() -> void:
-	for at: Vector2 in [Vector2(-90, 120), Vector2(1050, 260), Vector2(-120, 760), Vector2(1080, 1000), Vector2(-60, 1500), Vector2(1020, 1700), Vector2(480, 1900), Vector2(480, -90)]:
+	for at: Vector2 in [Vector2(-90, 120), Vector2(1050, 260), Vector2(-120, 760), Vector2(1080, 1000), Vector2(-60, 1560), Vector2(1020, 1840), Vector2(480, Plan.SIZE.y + 120), Vector2(480, -90)]:
 		var mist: Sprite2D = Art.light_sprite(Art.GLOW)
 		mist.modulate = Color(0.55, 0.2, 0.85, 0.36)
 		mist.scale = Vector2(2.9, 2.2)
@@ -125,9 +125,9 @@ func _add_mists() -> void:
 func _draw_shards(sketch: Sketch) -> void:
 	for i in 54:
 		var side: float = -1.0 if i % 2 == 0 else 1.0
-		var at := Vector2(480 + side * _rng.randf_range(560, 760), _rng.randf_range(-120, 1900))
+		var at := Vector2(480 + side * _rng.randf_range(560, 760), _rng.randf_range(-120, Plan.SIZE.y + 120))
 		if i % 6 == 0:
-			at = Vector2(_rng.randf_range(40, 920), _rng.randf_range(-190, -110) if i % 12 == 0 else _rng.randf_range(1920, 2020))
+			at = Vector2(_rng.randf_range(40, 920), _rng.randf_range(-190, -110) if i % 12 == 0 else _rng.randf_range(Plan.SIZE.y + 140, Plan.SIZE.y + 240))
 		if i % 3 == 0:
 			sketch.splinter(at, _rng.randf_range(16, 42), _rng.randf_range(-1.2, 1.2), GLASS if i % 4 else PINK)
 			continue
@@ -259,7 +259,7 @@ func _draw_props(sketch: Sketch) -> void:
 	# Bunkers and tanks in the gaps between the buildings.
 	for at: Vector2 in [Vector2(52, 500), Vector2(908, 505), Vector2(50, 1040), Vector2(912, 1038), Vector2(395, 1500), Vector2(565, 1500), Vector2(56, 1300), Vector2(904, 1306)]:
 		_bunker(sketch, at)
-	for at: Vector2 in [Vector2(270, 250), Vector2(690, 250), Vector2(480, 780), Vector2(120, 1590), Vector2(840, 1590), Vector2(480, 1130)]:
+	for at: Vector2 in [Vector2(270, 250), Vector2(690, 250), Vector2(480, 780), Vector2(200, 1870), Vector2(760, 1870), Vector2(480, 1130)]:
 		_tanks(sketch, at)
 
 

@@ -844,6 +844,42 @@ def rift_gate(d: Doc, look: int):
             _pylon(d, q * 60, 84, 60)
 
 
+def research_lab(d: Doc, look: int):
+    """White halls round a dark drum, and in its open top a small sun with rings turning about it."""
+    d.deck(ngon(0, 0, 112, 8, 22.5), look, ION)
+    h = 46 + 6 * look
+    for x in (-72, 72):  # tanks of what is being tried
+        d.drum(x, -46, 14, 7, 16, SLATE)
+        d.drum(x, -46, 11, 16, 58 + 8 * look, "#2f7fd0", lit(ION, 0.35))
+        d.drum(x, -46, 14, 58 + 8 * look, 66 + 8 * look, METAL, "#eef5fd")
+    d.shadow(ngon(0, -4, 66, 10), 7, 20)
+    if look >= 1:  # the wings
+        for x in (-66, 66):
+            d.slab(x, 18, 50, 52, 7, 30 + 4 * look, METAL, "#eaf1fa", 10)
+            d.panes(x - 17, x + 17, 44, 14, 23, 3, ION)
+    d.drum(0, -4, 64, 7, 16, SLATE)
+    d.drum(0, -4, 58, 16, h, METAL, "#c3d2e6")
+    d.panes(-26, 26, 53, 26, 38, 5, ION)
+    d.drum(0, -4, 63, h, h + 8, STEEL, "#22324d")
+    z = h + 8
+    d.oval(0, -4, z, 50, fill=d.round((0, "#2a6fc0"), (0.7, "#16305c"), (1, "#0f1d38")), stroke=ION, sw=2.2)
+    top = z + 34 + 4 * look
+    for q in (-1, 1):  # the arms that hold the rings
+        d.rod((q * 54, -4, z), (q * 46, -4, top + 6), 5, METAL)
+    d.glow(0, -4, top, 54 + 6 * look, ION, 0.6)
+    cx, cy = d.p(0, -4, top)
+    for i in range(2 + (look >= 2)):
+        turn = (-24, 24, 90)[i]
+        for sw, c in ((6, INK), (3.4, "#e8f3ff")):
+            d.out.append(f'<ellipse cx="{f(cx)}" cy="{f(cy)}" rx="{f(44 + 2 * look)}" ry="13" fill="none" stroke="{c}" stroke-width="{sw}" transform="rotate({turn} {f(cx)} {f(cy)})"/>')
+    d.ball(0, -4, top, 12 + 1.5 * look, "#bfe0ff", 0.9)
+    d.door(0, 60, 24, 17)
+    if look >= 3:
+        for x in (-40, 40):
+            d.slab(x, 84, 32, 20, 7, 24, METAL, "#eef5fd", 5)
+            d.lamp(x, 84, 27, 3, ION)
+
+
 BUILDINGS = {
     "command_nexus": (command_nexus, 360, 40),
     "alloy_extractor": (alloy_extractor, 260, 24),
@@ -856,6 +892,7 @@ BUILDINGS = {
     "watchtower": (watchtower, 300, 74),
     "relay_hall": (relay_hall, 300, 54),
     "resonance_chamber": (resonance_chamber, 320, 44),
+    "research_lab": (research_lab, 280, 44),
     "rift_gate": (rift_gate, 380, 60),
 }
 
@@ -1081,7 +1118,12 @@ def _i_throne(d):
     d.oval(0, 4, 0, 2.4, fill="#ff5a5f", stroke=INK, sw=0.8, squash=1.0)
 
 
-ICONS = {"alloy": _i_alloy, "energy": _i_energy, "xenite": _i_xenite, "glass": _i_glass, "base": _i_base, "map": _i_map,
+def _i_lab(d):
+    d.path("M-4 -11 L4 -11 M-2.5 -11 L-2.5 -3 L-9 8 Q-10 11 -7 11 L7 11 Q10 11 9 8 L2.5 -3 L2.5 -11", stroke="#4aa8ff", sw=2.2)
+    d.path("M-5.5 4 L5.5 4", stroke="#4aa8ff", sw=2.2)
+
+
+ICONS = {"lab": _i_lab, "alloy": _i_alloy, "energy": _i_energy, "xenite": _i_xenite, "glass": _i_glass, "base": _i_base, "map": _i_map,
          "reports": _i_reports, "guild": _i_guild, "army": _i_army, "clock": _i_clock, "builder": _i_builder, "alert": _i_alert,
          "up": _i_up, "shelter": _i_shelter, "strike": _i_strike, "ranks": _i_ranks, "recall": _i_recall, "gear": _i_gear, "gate": _i_gate, "letgo": _i_letgo, "hull": _i_hull, "core": _i_core, "convoy": _i_convoy, "throne": _i_throne}
 

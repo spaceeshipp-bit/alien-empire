@@ -92,9 +92,16 @@ func _answers(t: Dictionary, into: Control) -> void:
 	var row: HBoxContainer = Look.row(8)
 	into.add_child(row)
 	Threats.add_answers(row, t, func(what: String) -> void: shell.answer(what, id))
+	var odds: Label = note("", Color.WHITE, into)
+	odds.name = "AmbushOdds"
 	var why: Label = note("", Palette.MUTED, into)
 	live(func() -> void:
 		Threats.freshen(row, t)
+		var said: Array = Threats.ambush_odds(t)
+		odds.visible = not said.is_empty()
+		if odds.visible:
+			odds.text = said[0]
+			odds.modulate = said[1]
 		var refused := PackedStringArray()
 		for a: Dictionary in Threats.answers(t):
 			if not str(a["blocked"]).is_empty():

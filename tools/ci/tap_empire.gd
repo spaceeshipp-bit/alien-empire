@@ -27,7 +27,7 @@ func _run() -> void:
 	_shots = _arg("--shots")
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await _open("Base")
-	for section: String in ["_at_home", "_on_the_map", "_reports", "_rift", "_come_back", "_under_attack", "_many_threats", "_together", "_out_there", "_lost_camp", "_others_first", "_guild_goal", "_wreck", "_convoy", "_lose_to_a_swarm", "_lose_a_raid", "_breached", "_bad_night", "_developer", "_trials", "_thrones"]:
+	for section: String in ["_at_home", "_on_the_map", "_reports", "_rift", "_come_back", "_under_attack", "_many_threats", "_together", "_out_there", "_lost_camp", "_others_first", "_guild_goal", "_lab", "_wreck", "_convoy", "_lose_to_a_swarm", "_lose_a_raid", "_breached", "_bad_night", "_developer", "_trials", "_thrones"]:
 		if not _arg("--only").is_empty() and not _arg("--only").split(",").has(section):
 			continue
 		await call(section)
@@ -677,6 +677,9 @@ func _many_threats() -> void:
 		_shell.open("alarm", id)
 		await _until(func() -> bool: return _shell._panel != null and not _shell.locked())
 		await _shot("answer_" + order)
+		if order == "ambush":
+			var odds: Array = Threats.ambush_odds(_shell.threats.filter(func(t: Dictionary) -> bool: return str(t["id"]) == id)[0])
+			_expect(not odds.is_empty() and _says(_shell, str(odds[0])), "it says what the ambush is up against: %s" % [odds])
 		await _press_node("Answer_" + order, _shell._panel.find_child("Threat_" + id, true, false))
 		_expect(sent.call(order).size() == 1, "%s: an army sets out" % order)
 		await _press_node("Close")
@@ -729,6 +732,53 @@ func _fresh(troopers: int) -> void:
 	_shell.beat()
 	if _shell.covered():
 		await _press_node("Close")
+
+
+## The Research Lab, from an empty plot to the first finished research.
+func _lab() -> void:
+	await _fresh(60)
+	var e: RefCounted = _empire()
+	for id: String in ["alloy", "energy"]:
+		e._s["res"][id] = maxi(int(e._s["res"][id]), 3000000)
+	await _until(func() -> bool: return _base._fight == null)
+	if not e.buildings().any(func(b: Dictionary) -> bool: return str(b["type"]) == "research_lab"):
+		_expect(await _later(func() -> bool: return int(e.status()["builders_busy"]) < int(e.status()["builders"]), 600, 100), "a builder is free")
+		_shell.open_plot("research_lab")
+		await _until(func() -> bool: return _shell.open_name() == "plot" and not _shell.locked())
+		await _shot("lab_plot")
+		await _press_node("Build")
+	var lab: Dictionary = e._s["buildings"].values().filter(func(b: Dictionary) -> bool: return str(b["type"]) == "research_lab")[0] if e._s["buildings"] is Dictionary else e._s["buildings"].filter(func(b: Dictionary) -> bool: return str(b["type"]) == "research_lab")[0]
+	_expect(await _later(func() -> bool: return int(lab["level"]) >= 1, 300, 60), "the Lab is built")
+	if _shell.covered():
+		await _press_node("Close")
+	_shell.open_type("research_lab")
+	_expect(await _until(func() -> bool: return _shell.open_name() == "building" and _says(_shell, S.t("research.needs_lab", [2]))), "a new Lab says what it needs first")
+	await _shot("lab_new")
+	await _press_node("Close")
+	lab["level"] = 4
+	for id: String in ["alloy", "energy"]:
+		e._s["res"][id] = maxi(int(e._s["res"][id]), 3000000)
+	_shell.beat()
+	await _shot("lab_base")
+	_shell.open_type("research_lab")
+	await _until(func() -> bool: return _shell.open_name() == "building" and not _shell.locked())
+	await _shot("lab")
+	await _press_node("Research_light_weapons")
+	_expect(str(e.lab()["node"]) == "light_weapons" and _says(_shell, S.t("research.going", [S.t("research.light_weapons"), 1])), "the first research is under way")
+	await _shot("lab_going")
+	await _press_node("Branch_economy")
+	_expect(_says(_shell, S.t("research.production.about")) and _says(_shell, S.t("research.busy")), "the other branches wait for the Lab")
+	_shell._toast_left = 0.0
+	_shell.toast("News so long that it takes two lines, which is as much as any of it ever needs, and here it does")
+	await _wait(0.2)
+	await _shot("lab_economy")
+	_expect(not _shell._toast.get_global_rect().intersects(_shell._title.get_global_rect()) and not _shell._toast.get_global_rect().intersects(_shell._sheet.find_child("Close", true, false).get_global_rect()), "a message covers neither the title nor the close button")
+	await _press_node("Close")
+	e._s["lab"]["ends"] = e.clock() + 30
+	_expect(await _later(func() -> bool: return str(e.lab()["node"]).is_empty(), 20, 10), "it finishes")
+	_expect(int(e.lab()["nodes"][0]["level"]) == 1, "and the bonus is in")
+	_expect(await _until(func() -> bool: return _shell._toast.visible and _shell._toast_text.text == S.t("news.researched", [S.t("research.light_weapons"), 1])), "with a word about it")
+	_ended["_lab"] = true
 
 
 ## Two rivals raid together: one is broken on its way, the other fights at the base.

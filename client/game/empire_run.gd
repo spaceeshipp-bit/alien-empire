@@ -164,7 +164,7 @@ static func army() -> Dictionary:
 	return out
 
 
-## Only in a trial: after skipping a day the army is still there. A day away can cost all of it, and the war is what's being tried.
+## Only in a trial: after skipping a day the army is still there. A swarm in that day can put nearly all of it in the Hospital, and the war is what's being tried.
 static func keep_army(had: Dictionary) -> void:
 	if trial == 0:
 		return

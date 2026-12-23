@@ -897,6 +897,11 @@ static func _the_base(host: Node, expect: Callable) -> void:
 	shell.toast("A word")
 	shell._place_toast()
 	expect.call(shell._toast.get_global_rect().intersects(shell._sheet.get_global_rect()), false, "a message never covers the open sheet")
+	shell.open("thrones", "war_voice")
+	shell._sheet.position.y = Shell.TOP
+	shell._show_toast("A word")
+	shell._place_toast()
+	expect.call(shell._toast.position.y + shell._toast.size.y <= Shell.TOP + 6.0, true, "nor the title of one that takes the whole height")
 	for text: Label in shell.find_children("*", "Label", true, false):
 		if text.get_theme_font_size("font_size") < Shell.Look.MIN_TEXT:
 			expect.call(text.text, "", "text at least %d px" % Shell.Look.MIN_TEXT)
