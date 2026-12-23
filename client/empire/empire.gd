@@ -1360,7 +1360,9 @@ func fortify(march_id: String) -> String:
 	Invasion.acted(self)
 	var why: String = fortify_cost(march_id)["blocked"]
 	if why == "":
-		_pay(fortify_cost(march_id)["cost"])
+		var cost: Dictionary = fortify_cost(march_id)["cost"]
+		_pay(cost)
+		_count("war_alloy", cost["alloy"])
 		var site: Dictionary = _site(_march(march_id)["to_site"])
 		site["walls"] = int(site.get("walls", 0)) + 1
 	return why

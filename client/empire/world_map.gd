@@ -10,7 +10,6 @@ extends RefCounted
 const FULL := 10000
 const HOME := "home"
 const Roads := preload("res://empire/roads.gd")
-const CLEAR_TILES := 2  # between any two sites
 const BASES: Array = ["home", "rival", "guild"]
 
 
@@ -148,14 +147,18 @@ static func _is_free(e: RefCounted, spot: Array, is_base: bool) -> bool:
 	if int(spot[0]) < 1 or int(spot[1]) < 1 or int(spot[0]) > int(map["width"]) - 2 or int(spot[1]) > int(map["height"]) - 2:
 		return false
 	var apart: int = map["base_apart_tiles"]
-	for id: String in e._index.around(spot, apart - 1 if is_base else CLEAR_TILES - 1):
+	for id: String in e._index.around(spot, apart - 1):
 		var site: Dictionary = e._s["sites"][id]
-		if BASES.has(site["kind"]) or maxi(absi(int(site["x"]) - int(spot[0])), absi(int(site["y"]) - int(spot[1]))) < CLEAR_TILES:
+		var other: bool = BASES.has(site["kind"])
+		if maxi(absi(int(site["x"]) - int(spot[0])), absi(int(site["y"]) - int(spot[1]))) < (apart if is_base and other else int(map["base_clear_tiles" if is_base or other else "clear_tiles"])):
+			return false
+	for citadel: Dictionary in map["citadels"]:  # its wall and the siege lines stand there
+		if e._distance(spot, [citadel["x"], citadel["y"]]) < int(map["citadel_clear_tiles"]) * 100:
 			return false
 	if not Roads.is_ground(e, spot):
 		return false
 	for bridge: Dictionary in Roads.net(e)["bridges"]:  # bridges stay clear, for marches and camps
-		if maxi(absi(int(bridge["x"]) - int(spot[0])), absi(int(bridge["y"]) - int(spot[1]))) < CLEAR_TILES + 1:
+		if maxi(absi(int(bridge["x"]) - int(spot[0])), absi(int(bridge["y"]) - int(spot[1]))) < 3:
 			return false
 	return true
 
@@ -191,7 +194,7 @@ static func respawn(e: RefCounted, site: Dictionary) -> void:
 		site["y"] = spot[1]
 		# near the player, as strong as the player can use
 		var tier: int = _tier_at(e, spot, site["kind"])
-		if e._distance(spot, home) < 1300:
+		if e._distance(spot, home) < int(map["near_tiles"]) * 170:
 			tier = maxi(tier, e.nexus() - 1 + e._roll(2))
 			if site["kind"] == "monster":  # the more you hunt today, the bigger what comes
 				tier = maxi(tier, mini(e.nexus() + int(e._today()["hunts"]) / int(map["hunts_per_tier"]) - 1, e.nexus() + int(map["tier_above_nexus"])))

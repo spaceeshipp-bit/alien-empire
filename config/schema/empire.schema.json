@@ -1957,6 +1957,9 @@
         "home_from_edge",
         "near_tiles",
         "base_apart_tiles",
+        "base_clear_tiles",
+        "clear_tiles",
+        "citadel_clear_tiles",
         "clusters",
         "cluster_tiles",
         "cluster_apart",
@@ -2140,6 +2143,21 @@
           "maximum": 1000000
         },
         "base_apart_tiles": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "base_clear_tiles": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "clear_tiles": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "citadel_clear_tiles": {
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
