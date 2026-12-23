@@ -473,7 +473,7 @@
     "rams": { "most": 6, "bp": 800, "cost_h": 3 },
     "mend": { "most": 6, "bp": 300, "cost_h": 4 },
     "reign_wall_bp": 1000,
-    "reign_wall_least_bp": 6000,
+    "reign_wall_least_bp": 5000,
     "reign_upkeep_bp": 2500,
     "reign_upkeep_most_bp": 20000,
     "garrison_upkeep_bp": 1000,

@@ -1122,7 +1122,7 @@ static func _wars(expect: Callable) -> void:
 	expect.call([now["ruler"], now["reign"], now["wall_max"], now["voice_bp"], e.Wars.upkeep_bp(e, "war_voice")], ["ours", 1, 9000, 8000, 1250], "harder to keep, never easier")
 	for i in 6:
 		war["reign"] = i + 1
-		expect.call(e.Wars._wall_max(e, war) >= 6000 and e.Wars.upkeep_bp(e, "war_voice") <= 2000, true, "but only down to a floor")
+		expect.call(e.Wars._wall_max(e, war) >= 5000 and e.Wars.upkeep_bp(e, "war_voice") <= 2000, true, "but only down to a floor")
 
 	# The computer's guilds go for a throne by themselves, after gates of their own.
 	e = _game(4)

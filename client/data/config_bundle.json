@@ -1,5 +1,5 @@
 {
- "config_hash": "2ec6c346251145830f7c384a6559a531e3797bdb184b7b9215c69906b65645d7",
+ "config_hash": "b873e9e92b2126f35ef0db405857957aaffb52bb226021968813610bf99d40ff",
  "data": {
   "counters": {
    "counters": {
@@ -1288,7 +1288,7 @@
     "reign_upkeep_bp": 2500,
     "reign_upkeep_most_bp": 20000,
     "reign_wall_bp": 1000,
-    "reign_wall_least_bp": 6000,
+    "reign_wall_least_bp": 5000,
     "round_s": 900,
     "ruler_spoils_bp": 15000,
     "sends_supply_bp": 6000,
