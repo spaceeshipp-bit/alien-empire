@@ -1,6 +1,6 @@
 # Competitive balance: what is measured, what fails, what the owner decides
 
-This is the balance record for the empire game (D-048 to D-052). It says what was measured, with what, how sure the result is, and what is still wrong. Sections 2 to 10 are for `config/balance/empire.json` at wt-sim commit `a2e91a7`; section 0 is for `df88395` section 0a for `545d8f8`, section 0b for `81c4df3`, and section 0c, the latest, for `81c4df3` to `1a862ab`. Rerun the checks after any change to that file.
+This is the balance record for the empire game (D-048 to D-052). It says what was measured, with what, how sure the result is, and what is still wrong. Sections 2 to 10 are for `config/balance/empire.json` at wt-sim commit `a2e91a7`; section 0 is for `df88395` section 0a for `545d8f8`, section 0b for `81c4df3`, section 0c for `81c4df3` to `1a862ab`, section 0d is the proposal to make hours count, and section 0e, the latest, is the thrones war at `b2a2503`. Rerun the checks after any change to that file.
 
 **The game is not balanced yet.** At the latest commits measured, ten of eleven checkable fairness targets pass in the model, and raids, threats and the first week are on target. But from the second week an extra hour of play earns almost nothing, stores sit full, and the late hours fill mostly with scouting. Section 0c is the latest. Section 0 has the current state; section 2 has the state before the fixes. Nothing here should be read as "balanced" because one check passes.
 
@@ -132,7 +132,7 @@ Section 0a asked for raiders that bring more than one march. The rules agent add
 | Economy | **fail** | Sources 1.4 to 2.7 times sinks above Nexus 8 in the model, which does not know upkeep. The real game agrees on the direction: stores sit at the cap from about day 30 at every playtime |
 | New players | pass | 0 raids on protected players |
 
-**Commanders and the Rift (D-054).** I could not rerun `tools/rift_depth.gd`: the lane-sim library in this worktree is the older version, and rebuilding it is not allowed here. From the rules agent's recorded table: the wall is at about level 9, 23 and 36 for commander levels 1, 8 and 15, so each commander level moves it by about two Rift levels. Stages rotate with the level, and the second stage is the hardest for every commander at every level, so it sets the wall. Each commander is best on some stage (Harrier on the first, Tempest on the third, Bastion on the fourth), but the right one is worth only 1 to 4 levels. Commander level matters; commander choice hardly does.
+**Commanders and the Rift (D-054).** Rerun in section 0e with the same result. From the table: the wall is at about level 9, 23 and 36 for commander levels 1, 8 and 15, so each commander level moves it by about two Rift levels. Stages rotate with the level, and the second stage is the hardest for every commander at every level, so it sets the wall. Each commander is best on some stage (Harrier on the first, Tempest on the third, Bastion on the fourth), but the right one is worth only 1 to 4 levels. Commander level matters; commander choice hardly does.
 
 **Each hour of play** (real game, one seed per player; choices per 10 minutes; collecting is not a choice). Days 1 to 14 are by hour of the day's play at `81c4df3`, as are the 1-hour and 8-hour players to day 60. For the 4-hour and 12-hour players, days 30 and 60 are the day's average from the rules agent's runs at `7cf97c9`, which has wrecks, convoys and goals.
 
@@ -179,6 +179,67 @@ Measured at `1a862ab`:
 The rule works on loot, and the hole is much smaller. **By my measure the late game still fails the limit of 8**: the measure adds the troops killed to the loot, and counts every loss at home between one morning and the next. Either the cap should count troops too, or the owner accepts about 12. Not checked: the 1-hour and 8-hour players over 60 days with the rule.
 
 Same two runs, 12 hours a day at `1a862ab`: Nexus 13 and 14 on day 60 (one seed reaches 14, the first to), 201 and 202 upgrades, speed-ups 22% and 25% of building time, 0.8 to 0.9 threats an hour.
+
+## 0d. Making hours count: a second line of progress (proposal, nothing built)
+
+Model: `tools/empire_balance_hours.py`. What goes in is measured (section 0c) except one assumption: a player who is paid for worthy fights keeps finding them. Today such fights fall to about one a day from week three. Every number is provisional and **the owner decides**.
+
+**What the build prompt plans, and what each would add.**
+
+| Line | In the build prompt | Gated by | Uses idle stores | 12 hours against 4, days 7, 14, 30, 60 |
+| --- | --- | --- | --- | --- |
+| Research Lab, four branches | yes | time on its own queue, and the Lab's level | yes: about 14 hours of production a day | 1.02, 1.01, 1.01, 1.00 |
+| Clan tech by donations | yes | what members give | yes | with research: 1.04, 1.04, 1.05, 1.05 |
+| Mastery | yes | play | no | 1.00: the prompt says it never adds combat stats |
+| Veteran rank | **no** | play: fights against worthy rivals | no | 1.06, 1.06, 1.09, 1.10 |
+| Commander growth, Rift gear | commanders yes, gear no | the Rift's wall | no | not modeled: the passive is capped at 8% to 14% in the pool |
+| Siege works | built with the thrones | wars | yes: about 50 hours of alloy a war | war only |
+
+**The finding.** Everything the prompt plans goes into the soft-capped pool, and the pool is there to keep players close. Research is as time-gated as builders. So with the prompt alone, 12 hours a day is worth at most about 5% in strength over 4 hours. Hours can only count for more with something outside the pool. That departs from the prompt's "power compression", so it is the owner's choice.
+
+**Recommended: two things.**
+
+1. **Research Lab** as the prompt has it, with one queue of its own: 12 nodes, 1% a level into the pool, 4 hours and 16 hours of a Nexus 2 colony's production for the first level, both growing 1.35 a level. All nodes to level 6 take 29 days of queue and about 820 hours of production. It empties idle stores. It does not make hours count.
+2. **Veteran rank, paid with honours.** A win against a rival's base, camp, convoy, gate or siege line at least 70% as strong as the player pays 10 honours; monsters pay none. The day's first 10 wins pay in full, the next 20 at 60%, later ones at 40%; a lost attack costs 15. That is 21, 83, 127 and 170 honours a day at 1, 4, 8 and 12 hours. Rank n costs 60 + 30 × (n − 1) honours and adds 2% attack and health, outside the pool; 25 ranks; the rank halves every 30 days. Honours cannot be bought and there is no daily task.
+
+| Day | Rank at 1, 4, 8, 12 hours | 12 hours against 4 | 4 hours against 1 |
+| --- | --- | --- | --- |
+| 7 | 1, 2, 3, 4 | 1.06 | 1.02 |
+| 14 | 2, 6, 7, 9 | 1.06 | 1.08 |
+| 30 | 4, 10, 13, 15 | 1.09 | 1.11 |
+| 60 | 5, 12, 16, 18 | 1.10 | 1.13 |
+
+**Against the conditions.**
+
+- **At most 1.5 times:** the top rank is +50%, so two players of one level cannot differ by more through rank. One number, `fairness.marathon_strength_bp` 15000. With guild tech as well the model gives 1.15 at most on these days.
+- **The careful 4-hour player still wins:** with day-60 ranks (12 against 18) at Nexus 9 and 13, the 4-hour player who scouts breaches the 12-hour base with 10 to 14 of 70 armies tried. In the field it beats every 12-hour army of one or two kinds, and 32 to 34 of the 40 with three or more. With the same army on both sides the 12-hour player wins.
+- **Gains slow, never stop:** an extra hour pays 21 honours at first, 11 from the fifth hour, 6 from the thirteenth.
+- **A reason to fight rivals with full stores:** only rivals pay honours.
+- **Not known:** whether 10% is enough for the owner. It is what keeps the second condition true: at 25% the careful player loses the field to most mixed armies.
+
+A weakness the model found on the way: in the field, at equal strength, only 3 of 70 armies beat an even mix. Choice of army hardly matters against a balanced march.
+
+## 0e. The thrones war, the Rift rerun, and two repairs asked for
+
+**The war for the two thrones, with a player** (the rules agent's run at wt-sim `b2a2503`, 4 hours a day, 60 days, **one seed**; machine too busy for my own seeds, so this is a first reading, not a result).
+
+| Measure | Seen | Reading |
+| --- | --- | --- |
+| Wars | 11, from day 23 | one about every three days |
+| Thrones changing hands | 6 times, among four computer guilds | no runaway ruler |
+| The player's guild ruling | never | **to watch**: one seed, but a player who can never rule has no war to win |
+| The player's points a war | 70 to 216 | top spoils (200) in 3 wars of 11, middle (100) in 8, lowest in all |
+| Troops dead in wars | 22 hours of production in all; 9 at most in one war | under the 12 I would fail |
+| Alloy on works and walls | about 50 hours of alloy production a war | stores are no longer full: 160,000 of 298,000 on day 60 |
+| Upgrades on day 60 | 186, against 193 without wars | the war costs seven upgrades: a real choice |
+| Choices a day | 75 to 101 on days without the tool's error | lower than the 114 to 133 before; the pace player also counts "pick a war" 363 times on one day, which is its own error |
+
+**The Rift, rerun here** with the lane library from the build server (`tools/rift_depth.gd levels=1,8,15`, 3.5 minutes). It gives exactly the table in D-054: with commanders of level 1, 8 and 15 the deepest levels are 12 to 14, 25 to 27, 38 to 41 on the first stage; 8 to 9, 22 to 23, 34 to 36 on the second; 14 to 15, 27 to 30, 41 to 45 on the third; 18, 30 to 33, 44 to 47 on the fourth. Section 0c's reading stands, now checked by me: the second stage sets the wall, at 9, 23 and 36.
+
+**Repairs sent to the rules agent, not yet built.**
+
+- **The night.** The cap at `1a862ab` counts loot taken at home. The limit of 8 means everything lost while away for over an hour: at home and out there, loot and the cost of troops killed. Asked for: `fairness.away_loss_max_h` 8 counting all of that, after which rivals pick no new target of ours until the player acts.
+- **Ambushes** lose 60% to 80% because the pace player sends 80% of whatever is home at every hostile march, and the game shows no odds for an ambush (`preview` returns none). Asked for: odds for an ambush when the march has been seen, the pace player ambushing only at odds of 1.2 or better with a counter army, and escorts of two unit kinds so that scouting finds the answer. Target: 70% or more of ambushes sent are won.
 
 ## 1. How it is measured
 
