@@ -1,5 +1,5 @@
 {
- "config_hash": "4b5d005089a04ae44b373e03c1132018019938a0a46f9e718a6791f451a60163",
+ "config_hash": "2853a55abb56b6e4ea6b5148df04b6e5d3684ebed7734ff1cc80ec7d50e9eadf",
  "data": {
   "counters": {
    "counters": {
@@ -416,7 +416,7 @@
    "fairness": {
     "ai_field_raids_per_day": 24,
     "ai_raids_per_day": 2,
-    "away_loot_max_h": 6,
+    "away_loss_max_h": 8,
     "gatherer_loss_max_bp": 6000,
     "hit_garrison_bp": 2500,
     "hits_per_attacker": 3,

@@ -818,7 +818,7 @@
         "ai_field_raids_per_day",
         "overrun_rest_s",
         "integrity_per_hour",
-        "away_loot_max_h",
+        "away_loss_max_h",
         "gatherer_loss_max_bp"
       ],
       "properties": {
@@ -880,7 +880,7 @@
           "minimum": 0,
           "maximum": 1000000
         },
-        "away_loot_max_h": {
+        "away_loss_max_h": {
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000

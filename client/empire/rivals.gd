@@ -381,7 +381,7 @@ static func _raids_today(e: RefCounted, now: int, on_base: bool) -> int:
 
 ## New players are left alone, on the map as well as at home, and nobody much stronger comes.
 static func _may_touch_player(e: RefCounted, site: Dictionary, now: int) -> bool:
-	return int(e._s["protected_until"]) <= now and int(site["level"]) - e.nexus() < int(e._c["fairness"]["stronger_by_levels"])
+	return int(e._s["protected_until"]) <= now and not e._spared() and int(site["level"]) - e.nexus() < int(e._c["fairness"]["stronger_by_levels"])
 
 
 ## The rules every raid on the player follows, and the build prompt's daily limit on the computer's.
