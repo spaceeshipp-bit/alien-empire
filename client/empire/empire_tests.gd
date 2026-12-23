@@ -917,7 +917,7 @@ static func _lab(expect: Callable) -> void:
 static func _veterans(expect: Callable) -> void:
 	var e: RefCounted = _grown(6)
 	_quiet(e)
-	expect.call([e.veteran()["rank"], e.veteran()["next_cost"], e.veteran()["win_pays"], e.veteran()["pays_less_after"]], [0, 60, 40, 2], "a new soldier")
+	expect.call([e.veteran()["rank"], e.veteran()["next_cost"], e.veteran()["win_pays"], e.veteran()["pays_less_after"]], [0, 60, 50, 2], "a new soldier")
 	var id: String = _site(e, "rival")["id"]
 	var rival: Dictionary = e._site(id)
 	rival["level"] = 6
@@ -927,7 +927,7 @@ static func _veterans(expect: Callable) -> void:
 	var whole: Dictionary = {"bulwark_mech": 6}
 	expect.call(e.preview("attack", id, whole)["honors"], {}, "nobody knows before a scout has been there")
 	rival["known"] = e._sight(id)
-	expect.call(e.preview("attack", id, whole)["honors"], {"win": 40, "lose": 15}, "a worthy rival")
+	expect.call(e.preview("attack", id, whole)["honors"], {"win": 50, "lose": 15}, "a worthy rival")
 	expect.call(e.preview("attack", id, {"trooper_squad": 1})["honors"], {"win": 0, "lose": 0}, "not with a handful of soldiers")
 	rival["level"] = 2
 	expect.call(e.preview("attack", id, whole)["honors"], {"win": 0, "lose": 0}, "nor against a much smaller colony")
@@ -937,7 +937,7 @@ static func _veterans(expect: Callable) -> void:
 	expect.call(e.send("attack", id, whole), "", "off to war")
 	e.advance(int(e.marches()[0]["arrives"]))
 	var won: bool = e.reports()[0]["won"]
-	expect.call([e.reports()[0]["honors"], e.veteran()["honors"]], [40, 40] if won else [0, 0], "the report says what it paid")
+	expect.call([e.reports()[0]["honors"], e.veteran()["honors"]], [50, 50] if won else [0, 0], "the report says what it paid")
 	e._s["marches"] = {}
 	e._index.rebuild(e._s)
 	var nest: String = _site(e, "nest")["id"]
@@ -946,8 +946,8 @@ static func _veterans(expect: Callable) -> void:
 	Empire.Veterans.start(e, e.clock())
 	e._s["day"] = {"starts": e.clock(), "raids": 0, "hunts": 0}
 	var paid: Array = range(8).map(func(_i: int) -> int: return e.Veterans.settle(e, true))
-	expect.call([paid[1], paid[2], paid[4], paid[5]], [40, 20, 20, 10], "less as the day goes on, never nothing")
-	expect.call([e.veteran()["rank"], e.veteran()["honors"], e.veteran()["earned"], _kinds(e.advance(e.clock())).count("rank_up")], [2, 20, 170, 2], "60 and 90 honors for two ranks")
+	expect.call([paid[1], paid[2], paid[4], paid[5]], [50, 25, 25, 12], "less as the day goes on, never nothing")
+	expect.call([e.veteran()["rank"], e.veteran()["honors"], e.veteran()["earned"], _kinds(e.advance(e.clock())).count("rank_up")], [2, 61, 211, 2], "60 and 90 honors for two ranks")
 	var plain: Dictionary = e._unit_stack("trooper_squad", 1, 10000, 10000, 6)
 	var ours: Dictionary = e._attack_stacks("home", {"trooper_squad": 1}, "", 0, false)[0]
 	expect.call([ours["attack_x100"], ours["hp_x100"]], [int(plain["attack_x100"]) * 10400 / 10000, int(plain["hp_x100"]) * 10400 / 10000], "2% a rank on attack and health")

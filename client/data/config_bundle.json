@@ -1,5 +1,5 @@
 {
- "config_hash": "8da65bdda100f25dbf61ed0a288f0b09b318932c5bc50ddb6c5c5c66dcfba84a",
+ "config_hash": "966da0251170d1e24a82750af86e9f0ae30046757ad05dcb3048b48bbb761c04",
  "data": {
   "counters": {
    "counters": {
@@ -614,7 +614,7 @@
     "from_nexus": 5,
     "levels_below": 3,
     "lost_costs": 15,
-    "per_win": 40,
+    "per_win": 50,
     "worthy_bp": 7000
    },
    "invasions": {
