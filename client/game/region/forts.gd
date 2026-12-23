@@ -7,8 +7,8 @@ const Lens := preload("res://game/region/lens.gd")
 
 const DIR := "res://art/region/"
 ## kind: [land units across, at size 1, how far its light and shadow fall, in land units, where on the sheet of those]
-const MODELS: Dictionary = {"home": [420.0, 760.0, 0], "rival": [345.0, 640.0, 1], "guild": [340.0, 640.0, 2], "deposit": [260.0, 500.0, 3], "nest": [200.0, 460.0, 4],
-	"gate": [230.0, 520.0, 5], "camp": [180.0, 360.0, 6], "rift": [270.0, 420.0, 7], "wreck": [290.0, 500.0, 8]}
+const MODELS: Dictionary = {"home": [420.0, 760.0, 0], "rival": [345.0, 640.0, 1], "guild": [340.0, 640.0, 2], "deposit": [260.0, 500.0, 3], "nest": [250.0, 460.0, 4],
+	"gate": [230.0, 520.0, 5], "camp": [180.0, 360.0, 6], "rift": [320.0, 420.0, 7], "wreck": [290.0, 500.0, 8]}
 const FINE := 150.0  # pixels: those drawn wider have all their triangles
 ## The breaches in a base's rim, which roads lead to: directions on the land. As in forts.py.
 const GATES: Array = [128.0, 52.0, -24.0, -112.0]
@@ -28,9 +28,8 @@ void vertex() {
 	vec3 stand = world.xyz;
 	if (VERTEX.y < -5.5) {
 		stand = eye + ray * (eye.y / (eye.y - world.y));
-		stand += (world.xyz - stand) * 0.05;
+		stand += (world.xyz - stand) * 0.05 - normalize(ray) * 14.0;
 	}
-	stand -= normalize(ray) * 14.0;
 	vec4 seen = PROJECTION_MATRIX * VIEW_MATRIX * vec4(stand, 1.0);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * world;
 	POSITION.z = seen.z / seen.w * POSITION.w;

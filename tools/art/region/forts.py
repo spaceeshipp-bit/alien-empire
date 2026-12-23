@@ -211,7 +211,7 @@ def crater(r: float, floor: float, well: float, gates: list, high: float, metal:
     step = [0.0] * n  # the rim breaks in blocks a few columns wide, each as high as it likes
     i = 0
     while i < n:
-        wide, tall, out = luck.choice([2, 2, 3, 3, 4]), luck.uniform(0.62, 1.12), luck.uniform(-0.035, 0.05)
+        wide, tall, out = luck.choice([2, 2, 3, 3, 4]), luck.uniform(0.58, 1.18), luck.uniform(-0.05, 0.075)
         for k in range(i, min(n, i + wide)):
             step[k] = tall + luck.uniform(-0.04, 0.04)
             wild[k] += out
@@ -234,7 +234,7 @@ def crater(r: float, floor: float, well: float, gates: list, high: float, metal:
         around(1.30, lambda i, o: -0.04), around(1.17, lambda i, o: 0.10 * o * step[i] - 0.01), around(1.09, lambda i, o: high * 0.62 * step[i] * sharp(o) + 0.005),
         around(1.05, lambda i, o: high * step[i] * sharp(o) + 0.005), around(0.93, lambda i, o: high * step[i] * 0.96 * sharp(o) + floor * 0.35 * (1 - sharp(o))),
         around(0.885, lambda i, o: floor * 0.45), around(0.80, lambda i, o: floor * 0.45 if o > 0.5 else floor * 0.6), around(0.765, lambda i, o: floor)]
-    made = ["ground", "cliff", "cliff", "ground", "cliff", "ground", "cliff"]
+    made = ["ground", "cliff", "cliff", "rim", "cliff", "ground", "cliff"]
     for k in range(len(rows) - 1):
         solid(rows[k] + rows[k + 1], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], made[k])
     inner = [(well * r * math.cos(math.tau * i / n), well * r * math.sin(math.tau * i / n), floor) for i in range(n)]
@@ -255,7 +255,7 @@ def crater(r: float, floor: float, well: float, gates: list, high: float, metal:
         if gap(turn, gates) > 0.25:
             boulder(r * 0.84 * math.cos(turn), r * 0.84 * math.sin(turn), luck.uniform(0.04, 0.09), 0.10)
     # Columns of rock that stand a little apart from the rim
-    for i in range(0, n, 3):
+    for i in range(0, n, 2):
         turn = math.tau * i / n
         if gap(turn, gates) < 0.24 / r + 0.05 or luck.random() < 0.3:
             continue
@@ -322,18 +322,20 @@ def home() -> None:
     crater(r, z, 0.36, GATES, 0.42, "steel", "trim", "cold", "blue")
     for k in range(6):
         turn = math.radians(-90 + 60 * k)
-        yard(turn, 0.74, 1.40, z + 0.06, 0.36)
+        yard(turn, 0.70, 1.44, z + 0.06, 0.40, "pale")
         span(turn, 0.20, 0.78, z + 0.05, "trim", "steel")
         c, s = math.cos(turn), math.sin(turn)
         if k % 3 == 0:  # a hall with a landing deck
-            block(1.16 * c, 1.16 * s, z + 0.06, 0.30, 0.56, 0.22, "steel", turn, 0.86)
-            block(1.20 * c, 1.20 * s, z + 0.28, 0.20, 0.34, 0.12, "trim", turn, 0.8)
+            block(1.16 * c, 1.16 * s, z + 0.06, 0.40, 0.66, 0.26, "pale", turn, 0.86)
+            block(1.20 * c, 1.20 * s, z + 0.32, 0.26, 0.42, 0.14, "steel", turn, 0.8)
+            for side in (-0.2, 0.0, 0.2):
+                block(0.955 * c - side * s, 0.955 * s + side * c, z + 0.12, 0.03, 0.10, 0.08, "warm", turn)
         else:
-            house(1.18 * c - 0.16 * s, 1.18 * s + 0.16 * c, z + 0.06, turn + math.pi / 2, "steel", "trim", "warm", 0.80)
-            house(1.04 * c + 0.18 * s, 1.04 * s - 0.18 * c, z + 0.06, turn + math.pi / 2, "steel", "trim", "cold", 0.62)
+            house(1.18 * c - 0.16 * s, 1.18 * s + 0.16 * c, z + 0.06, turn + math.pi / 2, "pale", "steel", "warm", 1.12)
+            house(1.04 * c + 0.18 * s, 1.04 * s - 0.18 * c, z + 0.06, turn + math.pi / 2, "steel", "pale", "warm", 0.85)
         for side in (-0.26, 0.26):
             block(0.86 * c - side * s, 0.86 * s + side * c, z + 0.06, 0.06, 0.06, 0.05, "warm", turn)
-        drum(1.30 * c + 0.3 * s, 1.30 * s - 0.3 * c, 0.07, z + 0.02, 0.18, "trim", 8, 0.92)
+        drum(1.30 * c + 0.3 * s, 1.30 * s - 0.3 * c, 0.09, z + 0.02, 0.24, "pale", 8, 0.92)
     # The spire
     drum(0, 0, 0.34, z - 0.42, 0.46, "trim", 8, 0.82)
     drum(0, 0, 0.27, z + 0.04, 0.20, "steel", 8, 0.78)
@@ -346,6 +348,10 @@ def home() -> None:
         c, s = math.cos(turn), math.sin(turn)
         solid([(c * a - s * w, s * a + c * w, h) for a, h in ((0.52, z), (0.30, z), (0.13, z + 0.7), (0.17, z + 1.5), (0.22, z + 0.85)) for w in (-0.035, 0.035)],
               [(0, 1, 9, 8), (8, 9, 7, 6), (1, 0, 2, 3), (3, 2, 4, 5), (5, 4, 6, 7), (0, 8, 4, 2), (1, 3, 5, 9), (8, 6, 4), (9, 5, 7)], "steel", True)
+    for i in range(4):
+        turn = i * math.pi / 2
+        c, s = math.cos(turn), math.sin(turn)
+        loft([ring(0.16 * c, 0.16 * s, 0.035, z + 1.1, 4, turn), ring(0.20 * c, 0.20 * s, 0.008, z + 1.62, 4, turn)], "steel")
     for a in (0.62, 2.55, 4.72):  # beacons on the rim
         x, y = r * 0.99 * math.cos(a), r * 0.99 * math.sin(a)
         drum(x, y, 0.09, 0.28, 0.16, "trim", 6, 0.6)
@@ -368,7 +374,7 @@ def rival() -> None:
     for k in range(7):
         turn = math.radians(-88 + 51 * k)
         yard(turn, 0.62, 1.14, z + 0.05, 0.27, "iron")
-        house(0.92 * math.cos(turn), 0.92 * math.sin(turn), z + 0.05, turn + luck.uniform(1.3, 1.8), "rust", "iron", "fire", 0.85)
+        house(0.92 * math.cos(turn), 0.92 * math.sin(turn), z + 0.05, turn + luck.uniform(1.3, 1.8), "rust", "iron", "fire", 1.1)
     for i in range(40):  # stakes on the rim, pointing out
         turn = math.tau * i / 40 + 0.05
         if gap(turn, GATES) < 0.24:
@@ -392,7 +398,7 @@ def guild() -> None:
         yard(turn, 0.58, 1.14, z + 0.05, 0.30)
         span(turn, 0.2, 0.62, z + 0.05, "trim", "olive")
         if k % 2:
-            house(0.92 * c, 0.92 * s, z + 0.05, turn + math.pi / 2, "olive", "trim", "leaf", 0.95)
+            house(0.92 * c, 0.92 * s, z + 0.05, turn + math.pi / 2, "olive", "steel", "leaf", 1.2)
         else:  # a hangar with its door toward the middle
             half = [(-0.17, 0.0), (-0.14, 0.13), (0.0, 0.21), (0.14, 0.13), (0.17, 0.0)]
             solid([(a * c - w * s, a * s + w * c, z + 0.05 + h) for a in (0.74, 1.10) for w, h in half], [(i, i + 1, i + 6, i + 5) for i in range(4)] + [(0, 1, 2, 3, 4), (9, 8, 7, 6, 5)], "olive", True)
@@ -468,7 +474,7 @@ def gate() -> None:
         loft([ring(0, 0, r, z - 0.16, 10), ring(0, 0, r * 0.97, z, 10)], "cliff")
     n, tube = 26, 6
     for k in range(2):
-        big, thick = ((0.62, 0.115), (0.505, 0.03))[k]
+        big, thick = ((0.62, 0.115), (0.495, 0.055))[k]
         points = []
         for i in range(n):
             t = math.tau * i / n
@@ -547,13 +553,13 @@ def wreck() -> None:
 
 def materials() -> None:
     MATS.clear()
-    MATS.update(cliff=rock("cliff", "cliff.webp", 0.13, (1.45, 1.42, 1.4)), ground=rock("ground", "ground.webp", 0.08, (1.0, 1.0, 1.0)),
-                steel=plate("steel", (0.115, 0.125, 0.135)), trim=plate("trim", (0.052, 0.058, 0.066), 0.15), deck=plate("deck", (0.062, 0.064, 0.070), 0.3),
-                rust=plate("rust", (0.135, 0.078, 0.050), 0.17, (0.03, 0.022, 0.018)), iron=plate("iron", (0.060, 0.048, 0.042), 0.13), olive=plate("olive", (0.088, 0.108, 0.088)),
-                drab=plate("drab", (0.10, 0.085, 0.055), 0.12), canvas=plate("canvas", (0.12, 0.105, 0.07), 0.4), yellow=plate("yellow", (0.26, 0.16, 0.045), 0.12), dark=plate("dark", (0.022, 0.022, 0.024), 0.1),
-                gold=plate("gold", (0.20, 0.125, 0.045), 0.3), ore=plate("ore", (0.55, 0.62, 0.72), 0.2, (0.2, 0.2, 0.25)),
-                warm=lamp("warm", (1.0, 0.55, 0.20), 7.0), cold=lamp("cold", (0.18, 0.72, 1.0), 7.0), core=lamp("core", (0.22, 0.78, 1.0), 9.0), fire=lamp("fire", (1.0, 0.34, 0.07), 9.0),
-                leaf=lamp("leaf", (0.14, 1.0, 0.34), 7.0), heart=lamp("heart", (1.0, 0.36, 0.14), 12.0), sunlight=lamp("sunlight", (1.0, 0.68, 0.22), 7.0), blue=lamp("blue", (0.05, 0.42, 0.62), 2.2), fire_deep=lamp("fire_deep", (0.9, 0.22, 0.04), 2.2), leaf_deep=lamp("leaf_deep", (0.04, 0.55, 0.18), 1.8), void=lamp("void", (0.36, 0.06, 0.85), 1.3))
+    MATS.update(cliff=rock("cliff", "cliff.webp", 0.13, (2.1, 2.05, 2.0)), ground=rock("ground", "ground.webp", 0.08, (1.5, 1.45, 1.4)), rim=rock("rim", "ground.webp", 0.13, (2.5, 2.45, 2.4)),
+                steel=plate("steel", (0.218, 0.237, 0.257)), pale=plate("pale", (0.36, 0.37, 0.38), 0.26), trim=plate("trim", (0.099, 0.110, 0.125), 0.15), deck=plate("deck", (0.118, 0.122, 0.133), 0.3),
+                rust=plate("rust", (0.257, 0.148, 0.095), 0.17, (0.03, 0.022, 0.018)), iron=plate("iron", (0.114, 0.091, 0.080), 0.13), olive=plate("olive", (0.167, 0.205, 0.167)),
+                drab=plate("drab", (0.190, 0.162, 0.104), 0.12), canvas=plate("canvas", (0.228, 0.199, 0.133), 0.4), yellow=plate("yellow", (0.26, 0.16, 0.045), 0.12), dark=plate("dark", (0.022, 0.022, 0.024), 0.1),
+                gold=plate("gold", (0.42, 0.26, 0.09), 0.3), ore=plate("ore", (0.55, 0.62, 0.72), 0.2, (0.2, 0.2, 0.25)),
+                warm=lamp("warm", (1.0, 0.50, 0.16), 26.0), cold=lamp("cold", (0.12, 0.66, 1.0), 16.0), core=lamp("core", (0.16, 0.74, 1.0), 13.0), fire=lamp("fire", (1.0, 0.30, 0.05), 18.0),
+                leaf=lamp("leaf", (0.14, 1.0, 0.34), 14.0), heart=lamp("heart", (1.0, 0.36, 0.14), 12.0), sunlight=lamp("sunlight", (1.0, 0.62, 0.18), 13.0), blue=lamp("blue", (0.05, 0.50, 0.72), 5.0), fire_deep=lamp("fire_deep", (0.9, 0.22, 0.04), 5.0), leaf_deep=lamp("leaf_deep", (0.04, 0.55, 0.18), 4.0), void=lamp("void", (0.36, 0.06, 0.85), 1.3))
     # Alien glass: violet, brighter toward its tips, and lit from within
     mat = bpy.data.materials.new("glass")
     mat.use_nodes = True
@@ -562,10 +568,10 @@ def materials() -> None:
     where = node(tree, "ShaderNodeNewGeometry")
     apart = node(tree, "ShaderNodeSeparateXYZ")
     high = node(tree, "ShaderNodeMapRange")
-    for k, v in ((1, 0.0), (2, 1.1), (3, 0.05), (4, 0.75)):
+    for k, v in ((1, 0.0), (2, 1.1), (3, 0.05), (4, 0.62)):
         high.inputs[k].default_value = v
     surface = node(tree, "ShaderNodeBsdfPrincipled", Roughness=0.35)
-    surface.inputs["Base Color"].default_value = (0.20, 0.07, 0.42, 1)
+    surface.inputs["Base Color"].default_value = (0.13, 0.05, 0.27, 1)
     surface.inputs["Emission Color"].default_value = (0.40, 0.10, 0.95, 1)
     tree.links.new(where.outputs["Position"], apart.inputs[0])
     tree.links.new(apart.outputs[2], high.inputs[0])
@@ -639,20 +645,23 @@ def build(kind: str, sheet: Image.Image, ground: Image.Image) -> None:
     plane.data.materials.append(white)
     if kind in SUNK:
         plane.hide_render = True
-    look = bake(obj, target(size, "look"), "COMBINED", 40, 4)
+    look = bake(obj, target(size, "look"), "COMBINED", 28, 4)
     plane.hide_render = False
     glow = bake(obj, target(size, "glow"), "EMIT", 4, 4)
     floor = bake(plane, target(CELL, "floor"), "COMBINED", 64, 0)
 
     # Open ground in the sun is 1, as on the land
     open_light = np.median(np.concatenate([floor[:4].reshape(-1, 3), floor[-4:].reshape(-1, 3), floor[:, :4].reshape(-1, 3)]), axis=0)
-    color = np.clip(look / (open_light / 0.5) * 1.12, 0, 1) ** (1 / 2.2)
-    shine = np.clip(glow.max(axis=2) / 3.0, 0, 1)
+    color = np.clip(look / (open_light / 0.5) * 1.35, 0, 1) ** (1 / 2.2)
+    most = glow.max(axis=2, keepdims=True)
+    shine = np.clip(most[..., 0] / 5.0, 0, 1)
+    pure = (glow / np.maximum(most, 1e-4)) ** (1 / 2.2) * (0.62 + 0.38 * np.clip(most / 16.0, 0, 1))
+    color = np.where(most > 1.5, np.clip(pure + 0.10 * np.clip(most / 13.0, 0, 1), 0, 1), color)
     alpha = np.where(shine > 0.02, 0.55 + 0.45 * shine, 0.5)
     sheet.paste(Image.fromarray((np.dstack([color, alpha]) * 255).astype(np.uint8), "RGBA"), (x, y))
     share = floor / open_light
     dark = np.clip(1.0 - share.min(axis=2), 0, 1)
-    spill = np.clip(share - share.min(axis=2, keepdims=True), 0, 1)
+    spill = np.clip((share - share.min(axis=2, keepdims=True)) * 0.6, 0, 1)
     away = np.hypot(*np.meshgrid(np.linspace(-1, 1, CELL), np.linspace(-1, 1, CELL)))
     fade = np.clip((1.0 - away) / 0.25, 0, 1)
     slot = list(SPOTS).index(kind)

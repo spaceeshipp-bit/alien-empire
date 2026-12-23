@@ -200,5 +200,5 @@ def test_the_regions_pictures_are_there_and_logged():
     for name in made:
         assert (folder / f"{name}.webp").is_file() or (folder / f"places/{name}.webp").is_file() or name in sheet, name
     log = (REPO / "docs/ASSET_LOG.md").read_text()
-    for name in ("places/", "places.webp", "ground.webp", "cliff.webp", "rocks.webp", "sky.webp", "vehicles.webp"):
+    for name in ("places/", "places.webp", "ground.webp", "cliff.webp", "rocks.webp", "sky.webp", "vehicles.webp", "forts/", "forts.webp", "forts_ground.webp"):
         assert f"client/art/region/{name}" in log, name

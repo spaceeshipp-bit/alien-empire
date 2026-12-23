@@ -1,6 +1,6 @@
 extends Node2D
-## The places of the region: fortresses, mines, nests, camps and gates, standing on the ground in
-## its light and haze, with fires and lamps that flicker.
+## The places of the region: which of them are seen, how big, and the light that drifts over them.
+## Bases, pits, nests and the rest are models in the land (forts.gd); only packs of strays are pictures.
 
 const Lens := preload("res://game/region/lens.gd")
 const Land := preload("res://game/region/land.gd")
@@ -9,30 +9,28 @@ const Forts := preload("res://game/region/forts.gd")
 const Detail := preload("res://game/detail.gd")
 const JsonFile := preload("res://sim/core/json_file.gd")
 
-## kind: [picture, width in land units, how far its picture's middle stands above its spot, as a share of its width]
-const LOOKS: Dictionary = {"home": ["home", 420.0, 0.0], "rival": ["rival", 340.0, 0.12], "guild": ["guild", 330.0, 0.10], "deposit": ["mine", 235.0, 0.0],
-	"nest": ["nest", 195.0, 0.12], "camp": ["camp", 180.0, 0.02], "gate": ["gate", 270.0, 0.16], "rift": ["rift", 250.0, 0.02], "wreck": ["wreck_hull", 300.0, 0.02], "monster": ["stray", 135.0, 0.0],
-	"citadel": ["", 700.0, 0.0]}  # a citadel is part of the horizon (land.gd)
-## The second look of a kind: every other rival has it.
-const OTHER: Dictionary = {"rival": "rival_b"}
+## kind: [width in land units, how tall it looks, how far its middle stands above its spot], the last two as shares of its width.
+const LOOKS: Dictionary = {"home": [420.0, 0.86, 0.06], "rival": [340.0, 0.88, 0.09], "guild": [330.0, 0.80, 0.04], "deposit": [235.0, 0.74, 0.0], "nest": [195.0, 0.95, 0.16],
+	"gate": [270.0, 0.95, 0.24], "camp": [180.0, 0.68, 0.0], "rift": [250.0, 0.66, 0.02], "wreck": [300.0, 0.52, 0.05], "monster": [135.0, 0.70, 0.0],
+	"citadel": [700.0, 0.0, 0.0]}  # a citadel is part of the horizon (land.gd)
 ## Colonies grow with their level, up to this one.
 const GROWN := 20.0
 const CELL := 4096.0
 const LEAST := 0.5  # a picture that would shrink more than this makes way instead
 const SMALL := 24.0  # pixels: what matters less isn't drawn when it's smaller
-## Side: the light it throws on the land around it.
-const SHINE: Dictionary = {"yours": Color(0.20, 0.55, 0.75), "guild": Color(0.14, 0.62, 0.30), "rival": Color(0.85, 0.36, 0.10), "chorus": Color(0.48, 0.20, 0.80), "": Color(0.62, 0.48, 0.30)}
-## kind: [[where in the picture (from its middle, in widths), size in widths, color, how unsteady]]
+## The light a pack of strays throws on the land around it.
+const SHINE := Color(0.48, 0.20, 0.80, 0.34)
+## kind: [[where, from its spot, in widths, size in widths, color, how unsteady]]
 const LAMPS: Dictionary = {
-	"home": [[Vector2(0.0, -0.05), 0.34, Color(0.25, 0.85, 1.0), 0.12], [Vector2(-0.30, 0.17), 0.07, Color(1.0, 0.6, 0.25), 0.5], [Vector2(0.31, 0.17), 0.07, Color(1.0, 0.6, 0.25), 0.5]],
-	"rival": [[Vector2(0.24, 0.10), 0.20, Color(1.0, 0.45, 0.12), 0.55], [Vector2(-0.18, 0.12), 0.18, Color(1.0, 0.45, 0.12), 0.55], [Vector2(0.06, -0.12), 0.24, Color(1.0, 0.5, 0.2), 0.2]],
-	"guild": [[Vector2(-0.05, -0.05), 0.30, Color(0.25, 1.0, 0.45), 0.1], [Vector2(0.24, 0.14), 0.18, Color(0.25, 1.0, 0.45), 0.2]],
-	"deposit": [[Vector2(-0.08, 0.05), 0.10, Color(1.0, 0.65, 0.3), 0.9], [Vector2(0.12, 0.08), 0.08, Color(1.0, 0.65, 0.3), 0.9]],
-	"nest": [[Vector2(0.02, 0.03), 0.62, Color(1.0, 0.5, 0.18), 0.22], [Vector2(0.0, 0.0), 1.0, Color(0.45, 0.2, 0.9), 0.1]],
-	"wreck": [[Vector2(0.0, 0.0), 0.7, Color(1.0, 0.42, 0.5), 0.35]],
-	"rift": [[Vector2(0.0, 0.0), 0.7, Color(0.72, 0.25, 1.0), 0.3]], "monster": [], "citadel": [],
+	"home": [[Vector2(0.0, -0.10), 0.36, Color(0.12, 0.60, 0.80), 0.12], [Vector2(0.0, 0.03), 0.50, Color(0.06, 0.34, 0.46), 0.2]],
+	"rival": [[Vector2(-0.02, 0.0), 0.44, Color(0.70, 0.26, 0.06), 0.45], [Vector2(0.14, -0.27), 0.16, Color(0.8, 0.36, 0.12), 0.55]],
+	"guild": [[Vector2(0.0, 0.0), 0.40, Color(0.08, 0.50, 0.20), 0.15]],
+	"deposit": [[Vector2(-0.2, -0.08), 0.12, Color(0.8, 0.5, 0.2), 0.9], [Vector2(-0.1, 0.1), 0.10, Color(0.8, 0.5, 0.2), 0.9]],
+	"nest": [[Vector2(0.0, -0.02), 0.34, Color(0.8, 0.36, 0.14), 0.22], [Vector2(0.0, -0.12), 0.9, Color(0.20, 0.08, 0.42), 0.1]],
+	"wreck": [[Vector2(0.03, 0.0), 0.4, Color(0.8, 0.32, 0.12), 0.35]],
+	"rift": [[Vector2(0.0, 0.0), 0.7, Color(0.34, 0.10, 0.52), 0.3]], "monster": [], "citadel": [],
 	"camp": [[Vector2(0.08, 0.05), 0.2, Color(1.0, 0.7, 0.4), 0.3]],
-	"gate": [[Vector2(0.0, -0.1), 0.75, Color(1.0, 0.75, 0.3), 0.15]],
+	"gate": [[Vector2(0.0, -0.26), 0.7, Color(0.75, 0.50, 0.18), 0.15]],
 }
 ## Sprites pass how clear the air is in their color's red.
 const SHADER := """
@@ -48,7 +46,7 @@ void fragment() {
 """
 
 var lens: Lens
-var forts: Forts  # draws the kinds it has models of; the rest are pictures
+var forts: Forts  # in the land; it draws the models
 var citadels: Array = []  # as in land.gd
 var on_horizon: Dictionary = {}  # citadel id -> where it stands on the screen (land.gd keeps it)
 var sites: Dictionary = {}  # id -> {"id", "kind", "side", "level", "name", "at"}
@@ -62,8 +60,6 @@ var _sheet: Texture2D = load(Land.DIR + "places.webp")
 var _spots: Dictionary = JsonFile.read_dict(Land.DIR + "places.json")["data"]
 var _seen_from: Array = []
 var _new: bool = true  # places changed since they were last laid out
-var _pictures: Dictionary = {}
-static var _talls: Dictionary = {}  # kind -> its picture's height, as a share of its width
 var _fits: Dictionary = {}  # id -> how big it's drawn, as a share of what it would be alone
 
 
@@ -124,7 +120,7 @@ func within(around: Rect2) -> Array:
 
 ## How wide a place is on the land.
 static func width(site: Dictionary) -> float:
-	var out: float = LOOKS[site["kind"]][1]
+	var out: float = LOOKS[site["kind"]][0]
 	return out * lerpf(0.84, 1.16, clampf(float(site["level"]) / GROWN, 0.0, 1.0)) if site["kind"] in ["home", "rival", "guild"] else out
 
 
@@ -160,7 +156,7 @@ func _make_room(all: Array) -> Array:
 		var at: Vector2 = lens.to_screen(site["at"])
 		var wide_px: float = _alone(site)
 		var look: Array = LOOKS[site["kind"]]
-		var half: float = 0.0 if site["kind"] == "citadel" else _tall(site) / 2.0
+		var half: float = 0.0 if site["kind"] == "citadel" else float(look[1]) / 2.0
 		var up: float = wide_px * (half + float(look[2]))
 		var down: float = wide_px * (half - float(look[2]))
 		var fit: float = 1.0
@@ -189,14 +185,6 @@ static func _weight(site: Dictionary) -> int:
 	return 9 if site["kind"] == "home" else (5 if site["side"] == "yours" else 0) + int({"citadel": 8, "gate": 4, "wreck": 4, "rival": 3, "guild": 3, "nest": 2, "rift": 2, "camp": 2, "deposit": 1}.get(site["kind"], 0))
 
 
-func _tall(site: Dictionary) -> float:
-	var kind: String = String(site["kind"]) + String(site.get("piece", ""))
-	if kind == "rival" or not _talls.has(kind):  # rivals have two looks
-		var size: Vector2 = _picture(site).get_size()
-		_talls[kind] = size.y / size.x
-	return _talls[kind]
-
-
 func sheet() -> Texture2D:
 	return _sheet
 
@@ -206,18 +194,11 @@ func piece(name: String) -> Rect2:
 	return Rect2(_spots[name][0], _spots[name][1], _spots[name][2], _spots[name][3])
 
 
-func _picture(site: Dictionary) -> Texture2D:
-	var name: String = LOOKS[site["kind"]][0]
-	if OTHER.has(site["kind"]) and hash(site["id"]) % 2 == 1:
-		name = OTHER[site["kind"]]
-	if site.get("piece", "") == "core":
-		name = "wreck_core"
-	if not _pictures.has(name):
-		var part := AtlasTexture.new()
-		part.atlas = _sheet
-		part.region = piece(name)
-		_pictures[name] = part
-	return _pictures[name]
+## Where a place shown now is on the screen.
+func box(site: Dictionary) -> Rect2:
+	var look: Array = LOOKS[site["kind"]]
+	var size: Vector2 = Vector2(1.0, look[1]) * wide(site)
+	return Rect2(lens.to_screen(site["at"]) - Vector2(size.x / 2.0, size.y / 2.0 + float(look[2]) * size.x), size)
 
 
 func see(window: Rect2) -> void:
@@ -241,18 +222,20 @@ func see(window: Rect2) -> void:
 	while _sprites.size() < shown.size():
 		var sprite := Sprite2D.new()
 		sprite.material = _paint
+		sprite.texture = _sheet
+		sprite.region_enabled = true
+		sprite.region_rect = piece("stray")
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		add_child(sprite)
 		_sprites.append(sprite)
 	for i in _sprites.size():
 		var sprite: Sprite2D = _sprites[i]
-		sprite.visible = i < shown.size() and shown[i]["kind"] != "citadel" and not Forts.MODELS.has(shown[i]["kind"])
+		sprite.visible = i < shown.size() and shown[i]["kind"] == "monster"
 		if sprite.visible:
 			var site: Dictionary = shown[i]
 			var size: float = wide(site)
-			sprite.texture = _picture(site)
-			sprite.position = lens.to_screen(site["at"]) - Vector2(0, float(LOOKS[site["kind"]][2]) * size)
-			sprite.scale = Vector2.ONE * size / sprite.texture.get_width()
+			sprite.position = lens.to_screen(site["at"])
+			sprite.scale = Vector2.ONE * size / sprite.region_rect.size.x
 			var far: float = 1.0 - smoothstep(0.17, 0.72, lens.nearness(site["at"]))
 			sprite.self_modulate = Color(1.0 - far * far * 0.5, 1, 1)
 	ground.queue_redraw()
@@ -273,7 +256,7 @@ func _draw_ground() -> void:
 	for i in shown.size():
 		if _sprites[i].visible:
 			var size: float = wide(shown[i]) * 1.9
-			ground.draw_texture_rect(Art.halo(), Rect2(lens.to_screen(shown[i]["at"]) - Vector2(size, size * 0.62) / 2.0, Vector2(size, size * 0.62)), false, Color(SHINE[shown[i]["side"]], 0.34))
+			ground.draw_texture_rect(Art.halo(), Rect2(lens.to_screen(shown[i]["at"]) - Vector2(size, size * 0.62) / 2.0, Vector2(size, size * 0.62)), false, SHINE)
 
 
 func _draw_glow() -> void:

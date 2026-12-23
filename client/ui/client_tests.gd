@@ -711,15 +711,20 @@ static func _the_region(host: Node, expect: Callable) -> void:
 			await host.get_tree().process_frame
 			var boxes: Array = []
 			for i in view.places.shown.size():
-				var sprite: Sprite2D = view.places._sprites[i]
-				if sprite.visible:
-					var size: Vector2 = sprite.texture.get_size() * sprite.scale * 0.99
-					var box := Rect2(sprite.position - size / 2.0, size)
+				if view.places.shown[i]["kind"] != "citadel":
+					var box: Rect2 = view.places.box(view.places.shown[i])
+					box = box.grow(box.size.x * -0.005)
 					for k in boxes.size():
 						if (boxes[k] as Rect2).intersects(box):
 							over.append([zoom, view.places.shown[i]["id"], view.places.shown[k]["id"], box, boxes[k]])
 					boxes.append(box)
 	expect.call(over, [], "no two places cover each other")
+	# Roads and armies go through a gate: what stands closer to the middle is hidden by the rim
+	var raid: Dictionary = view._armies["raid"]
+	var wide: float = view.Places.walls(view.places.sites["home"])
+	expect.call([raid["path"][-1], raid["inside"][1]], [view.spot_of("home"), wide], "a raid ends in the middle of your base")
+	expect.call(view.land.forts.GATES.any(func(gate: float) -> bool:
+		return (raid["path"][-2] as Vector2).distance_to(view.spot_of("home") + Vector2.from_angle(deg_to_rad(gate)) * wide * view.land.forts.OUTSIDE) < 1.0), true, "and comes in through a gate")
 	# The first look: the canyon close ahead and both thrones on the horizon
 	view.look_at_land(view.spot_of("home"), RegionView.START)
 	await host.get_tree().process_frame
