@@ -403,15 +403,15 @@
     "mends_bp": 5000,
     "new_wall_bp": 8000,
     "gate_bp": 1000,
-    "rams": { "most": 6, "bp": 500, "cost_h": 6 },
-    "mend": { "most": 3, "bp": 500, "cost_h": 6 },
+    "rams": { "most": 6, "bp": 500, "cost_h": 3 },
+    "mend": { "most": 3, "bp": 500, "cost_h": 4 },
     "reign_wall_bp": 1000,
     "reign_wall_least_bp": 6000,
     "reign_upkeep_bp": 2500,
     "reign_upkeep_most_bp": 20000,
     "garrison_upkeep_bp": 1000,
     "fades_bp": 2000,
-    "wounded_bp": 7500,
+    "wounded_bp": 5000,
     "eager_bp": 6500,
     "sends_supply_bp": 6000,
     "leaves_supply_bp": 3000,
@@ -420,9 +420,9 @@
     "points": { "round": 10, "damage_most": 3, "work": 10 },
     "ruler_spoils_bp": 15000,
     "spoils": [
-      { "points": 50, "glass": 6, "xp_bp": 500, "speedup_per_level_s": 300 },
-      { "points": 150, "glass": 15, "xp_bp": 1500, "speedup_per_level_s": 900 },
-      { "points": 400, "glass": 40, "xp_bp": 4000, "speedup_per_level_s": 2400 }
+      { "points": 40, "glass": 6, "xp_bp": 500, "speedup_per_level_s": 300 },
+      { "points": 100, "glass": 15, "xp_bp": 1500, "speedup_per_level_s": 900 },
+      { "points": 200, "glass": 40, "xp_bp": 4000, "speedup_per_level_s": 2400 }
     ]
   },
   "guilds": {

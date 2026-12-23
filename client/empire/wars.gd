@@ -284,9 +284,9 @@ static func _round(e: RefCounted, id: String, war: Dictionary, now: int) -> void
 			supply[guild] += e._supply_of(march["army"])
 	var order: Array = lines.keys()
 	order.sort_custom(func(a: String, b: String) -> bool: return supply[a] > supply[b] or (supply[a] == supply[b] and a < b))
-	_points(e, id, war)
 	if order.is_empty() or int(war["left"]) <= 0:
 		return
+	_points(e, id, war)
 	war["rounds"] = int(war["rounds"]) + 1
 	for guild: String in order:
 		_assault(e, id, war, guild, lines[guild], now)
@@ -297,7 +297,7 @@ static func _round(e: RefCounted, id: String, war: Dictionary, now: int) -> void
 			return
 
 
-## Points for the player for being there, in the lines or the garrison: most of what a war pays is for coming, not for strength.
+## Points for the player for every round that was fought while they were there, in the lines or the garrison: most of what a war pays is for coming, not for strength.
 static func _points(e: RefCounted, id: String, war: Dictionary) -> void:
 	for march: Dictionary in e._index.marches_to(id):
 		if march["owner"] == HOME and march["phase"] == "busy" and not march["army"].is_empty():
@@ -550,7 +550,9 @@ static func _work(e: RefCounted, id: String) -> Dictionary:
 	var ours: bool = war["ruler"] == OURS
 	var rules: Dictionary = e._c["wars"]["mend" if ours else "rams"]
 	var steps: int = int(war["works"].get(OURS, 0))
-	var cost: Dictionary = {"alloy": e._per_hour("alloy") * int(rules["cost_h"])}
+	var cost: Dictionary = {}
+	for resource: String in ["alloy", "energy"]:  # each step costs more than the last, so nobody can afford every war in full
+		cost[resource] = e._per_hour(resource) * int(rules["cost_h"]) * (steps + 1)
 	var why: String = ""
 	if war["state"] in ["sealed", "quiet"]:
 		why = "sealed" if war["state"] == "sealed" else "not_open"

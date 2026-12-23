@@ -1,5 +1,5 @@
 {
- "config_hash": "dd976cc2ddefbab80edb42bfec19c90db97cd3f6daa090990e01aeb31d49a424",
+ "config_hash": "6835365bc9a7e6bcd04a39ed764b86cfd3e85df1fc96cbe15f7be3865ffdbfe2",
  "data": {
   "counters": {
    "counters": {
@@ -1125,7 +1125,7 @@
     "leaves_supply_bp": 3000,
     "mend": {
      "bp": 500,
-     "cost_h": 6,
+     "cost_h": 4,
      "most": 3
     },
     "mends_bp": 5000,
@@ -1141,7 +1141,7 @@
     "prepare_s": 86400,
     "rams": {
      "bp": 500,
-     "cost_h": 6,
+     "cost_h": 3,
      "most": 6
     },
     "reign_upkeep_bp": 2500,
@@ -1154,19 +1154,19 @@
     "spoils": [
      {
       "glass": 6,
-      "points": 50,
+      "points": 40,
       "speedup_per_level_s": 300,
       "xp_bp": 500
      },
      {
       "glass": 15,
-      "points": 150,
+      "points": 100,
       "speedup_per_level_s": 900,
       "xp_bp": 1500
      },
      {
       "glass": 40,
-      "points": 400,
+      "points": 200,
       "speedup_per_level_s": 2400,
       "xp_bp": 4000
      }
@@ -1176,7 +1176,7 @@
     "wall_per_supply_x10": 14,
     "window_cap_bp": 4000,
     "windows": 3,
-    "wounded_bp": 7500
+    "wounded_bp": 5000
    },
    "wrecks": {
     "back_s": 300,
