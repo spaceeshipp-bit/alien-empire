@@ -1,8 +1,8 @@
 # Competitive balance: what is measured, what fails, what the owner decides
 
-This is the balance record for the empire game (D-048 to D-052). It says what was measured, with what, how sure the result is, and what is still wrong. Sections 2 to 10 are for `config/balance/empire.json` at wt-sim commit `a2e91a7`; section 0 is for `df88395` section 0a for `545d8f8`, and section 0b, the latest, for `81c4df3`. Rerun the checks after any change to that file.
+This is the balance record for the empire game (D-048 to D-052). It says what was measured, with what, how sure the result is, and what is still wrong. Sections 2 to 10 are for `config/balance/empire.json` at wt-sim commit `a2e91a7`; section 0 is for `df88395` section 0a for `545d8f8`, section 0b for `81c4df3`, and section 0c, the latest, for `81c4df3` to `1a862ab`. Rerun the checks after any change to that file.
 
-**The game is not balanced yet.** At the latest commit measured, two of the eleven checkable fairness targets fail, level pace is at risk, invasions are a free farm, and raids on the player almost never succeed. Section 0 has the current state; section 2 has the state before the fixes. Nothing here should be read as "balanced" because one check passes.
+**The game is not balanced yet.** At the latest commits measured, ten of eleven checkable fairness targets pass in the model, and raids, threats and the first week are on target. But from the second week an extra hour of play earns almost nothing, stores sit full, and the late hours fill mostly with scouting. Section 0c is the latest. Section 0 has the current state; section 2 has the state before the fixes. Nothing here should be read as "balanced" because one check passes.
 
 Every number the build prompt does not give is **provisional**: it is a starting point from a model, not from players.
 
@@ -114,6 +114,71 @@ Section 0a asked for raiders that bring more than one march. The rules agent add
 **The aims are met for the 4-hour player:** about one raid in four succeeds, there is more than one real threat an hour, and no night costs more than 8 hours of production. Losing cargo and camps does not slow progress: Nexus and upgrades on day 12 are the same as before these threats existed, and fights still bring in 250 to 300 hours of production.
 
 **Still short:** the 12-hour player loses only 15% of raids, and its night is nearly free because it is rarely away. Six and three seeds, 12 days: the spread between seeds is wide, and nothing past day 12 is measured at this commit.
+
+## 0c. Latest: wt-sim `81c4df3` to `1a862ab`
+
+**Fairness targets at `81c4df3`** (model; it agrees with the game at this commit). Ten of eleven pass.
+
+| Target | Result | Measured |
+| --- | --- | --- |
+| Strength gap | pass | 20.4% to 34.6% raw, 17.0% after modifiers |
+| Underdog, 3 and 5 levels | pass | 95% and 35% |
+| Raiding pays | pass | 5.3 times at worst (real game: 5 to 10 times on raids against rivals) |
+| Attacker recovery | pass | 0.5 minutes |
+| Farming weaker players | pass | 22% at level 7, 13% at 9, 6% at 12, 5% at 15, with the 29% cut (D-055, a departure from the build prompt) |
+| Marathon progress | pass | 1.05 in the model. Real game, day 60: 201 upgrades at 12 hours against 193 at 4 (1.04) |
+| Paid progress | pass | 0.7%. The store is not built |
+| Level pace | half | Nobody before day 70: passes. Both the 4-hour and 12-hour players are at Nexus 13 on day 60 (the rules agent's runs at `7cf97c9`, one seed each). "The 2-hour player reaches Nexus 15 around day 100" will be missed late: the last two levels need 54 builder-days at best |
+| Economy | **fail** | Sources 1.4 to 2.7 times sinks above Nexus 8 in the model, which does not know upkeep. The real game agrees on the direction: stores sit at the cap from about day 30 at every playtime |
+| New players | pass | 0 raids on protected players |
+
+**Commanders and the Rift (D-054).** I could not rerun `tools/rift_depth.gd`: the lane-sim library in this worktree is the older version, and rebuilding it is not allowed here. From the rules agent's recorded table: the wall is at about level 9, 23 and 36 for commander levels 1, 8 and 15, so each commander level moves it by about two Rift levels. Stages rotate with the level, and the second stage is the hardest for every commander at every level, so it sets the wall. Each commander is best on some stage (Harrier on the first, Tempest on the third, Bastion on the fourth), but the right one is worth only 1 to 4 levels. Commander level matters; commander choice hardly does.
+
+**Each hour of play** (real game, one seed per player; choices per 10 minutes; collecting is not a choice). Days 1 to 14 are by hour of the day's play at `81c4df3`, as are the 1-hour and 8-hour players to day 60. For the 4-hour and 12-hour players, days 30 and 60 are the day's average from the rules agent's runs at `7cf97c9`, which has wrecks, convoys and goals.
+
+| Day | 1 hour | 4 hours | 8 hours | 12 hours |
+| --- | --- | --- | --- | --- |
+| 1 | 16 | 6 to 16 | 4.5 to 16 | 3.3 to 16 |
+| 7 | 6.3 to 6.7 | 3.7 to 7.8 | 3.8 to 5.2 | 4.7 to 7.8 |
+| 14 | 4.0 to 6.0 | 4.7 to 8.2 | 2.3 to 7.3; under 3.3 from hour 4 | 1.7 to 6.2, under 2.4 from hour 8; with wrecks and convoys 3.0 to 8.7 |
+| 30 | 5.3 to 5.7 | 4.8 average | 2.2 to 6.0 | 4.7 to 7.8 in every hour, about half of it scouting (`1a862ab`, 2 seeds) |
+| 60 | 5.3 to 5.7 | 5.5 average | 0.7 to 5.0; two hours with one kind | 1.7 to 4.7 in one seed, 3.5 to 7.5 in the other; 22% to 62% scouting |
+
+**Where the game runs out.** In the first week all twelve hours hold up. From the second week the game holds for three to four hours a day. After that, without wrecks and convoys, an hour has about two choices per 10 minutes of two or three kinds, with waits of 15 minutes. With them (`b268e6d`, below) the late hours of day 14 fill again, but mostly with scouting. On day 30 both the 4-hour and the 12-hour player have 5 to 8 choices per 10 minutes; by day 60 the 12-hour player has between 2 and 7 depending on the seed, and close to half of them are scouting; there are 0 to 2 upgrades a day and raids on rivals are 0 to 12 a day.
+
+**What an extra hour earns.** Upgrades on day 60: 180 at 1 hour a day, 193 at 4, 194 at 8, 201 to 202 at 12; Nexus 12, 13, 13, 13 to 14. Twelve times the play buys 12% more. On day 60 the 12-hour player's income is 96% production and its stores are full.
+
+**What is missing there:** something to spend on and decide about that a builder does not gate, and a reason to fight rivals once stores are full. The war for the two thrones (from day 21, contract written, not built) is meant to be both.
+
+**Speed-ups** skip 19% of building time at 4 hours and 28% at 12 from day 30 (`7cf97c9`), against the build prompt's quarter. The 4-hour player is under it.
+
+**Week two at `b268e6d`** (wrecks, convoys to ambush, a guild goal; 14 days; 4 seeds at 4 hours, 2 at 12).
+
+| Measure, day 14 | 4 hours a day | 12 hours a day |
+| --- | --- | --- |
+| Choices per 10 minutes, by hour | 3.7 to 7.3 | 3.0 to 8.7 in every hour (was 1.7 to 2.3 in hours 8 to 12) |
+| Kinds in the hour | 5 to 13 | 4 to 14 |
+| Share of the commonest choice | 36% to 60% | 30% to 68% |
+| Raids on the base that fell | 20 of 80 (25%) | 8 of 53 (15%) |
+| Worst night, hours of production | 1.3, 2.5, **14.0**, 1.0 | 3.8, 5.1 |
+
+- **The hours fill, but with one thing.** Scouting is 53 to 66 of about 135 choices a day at 4 hours and about 180 of 400 at 12. That is a repeated tap, not a decision each time.
+- **Ambushing convoys loses.** 17 to 46 ambushes a seed in days 8 to 14, 60% to 80% lost, paying under 2 hours of production in all.
+- **Wreck fights** (18 to 66 a seed, up to 13 lost): their battle loot is 1.2 to 2.6 hours of production in the week, about what the troops lost cost, against 59 to 80 hours from hunting. That is not the whole pay: a held wreck pays as the load the march brings home, growing with level, and my tool reads battle reports only. So what a wreck is worth against a hunt is **not measured yet**. The core's glass is flat at 30.
+- **Not measured:** glass income against its uses; what a held wreck pays; the war for the two thrones, which the rules agent built after these runs (its own 100-day runs without a player: all five guilds ruled in every one of 4 seeds, the longest-ruling for 31% to 38% of the time).
+
+**The night limit failed late; a rule now caps it.** Worst night seen: 14.0 hours of production (one of four seeds by day 14, `b268e6d`), 12.2 for the 8-hour player and 21.5 for the 1-hour player over 60 days (`81c4df3`), 29.8 for the 12-hour player (`7cf97c9`), against the proposed limit of 8. The cause is growth: one march carries 3.5 hours of the defender's production at Nexus 5, 13 at Nexus 13 and 19 at Nexus 15. Slower carry growth is not the fix: at 1.25 a level "Raiding pays" drops to 2.5 times. At `1a862ab` all raids since the player last acted take at most 6 hours of production together (`fairness.away_loot_max_h`). **For the owner:** this adds to the build prompt's "carry is the final cap".
+
+Measured at `1a862ab`:
+
+| Player | Seeds | Raids that fell | Worst night before | Worst night now |
+| --- | --- | --- | --- | --- |
+| 4 hours, 14 days | 4 | 20 of 80 (25%) | 1.3, 2.5, 14.0, 1.0 | 1.3, 2.5, 6.4, 1.0 |
+| 12 hours, 60 days | 2 | 36 of 216 (17%); asleep 28 of 62 | 29.8 (one seed) | 11.5, 12.5 |
+
+The rule works on loot, and the hole is much smaller. **By my measure the late game still fails the limit of 8**: the measure adds the troops killed to the loot, and counts every loss at home between one morning and the next. Either the cap should count troops too, or the owner accepts about 12. Not checked: the 1-hour and 8-hour players over 60 days with the rule.
+
+Same two runs, 12 hours a day at `1a862ab`: Nexus 13 and 14 on day 60 (one seed reaches 14, the first to), 201 and 202 upgrades, speed-ups 22% and 25% of building time, 0.8 to 0.9 threats an hour.
 
 ## 1. How it is measured
 
