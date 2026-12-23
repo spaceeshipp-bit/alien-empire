@@ -6,12 +6,14 @@ extends Node3D
 const Lens := preload("res://game/region/lens.gd")
 const Plan := preload("res://game/region/land_plan.gd")
 const Form := preload("res://game/region/land_form.gd")
+const RoadNet := preload("res://game/region/road_net.gd")
 const Detail := preload("res://game/detail.gd")
 
 const DIR := "res://art/region/"
 const PIECE := Plan.PIECE
-const REACH := 230.0  # how far bend() moves a chunk's edge, and a little more
-const FINE := 0.17  # chunks seen bigger than this get small cells
+## Chunks seen bigger than this get cells this small; the rest the last. The second is for low detail.
+const CELLS: Array = [[0.23, 32, 16], [0.115, 16, 10], [0.0, 8, 8]]
+const ROADS_KEPT := 16  # blocks of roads kept after they left the screen
 const KEPT := 40  # chunks kept after they left the screen
 const AT_ONCE := 4  # chunks shaped at the same time
 const HAZE := Color(0.50, 0.465, 0.545)
@@ -48,7 +50,19 @@ void vertex() {
 const GROUND := COMMON + """
 uniform sampler2D rock : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cliff : source_color, repeat_enable, filter_linear_mipmap;
-""" + SEEN + """
+uniform vec3 regions[12];
+uniform vec3 tints[12];
+varying vec3 tint;
+void vertex() {
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// Each region's own shade of rock, and soft borders between them
+	vec4 all = vec4(0.0001);
+	for (int i = 0; i < 12; i++) {
+		float near = regions[i].z * pow(1500.0 / (1500.0 + distance(spot.xz, regions[i].xy)), 6.0) * 1000.0;
+		all += vec4(tints[i], 1.0) * near;
+	}
+	tint = all.rgb / all.a;
+}
 void fragment() {
 	// Color: light, worn (or how far down a wall), distance to the rim (or a wall's foot), top or wall
 	float patches = texture(mist, spot.xz * 0.00052 + vec2(0.3, 0.7)).r;
@@ -59,13 +73,20 @@ void fragment() {
 	vec3 wall = texture(cliff, UV / 820.0 * vec2(1.0, -1.0)).rgb;
 	wall *= mix(1.45, 1.0, smoothstep(0.0, 0.22, COLOR.g)) * mix(0.5, 1.0, smoothstep(0.0, 0.5, COLOR.b));
 	vec3 color = mix(wall, top, step(0.5, COLOR.a)) * COLOR.r * 2.0;
-	color = mix(vec3(dot(color, vec3(0.3, 0.5, 0.2))), color, 0.75) * vec3(0.74, 0.72, 0.84);
+	color = mix(vec3(dot(color, vec3(0.3, 0.5, 0.2))), color, 0.75) * vec3(0.74, 0.72, 0.84) * tint;
 	ALBEDO = air(deep(color, spot), spot.xz, middle / -VERTEX.z);
 }
 """
 const ABYSS := COMMON + SEEN + """
-// The floor of it all
-void fragment() { ALBEDO = air(deep(vec3(0.0), spot), spot.xz, middle / -VERTEX.z); }
+uniform vec3 land;  // the middle of the round land, and its radius
+// The floor of it all. Past the world's edge lies a sea of cloud
+void fragment() {
+	vec3 floor_color = air(deep(vec3(0.0), spot), spot.xz, middle / -VERTEX.z);
+	float puffs = texture(mist, spot.xz * 0.00011 + vec2(clock * 0.0011, 0.0)).r * 0.6 + texture(mist, spot.zx * 0.00037 - vec2(clock * 0.0017, 0.0)).r * 0.4;
+	vec3 cloud = mix(vec3(0.11, 0.095, 0.16), haze * 1.02, smoothstep(0.30, 0.72, puffs));
+	float out_there = smoothstep(land.z - 500.0, land.z + 500.0, distance(spot.xz, land.xy));
+	ALBEDO = mix(floor_color, mix(cloud, haze, 1.0 - smoothstep(0.2, 0.7, middle / -VERTEX.z)), out_there * 0.94);
+}
 """
 const ROAD := COMMON + """
 uniform sampler2D dirt : source_color, repeat_enable, filter_linear_mipmap;
@@ -114,7 +135,7 @@ void fragment() {
 const SKY := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
-uniform sampler2D look : source_color, filter_linear;
+uniform sampler2D look : source_color, repeat_disable, filter_linear;
 uniform vec3 haze : source_color;
 void fragment() { ALBEDO = mix(texture(look, UV).rgb, haze, smoothstep(0.80, 0.93, UV.y)); }
 """
@@ -122,7 +143,7 @@ void fragment() { ALBEDO = mix(texture(look, UV).rgb, haze, smoothstep(0.80, 0.9
 const CITADEL := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
-uniform sampler2D look : source_color, filter_linear_mipmap;
+uniform sampler2D look : source_color, repeat_disable, filter_linear_mipmap;
 uniform vec3 haze : source_color;
 uniform float clear;
 void fragment() {
@@ -136,11 +157,13 @@ void fragment() {
 var lens := Lens.new()
 var plan: Plan
 var camera := Camera3D.new()
-## [picture, where it stands on the land (bent), width in land units]
+## [picture, where it stands on the land, width in land units]
 var citadels: Array = []
-var _busy: Dictionary = {}  # piece -> PackedVector3Array
+## Tells where open ground is needed: Callable(Rect2) -> PackedVector3Array of (x, y, room).
+var busy_in: Callable
+var roads: RoadNet
 var _form := Form.new()
-var _chunks: Dictionary = {}  # Vector2i -> {"mesh": MeshInstance3D, "cells", "rocks", "seen"}
+var _chunks: Dictionary = {}  # Vector2i -> {"mesh": MeshInstance3D, "cells", "rocks", "seen", "old"}
 var _tasks: Dictionary = {}  # Vector2i -> [task, cells]
 var _done: Array = []
 var _lock := Mutex.new()
@@ -152,17 +175,27 @@ var _banks_from := Vector2i(1 << 20, 0)
 var _abyss := MeshInstance3D.new()
 var _sky := MeshInstance3D.new()
 var _towers: Array = []
+var _strips: Dictionary = {}  # block -> {"mesh", "seen"}
+var _road_paint: ShaderMaterial
+var _look_again: bool = false  # a chunk in sight was made anew
+var _wants: bool = true  # land in sight is still missing
 var _frame: int = 0
 
 
 func _init() -> void:
 	_paint = _material(GROUND % "", {"rock": "ground.webp", "cliff": "cliff.webp"})
+	_road_paint = _material(ROAD % ", depth_draw_never", {"dirt": "road.webp"})
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(60000, 60000)
 	_abyss.mesh = plane
 	_abyss.material_override = _material(ABYSS % "", {})
 	add_child(_abyss)
 	add_child(camera)
+	# What nothing covers is haze
+	camera.environment = Environment.new()
+	camera.environment.background_mode = Environment.BG_COLOR
+	camera.environment.background_color = HAZE
+	camera.environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	var quad := QuadMesh.new()
 	_sky.mesh = quad
 	_sky.material_override = _material(SKY, {"look": "sky.webp"})
@@ -211,26 +244,39 @@ static func _many(mesh: Mesh, kinds: bool) -> MultiMesh:
 
 # --- What the land is told -----------------------------------------------------------------
 
-## busy: Vector3(x, y, room) in the rules' grid: places and roads, which need open ground.
-func set_land(new_plan: Plan, busy: PackedVector3Array) -> void:
+## colors: [middle of a region, its shade], at most 12.
+func set_land(new_plan: Plan, new_roads: RoadNet, busy: Callable, colors: Array) -> void:
 	plan = new_plan
-	_busy.clear()
-	for spot: Vector3 in busy:
-		var reach: float = spot.z + 640.0
-		for y in range(floori((spot.y - reach) / PIECE), floori((spot.y + reach) / PIECE) + 1):
-			for x in range(floori((spot.x - reach) / PIECE), floori((spot.x + reach) / PIECE) + 1):
-				var at := Vector2i(x, y)
-				var list: PackedVector3Array = _busy.get(at, PackedVector3Array())
-				list.append(spot)
-				_busy[at] = list
+	roads = new_roads
+	busy_in = busy
+	var middles := PackedVector3Array()
+	var tints := PackedVector3Array()
+	for one: Array in colors.slice(0, 12):
+		middles.append(Vector3(one[0].x, one[0].y, 1.0))
+		tints.append(Vector3(one[1].r, one[1].g, one[1].b))
+	if middles.is_empty():
+		middles.append(Vector3(0, 0, 1))
+		tints.append(Vector3.ONE)
+	middles.resize(12)
+	tints.resize(12)
+	(_abyss.material_override as ShaderMaterial).set_shader_parameter("land", Vector3(plan.middle.x, plan.middle.y, plan.radius))
+	_paint.set_shader_parameter("regions", middles)
+	_paint.set_shader_parameter("tints", tints)
 
 
-## roads: arrays of bent land points, already smooth. All of them are one mesh.
-func lay_roads(roads: Array, wide: float, loop: float) -> void:
+## Something new stands here, or something is gone: the ground takes its shape again.
+func reshape(at: Vector2, room: float) -> void:
+	for chunk: Vector2i in _chunks:
+		if Rect2(Vector2(chunk) * PIECE, Vector2.ONE * PIECE).grow(room + 400.0).has_point(at):
+			_chunks[chunk]["old"] = true
+
+
+## The roads that start in a block of land, as one mesh.
+func _lay_roads(block: Vector2i, wide: float, loop: float) -> void:
 	var points := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var order := PackedInt32Array()
-	for road: PackedVector2Array in roads:
+	for road: PackedVector2Array in roads.roads_of(block):
 		var gone: float = 0.0
 		for i in road.size():
 			var ahead: Vector2 = (road[mini(i + 1, road.size() - 1)] - road[maxi(i - 1, 0)]).normalized()
@@ -245,10 +291,12 @@ func lay_roads(roads: Array, wide: float, loop: float) -> void:
 				points.append(Vector3(road[i].x + side.x * edge, 3.0, road[i].y + side.y * edge))
 				uvs.append(Vector2(gone / loop, 0.5 + 0.5 * edge))
 	var strip := MeshInstance3D.new()
-	strip.mesh = _mesh(points, uvs, PackedColorArray(), order)
-	strip.material_override = _material(ROAD % ", depth_draw_never", {"dirt": "road.webp"})
+	if not order.is_empty():
+		strip.mesh = _mesh(points, uvs, PackedColorArray(), order)
+	strip.material_override = _road_paint
 	strip.sorting_offset = -100.0
 	add_child(strip)
+	_strips[block] = {"mesh": strip, "seen": _frame}
 
 
 static func _mesh(points: PackedVector3Array, uvs: PackedVector2Array, colors: PackedColorArray, order: PackedInt32Array) -> ArrayMesh:
@@ -275,20 +323,25 @@ func see(window: Vector2, clock: float) -> void:
 	# It ends where the land does; past that, the sky picture shows mist and far mesas
 	_abyss.position = Vector3(lens.eye.x, -Form.DEEP + 40.0, lens.eye.y + 30000.0 - (1.0 / Lens.FARTHEST - 1.0) * lens.horizon / lens.zoom / Lens.SQUASH)
 	_receive()
-	var seen: Rect2 = lens.seen(window).grow(REACH)
+	var seen: Rect2 = lens.seen(window)
 	var from := Vector2i((seen.position / PIECE).floor())
 	var to := Vector2i((seen.end / PIECE).floor())
 	var wanted: Array = []
-	var changed: bool = false
+	var changed: bool = _look_again
+	_look_again = false
 	for y in range(to.y, from.y - 1, -1):  # near ones first
 		for x in range(from.x, to.x + 1):
 			var at := Vector2i(x, y)
 			if not _in_sight(at, window):
 				continue
-			var cells: int = 32 if lens.nearness(Vector2(x + 0.5, y + 1.0) * PIECE) * lens.zoom > FINE else 16
-			if Detail.low:
-				cells = 20 if cells == 32 else 12
-			if not _chunks.has(at) or int(_chunks[at]["cells"]) < cells:
+			var big: float = lens.nearness(Vector2(x + 0.5, y + 1.0) * PIECE) * lens.zoom
+			var cells: int = 0
+			for level: Array in CELLS:
+				if big >= float(level[0]):
+					cells = level[2 if Detail.low else 1]
+					break
+			# Finer land is made at once, coarser only when it's much too fine
+			if not _chunks.has(at) or int(_chunks[at]["cells"]) < cells or int(_chunks[at]["cells"]) >= cells * 2 or _chunks[at]["old"]:
 				wanted.append([at, cells])
 			if _chunks.has(at):
 				changed = changed or int(_chunks[at]["seen"]) < _frame - 1
@@ -297,6 +350,7 @@ func see(window: Vector2, clock: float) -> void:
 		var shown: bool = _chunks[at]["seen"] == _frame
 		changed = changed or shown != _chunks[at]["mesh"].visible
 		_chunks[at]["mesh"].visible = shown
+	_wants = not wanted.is_empty()
 	for one: Array in wanted:
 		if _tasks.size() >= AT_ONCE:
 			break
@@ -305,47 +359,60 @@ func see(window: Vector2, clock: float) -> void:
 	if changed:
 		_place_rocks()
 		_forget()
+	_see_roads(seen)
 	_place_banks()
 	_place_sky(window)
 
 
+func _see_roads(seen: Rect2) -> void:
+	var made: bool = false
+	for block: Vector2i in RoadNet.blocks(seen.grow(400.0)):
+		if not _strips.has(block):
+			if made:
+				continue
+			made = true  # one a frame
+			_lay_roads(block, 92.0, 420.0)
+		_strips[block]["seen"] = _frame
+	var gone: Array = []
+	for block: Vector2i in _strips:
+		_strips[block]["mesh"].visible = _strips[block]["seen"] == _frame
+		if _strips[block]["seen"] != _frame:
+			gone.append([_strips[block]["seen"], block])
+	if gone.size() > ROADS_KEPT:
+		gone.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		_strips[gone[0][1]]["mesh"].queue_free()
+		_strips.erase(gone[0][1])
+
+
 ## Whether nothing in sight is still being shaped.
 func ready_to_show() -> bool:
-	return _tasks.is_empty() and not _chunks.is_empty()
+	return not _wants and _tasks.is_empty()
 
 
 func _in_sight(at: Vector2i, window: Vector2) -> bool:
-	var box := Rect2(lens.to_screen(Plan.bend(Vector2(at) * PIECE)), Vector2.ZERO)
-	for k in range(1, 9):
-		if k != 4:
-			box = box.expand(lens.to_screen(Plan.bend((Vector2(at) + Vector2(k % 3, k / 3) / 2.0) * PIECE)))
-	var more: float = 240.0 * lens.zoom * lens.nearness(Vector2(at.x, at.y + 1) * PIECE)  # mesas stand up
+	var box := Rect2(lens.to_screen(Vector2(at) * PIECE), Vector2.ZERO)
+	for k in range(1, 4):
+		box = box.expand(lens.to_screen(Vector2(at + Vector2i(k % 2, k / 2)) * PIECE))
+	var more: float = 380.0 * lens.zoom * lens.nearness(Vector2(at.x, at.y + 1) * PIECE)  # mesas stand up
 	return box.grow(20.0).intersects(Rect2(Vector2.ZERO, window + Vector2(0, more)))
 
 
 func _start(at: Vector2i, cells: int) -> void:
-	_tasks[at] = [WorkerThreadPool.add_task(_shape.bindv([at, cells] + around(at, cells))), cells]
+	_tasks[at] = [WorkerThreadPool.add_task(_shape.bind(at, cells, around(at, cells))), cells]
 
 
-## What a chunk needs to know of the land around it: [ravine lines, bridges, places and roads].
-func around(at: Vector2i, cells: int) -> Array:
-	var lines := PackedVector2Array()
-	var bridges: Dictionary = {}
-	var near := Rect2(Vector2(at) * PIECE, Vector2.ONE * PIECE).grow(560.0 + Form.BACK * PIECE / cells)
-	for y in range(-1, 2):
-		for x in range(-1, 2):
-			var beside: Vector2i = at + Vector2i(x, y)
-			var line: PackedVector2Array = plan.lines(beside)
-			for k in range(0, line.size(), 2):
-				if near.intersects(Rect2(line[k], Vector2.ZERO).expand(line[k + 1]).grow(1.0)):
-					lines.append_array([line[k], line[k + 1]])
-			if plan.is_bridge(beside):
-				bridges[beside] = plan.ravine(beside)
-	return [lines, bridges, _busy.get(at, PackedVector3Array())]
+## What a chunk needs to know of the land around it. Neighboring chunks must hear the same, or they would not fit.
+func around(at: Vector2i, cells: int) -> Dictionary:
+	var near := Rect2(Vector2(at) * PIECE, Vector2.ONE * PIECE).grow(Form.BACK * PIECE / cells)
+	var moods: Array = []
+	for k in 4:
+		moods.append(plan.mood(Vector2(at + Vector2i(k % 2, k / 2)) * PIECE).y)
+	return {"lines": plan.lines(near.grow(700.0)), "busy": busy_in.call(near.grow(600.0)), "middle": plan.middle, "radius": plan.radius, "mood": moods,
+		"craters": plan.mood((Vector2(at) + Vector2(0.5, 0.5)) * PIECE).z, "bridges": plan.bridges.filter(func(b: Array) -> bool: return near.grow(700.0).has_point(b[0]))}
 
 
-func _shape(at: Vector2i, cells: int, lines: PackedVector2Array, bridges: Dictionary, busy: PackedVector3Array) -> void:
-	var made: Dictionary = _form.build(at, cells, lines, bridges, busy)
+func _shape(at: Vector2i, cells: int, near: Dictionary) -> void:
+	var made: Dictionary = _form.build(at, cells, near)
 	_lock.lock()
 	_done.append([at, cells, made])
 	_lock.unlock()
@@ -363,13 +430,14 @@ func _receive() -> void:
 		_tasks.erase(at)
 		if _chunks.has(at):
 			_chunks[at]["mesh"].queue_free()
+		_look_again = true
 		var body := MeshInstance3D.new()
 		var made: Dictionary = one[2]
 		if not (made["order"] as PackedInt32Array).is_empty():
 			body.mesh = _mesh(made["points"], made["uvs"], made["colors"], made["order"])
 		body.material_override = _paint
 		add_child(body)
-		_chunks[at] = {"mesh": body, "cells": one[1], "rocks": made["rocks"], "seen": 0}
+		_chunks[at] = {"mesh": body, "cells": one[1], "rocks": made["rocks"], "seen": 0, "old": false}
 
 
 ## Lets go of the chunks that have been out of sight the longest.

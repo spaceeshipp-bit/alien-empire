@@ -1,4 +1,4 @@
-"""Turns the AI-made pictures (prompts.json) and the rendered vehicles into the game's files in client/art/region/.
+"""Turns the AI-made pictures (prompts.json), the rendered vehicles and the shot of the whole world (world.gd) into the game's files in client/art/region/.
 
 python tools/art/region/finish.py <folder of pictures> <vehicles.png> <world picture>
 """
@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 OUT = Path(__file__).resolve().parents[3] / "client/art/region"
-PLACES = {"home": 768, "rival": 640, "guild": 640, "mine": 640, "nest": 448, "camp": 448, "gate": 448}
+PLACES = {"home": 768, "rival": 640, "guild": 640, "mine": 640, "nest": 448, "camp": 448, "gate": 448, "rival_b": 640, "rift": 512, "stray": 320, "wreck_hull": 576, "wreck_core": 448}
 
 
 def noise(size: int, cells: int, octaves: int, rng) -> np.ndarray:
@@ -51,6 +51,35 @@ def repeats(picture: Image.Image, size: int, keep: float) -> Image.Image:
     return Image.fromarray(a.clip(0, 255).astype(np.uint8))
 
 
+def from_orbit(shot: Image.Image, rng) -> Image.Image:
+    """The whole world: stronger light and shade than up close, glowing canyons, and night around it."""
+    side = 1024
+    a = np.asarray(shot.resize((side, side), Image.LANCZOS), float) / 255
+    y, x = np.mgrid[0:side, 0:side] / (side / 2) - 1
+    away = np.hypot(x, y)
+    deep = np.clip((a[..., 2] - a[..., 1] * 1.6 - 0.05) / 0.12, 0, 1)
+    rock = a * (1 - deep[..., None])
+    solid = np.asarray(Image.fromarray(((1 - deep) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(5)), float) / 255
+    land = (1 - deep) * (away < 1)
+    rise = np.asarray(Image.fromarray((np.tanh(rock.mean(2) * 6) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2)), float) / 255
+    slope = np.roll(rise, 2, (0, 1)) - np.roll(rise, -2, (0, 1))
+    broad = noise(side, 5, 4, rng)
+    light = (0.45 + 1.1 * broad) * np.clip(1 - slope * 1.1, 0.45, 1.6) * (1.1 - 0.4 * x - 0.3 * y) * (0.35 + 0.65 * solid)
+    warm = np.array([1.12, 1.0, 0.90]) * broad[..., None] + np.array([0.90, 0.96, 1.10]) * (1 - broad[..., None])
+    out = rock * 1.05 * light[..., None] * warm
+    glow = deep * np.clip((0.965 - away) / 0.03, 0, 1)
+
+    def spread(r: float) -> np.ndarray:
+        return np.asarray(Image.fromarray((glow * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r)), float)[..., None] / 255
+
+    # Darkest at the rims, brightest where a canyon is wide; a little of it lights the land around
+    out += np.array([0.36, 0.17, 0.66]) * glow[..., None] * np.clip(spread(5) - 0.35, 0, 1) * (0.7 + 0.8 * broad[..., None])
+    out += np.array([0.16, 0.07, 0.30]) * (spread(9) * 0.5 + spread(28) * 0.45)
+    rim = np.exp(-(((away - 0.97) / 0.045) ** 2)) * (1 - land)
+    out = np.where((land + glow)[..., None] > 0.02, out, 0) + np.array([0.09, 0.07, 0.15]) * rim[..., None] + np.array([0.010, 0.014, 0.024])
+    return Image.fromarray((out.clip(0, 1) ** 0.95 * 255).astype(np.uint8))
+
+
 def main(places: Path, vehicles: Path, world: Path) -> None:
     rng = np.random.default_rng(8)
     (OUT / "places").mkdir(parents=True, exist_ok=True)
@@ -61,7 +90,11 @@ def main(places: Path, vehicles: Path, world: Path) -> None:
     Image.open(places / "rocks.png").convert("RGBA").save(OUT / "rocks.webp", quality=92, method=6)
     for name, size in PLACES.items():
         picture = Image.open(places / f"{name}.png").convert("RGBA")
-        rgba = np.asarray(picture, float)
+        rgba = np.array(picture, float)
+        if name == "stray":  # its dust came out icy
+            r, g, b = rgba[..., 0], rgba[..., 1], rgba[..., 2]
+            icy = (np.clip((np.minimum(g, b) - r - 2) / 14, 0, 1) * (b <= g + 25))[..., None]
+            rgba[..., :3] = rgba[..., :3] * (1 - icy) + rgba[..., :3].mean(2, keepdims=True) * (0.62, 0.56, 0.5) * icy
         alpha = np.clip((rgba[..., 3] - 24) / 215, 0, 1)
         # The ground each stands on fades out, so it lies in the land and not on it
         tall, wide = alpha.shape
@@ -79,7 +112,11 @@ def main(places: Path, vehicles: Path, world: Path) -> None:
     Image.fromarray(cars.astype(np.uint8)).save(OUT / "vehicles.webp", quality=92, method=6)
     road(rng).save(OUT / "road.webp", quality=92, method=6)
     Image.fromarray((noise(256, 3, 6, rng) * 255).astype(np.uint8)).save(OUT / "mist.webp", quality=92, method=6)
-    Image.open(world).convert("RGB").resize((1024, 1024), Image.LANCZOS).save(OUT / "world.webp", quality=88, method=6)
+    beast = np.asarray(Image.open(places / "swarm.png").convert("RGB"), float)  # it came on white
+    clear = np.clip((beast.min(axis=2) - 150) / 90, 0, 1)
+    beast = np.dstack([beast * (1 - clear[..., None] * 0.6), (1 - clear) * 255]).clip(0, 255).astype(np.uint8)
+    Image.fromarray(beast[205:770, 0:1024]).resize((192, 96), Image.LANCZOS).save(OUT / "swarm.webp", quality=92, method=6)
+    from_orbit(Image.open(world).convert("RGB"), rng).save(OUT / "world.webp", quality=88, method=6)
 
 
 if __name__ == "__main__":

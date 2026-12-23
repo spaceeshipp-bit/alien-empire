@@ -36,7 +36,8 @@ const SimLibrary := preload("res://ui/sim_library.gd")
 const ColonyView := preload("res://game/base/colony_view.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Palette := preload("res://art/palette.gd")
-const Region := preload("res://scenes/region.gd")
+const RegionView := preload("res://game/region/region_view.gd")
+const EmpireRun := preload("res://game/empire_run.gd")
 
 ## Each run: which case, and whether at low detail.
 const RUNS := [["wave", false], ["raid", false], ["base", false], ["region", false], ["map_far", false], ["wave", true], ["raid", true], ["base", true], ["region", true], ["map_far", true]]
@@ -81,6 +82,7 @@ var _scripts := PackedFloat32Array()
 var _results: Array = []  # [case, low, entities, frame p50, p95, p99, script p50, p95]
 var _started_usec: int = 0
 var _draws: int = 0
+var _triangles: int = 0
 var _textures: int = 0  # bytes
 var _label: Label
 var _verdict: Label
@@ -177,6 +179,7 @@ func _next_run() -> void:
 	_scripts.clear()
 	_elapsed = 0.0
 	_draws = 0
+	_triangles = 0
 	_textures = 0
 	_skip = WARM_FRAMES
 	_case = Node2D.new()
@@ -219,6 +222,7 @@ func _scripts_done() -> void:
 	if _skip <= 0 and _run < RUNS.size() and _started_usec > 0:
 		_scripts.append((Time.get_ticks_usec() - _started_usec) / 1000.0)
 		_textures = maxi(_textures, int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)))
+		_triangles = maxi(_triangles, int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)))
 		_draws = maxi(_draws, int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)))
 
 
@@ -226,7 +230,7 @@ func _finish_run() -> void:
 	_frames.sort()
 	_scripts.sort()
 	_results.append([RUNS[_run][0], RUNS[_run][1], _entities, _percentile(_frames, 0.5), _percentile(_frames, 0.95),
-			_percentile(_frames, 0.99), _percentile(_scripts, 0.5), _percentile(_scripts, 0.95), _draws, _textures])
+			_percentile(_frames, 0.99), _percentile(_scripts, 0.5), _percentile(_scripts, 0.95), _draws, _textures, _triangles])
 	_next_run()
 	_show()
 	if _results.size() == RUNS.size():
@@ -272,10 +276,10 @@ func _show() -> void:
 			"%d×%d%s · Godot %s%s" % [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y,
 			" at %d Hz" % hertz if hertz > 0 else "", Engine.get_version_info()["string"],
 			"" if not OS.is_debug_build() else " · debug build, slower"],
-			"ms a frame: p50 / p95 / p99 · scripts p50 / p95 · draws · texture MB"])
+			"ms a frame: p50 / p95 / p99 · scripts p50 / p95 · draws · thousand triangles · texture MB"])
 	for r: Array in _results:
-		lines.append("%s %s (%d): %.1f / %.1f / %.1f · %.1f / %.1f · %d · %d · %s" % [String(r[0]).capitalize(), "low" if r[1] else "full",
-				r[2], r[3], r[4], r[5], r[6], r[7], r[8], int(r[9]) >> 20,
+		lines.append("%s %s (%d): %.1f / %.1f / %.1f · %.1f / %.1f · %d · %d · %d · %s" % [String(r[0]).capitalize(), "low" if r[1] else "full",
+				r[2], r[3], r[4], r[5], r[6], r[7], r[8], int(r[10]) / 1000, int(r[9]) >> 20,
 				"60 fps" if r[4] <= FPS60_MS else ("30 fps" if r[4] <= FPS30_MS else "too slow")])
 	_label.text = "\n".join(lines)
 
@@ -308,18 +312,30 @@ func _start_base() -> Callable:
 
 # --- The new world map ----------------------------------------------------------------------
 
+## The player's own world, and thirty armies on the roads around the base.
 func _start_region(zoom: float) -> Callable:
-	var region := Region.new()
-	region.alone = true
+	var region := RegionView.new()
 	_case.add_child(region)
-	region.crowd(30)
-	_entities = 30
+	var world: Dictionary = EmpireRun.current().world()
+	region.setup(_config, world.merged({"regions": EmpireRun.rules()["map"]["regions"]}))
+	var home: Vector2 = region.spot_of(region.home_id)
+	var near: Array = (world["sites"] as Array).duplicate()
+	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return region.spot_of(a["id"]).distance_to(home) < region.spot_of(b["id"]).distance_to(home))
+	var marches: Array = []
+	for i in 30:
+		var from: Dictionary = near[(i * 7) % 24]
+		var to: Dictionary = near[(i * 7 + 5 + i % 3) % 24]
+		marches.append({"id": i, "owner": ["home", "x", "x"][i % 3], "order": ["attack", "gather", "camp", "reinforce", "scout"][i % 5], "phase": "out", "from": [from["x"], from["y"]], "to": [to["x"], to["y"]],
+			"to_site": region.home_id if i == 1 else "", "departs": -40 * (i % 4), "arrives": 120 + i, "army": {"trooper_squad": 40}})
+	region.show_marches(marches, 0)
+	_entities = marches.size()
 	_time = 0.0
 	var stands := [false]  # measure only once all the land in sight is there
 	return func(delta: float) -> void:  # slowly north and back, so new land is always being shaped
 		_time += delta
-		region.view.look_at_land(Vector2(3.9 + 0.6 * sin(_time * 0.5), 5.4 - 2.0 * absf(sin(_time * 0.25))) * Region.PIECE, zoom)
-		stands[0] = stands[0] or _time > 0.0 and region.view.land.ready_to_show()
+		region.move(_time)
+		region.look_at_land(home + Vector2(600.0 * sin(_time * 0.5), -2600.0 * absf(sin(_time * 0.25))), zoom)
+		stands[0] = stands[0] or _time > 0.0 and region.land.ready_to_show()
 		if not stands[0]:
 			_time = 0.001
 			_skip = maxi(_skip, 2)
