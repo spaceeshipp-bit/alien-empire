@@ -706,7 +706,7 @@ static func _the_region(host: Node, expect: Callable) -> void:
 	for i in 3:
 		await host.get_tree().process_frame
 	var covered: Array = []
-	var signs: Array = view.marks._taken
+	var signs: Array = view.marks._taken.filter(func(box: Rect2) -> bool: return is_equal_approx(box.size.y, view.marks.TALL))  # not the ground kept clear at your base
 	for i in signs.size():
 		for k in i:
 			if (signs[i] as Rect2).intersects(signs[k]):

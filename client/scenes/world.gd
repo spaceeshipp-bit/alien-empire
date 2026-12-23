@@ -218,6 +218,9 @@ func _forget() -> void:
 
 func open_site(id: String) -> void:
 	_forget()
+	if _view.sites[id]["kind"] == "citadel" and _shell != null and _shell.PANELS.has("thrones"):
+		_shell.call("open", "thrones", id)
+		return
 	_site_state = _state(id)
 	var site: Dictionary = _view.sites[id]
 	var whose: String = _view.site_owner(id)
@@ -235,10 +238,8 @@ func open_site(id: String) -> void:
 	for order: String in orders:
 		if order not in ["base", "rift"]:
 			var why: String = _empire.preview(order, id, {}).get("blocked", "")
-			if not why.is_empty() and why not in ["empty_army", "not_open"]:
+			if not why.is_empty() and why != "empty_army":
 				refused[order] = S.t("reason." + why)
-			elif why == "not_open":
-				refused[order] = S.t("world.wreck.not_open")
 	_hud.show_site(site, whose, _tiles_away(Vector2i(int(site["x"]), int(site["y"]))), orders, refused,
 			WorldText.site_name(_view.sites[holder["owner"]]) if _view.sites.has(holder.get("owner", "")) else "", EmpireRun.now())
 	_view.pick_site(id)

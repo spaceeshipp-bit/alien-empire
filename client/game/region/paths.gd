@@ -74,7 +74,7 @@ func _stretch(a: Vector2, b: Vector2, gone: float, style: String, color: Color, 
 			_ink.line(a, b, 17.0 + 7.0 * beat, Color(color, color.a * (0.16 + 0.16 * beat)))
 			_ink.line(a, b, 4.5, color)
 			_chevrons(a, way, side, far, gone, 46.0, 10.0, Color(1.0, 0.86, 0.8, color.a))
-		"attack", "hold":
+		"attack", "hold", "siege":
 			_ink.line(a, b, 3.0, color)
 			_chevrons(a, way, side, far, gone, 40.0, 7.0, Color(color.lightened(0.35), color.a))
 		"ambush":
