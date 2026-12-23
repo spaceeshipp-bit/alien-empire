@@ -335,7 +335,7 @@ static func _rival_act(e: RefCounted, site: Dictionary, id: String, now: int) ->
 		if _march_of(e, id).is_empty():  # everything good is taken
 			_fight_for_ground(e, site, id, now)
 	elif e._roll(4) == 0:
-		var spot: Array = e.WorldMap._near(e, e._spot(id), 3, 7)
+		var spot: Array = e.WorldMap._near(e, e._spot(id), 5, 10)
 		for bridge: Dictionary in e.Roads.net(e)["bridges"]:  # one near a bridge may close it
 			if e._distance(e._spot(id), [bridge["x"], bridge["y"]]) <= 1400 and e._site_at([bridge["x"], bridge["y"]]) == "" and e._roll(2) == 0:
 				spot = [bridge["x"], bridge["y"]]

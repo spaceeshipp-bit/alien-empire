@@ -1,5 +1,5 @@
 {
- "config_hash": "6835365bc9a7e6bcd04a39ed764b86cfd3e85df1fc96cbe15f7be3865ffdbfe2",
+ "config_hash": "58d978a7d48740c29c26f1bb2fbd4913f105dbe1e8de6a8b97af486487b0b5f7",
  "data": {
   "counters": {
    "counters": {
@@ -614,7 +614,8 @@
    },
    "map": {
     "alien_growth_bp": 10500,
-    "base_apart_tiles": 6,
+    "base_apart_tiles": 8,
+    "base_clear_tiles": 5,
     "canyons": [
      {
       "bridges": [
@@ -650,6 +651,7 @@
       "y": 120
      }
     ],
+    "citadel_clear_tiles": 13,
     "citadels": [
      {
       "bonus": {
@@ -676,8 +678,9 @@
       "y": 120
      }
     ],
-    "cluster_apart": 22,
-    "cluster_tiles": 8,
+    "clear_tiles": 4,
+    "cluster_apart": 30,
+    "cluster_tiles": 14,
     "clusters": 25,
     "deposit_amount": 1500,
     "deposit_respawn_s": 1800,
@@ -685,7 +688,7 @@
     "guild_tiles": 16,
     "guildmates": 6,
     "height": 240,
-    "home_from_edge": 20,
+    "home_from_edge": 31,
     "hunts_per_tier": 8,
     "land_radius": 116,
     "monster_respawn_s": 900,
@@ -696,7 +699,7 @@
     "monster_supply": 14,
     "monster_supply_per_tier": 2,
     "monsters": 45,
-    "near_tiles": 7,
+    "near_tiles": 12,
     "nest_respawn_s": 1800,
     "nest_reward": {
      "alloy": 460,
@@ -757,7 +760,7 @@
    },
    "march": {
     "base_s": 20,
-    "camp_reach_tiles": 6,
+    "camp_reach_tiles": 8,
     "camp_s": 43200,
     "camp_speed_bp": 15000,
     "early_travel_bp": [
@@ -766,12 +769,12 @@
      7500
     ],
     "extra_slot_nexus": 15,
-    "far_from_tiles": 10,
+    "far_from_tiles": 16,
     "max_s": 7200,
     "min_s": 60,
     "notice_army_level": 4,
     "per_far_tile_s": 12,
-    "per_tile_s": 22,
+    "per_tile_s": 14,
     "reinforce_s": 14400,
     "report_stale_s": 1800,
     "scout_energy": 15,
@@ -854,7 +857,7 @@
     "grudge_per_hit": 10,
     "guild_gift_reinforce": 3,
     "help_bp": 2000,
-    "joint_bp": 9000,
+    "joint_bp": 5500,
     "joint_gap_s": 30,
     "joint_supply_bp": 11500,
     "level_up_growth_bp": 12500,
@@ -917,7 +920,7 @@
       "Iron Tide"
      ]
     },
-    "raid_tiles": 40,
+    "raid_tiles": 50,
     "reckless_bp": 2000,
     "reckless_odds_bp": 7500,
     "regrow_bp": 2500,
