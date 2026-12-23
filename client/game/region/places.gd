@@ -58,7 +58,10 @@ var _glow := Node2D.new()
 var _paint := ShaderMaterial.new()
 var _sheet: Texture2D = load(Land.DIR + "places.webp")
 var _spots: Dictionary = JsonFile.read_dict(Land.DIR + "places.json")["data"]
+var _seen_from: Array = []
+var _new: bool = true  # places changed since they were last laid out
 var _pictures: Dictionary = {}
+static var _talls: Dictionary = {}  # kind -> its picture's height, as a share of its width
 var _fits: Dictionary = {}  # id -> how big it's drawn, as a share of what it would be alone
 
 
@@ -76,6 +79,7 @@ func _init() -> void:
 
 ## Takes the places as they are now. Returns [spot, room] of each that is new, moved or gone.
 func show_sites(now: Array) -> Array:
+	_new = true
 	var changed: Array = []
 	var left: Dictionary = sites.duplicate()
 	for site: Dictionary in now:
@@ -179,8 +183,11 @@ static func _weight(site: Dictionary) -> int:
 
 
 func _tall(site: Dictionary) -> float:
-	var size: Vector2 = _picture(site).get_size()
-	return size.y / size.x
+	var kind: String = String(site["kind"]) + String(site.get("piece", ""))
+	if kind == "rival" or not _talls.has(kind):  # rivals have two looks
+		var size: Vector2 = _picture(site).get_size()
+		_talls[kind] = size.y / size.x
+	return _talls[kind]
 
 
 func sheet() -> Texture2D:
@@ -207,6 +214,12 @@ func _picture(site: Dictionary) -> Texture2D:
 
 
 func see(window: Rect2) -> void:
+	_glow.queue_redraw()
+	var from: Array = [lens.eye, lens.zoom, lens.middle, window]
+	if from == _seen_from and not _new:
+		return  # all stands where it stood
+	_seen_from = from
+	_new = false
 	var all: Array = []
 	for site: Dictionary in within(lens.seen(window.size).grow(300.0)):
 		var near: float = lens.nearness(site["at"])
@@ -233,7 +246,6 @@ func see(window: Rect2) -> void:
 			sprite.scale = Vector2.ONE * size / sprite.texture.get_width()
 			var far: float = 1.0 - smoothstep(0.17, 0.72, lens.nearness(site["at"]))
 			sprite.self_modulate = Color(1.0 - far * far * 0.5, 1, 1)
-	_glow.queue_redraw()
 	ground.queue_redraw()
 
 

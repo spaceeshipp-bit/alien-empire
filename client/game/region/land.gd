@@ -183,6 +183,8 @@ var _road_paint: ShaderMaterial
 var _look_again: bool = false  # a chunk in sight was made anew
 var _wants: bool = true  # land in sight is still missing
 var _frame: int = 0
+var _seen_from: Array = []
+var _is_done: bool = false
 
 
 func _init() -> void:
@@ -269,6 +271,7 @@ func set_land(new_plan: Plan, new_roads: RoadNet, busy: Callable, colors: Array)
 
 ## Something new stands here, or something is gone: the ground takes its shape again.
 func reshape(at: Vector2, room: float) -> void:
+	_look_again = true
 	for chunk: Vector2i in _chunks:
 		if Rect2(Vector2(chunk) * PIECE, Vector2.ONE * PIECE).grow(room + 400.0).has_point(at):
 			_chunks[chunk]["old"] = true
@@ -318,13 +321,17 @@ static func _mesh(points: PackedVector3Array, uvs: PackedVector2Array, colors: P
 # --- Every frame ----------------------------------------------------------------------------
 
 func see(window: Vector2, clock: float) -> void:
-	_frame += 1
 	lens.aim(camera, window)
 	for one: ShaderMaterial in _materials:
 		one.set_shader_parameter("clock", clock)
 		one.set_shader_parameter("middle", lens.horizon / lens.zoom)
 	# It ends where the land does; past that, the sky picture shows mist and far mesas
 	_abyss.position = Vector3(lens.eye.x, -Form.DEEP + 40.0, lens.eye.y + 30000.0 - (1.0 / Lens.FARTHEST - 1.0) * lens.horizon / lens.zoom / Lens.SQUASH)
+	var from_here: Array = [lens.eye, lens.zoom, lens.middle, window, Detail.low]
+	if from_here == _seen_from and _is_done and not _look_again and ready_to_show():
+		return  # nothing moved and nothing is missing
+	_seen_from = from_here
+	_frame += 1
 	_receive()
 	var seen: Rect2 = lens.seen(window)
 	var from := Vector2i((seen.position / PIECE).floor())
@@ -363,16 +370,19 @@ func see(window: Vector2, clock: float) -> void:
 		_place_rocks()
 		_forget()
 		_join()
-	_see_roads(seen)
+	_is_done = _see_roads(seen)
 	_place_banks()
 	_place_sky(window)
 
 
-func _see_roads(seen: Rect2) -> void:
+## Lays the roads in sight, one block a frame. Returns whether all are there.
+func _see_roads(seen: Rect2) -> bool:
 	var made: bool = false
+	var all: bool = true
 	for block: Vector2i in RoadNet.blocks(seen.grow(400.0)):
 		if not _strips.has(block):
 			if made:
+				all = false
 				continue
 			made = true  # one a frame
 			_lay_roads(block, 92.0, 420.0)
@@ -386,6 +396,7 @@ func _see_roads(seen: Rect2) -> void:
 		gone.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		_strips[gone[0][1]]["mesh"].queue_free()
 		_strips.erase(gone[0][1])
+	return all
 
 
 ## Whether nothing in sight is still being shaped.
