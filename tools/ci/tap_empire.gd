@@ -1302,10 +1302,11 @@ func _take_a_gate() -> void:
 	for m: Dictionary in e._s["marches"].values():
 		if str(m["owner"]) == "home":
 			_lands_in(m, 60)
+		elif str(m["to_site"]) == gate and str(m["phase"]) != "back":
+			e._leave(m)  # a rival may be on its way there as well
 	_expect(await _later(func() -> bool: return Thrones.gates(Thrones.of("war_voice")).any(func(g: Dictionary) -> bool: return g["yours"]), 30, 30), "and holds it")
-	print("DBG ", gate, " holder ", e._holder(gate), " site ", e._s["sites"][gate], " marches ", e._s["marches"].values().filter(func(m: Dictionary) -> bool: return m["owner"] == "home"), " report ", str(e.reports()[0]).left(1500))
 	var holder: Dictionary = e._holder(gate)
-	holder["army"] = {"trooper_squad": 2}  # the rest come home for the siege
+	holder["army"] = {"trooper_squad": 60}  # enough that no rival takes it back before the siege
 	e._s["units"]["trooper_squad"]["home"] += 40
 	_shell.beat()
 
