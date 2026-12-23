@@ -6,8 +6,10 @@ const Threats := preload("res://game/base/threats.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
 const Swarm := preload("res://game/base/swarm.gd")
 const Advice := preload("res://game/base/advice.gd")
+const Thrones := preload("res://game/base/thrones.gd")
+const Moment := preload("res://game/base/throne_moment.gd")
 const FILTERS := ["all", "battles", "scouting"]
-const ICONS := {"battle": "army", "scout": "map", "scouted_by": "alert", "gather": "alloy"}
+const ICONS := {"battle": "army", "scout": "map", "scouted_by": "alert", "gather": "alloy", "war": "throne"}
 
 var _filter: String = "all"
 
@@ -32,7 +34,7 @@ func build() -> void:
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tabs.add_child(tab)
 	var shown: Array = empire().reports().filter(func(r: Dictionary) -> bool:
-		return _filter == "all" or (str(r["kind"]) == "battle") == (_filter == "battles"))
+		return _filter == "all" or (str(r["kind"]) in ["battle", "war"]) == (_filter == "battles"))
 	if shown.is_empty():
 		note(S.t("reports.none"))
 	for r: Dictionary in shown.slice(0, 40):
@@ -42,9 +44,13 @@ func build() -> void:
 ## "Won at Ashfall", "Ashfall raided you", "Scouted Vantage"
 static func headline(r: Dictionary) -> String:
 	var key: String = "report." + str(r["kind"])
+	if str(r["kind"]) == "war":
+		return _war_headline(r)
 	if str(r["kind"]) == "battle":
 		if Swarm.is_one(r):
 			return S.t("report.swarm.won" if r["won"] else "report.swarm.lost")
+		if str(r["site_kind"]) == "citadel":
+			return S.t("report.siege" if r["attacking"] else "report.siege.held", [Thrones.title(str(r["site"]))])
 		if not r["attacking"] and not r["won"] and str(r["site_kind"]) in ["camp", "deposit", "gate", "wreck"]:
 			return S.t("report.battle.%s_lost" % r["site_kind"], [place_of(r)])
 		if r["attacking"] and r["won"] and str(r["site_kind"]) == "wreck":
@@ -63,6 +69,8 @@ static func place_of(r: Dictionary) -> String:
 
 
 static func color_of(r: Dictionary) -> Color:
+	if str(r["kind"]) == "war":
+		return Thrones.COLORS[r["site"]]
 	if str(r["kind"]) == "battle":
 		return Palette.YOU if r["won"] else Palette.DANGER
 	return Palette.RIVAL if str(r["kind"]) == "scouted_by" else Palette.TEXT
@@ -113,6 +121,8 @@ func _open(r: Dictionary) -> void:
 	match str(r["kind"]):
 		"battle":
 			_battle(r)
+		"war":
+			_war(r)
 		"scout":
 			_scouted(r["known"])
 			_act(r)
@@ -123,7 +133,52 @@ func _open(r: Dictionary) -> void:
 			note(S.t("report.gather.about", [Look.words(r["stored"])]), Palette.TEXT)
 
 
+static func _war_headline(r: Dictionary) -> String:
+	var throne: String = Thrones.title(str(r["site"]))
+	var ruler: String = str(r["ruler"])
+	var taken: bool = ruler != str(r["from"])
+	if ruler == Thrones.OURS:
+		return S.t("report.war.won" if taken else "report.war.kept", [throne])
+	if str(r["from"]) == Thrones.OURS:
+		return S.t("report.war.lost", [throne, str(r["ruler_name"])])
+	if ruler.is_empty():
+		return S.t("report.war.nobody", [throne])
+	return S.t("report.war.taken" if taken else "report.war.stayed", [throne, str(r["ruler_name"])])
+
+
+## A whole war: who broke how much of the wall, what you did, and what it paid.
+func _war(r: Dictionary) -> void:
+	var card: PanelContainer = Look.card(Color(Palette.YOU, 0.08), Color(Palette.YOU, 0.4))
+	add_child(card)
+	var box: VBoxContainer = Look.column(6)
+	card.add_child(box)
+	box.add_child(Look.label(S.t("throne.points", [int(r["points"])]), 25, Palette.YOU))
+	if int(r.get("yours", 0)) > 0:
+		note(S.t("report.war.yours", [Clock.number(int(r["yours"]))]), Palette.TEXT, box)
+	var paid: String = Thrones.spoils_words(r.get("reward", {}), int(r.get("speedup_s", 0)))
+	note(S.t("report.earned", [paid]) if not paid.is_empty() else S.t("report.war.unpaid"), Palette.CLAN if not paid.is_empty() else Palette.MUTED, box)
+	var sides: Array = (r["sides"] as Array).filter(func(side: Dictionary) -> bool: return int(side["damage"]) > 0)
+	sides.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["damage"]) > int(b["damage"]))
+	if not sides.is_empty():
+		heading(S.t("throne.sides"))
+	for side: Dictionary in sides:
+		var row: HBoxContainer = Look.row(10)
+		add_child(row)
+		row.add_child(Look.label(Thrones.side_name(side["guild"], side["name"]), 23, Palette.CLAN if str(side["guild"]) == Thrones.OURS else Palette.RIVAL))
+		row.add_child(Look.spacer())
+		row.add_child(Look.label(S.t("throne.damage", [Clock.number(int(side["damage"]))]), 23))
+	_to_throne(str(r["site"]))
+
+
+func _to_throne(id: String) -> void:
+	var go: Button = Look.button(S.t("moment.see"), func() -> void: shell.open("thrones", id), Thrones.COLORS[id])
+	go.name = "SeeThrone"
+	add_child(go)
+
+
 func _battle(r: Dictionary) -> void:
+	if str(r["site_kind"]) == "citadel":
+		note(S.t("report.siege.rounds" if r["attacking"] else "report.siege.rounds_held", [int(r["rounds"]), Clock.number(int(r["wall_broken"]))]), Palette.TEXT)
 	_toll(r)
 	if Swarm.is_one(r) and not r["won"]:
 		note(S.t("report.swarm.cost"), Palette.TEXT)
@@ -318,6 +373,9 @@ func _their_camp(r: Dictionary) -> String:
 
 
 func _act(r: Dictionary) -> void:
+	if str(r.get("site_kind", "")) == "citadel":
+		_to_throne(str(r["site"]))
+		return
 	var theirs: String = _their_camp(r)
 	if not theirs.is_empty():
 		var go: Button = Look.button(S.t("report.drive_off"), func() -> void: shell.show_site(theirs), Palette.DANGER)

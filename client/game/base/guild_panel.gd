@@ -2,6 +2,8 @@ extends "res://game/base/panel.gd"
 ## The guild: its members, who has troops at whose base, and a way to help. The
 ## Relay Hall carries it all.
 
+const Thrones := preload("res://game/base/thrones.gd")
+
 
 func title() -> String:
 	return S.t("guild.title")
@@ -12,6 +14,7 @@ var _sure: String = ""  # the goal tapped once, when picking it would lose somet
 
 
 func build() -> void:
+	_thrones()
 	_goal()
 	note(S.t("guild.about"))
 	var hall: bool = empire().buildings().any(func(b: Dictionary) -> bool: return str(b["type"]) == "relay_hall" and int(b["level"]) > 0)
@@ -41,6 +44,32 @@ func build() -> void:
 		help.name = "Reinforce_" + site
 		help.disabled = not hall
 		row.add_child(help)
+
+
+## The two thrones: who has them, and the way to their screen.
+func _thrones() -> void:
+	for t: Dictionary in Thrones.all():
+		var id: String = t["id"]
+		var color: Color = Thrones.COLORS[id]
+		var line: Button = Look.button("", func() -> void: shell.open("thrones", id), color, 120)
+		line.name = "Throne_" + id
+		add_child(line)
+		var row: HBoxContainer = Look.row(14)
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(row)
+		row.add_child(Look.picture(load(Thrones.PICTURES[id]), 100))
+		var box: VBoxContainer = Look.column(0)
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(box)
+		box.add_child(Look.label(Thrones.title(id), 27))
+		box.add_child(Look.label(Thrones.ruler(t), 22, Palette.CLAN if str(t["ruler"]) == Thrones.OURS else color))
+		var when: Label = Look.label("", 22, Palette.MUTED)
+		box.add_child(when)
+		live(func() -> void:
+			var now: Dictionary = Thrones.of(id)
+			when.text = Thrones.clock(now) if not now.is_empty() else "")
 
 
 ## What the guild works on together: how far it is, how much of that you did, and what it pays.

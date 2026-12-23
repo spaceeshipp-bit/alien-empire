@@ -72,3 +72,21 @@ func _march(m: Dictionary) -> void:
 		var button: Button = Look.button(S.t("march.recall"), func() -> void: order("recall", [m["id"]], S.t("march.recalled")), Palette.RIVAL, 64)
 		button.name = "Recall_" + id
 		row.add_child(button)
+	_fortify(m, box)
+
+
+## Alloy into a wall where they stand: it's for everyone there, until the place changes hands.
+func _fortify(m: Dictionary, box: Control) -> void:
+	if str(m["phase"]) != "busy" or not empire().has_method("fortify_cost"):
+		return
+	var wall: Dictionary = empire().fortify_cost(str(m["id"]))
+	if str(wall["blocked"]) == "bad_target":
+		return
+	note(S.t("fortify.steps", [int(wall["steps"]), int(wall["most"])]), Palette.MUTED, box)
+	if str(wall["blocked"]) == "max_level":
+		return
+	box.add_child(Look.price(wall["cost"], empire().resources(), 20))
+	var build: Button = Look.button(S.t("fortify.build"), func() -> void: order("fortify", [m["id"]], S.t("fortify.built")), Palette.YOU)
+	build.name = "Fortify_" + str(m["id"])
+	build.disabled = not str(wall["blocked"]).is_empty()
+	box.add_child(build)

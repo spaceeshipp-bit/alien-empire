@@ -39,6 +39,17 @@ func _ready() -> void:
 		"Sim tests replay fixed battles and compare their hashes with the ones recorded on desktop. "
 		+ "Plugin Lab tries billing, ads, push, sign-in and Play Integrity on this phone.",
 		22, Ui.MUTED))
+	for day: int in EmpireRun.TRIALS:
+		var start: Button = Ui.button(Strings.t("dev.try", [day]), func() -> void:
+			if EmpireRun.try_day(day):
+				get_tree().change_scene_to_file(EmpireRun.BASE_SCENE))
+		start.name = "Try_%d" % day
+		column.add_child(start)
+	column.add_child(Ui.label(Strings.t("dev.try_about"), 22, Ui.MUTED))
+	if EmpireRun.trial > 0:
+		column.add_child(Ui.button(Strings.t("trial.back"), func() -> void:
+			EmpireRun.end_trial()
+			get_tree().change_scene_to_file(EmpireRun.BASE_SCENE)))
 	for skip: Array in [["dev.hour", 3600], ["dev.day", 86400]]:
 		column.add_child(Ui.button(Strings.t(skip[0]), func() -> void:
 			EmpireRun.skip(skip[1])
@@ -53,7 +64,8 @@ func _ready() -> void:
 		EmpireRun.reset()
 		get_tree().change_scene_to_file(EmpireRun.BASE_SCENE)
 	)
-	column.add_child(reset)
+	if EmpireRun.trial == 0:  # a trial has nothing to start over
+		column.add_child(reset)
 
 
 ## Desktop CI only: the sim's unit tests and golden battles, printed as a report.

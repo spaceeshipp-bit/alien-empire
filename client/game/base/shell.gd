@@ -24,6 +24,8 @@ const Art := preload("res://game/art.gd")
 const Threats := preload("res://game/base/threats.gd")
 const GuildPanel := preload("res://game/base/guild_panel.gd")
 const Chances := preload("res://game/base/chances.gd")
+const Thrones := preload("res://game/base/thrones.gd")
+const Moment := preload("res://game/base/throne_moment.gd")
 const Swarm := preload("res://game/base/swarm.gd")
 const Advice := preload("res://game/base/advice.gd")
 const Guide := preload("res://game/base/guide.gd")
@@ -38,6 +40,7 @@ const PANELS := {
 	"lost": "res://game/base/lost_panel.gd",
 	"alarm": "res://game/base/alarm_panel.gd",
 	"chances": "res://game/base/chances_panel.gd",
+	"thrones": "res://game/base/thrones_panel.gd",
 	"more": "res://game/base/more_panel.gd",
 }
 
@@ -75,6 +78,8 @@ var _alarm_more: Label
 var _others: VBoxContainer  # the next ones, a slim row each
 var _chances: VBoxContainer  # what opened out there, on the base while nothing threatens
 var _chances_key: Array = []
+var _moment: Moment  # a big moment of a war, over everything
+var _moments: Array = []  # the ones waiting behind it
 var _alarm: Button
 var _alarm_text: Label
 var _alarm_icon: TextureRect
@@ -130,7 +135,9 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
 			_finger = false  # its lifting may never be told
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if covered():
+			if _moment != null:
+				end_moment()
+			elif covered():
 				close()
 			elif current == "map":
 				go("base")
@@ -183,7 +190,7 @@ func _process(delta: float) -> void:
 func beat() -> void:
 	var events: Array = EmpireRun.tick()
 	refresh()
-	if _panel != null and _panel_name in ["alarm", "chances"] and _panel.outdated():
+	if _panel != null and _panel_name in ["alarm", "chances", "thrones"] and _panel.outdated():
 		_stale = true  # built again as soon as no finger is on it
 	if not events.is_empty():
 		_tell(events)
@@ -252,6 +259,13 @@ func _tell(events: Array) -> void:
 			"wreck_taken":
 				if not Chances.dismissed.has(str(e["site"])):
 					toast(S.t(key + (".you" if str(e["by"]) == EmpireRun.HOME else ""), [S.t("chance." + str(e["piece"])), e["name"]]))
+			"war_announced", "throne_taken", "war_over":
+				_moments.append(e)
+				_next_moment()
+			"war_open":
+				toast(S.t(key, [Thrones.title(str(e["throne"])), int(e["window"])]))
+			"war_closed":
+				toast(S.t(key, [Thrones.title(str(e["throne"])), int(e["window"])]))
 			"goal_done":
 				toast(S.t(key, [GuildPanel.reward_words(e)]))
 			"march_arrived", "attack_incoming", "boost_started":
@@ -259,6 +273,26 @@ func _tell(events: Array) -> void:
 			_:
 				if S.has(key):
 					toast(S.t(key))
+
+
+## The next big moment, once the one before is answered.
+func _next_moment() -> void:
+	if _moment != null or _moments.is_empty():
+		return
+	_moment = Moment.new()
+	_moment.shell = self
+	_moment.size = size
+	add_child(_moment)
+	_moment.show_event(_moments.pop_front())
+
+
+func end_moment() -> void:
+	if _moment == null:
+		return
+	remove_child(_moment)
+	_moment.queue_free()
+	_moment = null
+	_next_moment.call_deferred()
 
 
 func tell_swarm(report: Dictionary) -> void:
@@ -311,6 +345,10 @@ func _make_top() -> void:
 	more.name = "More"
 	more.icon = Plan.icon("gear")
 	more.custom_minimum_size = Vector2(84, 78)  # all the bar's height
+	if EmpireRun.trial > 0:  # not your own colony: the way back is in here
+		more.text = S.t("trial.day", [EmpireRun.trial])
+		more.icon = null
+		more.add_theme_stylebox_override("normal", Look.box(Color(Palette.EYE, 0.3), 14, Palette.EYE, 3))
 	row.add_child(more)
 
 
@@ -407,24 +445,33 @@ func _show_chances() -> void:
 	_chances.visible = current == "base" and threats.is_empty() and not (quiet or covered())
 	if not _chances.visible:
 		return
+	var wars: Array = Thrones.all().filter(func(t: Dictionary) -> bool: return Thrones.at_war(t) and not Thrones.dismissed.has(Thrones.strip_key(t)))
 	var open_now: Array = Chances.open().slice(0, SLIM)
-	var key: Array = Chances.key(open_now)
+	var key: Array = wars.map(Thrones.strip_key) + Chances.key(open_now)
 	if key != _chances_key and not _finger:
 		_chances_key = key
 		_clear(_chances)
+		for t: Dictionary in wars:
+			var throne: String = t["id"]
+			var stage: String = Thrones.strip_key(t)
+			_add_strip(Thrones.strip(t, func() -> void: open("thrones", throne)), throne, func() -> void: Thrones.dismissed[stage] = true)
 		for c: Dictionary in open_now:
 			var id: String = c["id"]
-			var row: HBoxContainer = Look.row(6)
-			_chances.add_child(row)
-			row.add_child(Chances.strip(c, func() -> void: open("chances", id)))
-			var skip: Button = Look.button("×", func() -> void:
-				Chances.dismissed[id] = true
-				refresh.call_deferred(), Palette.MUTED)
-			skip.name = "Skip_" + id
-			skip.custom_minimum_size.x = 64
-			row.add_child(skip)
+			_add_strip(Chances.strip(c, func() -> void: open("chances", id)), id, func() -> void: Chances.dismissed[id] = true)
 	for row: Node in _chances.get_children():
 		(row.get_child(0).get_meta("tick") as Callable).call()
+
+
+func _add_strip(line: Button, id: String, wave_off: Callable) -> void:
+	var row: HBoxContainer = Look.row(6)
+	_chances.add_child(row)
+	row.add_child(line)
+	var skip: Button = Look.button("×", func() -> void:
+		wave_off.call()
+		refresh.call_deferred(), Palette.MUTED)
+	skip.name = "Skip_" + id
+	skip.custom_minimum_size.x = 64
+	row.add_child(skip)
 
 
 static func _inside(button: Button, pad: int) -> HBoxContainer:
@@ -738,6 +785,9 @@ func open(what: String, arg: String = "") -> void:
 	_panel.shell = self
 	_panel.arg = arg
 	_panel_name = what
+	var tall: bool = "TALL" in _panel
+	_sheet.anchor_top = 0.0 if tall else 0.36
+	_sheet.offset_top = TOP if tall else 0.0
 	_scroll.add_child(_panel)
 	_scroll.scroll_vertical = 0
 	_rebuild()
