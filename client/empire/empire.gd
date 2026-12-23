@@ -1580,12 +1580,33 @@ func preview(order: String, target: Variant, army: Dictionary, commander: String
 		var why: String = _ambush_blocked(target, army, commander)
 		var met: Dictionary = Field.meeting(self, HOME, _march(String(target)), known) if typeof(target) == TYPE_STRING and not known.is_empty() else {}
 		return {"seconds": int(met["at"]) - int(_s["clock"]) if not met.is_empty() else 0, "path": met["way"]["path"] if not met.is_empty() else [], "supply": _supply_of(known),
-			"supply_limit": supply_limit(nexus()), "carry": _carry_of(known, nexus()), "blocked": why, "odds_bp": -1}
+			"supply_limit": supply_limit(nexus()), "carry": _carry_of(known, nexus()), "blocked": why, "odds_bp": Field.odds(self, _march(target), known, commander) if not met.is_empty() else -1}
 	var place: Array = _place(target)
 	var way: Dictionary = _way(HOME, order, _spot(HOME), place) if not place.is_empty() else {}
 	return {"seconds": _travel_s(HOME, order, _spot(HOME), place, known, way["length"]) if not way.is_empty() else 0, "path": way.get("path", []), "supply": _supply_of(known), "supply_limit": supply_limit(nexus()),
 		"carry": _carry_of(known, nexus()), "blocked": _order_blocked(order, target, army, commander),
 		"odds_bp": _known_odds(target, known, commander) if order == "attack" and typeof(target) == TYPE_STRING and not place.is_empty() else -1}
+
+
+## What can still be taken from the player before they do something again: loot, and what the troops they lose cost.
+func _night_left() -> int:
+	return maxi(_night_most() - int(_s.get("lost_away", 0)), 0)
+
+
+func _night_most() -> int:
+	return (_per_hour("alloy") + _per_hour("energy")) * int(_c["fairness"]["away_loss_max_h"])
+
+
+## The player lost these for good, and maybe cargo with them, in a fight they didn't start.
+func _bleed(dead: Dictionary, loot: int = 0) -> void:
+	for unit: String in dead:
+		loot += int(dead[unit]) * _sum(_unit_cost(unit, nexus()))
+	_s["lost_away"] = int(_s.get("lost_away", 0)) + loot
+
+
+## The player has been away for an hour and lost nearly all an absence may cost: rivals leave them alone until they're back.
+func _spared() -> bool:
+	return int(_s["clock"]) - int(_s["invasion"]["acted_at"]) > HOUR and _night_left() * 10 <= _night_most()
 
 
 ## The fight this army would have against what the last scout report shows, and nothing newer: odds_bp of _odds(), or -1 without a report or an army.
@@ -1839,7 +1860,9 @@ func _step_march(march: Dictionary, now: int) -> void:
 			Field.fight(self, march, now)
 			_go_home(march)
 		"attack":
-			if _attack_blocked(march["owner"], _owner_level(march["owner"]), id) == "":
+			if _hostile(march) and _spared():
+				_go_home(march)
+			elif _attack_blocked(march["owner"], _owner_level(march["owner"]), id) == "":
 				_battle(march, site, now)
 			if march["phase"] == "out":
 				_go_home(march)
@@ -2165,11 +2188,14 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 		if group["march"] != null:
 			group["march"]["army"] = _minus(group["march"]["army"], lost)
 			group["march"]["wounded"] = _plus(group["march"]["wounded"], saved)
+			if group["owner"] == HOME:
+				_bleed(_minus(lost, saved))
 		elif id == HOME:
 			for unit: String in lost:
 				_s["units"][unit]["home"] -= int(lost[unit])
 			no_bed = _admit(saved)
 			group["saved"] = _minus(saved, no_bed)
+			_bleed(_minus(lost, group["saved"]))
 		else:
 			site["units"] = _minus(site["units"], lost)
 			site["wounded"] = _plus(site["wounded"], saved)
@@ -2211,6 +2237,8 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 					site["respawns"] = now + int(_c["map"]["deposit_respawn_s"])
 				loot = _fit(_scale(cargo, _c["fairness"]["gatherer_loss_max_bp"]), _carry_of(march["army"], level))
 				victim["load"] = _minus(cargo, loot)
+				if victim["owner"] == HOME:
+					_bleed({}, _sum(loot))
 				taken_over = int(site.get("respawns", 0)) == 0 and _carry_of(march["army"], level) > _sum(loot)
 			"camp":
 				_leave(_holder(id))
@@ -2234,6 +2262,8 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 					_leave(victim)
 					loot = _fit(_scale(cargo, _c["fairness"]["gatherer_loss_max_bp"]), _carry_of(march["army"], level))
 					victim["load"] = _minus(cargo, loot)
+					if victim["owner"] == HOME:
+						_bleed({}, _sum(loot))
 				site["units"] = {}
 				march["order"] = "hold"
 				march["phase"] = "busy"
@@ -2432,10 +2462,7 @@ func _loot(march: Dictionary, id: String, breach: String, revenge: bool, now: in
 		open[resource] = mini(free * share / FULL, free)
 	var room: int = _carry_of(march["army"], _owner_level(owner)) * cut / FULL
 	if id == HOME:  # however full the stores, all the raids of one absence together take no more than some hours of production
-		var hour: int = 0
-		for resource: String in RAIDED:
-			hour += _per_hour(resource)
-		room = mini(room, maxi(hour * int(_c["fairness"]["away_loot_max_h"]) - int(_s.get("lost_away", 0)), 0))
+		room = mini(room, _night_left())
 	var taken: Dictionary = _fit(open, room)
 	if id == HOME:
 		_s["lost_away"] = int(_s.get("lost_away", 0)) + _sum(taken)

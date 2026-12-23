@@ -172,6 +172,7 @@ static func run(host: Node) -> PackedStringArray:
 	_an_ability_tapped_twice(host, expect)
 	_the_base(host, expect)
 	_the_base_at_war(host, expect)
+	_the_thrones(expect)
 	await _a_crowded_wave(host, config, expect)
 	_a_cathedral(host, bundle, expect)
 	_the_sector_map(host, bundle, expect)
@@ -975,6 +976,48 @@ static func _threats(expect: Callable, Threats: GDScript) -> void:
 		Threats.answer("let_go", all[1])
 		expect.call([Threats.let_go.has("b1"), Threats.let_go.has("b2")], [true, true], "letting two go lets both go")
 	Threats.let_go.clear()
+
+
+## The ready-made colonies load in this version, leave the player's own alone, and every step of a war has its words.
+static func _the_thrones(expect: Callable) -> void:
+	var Thrones: GDScript = load("res://game/base/thrones.gd")
+	var Moment: GDScript = load("res://game/base/throne_moment.gd")
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.reset()
+	EmpireRun.current()
+	EmpireRun.save()
+	var own: Array = [EmpireRun._path, EmpireRun.current().nexus(), EmpireRun.current()._s["started"]]
+	for day: int in EmpireRun.TRIALS:
+		var works: bool = EmpireRun.try_day(day)
+		expect.call(works, true, "day %d loads (else run tools/empire_trials.gd again)" % day)
+		if not works:
+			continue
+		var e: RefCounted = EmpireRun.current()
+		expect.call(e.nexus() >= mini(day, 9), true, "day %d is as far as its days" % day)
+		expect.call(absi(e.clock() - EmpireRun.now()) < 60, true, "day %d is now" % day)
+	var base: Dictionary = Thrones.of("war_voice")
+	for state: String in ["sealed", "quiet", "announced", "open", "between"]:
+		for ruler: String in ["", "g1", "ours"]:
+			for blocked: String in ["", "not_open", "no_gate", "rules_one"]:
+				var t: Dictionary = base.duplicate(true)
+				t.merge({"state": state, "ruler": ruler, "ruler_name": "Them", "blocked": blocked, "window": 1}, true)
+				var step: Dictionary = Thrones.step(t)
+				expect.call(S.has("throne.step." + str(step["key"])) and not str(step["text"]).contains("{"), true, "the step for %s, %s, %s has words: %s" % [state, ruler, blocked, step["text"]])
+				expect.call(str(step["do"]).is_empty(), str(step["button"]).is_empty(), "%s: a button only for something to do" % step["key"])
+				for line: String in [Thrones.clock(t), Thrones.ruler(t)]:
+					expect.call(line.contains("{") or line.begins_with("throne."), false, "words for %s, %s: %s" % [state, ruler, line])
+	for e: Dictionary in [
+			{"kind": "war_announced", "throne": "war_voice", "opens_at": EmpireRun.now() + 86400, "ruler": "", "name": ""},
+			{"kind": "throne_taken", "throne": "war_voice", "by": "ours", "name": "", "from": ""}, {"kind": "throne_taken", "throne": "war_voice", "by": "g1", "name": "Them", "from": "ours"},
+			{"kind": "throne_taken", "throne": "war_voice", "by": "g1", "name": "Them", "from": ""},
+			{"kind": "war_over", "throne": "war_voice", "ruler": "g1", "name": "Them", "points": 50, "reward": {"glass": 6}, "speedup_s": 600}, {"kind": "war_over", "throne": "war_voice", "ruler": "", "name": "", "points": 0, "reward": {}, "speedup_s": 0}]:
+		var said: Dictionary = Moment.words(e)
+		expect.call(said.values().any(func(text: String) -> bool: return text.contains("{") or text.begins_with("moment.")), false, "a big moment has its words: %s" % said)
+	EmpireRun.end_trial()
+	EmpireRun.close(own[0])
+	expect.call([EmpireRun._path, EmpireRun.current().nexus(), EmpireRun.current()._s["started"], EmpireRun.trial], own + [0], "the player's own colony is as it was")
+	EmpireRun.reset()
+	EmpireRun.close()
 
 
 static func _the_base_at_war(host: Node, expect: Callable) -> void:

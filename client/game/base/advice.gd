@@ -20,6 +20,8 @@ static func after(e: RefCounted, r: Dictionary) -> Dictionary:
 	var beds: Dictionary = for_beds(e)
 	if not beds.is_empty():
 		return beds
+	if not r["won"] and str(r["site_kind"]) == "citadel":
+		return {"text": S.t("next.siege" if r["attacking"] else "next.garrison"), "go": "throne", "to": str(r["site"])}
 	if not r["won"] and Swarm.is_one(r):
 		var better: Dictionary = _counter(e, r)
 		return better if not better.is_empty() else {"text": S.t("next.swarm"), "go": "building", "to": "command_nexus"}
@@ -208,7 +210,7 @@ static func card(shell: Control, step: Dictionary) -> Control:
 	box.add_child(Look.label(step["text"], 22, Palette.TEXT, true))
 	var to: String = step["to"]
 	var go: String = step["go"]
-	var button: Button = Look.button(S.t("next.go_map") if go in ["site", "map"] else S.t("next.go", [S.t("building." + to)]),
+	var button: Button = Look.button(S.t("next.go_map") if go in ["site", "map"] else S.t("moment.see") if go == "throne" else S.t("next.go", [S.t("building." + to)]),
 			func() -> void: _open(shell, go, to), Palette.EYE)
 	button.name = "GoNext"
 	box.add_child(button)
@@ -217,6 +219,8 @@ static func card(shell: Control, step: Dictionary) -> Control:
 
 static func _open(shell: Control, go: String, to: String) -> void:
 	match go:
+		"throne":
+			shell.open("thrones", to)
 		"building":
 			shell.open_type(to)
 		"plot":

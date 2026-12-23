@@ -13,6 +13,8 @@ const BUNDLE := "res://data/config_bundle.json"
 ## Your own site's id on the map, and the owner of your marches.
 const HOME := "home"
 const SAVE := "user://empire.json"
+const TRIAL_SAVE := "user://trial.json"
+const TRIALS := {7: "res://data/trial_day_7.json", 21: "res://data/trial_day_21.json"}
 const BASE_SCENE := "res://scenes/base.tscn"
 const WORLD_SCENE := "res://scenes/world.tscn"
 
@@ -36,6 +38,9 @@ static var away_told: bool = false
 static var did: Dictionary = {}
 ## Added to the phone's clock: tests and the developer menu move time on with skip().
 static var skew: int = 0
+
+## The day of the ready-made colony being tried, or 0 for the player's own. Closing the app ends it.
+static var trial: int = 0
 
 static var _empire: RefCounted
 static var _rules: Dictionary = {}
@@ -172,6 +177,32 @@ static func reset() -> void:
 	for file: String in [path, path + ".new", path + ".old"]:
 		if FileAccess.file_exists(file):
 			DirAccess.remove_absolute(file)
+
+
+## Developer menu: a ready-made colony, as after so many days of play, moved to now. The player's own save isn't touched.
+static func try_day(day: int) -> bool:
+	var file: Dictionary = JsonFile.read_dict(TRIALS[day])
+	if not file["ok"]:
+		push_warning("empire: no trial of day %d: %s" % [day, file["error"]])
+		return false
+	if trial == 0:
+		save()
+	close(TRIAL_SAVE)
+	trial = day
+	var state: Dictionary = file["data"]
+	SaveFile.write(TRIAL_SAVE, {"at": now(), "skew": 0, "empire": state, "did": ["guide_closed", "swarm_seen"], "lost": ""})
+	if current() == null or not lost.is_empty():
+		end_trial()
+		return false
+	save()
+	return true
+
+
+## Back to the player's own colony, where they left it.
+static func end_trial() -> void:
+	reset()
+	trial = 0
+	close()
 
 
 ## Lets go of the empire without saving; the next current() reads the save again. path: tests only.
