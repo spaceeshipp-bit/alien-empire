@@ -952,6 +952,14 @@ static func _veterans(expect: Callable) -> void:
 	var ours: Dictionary = e._attack_stacks("home", {"trooper_squad": 1}, "", 0, false)[0]
 	expect.call([ours["attack_x100"], ours["hp_x100"]], [int(plain["attack_x100"]) * 10400 / 10000, int(plain["hp_x100"]) * 10400 / 10000], "2% a rank on attack and health")
 
+	var weak: Array = e._attack_stacks("home", {"bulwark_mech": 12}, "", 0, false)
+	for count: int in range(1, 13):  # an army that dies at the walls never reads as a win
+		var towers: Array = []
+		e._tower_stacks(6, e._towers_of(6, e._c["base_defense"]["order"]), 10000, towers)
+		weak[0]["count"] = count
+		var odds: int = e._odds(weak, towers)
+		expect.call(odds > 10000, Fight.resolve(e._c["fight"], weak, towers)["won"], "odds above even mean a win, with %d" % count)
+
 	# Losses, and the season
 	for i in 20:
 		e.Veterans.settle(e, false)

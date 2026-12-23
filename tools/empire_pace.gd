@@ -343,7 +343,7 @@ func _march(t: int) -> void:
 		if _e.pick_goal(goals[int(_e.guild_goal()["finished"]) % 3]) == "":
 			_did(t, "pick a goal")
 	for march: Dictionary in _e.marches():
-		if march["owner"] != "home" and march["phase"] == "back" and march["army_known"] and _e.preview("ambush", march["id"], army)["blocked"] == "" and _e.send("ambush", march["id"], army) == "":
+		if march["owner"] != "home" and march["phase"] == "back" and march["army_known"] and _e.preview("ambush", march["id"], army)["blocked"] == "" and int(_e.preview("ambush", march["id"], army)["odds_bp"]) >= 12000 and _e.send("ambush", march["id"], army) == "":
 			_did(t, "ambush a convoy")
 			return
 	for site: Dictionary in sites:

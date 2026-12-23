@@ -1700,7 +1700,8 @@ func _odds(attackers: Array, defenders: Array) -> int:
 	if result["won"]:
 		return FULL + _hp_left(attackers)
 	var has_base: bool = defenders.any(func(stack: Dictionary) -> bool: return stack["kind"] == "core")
-	return int(result["base_damage_bp"]) * FULL / int(_c["fight"]["breach"]["partial"]["damage_bp"]) if has_base else FULL - _hp_left(defenders)
+	# An army that dies at the walls has lost, however much of the base went with it.
+	return mini(int(result["base_damage_bp"]) * FULL / int(_c["fight"]["breach"]["partial"]["damage_bp"]), FULL - 1) if has_base else FULL - _hp_left(defenders)
 
 
 static func _hp_left(stacks: Array) -> int:
