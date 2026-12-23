@@ -131,7 +131,7 @@ static func step(t: Dictionary) -> Dictionary:
 			return _step("on_way", [Clock.short(int(mine["arrives"]) - now)], "work" if can_work else "", pay[1] if can_work else "")
 		if str(mine["order"]) == "siege" and state == "open":
 			return _step("in_lines", [Clock.short(maxi(0, int(t["next_round"]) - now))], "work" if can_work else "", pay[1] if can_work else "")
-		return _step("garrisoned" if ours else "waiting", [Clock.short(int(t["opens_at"]) - now)] if state != "open" else [Clock.short(int(t["closes_at"]) - now)], "work" if can_work else "", pay[1] if can_work else "")
+		return _step(("garrisoned.open" if state == "open" else "garrisoned") if ours else "waiting", [Clock.short(int(t["opens_at"]) - now)] if state != "open" else [Clock.short(int(t["closes_at"]) - now)], "work" if can_work else "", pay[1] if can_work else "")
 	if ours:
 		if not at_war(t):
 			return _step("ruling", [Clock.at(int(t["opens_at"]), now)])

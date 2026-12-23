@@ -4,7 +4,7 @@ extends "tap_player.gd"
 ## why it went as it did; enter the Rift; be attacked; close the app and come back.
 ## Waits are skipped by moving the empire's clock on (EmpireRun.skip), never timed.
 ##
-##   godot --path client --script <abs>/tools/ci/tap_empire.gd -- [--shots <folder>]
+##   godot --path client --script <abs>/tools/ci/tap_empire.gd -- [--shots <folder>] [--only _developer,_thrones]
 ##
 ## Run it with its own XDG_DATA_HOME: it starts from a player with no save.
 
@@ -14,6 +14,7 @@ const AbilityText := preload("res://game/ability_text.gd")
 const Advice := preload("res://game/base/advice.gd")
 const Chances := preload("res://game/base/chances.gd")
 const Threats := preload("res://game/base/threats.gd")
+const Thrones := preload("res://game/base/thrones.gd")
 const Look := preload("res://game/base/look.gd")
 const S := preload("res://game/strings.gd")
 
@@ -26,7 +27,9 @@ func _run() -> void:
 	_shots = _arg("--shots")
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await _open("Base")
-	for section: String in ["_at_home", "_on_the_map", "_reports", "_rift", "_come_back", "_under_attack", "_many_threats", "_together", "_out_there", "_lost_camp", "_others_first", "_guild_goal", "_wreck", "_convoy", "_lose_to_a_swarm", "_lose_a_raid", "_breached", "_bad_night", "_developer"]:
+	for section: String in ["_at_home", "_on_the_map", "_reports", "_rift", "_come_back", "_under_attack", "_many_threats", "_together", "_out_there", "_lost_camp", "_others_first", "_guild_goal", "_wreck", "_convoy", "_lose_to_a_swarm", "_lose_a_raid", "_breached", "_bad_night", "_developer", "_trials", "_thrones"]:
+		if not _arg("--only").is_empty() and not _arg("--only").split(",").has(section):
+			continue
 		await call(section)
 		_expect(_ended.has(section), "%s ran to its end" % section.trim_prefix("_"))
 	_done()
@@ -64,6 +67,7 @@ func _touch(at: Vector2) -> void:
 ## Taps a button by its name. News may build the sheet again at any frame, and with it
 ## the button, so it's looked for again after every wait.
 func _press_node(node_name: String, inside: Node = null) -> void:
+	await _until(func() -> bool: return current_scene != _base or not is_instance_valid(_base) or _base.get("_fight") == null)  # a swarm at the wall has the screen
 	await _until(func() -> bool: return not _shell.locked())
 	await process_frame  # what was just built has its place only after this
 	await process_frame
@@ -1154,3 +1158,212 @@ func _developer() -> void:
 		_expect(_button(check) != null, "the developer menu has " + check)
 	await _shot("developer")
 	_ended["_developer"] = true
+
+
+## A ready-made colony from the developer menu, and back: the player's own is as it was.
+func _trials() -> void:
+	await _tap_button(S.t("dev.back"))
+	await _open("Base")
+	var own: Array = [_empire().nexus(), _amount("glass"), _empire()._s["started"], _empire().reports().size()]
+	await _try(7)
+	_expect(EmpireRun.trial == 7 and _empire().nexus() > int(own[0]), "day 7 is a bigger colony")
+	await _shot("trial")
+	await _press_node("More")
+	await _shot("trial_settings")
+	await _press_node("EndTrial")
+	await _open("Base")
+	_expect(EmpireRun.trial == 0 and [_empire().nexus(), _amount("glass"), _empire()._s["started"], _empire().reports().size()] == own, "the way back leads to your own colony, as you left it")
+	_ended["_trials"] = true
+
+
+func _try(day: int) -> void:
+	await _press_node("More")
+	await _press_node("Developer")
+	await _until(func() -> bool: return current_scene != null and current_scene.name == "Boot")
+	_ui = current_scene
+	await _tap_button(S.t("dev.try", [day]))
+	await _open("Base")
+
+
+func _war() -> Dictionary:
+	return _empire()._s["wars"]["war_voice"]
+
+
+func _moment(kind: String) -> bool:
+	return _shell._moment != null and _shell._moment.kind == kind
+
+
+## Day 21: a war is announced, a gate is taken, a siege is lost, the throne is won and lost again.
+func _thrones() -> void:
+	await _try(21)
+	_expect(await _later(func() -> bool: return _shell._moment != null, 20, 30), "the war is announced")
+	_expect(_moment("war_announced"), "as a big moment")
+	await _until(func() -> bool: return _shell._moment != null and not _shell._moment.locked() and _shell._moment.modulate.a == 1.0)
+	await _shot("war_announced")
+	await _press_node("MomentThrone")
+	_expect(_shell.open_name() == "thrones" and _shell._panel.arg == "war_voice", "it leads to the throne")
+	_expect(_shell._panel.find_child("ThroneStep", true, false) != null and str(Thrones.step(Thrones.of("war_voice"))["key"]) == "gate", "the next step is a gate")
+	await _shot("throne_announced")
+	await _press_node("Tab_ward_voice")
+	_expect(_shell._panel.arg == "ward_voice", "the other throne is one tap away")
+	await _shot("throne_ward")
+	await _press_node("Tab_war_voice")
+	await _press_node("PickWar_war_voice")
+	_expect(bool(Thrones.of("war_voice")["picked"]), "the guild fights for it")
+	var opened: int = Thrones.of("ward_voice")["opens_at"]
+	await _press_node("HourOn")
+	_expect(int(Thrones.of("ward_voice")["opens_at"]) % 86400 == (opened / 3600 + 1) % 24 * 3600, "the hour moves for the war that isn't announced")
+	await _shot("throne_choice")
+	await _press_node("ThroneGo")
+	await _open("World")
+	await _nav("base")
+	await _open("Base")
+	_expect(_shell._chances.visible and _shell._chances.find_child("War_war_voice", true, false) != null, "the base shows the war")
+	await _shot("war_strip")
+	await _take_a_gate()
+	await _press_node("War_war_voice")
+	_expect(str(Thrones.step(Thrones.of("war_voice"))["key"]) == "pay_rams", "with a gate, rams come next")
+	await _press_node("ThroneGo")
+	_expect(int(Thrones.of("war_voice")["points"]) > 0 and int(Thrones.of("war_voice")["work"]["steps"]) == 1, "paid, and it counts")
+	await _press_node("Close")
+	await _lose_a_siege()
+	await _win_the_throne()
+	await _lose_the_throne()
+	await _press_node("More")
+	await _press_node("EndTrial")
+	await _open("Base")
+	_expect(EmpireRun.trial == 0, "and back to your own colony")
+	_ended["_thrones"] = true
+
+
+## The nearest of its gates, with next to nobody left on it.
+func _take_a_gate() -> void:
+	var e: RefCounted = _empire()
+	_calm_world()
+	_expect(await _later(_all_home, 60, 200), "every army is home")
+	var gate: String = Thrones.of("war_voice")["gates"][0]
+	e._s["sites"][gate]["units"] = {"swarmer": 1}
+	_expect(EmpireRun.command("send", ["attack", gate, Threats.relief("attack", gate)["army"]]).is_empty(), "an army sets out for a gate")
+	for m: Dictionary in e._s["marches"].values():
+		if str(m["owner"]) == "home":
+			_lands_in(m, 60)
+	_expect(await _later(func() -> bool: return Thrones.gates(Thrones.of("war_voice")).any(func(g: Dictionary) -> bool: return g["yours"]), 30, 30), "and holds it")
+	var holder: Dictionary = e._holder(gate)
+	holder["army"] = {"trooper_squad": 2}  # the rest come home for the siege
+	e._s["units"]["trooper_squad"]["home"] += 40
+	_shell.beat()
+
+
+## Nobody raids and no computer's guild fights: what happens is up to this check.
+func _calm_world() -> void:
+	_only_our_raids()
+	for id: String in ["war_voice", "ward_voice"]:
+		_empire()._s["wars"][id]["fighting"] = []
+
+
+## Straight to where the lines form, from the settings.
+func _to_the_lines() -> void:
+	await _press_node("More")
+	await _press_node("trial_to_war")
+	_calm_world()
+	await _until(func() -> bool: return not _shell.covered())
+
+
+func _join() -> void:
+	await _press_node("Throne_war_voice" if _shell.open_name() == "guild" else "War_war_voice")
+	_expect(str(Thrones.step(Thrones.of("war_voice"))["key"]) == "siege", "the lines can be joined: " + str(Thrones.step(Thrones.of("war_voice"))["key"]))
+	await _press_node("ThroneGo")
+	var mine: Dictionary = Thrones.yours(Thrones.of("war_voice"))
+	_expect(not mine.is_empty() and str(mine["order"]) == "siege", "an army sets out for the lines")
+	for m: Dictionary in _empire()._s["marches"].values():
+		if not mine.is_empty() and str(m["id"]) == str(mine["id"]):
+			_lands_in(m, 600)
+
+
+func _lose_a_siege() -> void:
+	await _to_the_lines()
+	await _join()
+	await _shot("throne_siege_out")
+	await _press_node("Close")
+	_expect(await _later(func() -> bool: return not (Thrones.of("war_voice")["last"] as Dictionary).is_empty(), 60, 80), "the window opens, and a round is fought")
+	var last: Dictionary = Thrones.of("war_voice")["last"]
+	_expect(not last["won"] and Advice.count(last["lost"]) + Advice.count(last["wounded"]) > 0, "the Chorus throws the line back")
+	await _press_node("War_war_voice")
+	_expect(_says(_shell, S.t("throne.last.thrown")), "it says how the round went")
+	await _shot("throne_open")
+	await _press_node("Close")
+	_expect(await _later(func() -> bool: return str(_war()["state"]) == "between", 300, 60), "the window closes")
+	await _nav("reports")
+	await _press_node("Report_" + str(_reports_of("battle")[0]["id"]))
+	_expect(_says(_shell, S.t("report.siege", [Thrones.title("war_voice")])), "with a report of the siege")
+	await _shot("siege_report")
+	await _press_node("Close")
+
+
+func _win_the_throne() -> void:
+	_expect(await _later(_all_home, 60, 100), "the army comes home")
+	_empire()._s["units"]["trooper_squad"]["home"] += 40
+	_war()["units"] = {}
+	_war()["units_max"] = {}
+	_war()["wall"] = 60
+	await _to_the_lines()
+	await _join()
+	await _press_node("Close")
+	_expect(await _later(func() -> bool: return _shell._moment != null, 60, 80), "the wall falls")
+	_expect(_moment("throne_taken") and str(_war()["ruler"]) == "ours", "to us")
+	await _until(func() -> bool: return _shell._moment != null and not _shell._moment.locked() and _shell._moment.modulate.a == 1.0)
+	await _shot("throne_won")
+	await _press_node("MomentClose")
+	_expect(await _until(func() -> bool: return _moment("war_over") and not _shell._moment.locked() and _shell._moment.modulate.a == 1.0), "then the war is over")
+	await _shot("war_over")
+	await _press_node("MomentReport")
+	_expect(_says(_shell, S.t("report.war.won", [Thrones.title("war_voice")])), "and there's a report")
+	await _shot("war_report")
+	await _press_node("SeeThrone")
+	_expect(_says(_shell, S.t("throne.ours")), "the throne says who rules")
+	await _shot("throne_ours")
+	await _press_node("Close")
+	await _nav("guild")
+	await _shot("guild_thrones")
+	await _press_node("Close")
+
+
+## The next war, soon: a rival guild comes for it, and nobody stands in its way.
+func _lose_the_throne() -> void:
+	var e: RefCounted = _empire()
+	var war: Dictionary = _war()
+	var now: int = e.clock()
+	war["opens_at"] = now + 7200
+	war["closes_at"] = now + 18000
+	war["next_at"] = now + 30
+	_expect(await _later(func() -> bool: return _shell._moment != null, 20, 10), "the next war is announced")
+	await _press_moment("MomentThrone")
+	_expect(str(Thrones.step(Thrones.of("war_voice"))["key"]) in ["garrison", "garrisoned", "mend"], "now it's ours to hold")
+	await _shot("throne_defend")
+	await _press_node("Close")
+	_calm_world()
+	for m: Dictionary in e._s["marches"].values():
+		if str(m["to_site"]) == "war_voice" and str(m["phase"]) != "back":
+			e._leave(m)
+	war["wall"] = 5
+	var guild: String = e.guilds().filter(func(g: Dictionary) -> bool: return str(g["id"]) != "ours")[0]["id"]
+	var members: Array = e.Guilds.members(e)[guild]
+	var gate: String = Thrones.of("war_voice")["gates"][1]
+	var hold: Dictionary = e._depart(members[0], "attack", e._spot(gate), gate, {"trooper_squad": 20})
+	e._s["sites"][gate]["units"] = {}
+	_lands_in(hold, 30)
+	_expect(await _later(func() -> bool: return str(e._holder(gate).get("owner", "")) == str(members[0]), 20, 20), "a rival takes a gate")
+	var siege: Dictionary = e._depart(members[1], "siege", e._spot("war_voice"), "war_voice", {"trooper_squad": 600})
+	_lands_in(siege, int(war["opens_at"]) - e.clock() - 300)
+	_expect(await _later(func() -> bool: return _shell._moment != null, 120, 100), "they break the wall")
+	_expect(_moment("throne_taken") and str(war["ruler"]) == guild, "and the throne is theirs")
+	await _until(func() -> bool: return _shell._moment != null and not _shell._moment.locked() and _shell._moment.modulate.a == 1.0)
+	await _shot("throne_lost")
+	await _press_moment("MomentClose")
+	await _press_moment("MomentClose")
+	_expect(_shell._moment == null and not _shell.covered(), "and back on the base")
+
+
+func _press_moment(button: String) -> void:
+	await _until(func() -> bool: return _shell._moment != null and not _shell._moment.locked())
+	await _press_node(button)

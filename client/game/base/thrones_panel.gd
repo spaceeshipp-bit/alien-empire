@@ -4,6 +4,7 @@ extends "res://game/base/panel.gd"
 
 const Thrones := preload("res://game/base/thrones.gd")
 const Threats := preload("res://game/base/threats.gd")
+const Advice := preload("res://game/base/advice.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
 
 ## The shell gives this sheet the whole screen.
@@ -35,7 +36,7 @@ func build() -> void:
 	if Thrones.at_war(t):
 		_yours(t)
 	_wall(t)
-	if Thrones.at_war(t) or not (t["sides"] as Array).is_empty():
+	if Thrones.at_war(t) or (t["sides"] as Array).any(func(side: Dictionary) -> bool: return int(side["damage"]) > 0):
 		_sides(t)
 	_gates(t)
 	_voice(t)
@@ -158,7 +159,7 @@ func _yours(t: Dictionary) -> void:
 		if last["attacking"] and not last["won"]:
 			did += " " + S.t("throne.last.thrown")
 		note(did, Palette.TEXT, box)
-		note(S.t("throne.last.cost", [int(last["lost"]), int(last["wounded"]), int(last["left"])]), Palette.RIVAL if int(last["lost"]) > 0 else Palette.MUTED, box)
+		note(S.t("throne.last.cost", [Advice.count(last["lost"]), Advice.count(last["wounded"]), int(last["left"])]), Palette.RIVAL if Advice.count(last["lost"]) > 0 else Palette.MUTED, box)
 	var mine: Dictionary = Thrones.yours(t)
 	if not mine.is_empty():
 		box.add_child(BuildingPanel.units_strip(mine["army"], 42))
@@ -202,7 +203,10 @@ func _wall(t: Dictionary) -> void:
 	box.add_child(bar)
 	if t.has("window_left") and Thrones.at_war(t):
 		note(S.t("throne.window_left", [Clock.number(int(t["window_left"]))]), Palette.MUTED, box)
-	box.add_child(Look.label(S.t("throne.garrison", [Clock.number(int(t["garrison"]))]) if int(t["garrison"]) > 0 else S.t("throne.no_garrison"), 23))
+	if int(t["garrison"]) > 0:
+		box.add_child(Look.label(S.t("throne.garrison", [Clock.number(int(t["garrison"]))]), 23))
+	elif not str(t["ruler"]).is_empty() or Thrones.at_war(t):  # before that the Chorus's guard hasn't gathered
+		box.add_child(Look.label(S.t("throne.no_garrison"), 23))
 	var work: Dictionary = t["work"]
 	if Thrones.at_war(t) and int(work.get("most", 0)) > 0:
 		var ours: bool = str(t["ruler"]) == Thrones.OURS

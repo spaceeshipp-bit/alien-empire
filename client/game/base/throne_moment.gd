@@ -12,6 +12,7 @@ const KINDS := ["war_announced", "throne_taken", "war_over"]
 const LOCK_MS := 600
 
 var shell: Control
+var kind: String = ""
 var _shown_ms: int = 0
 
 
@@ -21,7 +22,7 @@ static func words(e: Dictionary) -> Dictionary:
 	var t: Dictionary = Thrones.of(str(e["throne"]))
 	match str(e["kind"]):
 		"war_announced":
-			return {"title": S.t("moment.announced", [throne]), "text": S.t("moment.announced.text", [Clock.at(int(e["opens_at"]), EmpireRun.now())]), "more": S.t("moment.announced.more", [", ".join(Thrones.voice_lines(t))]) if not t.is_empty() else ""}
+			return {"title": S.t("moment.announced", [throne]), "text": S.t("moment.announced.text", [Clock.short(int(e["opens_at"]) - EmpireRun.now()), Clock.at(int(e["opens_at"]), EmpireRun.now())]), "more": S.t("moment.announced.more", [", ".join(Thrones.voice_lines(t))]) if not t.is_empty() else ""}
 		"throne_taken":
 			if str(e["by"]) == Thrones.OURS:
 				return {"title": S.t("moment.won", [throne]), "text": S.t("moment.won.text"), "more": S.t("moment.won.more", [", ".join(Thrones.voice_lines(t))]) if not t.is_empty() else ""}
@@ -37,6 +38,7 @@ static func words(e: Dictionary) -> Dictionary:
 
 func show_event(e: Dictionary) -> void:
 	name = "Moment"
+	kind = str(e["kind"])
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_shown_ms = Time.get_ticks_msec()
@@ -60,7 +62,7 @@ func show_event(e: Dictionary) -> void:
 	box.offset_top = -60
 	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(box)
-	for line: Array in [["title", 50, Color.WHITE], ["text", 27, Palette.TEXT], ["more", 25, color]]:
+	for line: Array in [["title", 50, Color.WHITE], ["text", 27, Palette.TEXT], ["more", 25, Palette.CLAN if str(e.get("by", e.get("ruler", ""))) == Thrones.OURS else color]]:
 		if str(said[line[0]]).is_empty():
 			continue
 		var label: Label = Look.label(said[line[0]], line[1], line[2], true)

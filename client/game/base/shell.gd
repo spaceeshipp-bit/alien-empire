@@ -64,6 +64,7 @@ var quiet: bool = false:
 			if is_node_ready():
 				_guide.refresh()
 				_show_alarm()
+				_show_chances()
 				_place_toast()
 
 var _chips: Dictionary = {}  # resource -> [label, bar]
@@ -430,7 +431,7 @@ func _make_alarm() -> void:
 	stack.visible = false
 
 
-## What opened out there: calm, a line each, gone with one tap. Never beside an alarm, and only on the base: the map shows the places themselves.
+## What opened out there: calm, a line each, gone with one tap. A war for a throne comes first, and is the only thing shown beside an alarm. Only on the base: the map shows the places themselves.
 func _show_chances() -> void:
 	if _chances == null:
 		_chances = Look.column(6)
@@ -442,11 +443,13 @@ func _show_chances() -> void:
 		_chances.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_chances)
 		move_child(_chances, _alarm.get_parent().get_index())
-	_chances.visible = current == "base" and threats.is_empty() and not (quiet or covered())
+	_chances.visible = current == "base" and not (quiet or covered())
 	if not _chances.visible:
 		return
 	var wars: Array = Thrones.all().filter(func(t: Dictionary) -> bool: return Thrones.at_war(t) and not Thrones.dismissed.has(Thrones.strip_key(t)))
-	var open_now: Array = Chances.open().slice(0, SLIM)
+	var open_now: Array = Chances.open().slice(0, SLIM) if threats.is_empty() else []
+	var alarm: Control = _alarm.get_parent()
+	_chances.offset_top = TOP + 10 if threats.is_empty() else alarm.position.y + alarm.get_combined_minimum_size().y + 8  # a war shows under an alarm too
 	var key: Array = wars.map(Thrones.strip_key) + Chances.key(open_now)
 	if key != _chances_key and not _finger:
 		_chances_key = key

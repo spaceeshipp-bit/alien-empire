@@ -179,7 +179,8 @@ func _to_throne(id: String) -> void:
 func _battle(r: Dictionary) -> void:
 	if str(r["site_kind"]) == "citadel":
 		note(S.t("report.siege.rounds" if r["attacking"] else "report.siege.rounds_held", [int(r["rounds"]), Clock.number(int(r["wall_broken"]))]), Palette.TEXT)
-	_toll(r)
+	if str(r["site_kind"]) != "citadel" or r.has("own"):
+		_toll(r)
 	if Swarm.is_one(r) and not r["won"]:
 		note(S.t("report.swarm.cost"), Palette.TEXT)
 	# The reasons first: they are what a player can do better next time.
@@ -196,12 +197,14 @@ func _battle(r: Dictionary) -> void:
 		add_child(Advice.card(shell, step))
 	_strike_back(r)
 	for side: String in ["you", "them"]:
-		_side(S.t("report.side." + side), r["sides"].get(side, {}), side == "them")
+		_side(S.t("report.side." + ("line" if side == "you" and str(r["site_kind"]) == "citadel" else side)), r["sides"].get(side, {}), side == "them")
 	_act(r)
 
 
 ## {"dead", "hurt"}: units only, since towers rebuild themselves.
 static func toll(r: Dictionary) -> Dictionary:
+	if r.has("own"):  # a siege: its rows are the whole guild's
+		return {"dead": Advice.count(r["own"]["lost"]), "hurt": Advice.count(r["own"]["wounded"])}
 	var dead: int = 0
 	var hurt: int = 0
 	for id: String in r["sides"]["you"]:
@@ -228,6 +231,8 @@ func _toll(r: Dictionary) -> void:
 		taken += int(r["loot"][id])
 	var gained: bool = r["attacking"] or Swarm.is_one(r)
 	for cell: Array in [["report.dead", dead, Palette.DANGER], ["report.hurt", hurt, Palette.RIVAL], [("report.earned.short" if Swarm.is_one(r) else "report.looted") if gained else "report.taken", taken, Palette.CLAN if gained else Palette.DANGER]]:
+		if r.has("own") and str(cell[0]) not in ["report.dead", "report.hurt"]:
+			continue  # nobody loots a citadel
 		var card: PanelContainer = Look.card()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(card)

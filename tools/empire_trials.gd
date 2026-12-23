@@ -27,6 +27,8 @@ func _make(day: int, until: int) -> void:
 	for unit: String in _e._s["units"]:  # rested, so there's an army to go with
 		_e._s["units"][unit]["home"] += int(_e._s["units"][unit]["wounded"])
 		_e._s["units"][unit]["wounded"] = 0
+	for report: Dictionary in _e._s["reports"]:
+		report["read"] = true
 	_e._shift(_e._s, LATER)
 	var file := FileAccess.open(OUT % day, FileAccess.WRITE)
 	file.store_string(JSON.stringify(_e.save(), "", true) + "\n")
