@@ -5,6 +5,7 @@ extends Node2D
 const Lens := preload("res://game/region/lens.gd")
 const Land := preload("res://game/region/land.gd")
 const Art := preload("res://game/art.gd")
+const Forts := preload("res://game/region/forts.gd")
 const Detail := preload("res://game/detail.gd")
 const JsonFile := preload("res://sim/core/json_file.gd")
 
@@ -47,6 +48,7 @@ void fragment() {
 """
 
 var lens: Lens
+var forts: Forts  # draws the kinds it has models of; the rest are pictures
 var citadels: Array = []  # as in land.gd
 var on_horizon: Dictionary = {}  # citadel id -> where it stands on the screen (land.gd keeps it)
 var sites: Dictionary = {}  # id -> {"id", "kind", "side", "level", "name", "at"}
@@ -126,9 +128,14 @@ static func width(site: Dictionary) -> float:
 	return out * lerpf(0.84, 1.16, clampf(float(site["level"]) / GROWN, 0.0, 1.0)) if site["kind"] in ["home", "rival", "guild"] else out
 
 
+## The same for a base with gates, 0 for any other place.
+static func walls(site: Dictionary) -> float:
+	return width(site) if site["kind"] in ["home", "rival", "guild"] else 0.0
+
+
 ## How much open ground a place needs around it.
 static func room(site: Dictionary) -> float:
-	return 1650.0 if site["kind"] == "citadel" else width(site) * 0.5  # armies camp around a citadel
+	return 1650.0 if site["kind"] == "citadel" else width(site) * 0.66  # armies camp around a citadel
 
 
 ## How wide a site looks now, in pixels.
@@ -229,6 +236,8 @@ func see(window: Rect2) -> void:
 			all.append(site)
 	shown = _make_room(all)
 	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"].y < b["at"].y)
+	forts.stand(shown.filter(func(site: Dictionary) -> bool: return Forts.MODELS.has(site["kind"])).map(func(site: Dictionary) -> Array:
+		return [site["kind"], site["at"], wide(site) / (lens.zoom * lens.nearness(site["at"])), wide(site), float(hash(site["id"]) % 97) / 97.0]))
 	while _sprites.size() < shown.size():
 		var sprite := Sprite2D.new()
 		sprite.material = _paint
@@ -237,7 +246,7 @@ func see(window: Rect2) -> void:
 		_sprites.append(sprite)
 	for i in _sprites.size():
 		var sprite: Sprite2D = _sprites[i]
-		sprite.visible = i < shown.size() and shown[i]["kind"] != "citadel"
+		sprite.visible = i < shown.size() and shown[i]["kind"] != "citadel" and not Forts.MODELS.has(shown[i]["kind"])
 		if sprite.visible:
 			var site: Dictionary = shown[i]
 			var size: float = wide(site)
@@ -271,11 +280,11 @@ func _draw_glow() -> void:
 	var clock: float = Time.get_ticks_msec() / 1000.0
 	for i in shown.size():
 		var size: float = wide(shown[i])
-		if not _sprites[i].visible or size < 40.0 and Detail.low:
+		if shown[i]["kind"] == "citadel" or size < 40.0 and Detail.low:
 			continue
 		var odd: float = hash(shown[i]["id"]) % 100
 		for lamp: Array in LAMPS[shown[i]["kind"]]:
 			var beat: float = 0.5 + 0.25 * sin(clock * 7.3 + odd + lamp[0].x * 40.0) + 0.25 * sin(clock * 17.1 + odd)
 			var wide_px: float = size * float(lamp[1])
-			_glow.draw_texture_rect(Art.halo(), Rect2(_sprites[i].position + lamp[0] * size - Vector2.ONE * wide_px / 2.0, Vector2.ONE * wide_px), false,
-				Color(lamp[2], (0.5 + 0.35 * smoothstep(0.8, 0.4, lens.nearness(shown[i]["at"]))) * (1.0 - float(lamp[3]) * beat) * _sprites[i].self_modulate.r))
+			_glow.draw_texture_rect(Art.halo(), Rect2(lens.to_screen(shown[i]["at"]) + lamp[0] * size - Vector2.ONE * wide_px / 2.0, Vector2.ONE * wide_px), false,
+				Color(lamp[2], (0.5 + 0.35 * smoothstep(0.8, 0.4, lens.nearness(shown[i]["at"]))) * (1.0 - float(lamp[3]) * beat)))

@@ -1,0 +1,135 @@
+extends Node3D
+## Places that stand in the land itself: bases sunk in craters, pits, nests, gates. Each kind is one light
+## model with its light baked in (tools/art/region/forts.py), drawn for all places of that kind at once,
+## in the land's own rock, haze and depth, so cliffs and rubble hide what is behind them.
+
+const Lens := preload("res://game/region/lens.gd")
+
+const DIR := "res://art/region/"
+## kind: [land units across, at size 1, how far its light and shadow fall, in land units, where on the sheet of those]
+const MODELS: Dictionary = {"home": [420.0, 760.0, 0], "rival": [345.0, 640.0, 1], "guild": [340.0, 640.0, 2], "deposit": [260.0, 500.0, 3], "nest": [200.0, 460.0, 4],
+	"gate": [230.0, 520.0, 5], "camp": [180.0, 360.0, 6], "rift": [270.0, 420.0, 7], "wreck": [290.0, 500.0, 8]}
+const FINE := 150.0  # pixels: those drawn wider have all their triangles
+## The breaches in a base's rim, which roads lead to: directions on the land. As in forts.py.
+const GATES: Array = [128.0, 52.0, -24.0, -112.0]
+const OUTSIDE := 0.62  # from a base's middle to just outside its rim, in widths
+
+## What lies below the ground is drawn as if just above it, in its own order, so no hole need be cut in the land.
+const CODE := """
+uniform sampler2D look : source_color, filter_linear_mipmap;
+varying float odd;
+void vertex() {
+	vec4 world = MODEL_MATRIX * vec4(VERTEX, 1.0);
+	spot = world.xyz;
+	tint = shade(world.xz);
+	odd = INSTANCE_CUSTOM.x * 40.0;
+	vec3 eye = INV_VIEW_MATRIX[3].xyz;
+	vec3 ray = world.xyz - eye;
+	vec3 stand = world.xyz;
+	if (VERTEX.y < -5.5) {
+		stand = eye + ray * (eye.y / (eye.y - world.y));
+		stand += (world.xyz - stand) * 0.05;
+	}
+	stand -= normalize(ray) * 14.0;
+	vec4 seen = PROJECTION_MATRIX * VIEW_MATRIX * vec4(stand, 1.0);
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * world;
+	POSITION.z = seen.z / seen.w * POSITION.w;
+}
+void fragment() {
+	vec4 seen = texture(look, UV);
+	float shine = clamp((seen.a - 0.53) / 0.47, 0.0, 1.0);
+	vec3 color = grade(seen.rgb, tint);
+	float beat = 0.86 + 0.14 * sin(clock * 6.0 + odd + spot.x * 0.05) * sin(clock * 2.3 + odd + spot.z * 0.03);
+	color = mix(color, seen.rgb * 1.25 * beat, smoothstep(0.0, 0.25, shine));
+	float near = middle / -VERTEX.z;
+	// Lamps cut through the haze a little
+	ALBEDO = mix(air(color, spot.xz, near), color, shine * 0.45);
+}
+"""
+## Shadow (alpha) and lamplight (color) on the land around a place.
+const FLOOR := """
+uniform sampler2D look : source_color, filter_linear_mipmap;
+void vertex() {
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	UV = (UV + INSTANCE_CUSTOM.xy) * vec2(0.25, 1.0 / 3.0);
+}
+void fragment() {
+	vec4 seen = texture(look, UV);
+	float clear = smoothstep(0.12, 0.62, middle / -VERTEX.z);
+	ALBEDO = seen.rgb * 0.30 * clear;
+	ALPHA = seen.a * 0.82 * clear;
+}
+"""
+
+var _many: Dictionary = {}  # kind -> [fine, far]: MultiMeshInstance3D
+var _floor := MultiMeshInstance3D.new()
+var _shown: Array = []
+
+
+## paint: what makes a material of shader code and pictures (land.gd).
+func setup(common: String, ground: String, paint: Callable) -> void:
+	var stone: ShaderMaterial = paint.call(common.replace("cull_disabled", "cull_back") % "" + ground + CODE, {"look": "forts.webp"})
+	for kind: String in MODELS:
+		_many[kind] = []
+		for far: String in ["", "_far"]:
+			_many[kind].append(_crowd(load(DIR + "forts/%s%s.obj" % [kind, far]), stone))
+	var flat := PlaneMesh.new()
+	flat.size = Vector2.ONE
+	_floor = _crowd(flat, paint.call(common % ", depth_draw_never, blend_premul_alpha" + FLOOR, {"look": "forts_ground.webp"}))
+	_floor.sorting_offset = -50.0
+
+
+func _crowd(mesh: Mesh, material: Material) -> MultiMeshInstance3D:
+	var out := MultiMeshInstance3D.new()
+	out.multimesh = MultiMesh.new()
+	out.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	out.multimesh.use_custom_data = true
+	out.multimesh.mesh = mesh
+	out.material_override = material
+	out.custom_aabb = AABB(Vector3(-1e6, -1e4, -1e6), Vector3(2e6, 2e4, 2e6))
+	out.visible = false
+	add_child(out)
+	return out
+
+
+## rows: [kind, spot, width in land units, width in pixels, a number of its own from 0 to 1].
+func stand(rows: Array) -> void:
+	if rows == _shown:
+		return
+	_shown = rows
+	var crowds: Dictionary = {}
+	for row: Array in rows:
+		var which: Array = [row[0], 0 if row[3] >= FINE else 1]
+		if not crowds.has(which):
+			crowds[which] = []
+		crowds[which].append(row)
+	for kind: String in MODELS:
+		for far in 2:
+			var mine: Array = crowds.get([kind, far], [])
+			var body: MultiMeshInstance3D = _many[kind][far]
+			body.visible = not mine.is_empty()
+			if body.multimesh.instance_count < mine.size():
+				body.multimesh.instance_count = mine.size()
+			body.multimesh.visible_instance_count = mine.size()
+			for i in mine.size():
+				body.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * mine[i][2] / MODELS[kind][0]), Vector3(mine[i][1].x, 0, mine[i][1].y)))
+				body.multimesh.set_instance_custom_data(i, Color(mine[i][4], 0, 0, 0))
+	_floor.visible = not rows.is_empty()
+	if _floor.multimesh.instance_count < rows.size():
+		_floor.multimesh.instance_count = rows.size()
+	_floor.multimesh.visible_instance_count = rows.size()
+	for i in rows.size():
+		var model: Array = MODELS[rows[i][0]]
+		var wide: float = model[1] * rows[i][2] / model[0]
+		_floor.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(wide, 1, wide)), Vector3(rows[i][1].x, 5.0, rows[i][1].y)))
+		_floor.multimesh.set_instance_custom_data(i, Color(int(model[2]) % 4, int(model[2]) / 4, 0, 0))
+
+
+## Where the road from a base starts, toward a spot: the middle, and outside the gate nearest that way.
+static func way_out(from: Vector2, wide: float, to: Vector2) -> Vector2:
+	var best := Vector2.RIGHT
+	for gate: float in GATES:
+		var way: Vector2 = Vector2.from_angle(deg_to_rad(gate))
+		if way.dot((to - from).normalized()) > best.dot((to - from).normalized()) or best == Vector2.RIGHT:
+			best = way
+	return from + best * wide * OUTSIDE

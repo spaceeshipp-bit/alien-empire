@@ -12,6 +12,7 @@ const TURNS := 16
 const LONG := 92.0  # land units a cell shows
 const GAP := 74.0  # from one vehicle to the next
 const MOST := 9
+const WITHIN := 0.56  # of a base's width: closer to its middle, its rock hides what drives
 const PUFFS := 3  # behind each vehicle
 const DUST := Color(0.80, 0.68, 0.55)
 const HAZE := Land.HAZE
@@ -61,6 +62,8 @@ func _draw() -> void:
 			var gone: float = float(army["gone"]) - i * GAP
 			if gone < 0.0:
 				break
+			if gone < army["inside"][0] * WITHIN or gone > float(army["far"][-1]) - army["inside"][1] * WITHIN:
+				continue
 			var here: Array = along(army["path"], army["far"], gone)
 			var at: Vector2 = lens.to_screen(here[0] + (here[1] as Vector2).orthogonal() * (7.0 if i % 2 == 0 else -7.0))
 			var near: float = lens.nearness(here[0])

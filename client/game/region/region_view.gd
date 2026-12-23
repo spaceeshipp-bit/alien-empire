@@ -78,6 +78,7 @@ func _init() -> void:
 	marks.places = places
 	war.places = places
 	places.citadels = land.citadels
+	places.forts = land.forts
 
 
 func _ready() -> void:
@@ -123,7 +124,7 @@ func _roadside(around: Rect2) -> Array:
 	var out: Array = []
 	for site: Dictionary in places.within(around):
 		if site["kind"] in ROADSIDE:
-			out.append([site["at"], site["id"]])
+			out.append([site["at"], site["id"], Places.walls(site)])
 	return out
 
 
@@ -184,8 +185,9 @@ func show_marches(marches: Array, now: int) -> void:
 				points.append(land.plan.spot(Vector2(float(p[0]), float(p[1])) / 1000.0))
 			if points.size() < 2:
 				points = [_spot(march["from"]), _spot(march["to"])]
-			var path: PackedVector2Array = land.plan.way(points)
-			row = {"id": id, "route": route, "path": path, "far": Columns.lengths(path), "gone": 0.0, "next": 1, "at": path[0]}
+			var inside: Array = [_walls_at(march, "from", points[0]), _walls_at(march, "to", points[-1])]
+			var path: PackedVector2Array = land.roads.between(points, inside[0], inside[1])
+			row = {"id": id, "route": route, "path": path, "far": Columns.lengths(path), "gone": 0.0, "next": 1, "at": path[0], "inside": inside}
 			_armies[id] = row
 		var whose: String = whose_march(march)
 		row["side"] = whose
@@ -204,6 +206,14 @@ func show_marches(marches: Array, now: int) -> void:
 	paths.armies = columns.armies
 	marks.armies = columns.armies
 	move(float(now))
+
+
+## How wide the base is that a march leaves or comes to, 0 if it's none.
+func _walls_at(march: Dictionary, end: String, spot: Vector2) -> float:
+	for site: Dictionary in places.within(Rect2(spot, Vector2.ZERO).grow(4.0)):
+		if String(march.get(end + "_site", site["id"])) in ["", site["id"]]:
+			return Places.walls(site)
+	return 0.0
 
 
 ## How long a column an army makes. One nobody has seen could be any size.
