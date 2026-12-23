@@ -600,7 +600,7 @@
     "muster_bp": 20000,
     "regrow_bp": 2500,
     "level_up_s": 43200,
-    "level_up_growth_bp": 12500,
+    "level_up_growth_bp": 13500,
     "temperaments": [
       { "id": "raider", "weight": 25, "attack_player": 45, "attack_others": 25, "gather": 20, "note_bp": 2500 },
       { "id": "even", "weight": 30, "attack_player": 15, "attack_others": 15, "gather": 35, "note_bp": 2000 },

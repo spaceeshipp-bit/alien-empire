@@ -797,6 +797,7 @@ Provisional: the owner has seen none of these numbers. The rules are in `docs/mi
 - **What the runs changed:** the specification paid 10 honors a win and counted on 8 worthy wins in a 4-hour day. The pace tool's player finds about 2 in 4 hours and 9 in 12. So a win pays 40, the day's third to fifth 20 and later ones 10, which keeps the approved pace of ranks.
 - **Rivals** have the rank of a 4-hour player of the same age, 2 up or down by temperament. It is worked out when needed and isn't in the save.
 - **The Research Lab** is the build prompt's: 12 nodes, 10 levels, one queue of its own. It gives idle stores a use and slows the Nexus, because both want the same alloy and energy.
+- **Rivals' levels** now rise at the pace of a 4-hour player with a Lab (`rivals.level_up_growth_bp` 13500, was 12500). Before, every rival was 1 to 3 levels ahead of the player by day 21, and hardly any base was worth attacking.
 - **Odds above even now always mean a win.** The forecast used to show a likely win for an army that dies at the walls after breaking much of them; rivals planned their raids by the same number.
 
 ## Open questions for the owner

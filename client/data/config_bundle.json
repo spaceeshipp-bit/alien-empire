@@ -1,5 +1,5 @@
 {
- "config_hash": "36065837e961a4c6736809a9e16da395ffb7544396cfe9a7170bd275f9f0c624",
+ "config_hash": "8da65bdda100f25dbf61ed0a288f0b09b318932c5bc50ddb6c5c5c66dcfba84a",
  "data": {
   "counters": {
    "counters": {
@@ -975,7 +975,7 @@
     "joint_bp": 5500,
     "joint_gap_s": 30,
     "joint_supply_bp": 11500,
-    "level_up_growth_bp": 12500,
+    "level_up_growth_bp": 13500,
     "level_up_s": 43200,
     "look_again_s": 900,
     "memory_s": 21600,

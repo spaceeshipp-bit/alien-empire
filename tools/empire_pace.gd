@@ -150,7 +150,7 @@ func _visit(t: int) -> void:
 			for report: Dictionary in _e.reports():
 				if report["id"] == event["report"]:
 					sides = report["sides"].map(func(side: Dictionary) -> String: return "%s %d" % [side["guild"], side["damage"]])
-			print("    day %.1f: war for %s over, ruler %s, damage %s, our points %d; so far: troops dead there %d h of production, works and walls %d h of alloy" % [float(int(event["at"]) - START) / DAY, event["throne"], event["ruler"], ", ".join(sides), event["points"],
+			print("    day %.1f: war for %s over, wall left %d, ruler %s, damage %s, our points %d; so far: troops dead there %d h of production, works and walls %d h of alloy" % [float(int(event["at"]) - START) / DAY, event["throne"], _e.Wars.of(_e, event["throne"])["wall"], event["ruler"], ", ".join(sides), event["points"],
 				int(_e._s["totals"].get("war_dead", 0)) / maxi(_e._per_hour("alloy") + _e._per_hour("energy"), 1), int(_e._s["totals"].get("war_alloy", 0)) / maxi(_e._per_hour("alloy"), 1)])
 		elif event["kind"] == "invasion":
 			_raids["beaten" if event["won"] else "lost to"] += 1
