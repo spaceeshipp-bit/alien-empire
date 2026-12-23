@@ -818,11 +818,12 @@ static func _threats(expect: Callable, Threats: GDScript) -> void:
 	var mine: Dictionary = {"owner": EmpireRun.HOME, "hostile": false, "phase": "busy", "army": {"trooper_squad": 1}}
 	var rows: Array = [
 		row.call("own_camp", mine.merged({"order": "camp", "to_site": "c1"})),
-		row.call("own_team", mine.merged({"order": "gather", "to_site": "d1", "load": {"alloy": 9000000}})),
+		row.call("own_team", mine.merged({"order": "gather", "to_site": "d1", "load": {}})),
+		row.call("helpers", mine.merged({"order": "reinforce", "to_site": "d1"})),
 		row.call("own_way", mine.merged({"order": "attack", "phase": "back"}, true)),
 		row.call("a1", {"to_site": "c1", "arrives": now + 60}),
 		row.call("b2", {"to_site": "d1", "with": "b1", "owner": "r2", "arrives": now + 930}),
-		row.call("b1", {"to_site": "d1", "with": "b2"}),
+		row.call("b1", {"to_site": "d1", "with": "b2", "at_stake": {"alloy": 9000000}}),
 		row.call("m1", {"order": "ambush", "to_march": "own_way"})]
 	var all: Array = Threats.of(rows).filter(func(t: Dictionary) -> bool: return t["kind"] != "swarm")
 	expect.call(all.map(func(t: Dictionary) -> Array: return [t["id"], t["kind"], t["by"].size(), t["mine"]["id"]]),
