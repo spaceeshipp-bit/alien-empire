@@ -1,5 +1,5 @@
 {
- "config_hash": "5c8bdafd4ea84262cffe2b99dc2eb102098f9b5d0d6cfe69e22323f4d504da97",
+ "config_hash": "d91d3b4d2140163dbd33bf224b5ca442d6c9888694dde085b6e07aca0356d201",
  "data": {
   "counters": {
    "counters": {
@@ -905,7 +905,7 @@
     "reinforce_s": 14400,
     "report_stale_s": 3600,
     "scout_energy": 15,
-    "scout_sight_tiles": 14,
+    "scout_sight_tiles": 25,
     "scout_slots": 1,
     "scout_speed_bp": 20000,
     "slots": 2,
@@ -1049,7 +1049,7 @@
      ]
     },
     "raid_tiles": 50,
-    "reckless_bp": 8000,
+    "reckless_bp": 6000,
     "reckless_odds_bp": 4000,
     "regrow_bp": 2500,
     "temperaments": [

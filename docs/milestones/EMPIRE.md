@@ -112,7 +112,7 @@ Pure logic, `extends RefCounted`, no nodes. Integers only. Time is passed in as 
   - Computer guilds decide before each war whether they go for it (more of them the longer one guild rules), take a gate, march, and garrison what they win, with or without the player
   - Reasons: `no_gate`, `rules_one`, `works_full`. Events: `war_announced`, `war_open`, `war_closed`, `throne_taken` {throne, by, name, from}, `war_over` {throne, ruler, name, report, points, reward, speedup_s}. A war we had a part in files one more report when it ends, `kind` `war`. The rounds of one window are one battle report, `site_kind` `citadel` with `rounds` and "own" ("lost" and "wounded" of the player alone; the sides are the whole lines), that grows until the window closes
 - Commands, each returning "" or a reason key: `upgrade(id)`, `build(type, slot)`, `train(unit, count)`, `heal()`, `send(order, target, army)`, `recall(march_id)`, `shelter(army)`, `unshelter()`, `set_boost(id)`
-- **One scout sees a whole area:** besides its target, every colony, deposit, camp, gate and wreck within 14 tiles (`march.scout_sight_tiles`) gets a fresh `known`; the target's report lists them in `also`. A report stays fresh for an hour (`march.report_stale_s`)
+- **One scout sees a whole area:** besides its target, every colony, deposit, camp, gate and wreck within 25 tiles (`march.scout_sight_tiles`) gets a fresh `known`; the target's report lists them in `also`. A report stays fresh for an hour (`march.report_stale_s`)
 - Orders for `send`: `attack`, `scout`, `gather`, `camp` (target is a tile), `reinforce`. Recalling a camp or a reinforcement brings it home.
 
 - The Rift and commanders (`docs/GAME_DIRECTION.md`), after the rest of the contract works:

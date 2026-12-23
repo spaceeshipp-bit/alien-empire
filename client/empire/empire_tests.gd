@@ -343,7 +343,7 @@ static func _scouting(expect: Callable) -> void:
 	expect.call(int(known["stale_at"]) - int(known["at"]), HOUR, "good for an hour")
 	expect.call([e.reports()[0]["kind"], e.reports()[0]["known"], e.reports()[0]["read"]], ["scout", known, false], "and a report")
 	var also: Array = e.reports()[0]["also"]
-	expect.call([also.has(rival), also.all(func(id: String) -> bool: return int(e._site(id)["known"]["at"]) == e.clock() and e._distance(e._spot(id), e._spot(rival)) <= 2000)], [false, true], "and what lies around it, once each")
+	expect.call([also.has(rival), also.all(func(id: String) -> bool: return int(e._site(id)["known"]["at"]) == e.clock() and e._distance(e._spot(id), e._spot(rival)) <= 3600)], [false, true], "and what lies around it, once each")
 	e.read_report(e.reports()[0]["id"])
 	expect.call(e.reports()[0]["read"], true, "read")
 	expect.call(int(e.status()["protected_until"]) > 0, true, "scouting keeps protection")
