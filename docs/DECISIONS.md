@@ -763,6 +763,13 @@ Every design or technical decision, with its date, the options considered and th
 - **The guide** points at the goal when there is none. When everything is at work it points at an open chance a free army can reach, otherwise at the Rift.
 - **In the first 30 minutes** the Rift is offered as soon as nothing worth doing can start within 90 seconds, even with the army at home. It isn't when a swarm lands within 4 minutes: a level takes about that long.
 
+### D-059 · 2026-12-23 · The thrones on screen, and trying a later day
+
+- **The Thrones screen** takes the whole screen, with the citadel over it: who rules, the war's clock, one next step with one button (or why there's none), your part, the wall, who broke how much, the gates, the voice, and the guild's choice. It opens from Guild, from a line on the base while a war is on, and from the citadels on the map.
+- **Big moments:** war announced, throne taken and war over fill the screen and wait for an answer. A tap in the first 0.6 s doesn't count. While the player was away they are lines in the summary instead.
+- **A war's line on the base** is the only thing shown beside an alarm. One tap waves it off until the war's next stage.
+- **Try day 7 and day 21** (developer menu) load colonies that the pace tool's player built, in a save of their own. The settings button turns yellow and has the way back; closing the app also ends it. Run `tools/empire_trials.gd` again when the save's version or the numbers change: a client test fails when they no longer load.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

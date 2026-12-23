@@ -34,3 +34,8 @@ func _make(day: int, until: int) -> void:
 	file.store_string(JSON.stringify(_e.save(), "", true) + "\n")
 	file.close()
 	print("day %d: nexus %d, army %d of %d, %d KB" % [day, _e.nexus(), _e.status()["army_supply"], _e.status()["army_limit"], FileAccess.get_file_as_string(OUT % day).length() / 1024])
+
+
+## Done as soon as the files are written.
+func _process(_delta: float) -> bool:
+	return true
