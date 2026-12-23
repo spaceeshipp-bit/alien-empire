@@ -91,6 +91,7 @@ static func _quiet(e: RefCounted) -> void:
 	e._s["marches"] = {}
 	e._s["next_spawn"] = NOW + 1000 * DAY
 	e._c["fairness"]["away_loss_max_h"] = 1000000  # a night is tested by itself
+	e._c["fairness"]["falls_away_most"] = 1000000
 	e._index.rebuild(e._s)
 
 

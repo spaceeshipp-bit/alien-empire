@@ -1,5 +1,5 @@
 {
- "config_hash": "82be30fc2234cd6924a624400160315942ac488a899ee0d20135872152ed2bdc",
+ "config_hash": "5c8bdafd4ea84262cffe2b99dc2eb102098f9b5d0d6cfe69e22323f4d504da97",
  "data": {
   "counters": {
    "counters": {
@@ -428,6 +428,7 @@
     "ai_field_raids_per_day": 24,
     "ai_raids_per_day": 2,
     "away_loss_max_h": 8,
+    "falls_away_most": 1,
     "gatherer_loss_max_bp": 6000,
     "hit_garrison_bp": 2500,
     "hits_per_attacker": 3,
@@ -1048,8 +1049,8 @@
      ]
     },
     "raid_tiles": 50,
-    "reckless_bp": 2000,
-    "reckless_odds_bp": 7500,
+    "reckless_bp": 8000,
+    "reckless_odds_bp": 4000,
     "regrow_bp": 2500,
     "temperaments": [
      {

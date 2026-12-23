@@ -276,6 +276,7 @@
     "overrun_rest_s": 21600,
     "integrity_per_hour": 10,
     "away_loss_max_h": 8,
+    "falls_away_most": 1,
     "marathon_strength_bp": 15000,
     "gatherer_loss_max_bp": 6000
   },
@@ -619,8 +620,8 @@
     ],
     "vengeful_grudge": 70,
     "wildcard_switch_s": 259200,
-    "reckless_bp": 2000,
-    "reckless_odds_bp": 7500,
+    "reckless_bp": 8000,
+    "reckless_odds_bp": 4000,
     "musters": 3,
     "dare_odds_bp": 10300,
     "joint_bp": 5500,

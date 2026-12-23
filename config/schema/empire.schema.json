@@ -822,6 +822,7 @@
         "overrun_rest_s",
         "integrity_per_hour",
         "away_loss_max_h",
+        "falls_away_most",
         "marathon_strength_bp",
         "gatherer_loss_max_bp"
       ],
@@ -885,6 +886,11 @@
           "maximum": 1000000
         },
         "away_loss_max_h": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "falls_away_most": {
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
