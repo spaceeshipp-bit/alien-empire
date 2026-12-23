@@ -80,7 +80,7 @@ static func whose_site(site: Dictionary, owners: Dictionary) -> String:
 			return owners.get(String(site.get("owner", "")), YOURS)
 		"deposit":
 			return owners.get(String(site.get("owner", "")), NOBODY)
-		"gate":  # the Chorus holds a gate until someone takes it
+		"gate", "wreck":  # the Chorus holds it until someone takes it
 			return owners.get(String(site.get("owner", "")), CHORUS)
 		"citadel":
 			return NOBODY

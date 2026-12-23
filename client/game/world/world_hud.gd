@@ -246,6 +246,8 @@ func show_site(site: Dictionary, whose: String, tiles_away: int, orders: Array, 
 		var hint: String = "world.about." + String(site["kind"])
 		if S.has(hint):
 			column.add_child(_wrapped(S.t(hint), 21, Palette.MUTED))
+	if site["kind"] == "wreck":
+		_add_wreck(column, site, now)
 	if int(site.get("amount", 0)) > 0:
 		column.add_child(_label(S.t("world.holds", [Clock.number(int(site["amount"]))]), 22))
 	if not holder.is_empty():
@@ -259,9 +261,10 @@ func show_ground(tile: Vector2i, tiles_away: int) -> void:
 	_add_orders(column, ["camp"])
 
 
-func show_march(march: Dictionary, whose: String, danger: bool, from: String, to: String, leader: String, now: int) -> void:
+func show_march(march: Dictionary, whose: String, danger: bool, from: String, to: String, leader: String, now: int, site: Dictionary = {}, orders: Array = [], refused: Dictionary = {}) -> void:
 	var accent: Color = Palette.DANGER if danger else WorldArt.color(whose)
-	var key: String = "world.march." + ("back" if march["phase"] == "back" else String(march["order"]) + (".busy" if march["phase"] == "busy" else ""))
+	var at_wreck: bool = site.get("kind", "") == "wreck" and march["phase"] == "busy"
+	var key: String = "world.march." + ("back" if march["phase"] == "back" else String(march["order"]) + (".wreck" if at_wreck else ".busy" if march["phase"] == "busy" else ""))
 	var title: String = S.t("world.march.at_you") if danger else S.t(key)
 	var column: VBoxContainer = _open_card(WorldArt.icon("danger" if danger else "return" if march["phase"] == "back" else march["order"]), title, S.t("world.march.way", [from, to]), accent)
 	var known: Dictionary = march.get("army", {})
@@ -280,8 +283,10 @@ func show_march(march: Dictionary, whose: String, danger: bool, from: String, to
 			column.add_child(row)
 	elif march["order"] != "scout":
 		column.add_child(_wrapped(S.t("world.march.unknown"), 21, Palette.MUTED))
+	if at_wreck:
+		_add_wreck(column, site, now)
 	var due: int = WorldText.due(march)
-	if due > now:
+	if due > now and not at_wreck:
 		var line := _label("", 24)
 		column.add_child(line)
 		_timers.append([line, "world.march.home_in" if march["phase"] == "back" else "world.march.done_in" if march["phase"] == "busy" else "world.march.arrives_in", due])
@@ -292,6 +297,26 @@ func show_march(march: Dictionary, whose: String, danger: bool, from: String, to
 		back.name = "recall"
 		column.add_child(back)
 		column.add_child(_wrapped(S.t("world.recall_note"), 18, Palette.MUTED))
+	if not orders.is_empty():
+		_add_orders(column, orders, refused)
+
+
+## A piece of a crashed ship: when it opens or closes, what it pays, and what your army has so far.
+func _add_wreck(column: VBoxContainer, site: Dictionary, now: int) -> void:
+	var line := _label("", 24)
+	column.add_child(line)
+	var shut: bool = now < int(site["opens_at"])
+	_timers.append([line, "world.wreck.opens_in" if shut else "world.wreck.closes_in", int(site["opens_at"] if shut else site["closes_at"])])
+	tick(now)
+	for one: Array in [["world.wreck.so_far", site.get("stripped", {})], ["world.wreck.pays", site["pays"]]]:
+		if (one[1] as Dictionary).is_empty():
+			continue
+		var row := _flow()
+		row.add_child(_label(S.t(one[0]), 20, Palette.MUTED))
+		for id: String in one[1]:
+			if int(one[1][id]) > 0 or one[0] == "world.wreck.so_far":
+				row.add_child(_chip(Art.texture(WorldArt.DIR + "deposit_%s.svg" % id), int(one[1][id])))
+		column.add_child(row)
 
 
 ## Every second: the times on the card and beside your armies.
@@ -305,7 +330,7 @@ func _add_orders(column: VBoxContainer, orders: Array, refused: Dictionary = {})
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	for order: String in orders:
-		var accent: Color = {"attack": Palette.DANGER, "rift": Palette.HIVE}.get(order, Palette.YOU)
+		var accent: Color = {"attack": Palette.DANGER, "ambush": Palette.DANGER, "rift": Palette.HIVE}.get(order, Palette.YOU)
 		var button := _button(S.t("world.order." + order), func() -> void:
 			match order:
 				"base":
@@ -440,7 +465,7 @@ func show_army(order: String, target_name: String, troops: Dictionary, last: Dic
 	_leaders = leaders
 	commander = leaders[0]["id"] if not leaders.is_empty() else ""
 	_troops = troops
-	var accent: Color = Palette.DANGER if order == "attack" else Palette.YOU
+	var accent: Color = Palette.DANGER if order in ["attack", "ambush"] else Palette.YOU
 	var column: VBoxContainer = _open_card(WorldArt.icon(order), S.t("world.order." + order), target_name, accent)
 	_order = order
 	if troops.is_empty():
@@ -512,7 +537,7 @@ func show_preview(preview: Dictionary, now: int, reason: String) -> void:
 		child.queue_free()
 	if used == 0:
 		_matchup.add_child(_label(S.t("world.pick_army"), 20, Palette.MUTED))
-	elif _order in ["attack", "camp", "reinforce"]:
+	elif _order in ["attack", "ambush", "camp", "reinforce"]:
 		var facing: Dictionary = Matchups.by_army(config, army)
 		for grade: String in ["strong", "weak"]:
 			if facing[grade].is_empty():

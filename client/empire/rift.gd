@@ -32,7 +32,13 @@ static func _xp_next(e: RefCounted, level: int) -> int:
 
 
 static func _passive_bp(e: RefCounted, id: String) -> int:
-	return int(_row(e, id)["passive"]["max_bp"]) * int(e._s["commanders"][id]["level"]) / int(e._c["commanders"]["max_level"])
+	return passive_at(e._c["commanders"], _row(e, id), e._s["commanders"][id]["level"])
+
+
+## A passive at a level: felt from the first, and a step more every few levels. rules is the config's "commanders", for screens too.
+static func passive_at(rules: Dictionary, row: Dictionary, level: int) -> int:
+	var passive: Dictionary = row["passive"]
+	return mini(int(passive["first_bp"]) + level / int(rules["passive_step_levels"]) * int(passive["step_bp"]), passive["max_bp"])
 
 
 static func commanders(e: RefCounted) -> Array:

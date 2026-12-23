@@ -30,6 +30,7 @@ const Shell := preload("res://game/base/shell.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Guide := preload("res://game/base/guide.gd")
 const Reports := preload("res://game/base/reports_panel.gd")
+const AbilityButton := preload("res://game/ability_button.gd")
 const EMPIRE_SAVE := "user://empire_base_test.json"
 const SAVE := "user://campaign_test.json"
 const HINT_SAVE := "user://hints_test.json"
@@ -168,6 +169,7 @@ static func run(host: Node) -> PackedStringArray:
 	_a_quiet_moment(host, expect)
 	_low_detail(expect)
 	_the_pause_menu(host, expect)
+	_an_ability_tapped_twice(host, expect)
 	_the_base(host, expect)
 	_the_base_at_war(host, expect)
 	await _a_crowded_wave(host, config, expect)
@@ -180,6 +182,29 @@ static func run(host: Node) -> PackedStringArray:
 	_many_threats_at_once(host, expect)
 	await _orders_on_the_map(host, expect)
 	return failures
+
+
+## A tap that comes too early mustn't swallow the next one; a double tap on a ready ability is one tap.
+static func _an_ability_tapped_twice(host: Node, expect: Callable) -> void:
+	var button := AbilityButton.new()
+	host.add_child(button)
+	button.setup("emp_pulse")
+	var taps: Array[bool] = []
+	button.pressed.connect(func() -> void: taps.append(button.ready_now()))
+	var tap := func() -> void:
+		for down: bool in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = down
+			event.position = button.size / 2.0
+			button._gui_input(event)
+	tap.call()
+	button.show_state(true, 0.0, 0, 0.0)
+	tap.call()
+	expect.call(taps, [false, true], "an early tap, then one that counts")
+	tap.call()
+	expect.call(taps.size(), 2, "a double tap is one tap")
+	button.free()
 
 
 ## Building an army, auto-deploy's order, the best results, and the text raids need.
@@ -883,6 +908,35 @@ static func _the_base(host: Node, expect: Callable) -> void:
 
 ## A rival comes: the alarm offers only answers that work, and
 ## the report counts what it cost.
+## Marches as the alarm lists them: two who go together are one threat, what lands soon is first,
+## the rest by what's at stake, and letting two go lets both go.
+static func _threats(expect: Callable, Threats: GDScript) -> void:
+	var now: int = EmpireRun.now()
+	var row: Callable = func(id: String, more: Dictionary) -> Dictionary:
+		var out: Dictionary = {"id": id, "owner": "r1", "order": "attack", "phase": "out", "hostile": true, "to_site": "", "departs": now, "arrives": now + 900, "army": {}, "army_known": false, "load": {}}
+		out.merge(more, true)
+		return out
+	var mine: Dictionary = {"owner": EmpireRun.HOME, "hostile": false, "phase": "busy", "army": {"trooper_squad": 1}}
+	var rows: Array = [
+		row.call("own_camp", mine.merged({"order": "camp", "to_site": "c1"})),
+		row.call("own_team", mine.merged({"order": "gather", "to_site": "d1", "load": {}})),
+		row.call("helpers", mine.merged({"order": "reinforce", "to_site": "d1"})),
+		row.call("own_way", mine.merged({"order": "attack", "phase": "back"}, true)),
+		row.call("a1", {"to_site": "c1", "arrives": now + 60}),
+		row.call("b2", {"to_site": "d1", "with": "b1", "owner": "r2", "arrives": now + 930}),
+		row.call("b1", {"to_site": "d1", "with": "b2", "at_stake": {"alloy": 9000000}}),
+		row.call("m1", {"order": "ambush", "to_march": "own_way"})]
+	var all: Array = Threats.of(rows).filter(func(t: Dictionary) -> bool: return t["kind"] != "swarm")
+	expect.call(all.map(func(t: Dictionary) -> Array: return [t["id"], t["kind"], t["by"].size(), t["mine"]["id"]]),
+			[["a1", "camp", 1, "own_camp"], ["b1", "deposit", 2, "own_team"], ["m1", "march", 1, "own_way"]], "threats, joined and in order")
+	if all.size() == 3:
+		var offered: Array = Threats.answers(all[2]).map(func(a: Dictionary) -> String: return a["id"])
+		expect.call([offered.has("recall"), offered.has("reinforce"), offered.has("let_go")], [false, false, true], "a march on its way home can't be recalled or reinforced")
+		Threats.answer("let_go", all[1])
+		expect.call([Threats.let_go.has("b1"), Threats.let_go.has("b2")], [true, true], "letting two go lets both go")
+	Threats.let_go.clear()
+
+
 static func _the_base_at_war(host: Node, expect: Callable) -> void:
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.reset()
@@ -896,12 +950,15 @@ static func _the_base_at_war(host: Node, expect: Callable) -> void:
 	expect.call(shell.under_attack(), true, "a rival is on its way")
 	shell.refresh()
 	expect.call(shell._answers.visible, true, "the answers show with the alarm")
-	for button: Button in shell._answers.get_children():
-		var what: String = str(button.name).trim_prefix("Answer_")
-		expect.call(button.disabled, not shell._can_answer(what), "%s is offered only when it works" % what)
-	if shell._can_answer("shelter"):
-		shell._answer("shelter")
-		expect.call(shell._can_answer("shelter"), not (Shell.BuildingPanel.fitting(empire, shell._at_home()) as Dictionary).is_empty(), "sheltering takes everyone who fits")
+	_threats(expect, Shell.Threats)
+	var threat: Dictionary = shell.threats[0]
+	for a: Dictionary in Shell.Threats.answers(threat):
+		var button: Button = shell._answers.get_node("Answer_" + str(a["id"]))
+		expect.call(button.disabled, not str(a["blocked"]).is_empty(), "%s is offered only when it works" % a["id"])
+	if not (shell._answers.get_node("Answer_shelter") as Button).disabled:
+		shell._alarm_ms = -1000
+		shell.answer("shelter", threat["id"])
+		expect.call(Shell.Threats._to_shelter(empire).is_empty(), true, "sheltering takes everyone who fits")
 	for i in 400:
 		if not shell.under_attack():
 			break

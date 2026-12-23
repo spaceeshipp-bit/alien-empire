@@ -83,7 +83,12 @@ func _client_tests() -> bool:
 	if script == null or not script.can_instantiate():
 		printerr("client tests: res://ui/client_tests.gd or something it uses doesn't compile")
 		return false
+	var errors: Logger = preload("res://ui/script_errors.gd").new()
+	OS.add_logger(errors)
 	var failures: PackedStringArray = await script.run(self)
+	OS.remove_logger(errors)
+	if errors.get("count") > 0:
+		failures.append("%d script errors: what came after each was skipped" % errors.get("count"))
 	for failure: String in failures:
 		printerr("client tests: " + failure)
 	print("Client tests: %s" % ("PASS" if failures.is_empty() else "FAIL, %d problem(s)" % failures.size()))

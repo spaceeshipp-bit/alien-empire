@@ -104,6 +104,18 @@
    "aspect_ratio": "1:1",
    "prompt": "Isolated game sprite on a fully transparent background: one single alien beast seen straight from above, alone, its head pointing exactly to the right. A long low six-legged carapaced hunter of black chitin with jagged violet crystal spines along its back and a dull orange glow between the plates, running. Realistic and menacing, same rendering and materials as the alien crystal nest in the reference picture. Straight top-down view, centered, entire body and all legs visible with empty margin. Soft light. No ground, no shadow, no text.",
    "model": "Seedream 5.5"
+  },
+  "wreck_hull": {
+   "job": "0cf67ac2-c3c2-4aae-a48b-d46aa2871814",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprite on a fully transparent background: the crashed hull of an alien bio-ship, alone. A long broken carcass of black ribbed chitin and dark metal lying on its side, half buried, torn open so its glowing dull violet insides show, small orange fires and scattered plates around it. Same realistic rendering and mood as the reference picture, menacing. View from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It lies in a thin irregular patch of scorched dark rock that breaks up into loose gravel at its rim. No sky, no landscape, no text."
+  },
+  "wreck_core": {
+   "job": "e9dbc9ee-c196-4e7b-8e62-55af61de8bbd",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprite on a fully transparent background: the crashed power core of an alien ship, alone. A cracked round reactor of black chitin and dark metal, bent spikes standing around it like a broken crown, burning with intense pale magenta light through its cracks, sunk in a small impact crater. Same realistic rendering and mood as the reference picture, menacing. View from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of scorched dark rock that breaks up into loose gravel at its rim. No sky, no landscape, no text."
   }
  }
 }

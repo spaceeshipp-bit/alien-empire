@@ -24,6 +24,9 @@
     "gather",
     "gates",
     "invasions",
+    "wrecks",
+    "goals",
+    "prowl",
     "speedups",
     "boosts",
     "boost_rules",
@@ -185,6 +188,7 @@
         "beds_bp",
         "load_bp",
         "nexus_multiplier_bp",
+        "nexus_needs_others_from",
         "early_cost_bp",
         "early_time_bp"
       ],
@@ -229,6 +233,11 @@
           "minimum": 10000,
           "maximum": 30000
         },
+        "nexus_needs_others_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
         "early_cost_bp": {
           "type": "array",
           "minItems": 1,
@@ -258,7 +267,9 @@
         "glass_cap",
         "hospital_beds",
         "beds_without_hospital",
-        "held_s"
+        "held_s",
+        "site_upkeep_bp",
+        "gate_upkeep_bp"
       ],
       "properties": {
         "alloy_per_hour": {
@@ -300,6 +311,12 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 31536000
+        },
+        "site_upkeep_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "gate_upkeep_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
         }
       }
     },
@@ -798,6 +815,7 @@
         "ai_field_raids_per_day",
         "overrun_rest_s",
         "integrity_per_hour",
+        "away_loot_max_h",
         "gatherer_loss_max_bp"
       ],
       "properties": {
@@ -855,6 +873,11 @@
           "maximum": 31536000
         },
         "integrity_per_hour": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "away_loot_max_h": {
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
@@ -1122,6 +1145,7 @@
         "every_s",
         "call_every_s",
         "back_s",
+        "away_s",
         "first_share_bp",
         "share_bp",
         "called_growth_bp",
@@ -1161,6 +1185,11 @@
           "maximum": 31536000
         },
         "back_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "away_s": {
           "type": "integer",
           "minimum": 0,
           "maximum": 31536000
@@ -1211,6 +1240,272 @@
           }
         },
         "speedup_per_level_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        }
+      }
+    },
+    "wrecks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_nexus",
+        "every_s",
+        "notice_s",
+        "open_s",
+        "back_s",
+        "contest_every_s",
+        "contest_bp",
+        "contest_tiles",
+        "guard_supply",
+        "guard_supply_per_tier",
+        "pieces"
+      ],
+      "properties": {
+        "from_nexus": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "every_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "notice_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "open_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "back_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "contest_every_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "contest_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "contest_tiles": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "guard_supply": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "guard_supply_per_tier": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "pieces": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "tier",
+              "from_tiles",
+              "to_tiles",
+              "pays"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "tier": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "from_tiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "to_tiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "pays": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "alloy",
+                  "energy",
+                  "glass"
+                ],
+                "properties": {
+                  "alloy": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "energy": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "glass": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "goals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_nexus",
+        "more_bp",
+        "guild_bp",
+        "list"
+      ],
+      "properties": {
+        "from_nexus": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "more_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "guild_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "list": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "need",
+              "guild_adds",
+              "reward",
+              "speedup_per_level_s"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "need": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "guild_adds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "reward": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "alloy",
+                  "energy",
+                  "glass"
+                ],
+                "properties": {
+                  "alloy": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "energy": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "glass": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  }
+                }
+              },
+              "speedup_per_level_s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31536000
+              }
+            }
+          }
+        }
+      }
+    },
+    "prowl": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_nexus",
+        "around_s",
+        "tiles",
+        "per_hour",
+        "site_bp",
+        "march_bp",
+        "army_percent",
+        "notice_s"
+      ],
+      "properties": {
+        "from_nexus": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "around_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "tiles": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "per_hour": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "site_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "march_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "army_percent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "notice_s": {
           "type": "integer",
           "minimum": 0,
           "maximum": 31536000
@@ -1742,6 +2037,9 @@
         "reckless_odds_bp",
         "musters",
         "dare_odds_bp",
+        "joint_bp",
+        "joint_gap_s",
+        "joint_supply_bp",
         "look_again_s",
         "memory_s",
         "raid_tiles",
@@ -1855,6 +2153,17 @@
         "dare_odds_bp": {
           "$ref": "common.schema.json#/$defs/bp"
         },
+        "joint_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "joint_gap_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "joint_supply_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
         "look_again_s": {
           "type": "integer",
           "minimum": 0,
@@ -1928,6 +2237,7 @@
         "xp_growth_bp",
         "xp_per_enemy_supply",
         "rift_tower_bp_per_level",
+        "passive_step_levels",
         "abilities",
         "list"
       ],
@@ -1958,6 +2268,11 @@
         "rift_tower_bp_per_level": {
           "type": "integer",
           "minimum": 0,
+          "maximum": 1000000
+        },
+        "passive_step_levels": {
+          "type": "integer",
+          "minimum": 1,
           "maximum": 1000000
         },
         "abilities": {
@@ -2095,6 +2410,8 @@
                 "required": [
                   "class",
                   "towers",
+                  "first_bp",
+                  "step_bp",
                   "max_bp"
                 ],
                 "properties": {
@@ -2108,6 +2425,12 @@
                     "items": {
                       "$ref": "common.schema.json#/$defs/id"
                     }
+                  },
+                  "first_bp": {
+                    "$ref": "common.schema.json#/$defs/bp"
+                  },
+                  "step_bp": {
+                    "$ref": "common.schema.json#/$defs/bp"
                   },
                   "max_bp": {
                     "$ref": "common.schema.json#/$defs/bp"

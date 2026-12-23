@@ -16,6 +16,8 @@ static func site_name(site: Dictionary) -> String:
 			return S.t("enemy." + WorldArt.monster(site))
 		"nest", "rift", "camp":
 			return S.t("world.kind." + site["kind"])
+		"wreck":
+			return S.t("world.wreck." + String(site["piece"]))
 		"citadel":
 			return S.t("world." + String(site["id"]))
 	return given if not given.is_empty() else S.t("world.kind." + site["kind"])

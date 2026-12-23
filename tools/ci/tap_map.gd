@@ -1,5 +1,5 @@
 extends "tap_empire.gd"
-## Gives every order of the map by touch: scout, attack, gather, camp, reinforce and hold, then
+## Gives every order of the map by touch: scout, attack, gather, camp, reinforce, hold and ambush, then
 ## recalls and lets them come home. Each place is found, tapped and answered as a player would.
 ##
 ##   godot --path client --script <abs>/tools/ci/tap_map.gd -- [--shots <folder>] [--old-map]
@@ -24,11 +24,46 @@ func _run() -> void:
 	for one: Array in [["scout", "rival"], ["attack", "monster"], ["gather", "deposit"], ["reinforce", "guild"], ["camp", ""], ["attack", "gate"]]:
 		_empire()._s["units"]["trooper_squad"]["home"] = 9  # whatever the last fight cost
 		await _order(one[0], one[1])
+	await _ambush()
 	_done()
 
 
 func _mine() -> Array:
 	return _empire().marches().filter(func(march: Dictionary) -> bool: return march["owner"] == "home")
+
+
+## A raid on its way to the base is tapped and met before it gets there.
+func _ambush() -> void:
+	var world: Node = current_scene
+	var view: Node = world._view
+	var home: Vector2 = view.spot_of(view.home_id)
+	var e: RefCounted = _empire()
+	e._s["units"]["trooper_squad"]["home"] = 12
+	e._s["protected_until"] = 0
+	var rivals: Array = view.sites.keys().filter(func(id: String) -> bool: return view.sites[id]["kind"] == "rival" and view.spot_of(id).distance_to(home) > 2200.0)
+	rivals.sort_custom(func(a: String, b: String) -> bool: return view.spot_of(a).distance_to(home) < view.spot_of(b).distance_to(home))
+	e.Rivals._send(e, e._s["sites"][rivals[0]], "attack", "home", {"trooper_squad": 2})
+	EmpireRun.skip(20)
+	_shell.beat()
+	world._refresh()
+	var raid: Array = e.marches().filter(func(march: Dictionary) -> bool: return march["hostile"] and march["to_site"] == "home")
+	_expect(raid.size() == 1 and view.incoming.has(raid[0]["id"]), "a raid is coming")
+	if raid.is_empty():
+		return
+	view.go_to(view.where(raid[0], EmpireRun.now()))
+	await _wait(1.6)
+	_touch(view.to_screen(view.where(raid[0], Time.get_unix_time_from_system() + EmpireRun.skew)))
+	await _wait(0.6)
+	await _shot("card_raid")
+	await _press_node("Order_ambush")
+	await _wait(0.4)
+	await _press_node("fill")
+	await _press_node("Send")
+	_expect(_mine().size() == 1 and _mine()[0]["order"] == "ambush", "an ambush is sent by touch")
+	await _wait(1.6)
+	await _shot("way_ambush")
+	var told: int = _reports_of("battle").size()
+	_expect(await _later(func() -> bool: return _reports_of("battle").size() > told, 10, 200), "they meet on the way")
 
 
 func _order(order: String, kind: String) -> void:

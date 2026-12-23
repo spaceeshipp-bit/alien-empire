@@ -14,7 +14,7 @@ const INK := Color(0.02, 0.02, 0.035, 0.82)
 const PX := 16
 const TALL := 23.0
 ## What is named first when there's no room for all.
-const RANK: Dictionary = {"home": 0, "citadel": 1, "camp": 2, "rival": 3, "guild": 3, "gate": 3, "nest": 4, "deposit": 5, "rift": 5, "monster": 6}
+const RANK: Dictionary = {"home": 0, "citadel": 1, "camp": 2, "rival": 3, "guild": 3, "gate": 3, "wreck": 2, "nest": 4, "deposit": 5, "rift": 5, "monster": 6}
 
 var lens: Lens
 var places: Places
@@ -74,6 +74,8 @@ func _draw() -> void:
 		var level: String = str(site["level"]) if int(site["level"]) > 0 and site["kind"] != "citadel" else ""
 		var must: bool = site["id"] == chosen or site["kind"] in ["home", "citadel"]
 		var words: String = site["name"] if must or size > (66.0 if RANK[site["kind"]] < 4 else 128.0) else ""
+		if site.has("time"):
+			words = (words + "  " + site["time"]).strip_edges()
 		size = minf(size, 110.0) if site["kind"] == "citadel" else size
 		var ways: Array = [Vector2(0, size * 0.36 + 12), Vector2(0, size * 0.36 + 38), Vector2(0, -size * 0.42 - 6), Vector2(size * 0.42 + 30, 0), Vector2(-size * 0.42 - 30, 0)]
 		if not _plate(at, ways, side, SIDES[side], (level + "  " + words).strip_edges(), must).has_area() and not words.is_empty():

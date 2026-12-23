@@ -699,14 +699,22 @@ Every design or technical decision, with its date, the options considered and th
 
 - **Decision:** commander strength decides how deep a player gets in the Rift (owner). A battle spec may have a `rift` part: the level's difficulty, a damage share for towers, and one ability. Without it a battle plays as in version 5.
 - **Difficulty** scales every alien's HP and shield after its wave's scaling, each step truncated, the HP at least 1. It comes from the level alone: +2% of level 1 per level.
-- **The commander's level** adds 3% damage per level after the first to every tower, and to an Orbital Strike. Their passive adds up to 8% to its own towers. These add up, apply before the counter rating, and count in the Rift only: never on the map, so depth there can't be turned into raiding power.
-- **Abilities**, one per commander, ready at the start and then once every 45 seconds:
+- **The commander's level** adds 3% damage per level after the first to every tower, and to an Orbital Strike. Their passive adds 5% to their own towers from the first level, and 1% more at levels 5, 10 and 15, to the build prompt's 8%. Tempest's covers the Flak Battery and the Ion Disruptor. These add up, apply before the counter rating, and count in the Rift only: never on the map, so depth there can't be turned into raiding power.
+- **Abilities**, one per commander, ready at the start and then every 45 seconds, or 30 for the EMP Pulse:
   - Orbital Strike hits every alien in its radius once, cloaked or not, with no counter and no pierce. Its kills pay, and what they release joins at once.
   - EMP Pulse takes the shield of every alien in its radius and holds it still.
   - Rally makes every tower fire faster for a while.
 - **Order:** an ability is a command, so it acts before that tick's spawns and moves, where the last tick left the aliens. A use before it's ready is refused and counted, like any other refused command.
 - **Refused:** a raid with a `rift` part. The build prompt has abilities in raids too; that needs its own rules, since they would hit defenders.
-- **Evidence:** the autoplay builder, which never uses an ability, clears the four stages at the difficulty of level 7 to 9 with a level 1 commander, 19 to 23 with level 8 and 31 to 36 with level 15.
+- **Evidence** (`tools/rift_depth.gd`: a simple player who tries ten layouts and uses the ability when enough aliens are in reach). The deepest level each stage's map is cleared at:
+
+  | Commander level | Stage | Nobody | Bastion | Tempest | Harrier |
+  | --- | --- | --- | --- | --- | --- |
+  | 1 | Landfall 01 / 02 / 03 / 04 | 11 / 7 / 10 / 13 | 12 / 9 / 14 / 18 | 12 / 8 / 15 / 18 | 14 / 9 / 14 / 18 |
+  | 8 | Landfall 01 / 02 / 03 / 04 | the same | 25 / 23 / 28 / 33 | 25 / 23 / 30 / 30 | 27 / 22 / 27 / 31 |
+  | 15 | Landfall 01 / 02 / 03 / 04 | the same | 39 / 34 / 43 / 47 | 38 / 36 / 45 / 44 | 41 / 34 / 41 / 46 |
+
+  The wall moves with the commander's level, and the best commander depends on the map: Harrier against swarms (01), Tempest against shields and fliers (03, and 02 at the top), Bastion against the Hive Carriers (04). The right one is worth 1 to 4 levels.
 - **Provisional:** every number above, in `config/balance/empire.json` under `commanders` and `rift`.
 
 ### D-055 · 2026-12-22 · Raid rules that stop farming and keep fights fair
@@ -716,6 +724,16 @@ Every design or technical decision, with its date, the options considered and th
   - A lost attack counts as a hit on a colony only if it did partial-breach damage or killed a quarter of the garrison's HP. The build prompt counts every hit, which would let a player use up a rival's daily hits with tiny armies.
   - A lost attack's report shows only what it fought.
   - Marches take half as long at Nexus 1 and 2, and three quarters at 3.
+  - Hitting down cuts loot 29% per level beyond 2, to the 10% floor. **Departs from the build prompt**, which has 20%: with that, farming far weaker colonies still paid too well.
+  - No invasion arrives once the player has been away for an hour. Computer raids on a base stay at 2 a day. The rest of the danger is on the map, where rivals may attack the player's camps, gathering teams, gates and loaded marches up to 24 times a day.
+  - From Nexus 5, the next Nexus level needs every other building at the Nexus's level. Without that a player could rush the Nexus alone and reach 15 in about three weeks; the build prompt wants nobody there before day 70. Build time also grows 1.44 times a level instead of 1.4.
+  - Camps, gathering teams and gates cost a little alloy to hold.
+  - Two rivals of one region may raid together, each with 15% more troops than one march of the player's may have. That bends the rule that rivals march like the player. Without it 9 to 15% of raids broke in, whatever else changed. It never starts once the player has been away for half an hour.
+  - **More to choose in the second week** (provisional): wrecks that open and close, rivals' convoys worth scouting, and a guild goal the player picks. Each asks for the same two marches, so taking one means leaving another. Nothing is lost by not playing: no wreck comes down for a player who is away, and a goal waits.
+  - However full the stores, the raids of one absence together take at most 6 hours of production. A 60-day run of 12 hours a day had a night that cost 29.8 hours.
+- **Evidence, 60 days** (one seed each, week-two rules, before that limit): the 4-hour player reaches Nexus 11 on day 24, 12 on day 34 and 13 on day 52; the 12-hour player on days 14, 23 and 38. Neither reaches 14 by day 60. From about day 30 both have full stores.
+- **Fixed:** a beaten gathering team lost none of its load, because it was worked out after the team had fallen. Attackers now get the 60%.
+- **Evidence for the raids, before wrecks and goals** (`tools/empire_pace.gd`, 8 seeds, 10 days of 4 hours, a player who meets every threat they can): 29 of 104 raids on the base broke in (28%), the worst night took 7.3 hours of production, and rivals came for what the player had on the map 1.2 times an hour of play, none of it in the three protected days.
 
 ### D-056 · 2026-12-22 · The commander's ability on screen, and touch runs that can't pass by skipping
 
@@ -725,6 +743,16 @@ Every design or technical decision, with its date, the options considered and th
 - **A called swarm** shows its size, what earlier calls added, and what winning pays as things stand, before the button.
 - **An open sheet** is never built again between a finger going down and up: the tap would be lost.
 - **Touch runs** (`tools/ci/tap_*.gd`) count every script error as a failure, the empire's also checks that each section ran to its end, and `battle_check.sh` fails on "SCRIPT ERROR" in the output whatever the script says. The empire run's last Rift battle is replayed by the worker.
+
+### D-057 · 2026-12-22 · The alarm holds several threats at once
+
+- **Order:** what lands within two minutes comes first, then what costs most: troops by their price, alloy and energy at 1, glass at 100, and a gate 1,500 on top. Two marches that go together are one threat.
+- **The bar** shows the first threat with its place, what is at stake, the clock and its own answers; the next two get a slim row each. The sheet has them all in the same order. On the map there is only the bar.
+- **Answers** come from the rules: Reinforce and Ambush show only where the rules allow that order, and Reinforce or Ambush is off when nobody at home gets there in time. The strongest army that fits is sent.
+- **Let go** only takes a threat out of the bar. It stays on the list, marked.
+- **Under a finger** the bar never changes, and a tap within 0.35 s of a change doesn't count.
+- **The Rift Gate** shows picture and number for the aliens, the towers and the ability; a tap spells them out.
+- **Client tests** fail on any script error too.
 
 ## Open questions for the owner
 

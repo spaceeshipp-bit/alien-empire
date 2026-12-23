@@ -24,7 +24,7 @@ const ALARM := 84.0  # the frame's alarm bar, under its resources
 ## What you can do at each kind of site, best first.
 const ORDERS := {
 	"rival": ["attack", "scout"], "nest": ["attack", "scout"], "monster": ["attack", "scout"],
-	"gate": ["attack", "scout"], "guild": ["reinforce"], "deposit": ["gather", "scout"], "home": ["base"], "rift": ["rift"],
+	"gate": ["attack", "scout"], "guild": ["reinforce"], "deposit": ["gather", "scout"], "wreck": ["attack", "scout"], "home": ["base"], "rift": ["rift"],
 }
 
 ## The Developer menu's way back to the old look, until the app restarts.
@@ -39,6 +39,7 @@ var _view: MapBase = OldView.new() if old_look else RegionView.new()
 var _hud := WorldHud.new()
 var _clock: float = 0.0
 var _site: String = ""  # the site the card is about
+var _site_state: Array = []  # and what it was like when the card opened
 var _tile := Vector2i(-1, -1)  # or the bare tile
 var _march: Variant = null  # or the army
 var _order: String = ""  # while choosing who goes
@@ -154,6 +155,14 @@ func _refresh() -> void:
 		close()  # it got home, or it's gone
 	elif not _order.is_empty():
 		_preview()
+	elif not _site.is_empty() and _state(_site) != _site_state:
+		open_site(_site)  # it opened, or someone took it
+
+
+## What a card about a place depends on.
+func _state(id: String) -> Array:
+	var site: Dictionary = _view.sites[id]
+	return [site.get("owner", ""), EmpireRun.now() >= int(site.get("opens_at", 0)), int(site.get("respawns", 0)) > 0]
 
 
 ## Every army, and the Chorus's swarm if one is coming for the base.
@@ -209,33 +218,36 @@ func _forget() -> void:
 
 func open_site(id: String) -> void:
 	_forget()
+	_site_state = _state(id)
 	var site: Dictionary = _view.sites[id]
 	var whose: String = _view.site_owner(id)
 	var holder: Dictionary = _holder(site)
 	if not holder.is_empty() and _view.whose_march(holder) == WorldArt.YOURS:
-		open_march(holder["id"])  # your camp or your gatherers: what matters there is your army
+		open_march(holder["id"], id)  # your camp or your gatherers: what matters there is your army
 		return
 	_site = id
 	var orders: Array = ORDERS.get(site["kind"], ["attack", "scout"] if whose == WorldArt.RIVAL else [])
 	if site["kind"] == "deposit" and not holder.is_empty():
 		orders = ["attack", "scout"] if _view.whose_march(holder) == WorldArt.RIVAL else []
-	elif site["kind"] == "gate" and not holder.is_empty() and _view.whose_march(holder) == WorldArt.GUILD:
+	elif site["kind"] in ["gate", "wreck", "camp"] and not holder.is_empty() and _view.whose_march(holder) == WorldArt.GUILD:
 		orders = ["reinforce"]
 	var refused: Dictionary = {}
 	for order: String in orders:
 		if order not in ["base", "rift"]:
 			var why: String = _empire.preview(order, id, {}).get("blocked", "")
-			if not why.is_empty() and why != "empty_army":
+			if not why.is_empty() and why not in ["empty_army", "not_open"]:
 				refused[order] = S.t("reason." + why)
+			elif why == "not_open":
+				refused[order] = S.t("world.wreck.not_open")
 	_hud.show_site(site, whose, _tiles_away(Vector2i(int(site["x"]), int(site["y"]))), orders, refused,
 			WorldText.site_name(_view.sites[holder["owner"]]) if _view.sites.has(holder.get("owner", "")) else "", EmpireRun.now())
 	_view.pick_site(id)
 	_uncover(_view.spot_of(id))
 
 
-## The army resting at a camp or a gate or working a deposit, or {}.
+## The army resting at a camp or a gate or working a deposit or a wreck, or {}.
 func _holder(site: Dictionary) -> Dictionary:
-	if site["kind"] in ["camp", "deposit", "gate"]:
+	if site["kind"] in ["camp", "deposit", "gate", "wreck"]:
 		for march: Dictionary in _empire.marches():
 			if march["phase"] == "busy" and march["order"] in ["camp", "gather", "hold"] and int(march["to"][0]) == int(site["x"]) and int(march["to"][1]) == int(site["y"]):
 				return march
@@ -253,14 +265,29 @@ func open_ground(tile: Vector2i) -> void:
 	_uncover(_view.spot_at(tile))
 
 
-func open_march(id: Variant) -> void:
+## at: the place of yours it holds, if it was opened from there.
+func open_march(id: Variant, at: String = "") -> void:
 	var march: Dictionary = _view.find_march(id)
 	if march.is_empty():
 		return
 	_forget()
 	_march = id
+	var orders: Array = []
+	var refused: Dictionary = {}
+	if not at.is_empty() and _empire.preview("reinforce", at, {})["blocked"] != "bad_target":
+		var why: String = _empire.preview("reinforce", at, {})["blocked"]
+		_site = at
+		orders = ["reinforce"]
+		if why not in ["", "empty_army"]:
+			refused["reinforce"] = S.t("reason." + why)
+	elif _view.whose_march(march) == WorldArt.RIVAL and _empire.ORDERS.has("ambush"):
+		var why: String = _empire.preview("ambush", str(id), {})["blocked"]
+		if why != "bad_target":
+			orders = ["ambush"]
+			if why not in ["", "empty_army"]:
+				refused["ambush"] = S.t("reason." + why)
 	_hud.show_march(march, _view.whose_march(march), _view.incoming.has(id), _place(march, "from"), _place(march, "to"),
-			WorldArt.leader(_config, march.get("army", {})), EmpireRun.now())
+			WorldArt.leader(_config, march.get("army", {})), EmpireRun.now(), _view.sites.get(march.get("to_site", ""), {}), orders, refused)
 	_view.pick_march(id)
 	_view.show_marches(_on_the_way(), EmpireRun.now())
 	_uncover(_view.where(march, _clock))
@@ -277,10 +304,11 @@ func choose_army(order: String) -> void:
 	for id: String in _config.unit_ids():
 		if int(troops.get(id, {}).get("home", 0)) > 0:
 			home[id] = int(troops[id]["home"])
-	var target: String = S.t("world.ground_at", [_tile.x, _tile.y, _tiles_away(_tile)]) if _site.is_empty() else WorldText.site_name(_view.sites[_site])
+	var prey: Dictionary = _view.find_march(_march) if order == "ambush" else {}
+	var target: String = S.t("world.march.way", [_place(prey, "from"), _place(prey, "to")]) if not prey.is_empty() else S.t("world.ground_at", [_tile.x, _tile.y, _tiles_away(_tile)]) if _site.is_empty() else WorldText.site_name(_view.sites[_site])
 	_hud.show_army(order, target, home, _last_army, _empire.commanders().filter(func(one: Dictionary) -> bool: return String(one["busy"]).is_empty()))
 	_preview()
-	_uncover(_view.spot_of(_site) if not _site.is_empty() else _view.spot_at(_tile))
+	_uncover(_view.where(prey, _clock) if not prey.is_empty() else _view.spot_of(_site) if not _site.is_empty() else _view.spot_at(_tile))
 
 
 func _preview() -> void:
@@ -347,8 +375,10 @@ func _recall(id: Variant) -> void:
 	_refresh()
 
 
-## What an order aims at: a site's id, or a tile as [x, y].
+## What an order aims at: a site's id, an army's id, or a tile as [x, y].
 func _target() -> Variant:
+	if _order == "ambush":
+		return str(_march)
 	return _site if not _site.is_empty() else [_tile.x, _tile.y]
 
 

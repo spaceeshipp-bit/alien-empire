@@ -35,6 +35,9 @@ func build() -> void:
 		note(S.t("army.none"))
 	var marches: Array = shell.own_marches()
 	heading(S.t("army.marches", [marches.size()]))
+	var upkeep: int = int(empire().resources()["alloy"]["upkeep"])
+	if upkeep > 0:
+		note(S.t("stock.upkeep", [Clock.number(upkeep)]), Palette.RIVAL)
 	if marches.is_empty():
 		note(S.t("army.no_marches"))
 	for m: Dictionary in marches:

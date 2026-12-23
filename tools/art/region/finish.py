@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 OUT = Path(__file__).resolve().parents[3] / "client/art/region"
-PLACES = {"home": 768, "rival": 640, "guild": 640, "mine": 640, "nest": 448, "camp": 448, "gate": 448, "rival_b": 640, "rift": 512, "stray": 320}
+PLACES = {"home": 768, "rival": 640, "guild": 640, "mine": 640, "nest": 448, "camp": 448, "gate": 448, "rival_b": 640, "rift": 512, "stray": 320, "wreck_hull": 576, "wreck_core": 448}
 
 
 def noise(size: int, cells: int, octaves: int, rng) -> np.ndarray:

@@ -1049,9 +1049,18 @@ def _i_gear(d):
         d.path(f"M{f(c * 8.5)} {f(s * 8.5)} L{f(c * 10.4)} {f(s * 10.4)}", stroke="#9db0c8", sw=3.2)
 
 
+def _i_gate(d):
+    d.path("M-11 4 H11 M-7 4 V9 M7 4 V9 M-11 4 Q0 -9 11 4", stroke=YOU, sw=2.4)
+
+
+def _i_letgo(d):
+    d.oval(0, 0, 0, 9, stroke="#9db0c8", sw=2.4, squash=1.0)
+    d.path("M-6 6 L6 -6", stroke="#9db0c8", sw=2.4)
+
+
 ICONS = {"alloy": _i_alloy, "energy": _i_energy, "xenite": _i_xenite, "glass": _i_glass, "base": _i_base, "map": _i_map,
          "reports": _i_reports, "guild": _i_guild, "army": _i_army, "clock": _i_clock, "builder": _i_builder, "alert": _i_alert,
-         "up": _i_up, "shelter": _i_shelter, "strike": _i_strike, "ranks": _i_ranks, "recall": _i_recall, "gear": _i_gear}
+         "up": _i_up, "shelter": _i_shelter, "strike": _i_strike, "ranks": _i_ranks, "recall": _i_recall, "gear": _i_gear, "gate": _i_gate, "letgo": _i_letgo}
 
 
 def files() -> dict[str, str]:

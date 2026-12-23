@@ -86,7 +86,7 @@ static func _add(e: RefCounted, kind: String, spot: Array, level: int, resource:
 			var n: int = _count(e, kind) - 1
 			site["name"] = names[n % names.size()] + (" %d" % (n / names.size() + 1) if n >= names.size() else "")
 			e.Rivals.settle_in(e, site)
-		"nest", "monster", "gate":
+		"nest", "monster", "gate", "wreck":
 			stock_aliens(e, site)
 			if kind == "gate":
 				site["respawns_at"] = 0
@@ -117,7 +117,7 @@ static func stock_aliens(e: RefCounted, site: Dictionary) -> void:
 	var map: Dictionary = e._c["map"]
 	var kind: String = site["kind"]
 	var kinds: Array = e._aliens.keys().filter(func(id: String) -> bool: return int(e._units[e._aliens[id]]["max_per_army"]) == 0)
-	var supply: int = int(e._c["gates"]["supply"]) if kind == "gate" else int(map[kind + "_supply"]) + int(map[kind + "_supply_per_tier"]) * (int(site["level"]) - 1)
+	var supply: int = int(e._c["gates"]["supply"]) if kind == "gate" else int(e._c["wrecks"]["guard_supply"]) + int(e._c["wrecks"]["guard_supply_per_tier"]) * (int(site["level"]) - 1) if kind == "wreck" else int(map[kind + "_supply"]) + int(map[kind + "_supply_per_tier"]) * (int(site["level"]) - 1)
 	var first: String = kinds[e._roll(kinds.size())]
 	site["units"] = {}
 	site["power_bp"] = power_bp(e, site["level"])

@@ -96,13 +96,14 @@
   "max_level": 15,
   "growth": {
     "cost_bp": 14200,
-    "build_time_bp": 14000,
+    "build_time_bp": 14400,
     "production_bp": 12500,
     "storage_bp": 14500,
     "secured_bp": 13500,
     "beds_bp": 13000,
     "load_bp": 14200,
     "nexus_multiplier_bp": 20000,
+    "nexus_needs_others_from": 5,
     "early_cost_bp": [ 4000, 4000, 2600, 4500, 7500 ],
     "early_time_bp": [ 75, 55, 250, 500, 900, 1500, 2300, 3300, 4500, 6000, 7500, 9000 ]
   },
@@ -111,10 +112,12 @@
     "energy_per_hour": 42,
     "storage": 5000,
     "secured": 1000,
-    "glass_cap": 1000,
+    "glass_cap": 2000,
     "hospital_beds": 6,
     "beds_without_hospital": 3,
-    "held_s": 28800
+    "held_s": 28800,
+    "site_upkeep_bp": 200,
+    "gate_upkeep_bp": 1000
   },
   "army": {
     "limit_supply": 40,
@@ -244,7 +247,7 @@
     "dig_in_s": 43200,
     "loot_up_per_level_bp": 1000,
     "loot_up_max_bp": 5000,
-    "loot_down_per_level_bp": 2000,
+    "loot_down_per_level_bp": 2900,
     "loot_down_free_levels": 2,
     "loot_min_bp": 1000,
     "loot_revenge_bp": 2500,
@@ -262,10 +265,11 @@
     "hits_total": 6,
     "hits_total_s": 86400,
     "ai_raids_per_day": 2,
-    "ai_field_raids_per_day": 6,
+    "ai_field_raids_per_day": 24,
     "overrun_rest_s": 21600,
     "integrity_per_hour": 10,
-    "gatherer_loss_max_bp": 3000
+    "away_loot_max_h": 6,
+    "gatherer_loss_max_bp": 6000
   },
   "march": {
     "early_travel_bp": [ 5000, 5000, 7500 ],
@@ -315,6 +319,7 @@
     "every_s": 28800,
     "call_every_s": 7200,
     "back_s": 120,
+    "away_s": 3600,
     "first_share_bp": 7000,
     "share_bp": 12500,
     "called_growth_bp": 1500,
@@ -322,6 +327,63 @@
     "reward": { "alloy": 700, "energy": 400, "glass": 2 },
     "speedup_per_level_s": 200
   },
+  "wrecks": {
+    "from_nexus": 5,
+    "every_s": 9000,
+    "notice_s": 900,
+    "open_s": 5400,
+    "back_s": 300,
+    "contest_every_s": 600,
+    "contest_bp": 6000,
+    "contest_tiles": 30,
+    "guard_supply": 20,
+    "guard_supply_per_tier": 3,
+    "pieces": [
+      {
+        "id": "hull",
+        "tier": 0,
+        "from_tiles": 7,
+        "to_tiles": 14,
+        "pays": { "alloy": 2400, "energy": 1600, "glass": 0 }
+      },
+      {
+        "id": "core",
+        "tier": 1,
+        "from_tiles": 14,
+        "to_tiles": 24,
+        "pays": { "alloy": 600, "energy": 400, "glass": 30 }
+      }
+    ]
+  },
+  "goals": {
+    "from_nexus": 5,
+    "more_bp": 5000,
+    "guild_bp": 1000,
+    "list": [
+      {
+        "id": "hunt",
+        "need": 14,
+        "guild_adds": 1,
+        "reward": { "alloy": 0, "energy": 0, "glass": 3 },
+        "speedup_per_level_s": 0
+      },
+      {
+        "id": "raid",
+        "need": 5,
+        "guild_adds": 1,
+        "reward": { "alloy": 2400, "energy": 1600, "glass": 0 },
+        "speedup_per_level_s": 0
+      },
+      {
+        "id": "hold",
+        "need": 60,
+        "guild_adds": 10,
+        "reward": { "alloy": 0, "energy": 0, "glass": 0 },
+        "speedup_per_level_s": 900
+      }
+    ]
+  },
+  "prowl": { "from_nexus": 4, "around_s": 1800, "tiles": 24, "per_hour": 3, "site_bp": 6000, "march_bp": 4000, "army_percent": 70, "notice_s": 75 },
   "speedups": {
     "per_level_s": { "monster": 90, "nest": 120, "rival": 240, "gate": 450 }
   },
@@ -434,6 +496,9 @@
     "reckless_odds_bp": 7500,
     "musters": 3,
     "dare_odds_bp": 10300,
+    "joint_bp": 9000,
+    "joint_gap_s": 30,
+    "joint_supply_bp": 11500,
     "look_again_s": 900,
     "memory_s": 21600,
     "raid_tiles": 40,
@@ -496,10 +561,11 @@
     "xp_growth_bp": 13500,
     "xp_per_enemy_supply": 2,
     "rift_tower_bp_per_level": 300,
+    "passive_step_levels": 5,
     "abilities": {
-      "orbital_strike": { "cooldown_ms": 45000, "radius_mt": 2500, "damage_x100": 20000, "duration_ms": 0, "rate_bp": 0 },
-      "emp_pulse": { "cooldown_ms": 45000, "radius_mt": 4000, "damage_x100": 0, "duration_ms": 3000, "rate_bp": 0 },
-      "rally": { "cooldown_ms": 45000, "radius_mt": 0, "damage_x100": 0, "duration_ms": 8000, "rate_bp": 5000 }
+      "orbital_strike": { "cooldown_ms": 45000, "radius_mt": 2500, "damage_x100": 35000, "duration_ms": 0, "rate_bp": 0 },
+      "emp_pulse": { "cooldown_ms": 30000, "radius_mt": 7000, "damage_x100": 0, "duration_ms": 8000, "rate_bp": 0 },
+      "rally": { "cooldown_ms": 45000, "radius_mt": 0, "damage_x100": 0, "duration_ms": 8000, "rate_bp": 2500 }
     },
     "list": [
       {
@@ -507,6 +573,8 @@
         "passive": {
           "class": "armored",
           "towers": [ "railgun" ],
+          "first_bp": 500,
+          "step_bp": 100,
           "max_bp": 800
         },
         "ability": "orbital_strike"
@@ -515,7 +583,9 @@
         "id": "tempest",
         "passive": {
           "class": "air",
-          "towers": [ "flak_battery" ],
+          "towers": [ "flak_battery", "ion_disruptor" ],
+          "first_bp": 500,
+          "step_bp": 100,
           "max_bp": 800
         },
         "ability": "emp_pulse"
@@ -525,6 +595,8 @@
         "passive": {
           "class": "swarm",
           "towers": [ "pulse_turret" ],
+          "first_bp": 500,
+          "step_bp": 100,
           "max_bp": 800
         },
         "ability": "rally"

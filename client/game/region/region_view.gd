@@ -18,6 +18,8 @@ const WorldPicture := preload("res://game/region/world_picture.gd")
 const BattleShow := preload("res://game/world/battle_show.gd")
 const Palette := preload("res://art/palette.gd")
 const S := preload("res://game/strings.gd")
+const Clock := preload("res://game/world/clock.gd")
+const EmpireRun := preload("res://game/empire_run.gd")
 
 const CLOSEST := 1.15
 const FARTHEST := 0.19
@@ -141,6 +143,10 @@ func show_sites(map: Dictionary) -> void:
 		if int(site.get("respawns", 0)) > 0 and site["kind"] in ["nest", "monster"]:
 			continue  # cleared: nothing is there now
 		rows.append({"id": id, "kind": site["kind"], "side": side, "level": int(site["level"]), "name": WorldText.site_name(site), "at": spot_of(id)})
+		if site["kind"] == "wreck":
+			var shut: bool = EmpireRun.now() < int(site["opens_at"])
+			rows[-1]["piece"] = site["piece"]
+			rows[-1]["time"] = S.t("world.wreck.opens" if shut else "world.wreck.left", [Clock.ticking(maxi(0, int(site["opens_at"] if shut else site["closes_at"]) - EmpireRun.now()))])
 	var before: bool = not places.sites.is_empty()
 	for change: Array in places.show_sites(rows):
 		if before:
@@ -180,7 +186,7 @@ func show_marches(marches: Array, now: int) -> void:
 		row["count"] = _vehicles(march)
 		row["mix"] = [1] if march["order"] == "scout" else TRUCKS if march["order"] == "gather" else COLUMN
 		row["due"] = WorldText.due(march)
-		row["words"] = "" if whose == WorldArt.CHORUS else S.t("world.march." + ("back" if row["back"] else String(march["order"]) + (".busy" if row["busy"] else "")))
+		row["words"] = "" if whose == WorldArt.CHORUS else S.t("world.march." + ("back" if row["back"] else String(march["order"]) + (".wreck" if row["busy"] and sites.get(march["to_site"], {}).get("kind", "") == "wreck" and march["order"] == "hold" else ".busy" if row["busy"] else "")))
 	for id: Variant in left:
 		_armies.erase(id)
 	columns.armies = _armies.values()

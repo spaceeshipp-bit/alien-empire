@@ -9,7 +9,7 @@ const Detail := preload("res://game/detail.gd")
 
 ## kind: [picture, width in land units, how far its picture's middle stands above its spot, as a share of its width]
 const LOOKS: Dictionary = {"home": ["home", 420.0, 0.0], "rival": ["rival", 340.0, 0.12], "guild": ["guild", 330.0, 0.10], "deposit": ["mine", 235.0, 0.0],
-	"nest": ["nest", 195.0, 0.12], "camp": ["camp", 180.0, 0.02], "gate": ["gate", 270.0, 0.16], "rift": ["rift", 250.0, 0.02], "monster": ["stray", 135.0, 0.0],
+	"nest": ["nest", 195.0, 0.12], "camp": ["camp", 180.0, 0.02], "gate": ["gate", 270.0, 0.16], "rift": ["rift", 250.0, 0.02], "wreck": ["wreck_hull", 300.0, 0.02], "monster": ["stray", 135.0, 0.0],
 	"citadel": ["", 700.0, 0.0]}  # a citadel is part of the horizon (land.gd)
 ## The second look of a kind: every other rival has it.
 const OTHER: Dictionary = {"rival": "rival_b"}
@@ -26,6 +26,7 @@ const LAMPS: Dictionary = {
 	"guild": [[Vector2(-0.05, -0.05), 0.30, Color(0.25, 1.0, 0.45), 0.1], [Vector2(0.24, 0.14), 0.18, Color(0.25, 1.0, 0.45), 0.2]],
 	"deposit": [[Vector2(-0.08, 0.05), 0.10, Color(1.0, 0.65, 0.3), 0.9], [Vector2(0.12, 0.08), 0.08, Color(1.0, 0.65, 0.3), 0.9]],
 	"nest": [[Vector2(0.02, 0.03), 0.62, Color(1.0, 0.5, 0.18), 0.22], [Vector2(0.0, 0.0), 1.0, Color(0.45, 0.2, 0.9), 0.1]],
+	"wreck": [[Vector2(0.0, 0.0), 0.7, Color(1.0, 0.42, 0.5), 0.35]],
 	"rift": [[Vector2(0.0, 0.0), 0.7, Color(0.72, 0.25, 1.0), 0.3]], "monster": [], "citadel": [],
 	"camp": [[Vector2(0.08, 0.05), 0.2, Color(1.0, 0.7, 0.4), 0.3]],
 	"gate": [[Vector2(0.0, -0.1), 0.75, Color(1.0, 0.75, 0.3), 0.15]],
@@ -130,6 +131,8 @@ func _picture(site: Dictionary) -> Texture2D:
 	var name: String = LOOKS[site["kind"]][0]
 	if OTHER.has(site["kind"]) and hash(site["id"]) % 2 == 1:
 		name = OTHER[site["kind"]]
+	if site.get("piece", "") == "core":
+		name = "wreck_core"
 	if not _pictures.has(name):
 		_pictures[name] = load(Land.DIR + "places/%s.webp" % name)
 	return _pictures[name]

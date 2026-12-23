@@ -3,6 +3,7 @@ extends RefCounted
 ## battle (Empire.rift_battle) and, for a level not reached yet, worked out as they do.
 
 const EmpireRun := preload("res://game/empire_run.gd")
+const Rift := preload("res://empire/rift.gd")
 const S := preload("res://game/strings.gd")
 
 
@@ -12,9 +13,19 @@ static func at_level(id: String, level: int) -> Dictionary:
 	for row: Dictionary in rules["list"]:
 		if str(row["id"]) == id:
 			var all: int = int(rules["rift_tower_bp_per_level"]) * (level - 1)
-			return {"all_bp": all, "own_bp": int(row["passive"]["max_bp"]) * level / int(rules["max_level"]),
+			return {"all_bp": all, "own_bp": Rift.passive_at(rules, row, level),
 				"strike_x100": int(rules["abilities"][row["ability"]]["damage_x100"]) * (10000 + all) / 10000}
 	return {}
+
+
+## The ability's one number that matters most.
+static func short(ability: Dictionary) -> String:
+	match str(ability["type"]):
+		"orbital_strike":
+			return _number(float(ability["damage_x100"]) / 100.0)
+		"emp_pulse":
+			return S.t("rift.fact.holds", [_number(float(ability["duration_ms"]) / 1000.0)])
+	return "+%s%%" % percent(int(ability["rate_bp"]))
 
 
 static func bonus(at: Dictionary, towers: Array) -> String:

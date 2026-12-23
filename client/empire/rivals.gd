@@ -169,8 +169,8 @@ static func act(e: RefCounted, site: Dictionary, now: int) -> void:
 
 
 ## An army for a march: a share of everyone at home, up to the supply limit. first lists the units to take before others.
-static func _army(e: RefCounted, site: Dictionary, share: int, first: Array = []) -> Dictionary:
-	var left: int = e.supply_limit(site["level"])
+static func _army(e: RefCounted, site: Dictionary, share: int, first: Array = [], limit_bp: int = FULL) -> Dictionary:
+	var left: int = e.supply_limit(site["level"]) * limit_bp / FULL
 	var out: Dictionary = {}
 	for unit: String in first + site["units"].keys().filter(func(id: String) -> bool: return not first.has(id)):
 		var n: int = mini(int(site["units"].get(unit, 0)) * share / 100, left / int(e._units[unit]["supply"]))
@@ -181,15 +181,15 @@ static func _army(e: RefCounted, site: Dictionary, share: int, first: Array = []
 	return out
 
 
-static func _send(e: RefCounted, site: Dictionary, order: String, target: Variant, army: Dictionary) -> bool:
+static func _send(e: RefCounted, site: Dictionary, order: String, target: Variant, army: Dictionary, more: Dictionary = {}) -> Dictionary:
 	if army.is_empty() and order != "scout":
-		return false
+		return {}
 	site["units"] = e._minus(site["units"], army)
 	var to_site: String = "" if typeof(target) == TYPE_ARRAY else String(target)
-	var march: Dictionary = e._depart(site["owner"], order, e._place(target), to_site, army)
+	var march: Dictionary = e._depart(site["owner"], order, e._place(target), to_site, army, "", more)
 	if order == "attack":
 		_call_for_help(e, march)
-	return true
+	return march
 
 
 ## Guildmates who could send troops that arrive before this attack: [{"site", "army"}].
@@ -264,6 +264,7 @@ static func _in_band(e: RefCounted, site: Dictionary, at: String) -> bool:
 
 
 static func _guild_act(e: RefCounted, site: Dictionary, id: String) -> void:
+	e.Goals.helped(e, id)
 	var roll: int = e._roll(100)
 	var help: int = e._c["rivals"]["guild_gift_reinforce"]
 	if roll < help and e._room_at(HOME) > 0:
@@ -280,6 +281,10 @@ static func _guild_act(e: RefCounted, site: Dictionary, id: String) -> void:
 
 
 static func _rival_act(e: RefCounted, site: Dictionary, id: String, now: int) -> void:
+	if site["plan"] == "ground":
+		site["plan"] = ""
+		if e.Field.come(e, id, site, now):
+			return
 	if site["plan"] == "attack":
 		site["plan"] = ""
 		if _may_raid_player(e, site, id, now):
@@ -288,12 +293,15 @@ static func _rival_act(e: RefCounted, site: Dictionary, id: String, now: int) ->
 				site["plan"] = "scout"
 				_send(e, site, "scout", HOME, {})
 				return
-			if full and _dares(e, site):
+			var plan: Array = _raid_plan(e, site) if full else []
+			if not plan.is_empty():
 				_count_raid(e, id, HOME, now)
-				if (String(site["note"]) == "" or int(site["plays_until"]) <= now) and e._roll(2) == 0:
-					site["note"] = "war_note"
-					site["plays_until"] = now + int(e._c["boost_rules"]["plays_s"])
-				_send(e, site, "attack", HOME, _army(e, site, 100, _counters(e, site, site["saw"]["army"])))
+				if e._roll(2) == 0 or plan.size() > 1:  # two who agree on a raid prepare for it
+					for one: Dictionary in plan:
+						if String(one["site"]["note"]) == "" or int(one["site"]["plays_until"]) <= now:
+							one["site"]["note"] = "war_note"
+							one["site"]["plays_until"] = now + int(e._c["boost_rules"]["plays_s"])
+				_raid(e, plan)
 				return
 			if int(site.get("musters", 0)) < int(e._c["rivals"]["musters"]):  # not yet: another batch first
 				var takes: int = _prepare(e, site)
@@ -427,10 +435,11 @@ static func _prepare(e: RefCounted, site: Dictionary) -> int:
 	return _hire(e, site, best[0], batch / int(e._units[best[0]]["supply"]))
 
 
-## Whether the army it would send looks good against what its scout saw, less what has marched out since. Some take worse odds.
-static func _dares(e: RefCounted, site: Dictionary) -> bool:
+## The armies it would raid the player with: its own, and with luck one of a rival from the same region, [{"site", "army"}].
+## Empty unless that looks good against what its scout saw, less what has marched out since. Some take worse odds.
+static func _raid_plan(e: RefCounted, site: Dictionary) -> Array:
 	if not site.has("saw"):
-		return false
+		return []
 	var rules: Dictionary = e._c["rivals"]
 	var needs: int = int(rules["reckless_odds_bp"]) if e._roll(FULL) < int(rules["reckless_bp"]) else int(rules["dare_odds_bp"])
 	var saw: Dictionary = site["saw"].duplicate(true)
@@ -442,8 +451,50 @@ static func _dares(e: RefCounted, site: Dictionary) -> bool:
 	for unit: String in saw["army"]:
 		saw["army"][unit] = int(saw["army"][unit]) * maxi(left, 0) / there
 	saw["army"] = e._clean(saw["army"])
-	var army: Dictionary = _army(e, site, 100, _counters(e, site, saw["army"]))
-	return e._odds(e._attack_stacks(site["owner"], army, "", e.nexus(), false), e._seen_stacks(saw, e.nexus(), true, FULL)) >= needs
+	var plan: Array = [{"site": site, "army": _army(e, site, 100, _counters(e, site, saw["army"]))}]
+	# Only while the player is around to break one of them on its way: a base left for the night faces one army at a time.
+	var around: bool = int(e._s["clock"]) - int(e._s["invasion"]["acted_at"]) < int(e._c["prowl"]["around_s"])
+	var ally: Dictionary = _ally(e, site) if around and e._roll(FULL) < int(rules["joint_bp"]) else {}
+	if not ally.is_empty():
+		plan.append({"site": ally, "army": {}})
+		for one: Dictionary in plan:  # together they bring more than one march could: against towers, a helped base and a warned player
+			one["army"] = _army(e, one["site"], 100, _counters(e, one["site"], saw["army"]), rules["joint_supply_bp"])
+	for one: Dictionary in plan:  # the second meets whoever is left
+		var them: Array = e._seen_stacks(saw, e.nexus(), true, FULL)
+		if e._odds(e._attack_stacks(one["site"]["owner"], one["army"], "", e.nexus(), false), them) >= needs:
+			return plan
+		for stack: Dictionary in them:
+			if stack["kind"] == "unit" and saw["army"].has(stack["id"]):
+				saw["army"][stack["id"]] = int(stack["left"])
+		saw["army"] = e._clean(saw["army"])
+	return []
+
+
+## A rival of the same region who is free to raid the player too, or {}.
+static func _ally(e: RefCounted, site: Dictionary) -> Dictionary:
+	var region: String = e._region(site["x"], site["y"])
+	var able: Array = e._index.around(e._spot(HOME), e._c["rivals"]["raid_tiles"]).filter(func(id: String) -> bool:
+		var other: Dictionary = e._s["sites"][id]
+		return other["kind"] == "rival" and id != site["owner"] and e._region(other["x"], other["y"]) == region and _march_of(e, id).is_empty() \
+			and _may_raid_player(e, other, id, e._s["clock"]))
+	return e._s["sites"][_pick(e, able)] if not able.is_empty() else {}
+
+
+## Sends the raid. Two marches time it so that the second lands right after the first, and either can be broken on its way.
+static func _raid(e: RefCounted, plan: Array) -> void:
+	var now: int = e._s["clock"]
+	var lands: int = 0
+	for one: Dictionary in plan:
+		lands = maxi(lands, now + int(e._travel_s(one["site"]["owner"], "attack", e._spot(one["site"]["owner"]), e._spot(HOME), one["army"])))
+	var before: Dictionary = {}
+	for one: Dictionary in plan:
+		var more: Dictionary = {}
+		if plan.size() > 1:
+			more = {"arrives": lands + (0 if before.is_empty() else int(e._c["rivals"]["joint_gap_s"])), "with": before.get("id", ""), "second": 0 if before.is_empty() else 1}
+		var march: Dictionary = _send(e, one["site"], "attack", HOME, one["army"], more)
+		if not before.is_empty() and not march.is_empty():
+			before["with"] = march["id"]
+		before = march
 
 
 ## The player's scout was seen: some answer with the Ward Note.
