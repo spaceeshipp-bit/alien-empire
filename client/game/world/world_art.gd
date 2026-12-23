@@ -61,7 +61,7 @@ static func color(whose: String) -> Color:
 
 
 static func icon(id: String) -> Texture2D:
-	return Art.texture(DIR + "icons/%s.svg" % id)
+	return Art.texture(DIR + "icons/%s.svg" % ("camp" if id == "hold" else id))  # troops holding a gate camp there
 
 
 ## Whose a site is. owners: site id of a base -> "yours", "guild" or "rival", for camps
@@ -80,6 +80,10 @@ static func whose_site(site: Dictionary, owners: Dictionary) -> String:
 			return owners.get(String(site.get("owner", "")), YOURS)
 		"deposit":
 			return owners.get(String(site.get("owner", "")), NOBODY)
+		"gate":  # the Chorus holds a gate until someone takes it
+			return owners.get(String(site.get("owner", "")), CHORUS)
+		"citadel":
+			return NOBODY
 	return NOBODY
 
 

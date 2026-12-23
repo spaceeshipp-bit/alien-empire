@@ -29,6 +29,11 @@ func _ready() -> void:
 	column.add_child(Ui.button("Performance test", func() -> void:
 		get_tree().change_scene_to_file("res://scenes/perf.tscn")
 	))
+	for look: Array in [["Map, new look", false], ["Map, old look", true]]:  # until a phone has proved the new one
+		column.add_child(Ui.button(look[0], func() -> void:
+			(load("res://scenes/world.gd") as GDScript).set("old_look", look[1])
+			get_tree().change_scene_to_file(EmpireRun.WORLD_SCENE)
+		))
 	column.add_child(Ui.button("Sim tests", func() -> void:
 		get_tree().change_scene_to_file("res://scenes/sim_tests.tscn")
 	))

@@ -124,6 +124,15 @@ func _process(delta: float) -> void:
 			_change(_hold[0], _hold[1])
 
 
+## The parts of the screen its buttons cover.
+func covers() -> Array:
+	var out: Array = (get_node("sides") as Control).get_children().map(func(one: Control) -> Rect2: return one.get_global_rect())
+	for one: Control in _armies.get_children():
+		if one.visible:
+			out.append(one.get_global_rect())
+	return out
+
+
 ## While someone is coming for you the edges of the screen burn red, faster as they get close.
 func set_alarm(on: bool, seconds_left: int) -> void:
 	_alarm.visible = on
@@ -240,7 +249,7 @@ func show_site(site: Dictionary, whose: String, tiles_away: int, orders: Array, 
 	if int(site.get("amount", 0)) > 0:
 		column.add_child(_label(S.t("world.holds", [Clock.number(int(site["amount"]))]), 22))
 	if not holder.is_empty():
-		column.add_child(_label(S.t("world.held_by", [holder]), 22, Palette.RIVAL))
+		column.add_child(_label(S.t("world.held_by." + String(site["kind"]), [holder]), 22, Palette.RIVAL))
 	_add_orders(column, orders, refused)
 
 
@@ -695,12 +704,20 @@ func point_to(spots: Array) -> void:
 	_pointers = spots.filter(func(p: Array) -> bool: return not inside.grow(24.0).has_point(p[1]))
 	_places.clear()
 	for p: Array in _pointers:  # two for the same way stand beside each other
-		var at: Vector2 = _pointer_at(p[1])
-		while _crowded(at):
-			at.y += ARROW * 2.7 if at.y < inside.get_center().y else -ARROW * 2.7
-		_places.append(at)
+		_places.append(_free_place(_pointer_at(p[1]), inside))
 	if before > 0 or not _pointers.is_empty():
 		_arrows.queue_redraw()
+
+
+## The nearest place above or below that no arrow has taken and that can be seen. When there are more
+## arrows than room, the last ones share.
+func _free_place(at: Vector2, inside: Rect2) -> Vector2:
+	var toward: float = 1.0 if at.y < inside.get_center().y else -1.0
+	for i in 2 * _places.size() + 1:
+		var here: Vector2 = at + Vector2(0, ARROW * 2.7 * ceilf(i / 2.0) * (toward if i % 2 == 1 else -toward))
+		if not _crowded(here) and (i == 0 or inside.has_point(here)):
+			return here
+	return at
 
 
 func _crowded(at: Vector2) -> bool:

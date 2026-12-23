@@ -1,6 +1,6 @@
 extends Node2D
 ## The sector map (D-048): send armies out, watch them travel, call them back. This
-## scene joins the map (game/world/world_view.gd) and its panels
+## scene joins the map (game/region/region_view.gd) and its panels
 ## (game/world/world_hud.gd) to the running empire (game/empire_run.gd). The shared
 ## frame (game/base/shell.gd) moves time on and shows resources, alerts and the way back.
 
@@ -9,10 +9,13 @@ const BattleRun := preload("res://game/battle_run.gd")
 const SaveFile := preload("res://game/save_file.gd")
 const S := preload("res://game/strings.gd")
 const Palette := preload("res://art/palette.gd")
-const WorldView := preload("res://game/world/world_view.gd")
+const MapBase := preload("res://game/world/map_base.gd")
+const RegionView := preload("res://game/region/region_view.gd")
+const OldView := preload("res://game/world/world_view.gd")
 const WorldHud := preload("res://game/world/world_hud.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
 const WorldText := preload("res://game/world/world_text.gd")
+const Swarm := preload("res://game/base/swarm.gd")
 const Clock := preload("res://game/world/clock.gd")
 
 const SHELL := "res://game/base/shell.gd"
@@ -21,15 +24,18 @@ const ALARM := 84.0  # the frame's alarm bar, under its resources
 ## What you can do at each kind of site, best first.
 const ORDERS := {
 	"rival": ["attack", "scout"], "nest": ["attack", "scout"], "monster": ["attack", "scout"],
-	"guild": ["reinforce"], "deposit": ["gather", "scout"], "home": ["base"], "rift": ["rift"],
+	"gate": ["attack", "scout"], "guild": ["reinforce"], "deposit": ["gather", "scout"], "home": ["base"], "rift": ["rift"],
 }
+
+## The Developer menu's way back to the old look, until the app restarts.
+static var old_look: bool = false
 
 ## The army sent last, kept on this phone.
 var last_army_path: String = "user://last_army.json"
 var _empire: RefCounted
 var _config: RefCounted
 var _shell: Control
-var _view := WorldView.new()
+var _view: MapBase = OldView.new() if old_look else RegionView.new()
 var _hud := WorldHud.new()
 var _clock: float = 0.0
 var _site: String = ""  # the site the card is about
@@ -54,7 +60,7 @@ func _ready() -> void:
 	move_child(_view, 0)
 	_last_army = _read_last_army()
 	_hud.config = _config
-	_view.setup(_config, _empire.world())
+	_view.setup(_config, _empire.world().merged({"regions": EmpireRun.rules()["map"]["regions"]}))
 	_view.tapped.connect(func(at: Vector2) -> void:
 		if not _hud.tap_pointer(at):
 			_view.pick_at(at)
@@ -114,6 +120,7 @@ func _process(_delta: float) -> void:
 		_shell.set("quiet", _hud.card_open())
 		_hud.low = _shell.call("low") if _shell.has_method("low") else WorldHud.BOTTOM
 		_hud.top = WorldHud.TOP + (0.0 if _view.incoming.is_empty() else ALARM)
+	_view.covered = _hud.covers()
 	_point()
 
 
@@ -134,7 +141,7 @@ func _on_news(events: Array) -> void:
 func _refresh() -> void:
 	var now: int = EmpireRun.now()
 	_view.show_sites(_empire.world())
-	_view.show_marches(_empire.marches(), now)
+	_view.show_marches(_on_the_way(), now)
 	var entries: Array = []
 	for march: Dictionary in _empire.marches():
 		if _view.whose_march(march) == WorldArt.YOURS:
@@ -149,6 +156,25 @@ func _refresh() -> void:
 		_preview()
 
 
+## Every army, and the Chorus's swarm if one is coming for the base.
+func _on_the_way() -> Array:
+	var out: Array = _empire.marches()
+	var swarm: Dictionary = Swarm.coming()
+	if not swarm.is_empty() and _view.sites.has(_view.home_id):
+		var home: Dictionary = _view.sites[_view.home_id]
+		out.append({"id": "swarm", "owner": WorldArt.CHORUS, "order": "attack", "phase": "out", "from": [swarm["x"], swarm["y"]], "to": [home["x"], home["y"]],
+			"path": [[int(swarm["x"]) * 1000, int(swarm["y"]) * 1000], [int(home["x"]) * 1000, int(home["y"]) * 1000]], "from_site": _nest_at(swarm), "to_site": _view.home_id,
+			"departs": swarm["departs"], "arrives": swarm["arrives"], "ends": swarm["arrives"], "army": swarm["army"], "wounded": {}, "load": {}})
+	return out
+
+
+func _nest_at(swarm: Dictionary) -> String:
+	for id: String in _view.sites:
+		if int(_view.sites[id]["x"]) == int(swarm["x"]) and int(_view.sites[id]["y"]) == int(swarm["y"]):
+			return id
+	return ""
+
+
 ## Arrows at the edges: whoever is coming for you first, then your base.
 func _point() -> void:
 	var spots: Array = []
@@ -156,12 +182,14 @@ func _point() -> void:
 	for id: Variant in _view.incoming:
 		var march: Dictionary = _view.find_march(id)
 		var at: Vector2 = _view.where(march, _clock)
-		spots.append([at, _view.to_screen(at), Palette.DANGER, "danger", Clock.ticking(maxi(0, int(march["arrives"]) - now)), int(march["arrives"]) - now])
+		spots.append([at, _view.sign_at(at), Palette.DANGER, "danger", Clock.ticking(maxi(0, int(march["arrives"]) - now)), int(march["arrives"]) - now, march["owner"] != WorldArt.CHORUS])
 	if _view.sites.has(_view.home_id):
 		var home: Vector2 = _view.spot_of(_view.home_id)
-		spots.append([home, _view.to_screen(home), Palette.YOU, "home", ""])
+		spots.append([home, _view.sign_at(home), Palette.YOU, "home", ""])
 	_hud.point_to(spots)
-	_hud.set_alarm(not _view.incoming.is_empty(), spots[0][5] if not _view.incoming.is_empty() else 0)
+	# The screen reddens for an attack that can take something; for a swarm the alarm bar is enough
+	var raids: Array = spots.filter(func(one: Array) -> bool: return one[3] == "danger" and one[6])
+	_hud.set_alarm(not raids.is_empty(), raids[0][5] if not raids.is_empty() else 0)
 
 
 # --- Cards ---------------------------------------------------------------------------------
@@ -191,6 +219,8 @@ func open_site(id: String) -> void:
 	var orders: Array = ORDERS.get(site["kind"], ["attack", "scout"] if whose == WorldArt.RIVAL else [])
 	if site["kind"] == "deposit" and not holder.is_empty():
 		orders = ["attack", "scout"] if _view.whose_march(holder) == WorldArt.RIVAL else []
+	elif site["kind"] == "gate" and not holder.is_empty() and _view.whose_march(holder) == WorldArt.GUILD:
+		orders = ["reinforce"]
 	var refused: Dictionary = {}
 	for order: String in orders:
 		if order not in ["base", "rift"]:
@@ -203,11 +233,11 @@ func open_site(id: String) -> void:
 	_uncover(_view.spot_of(id))
 
 
-## The army resting at a camp or working a deposit, or {}.
+## The army resting at a camp or a gate or working a deposit, or {}.
 func _holder(site: Dictionary) -> Dictionary:
-	if site["kind"] in ["camp", "deposit"]:
+	if site["kind"] in ["camp", "deposit", "gate"]:
 		for march: Dictionary in _empire.marches():
-			if march["phase"] == "busy" and march["order"] in ["camp", "gather"] and int(march["to"][0]) == int(site["x"]) and int(march["to"][1]) == int(site["y"]):
+			if march["phase"] == "busy" and march["order"] in ["camp", "gather", "hold"] and int(march["to"][0]) == int(site["x"]) and int(march["to"][1]) == int(site["y"]):
 				return march
 	return {}
 
@@ -220,7 +250,7 @@ func open_ground(tile: Vector2i) -> void:
 	_tile = tile
 	_hud.show_ground(tile, _tiles_away(tile))
 	_view.pick_tile(tile)
-	_uncover((Vector2(tile) + Vector2(0.5, 0.5)) * WorldView.TILE)
+	_uncover(_view.spot_at(tile))
 
 
 func open_march(id: Variant) -> void:
@@ -232,7 +262,7 @@ func open_march(id: Variant) -> void:
 	_hud.show_march(march, _view.whose_march(march), _view.incoming.has(id), _place(march, "from"), _place(march, "to"),
 			WorldArt.leader(_config, march.get("army", {})), EmpireRun.now())
 	_view.pick_march(id)
-	_view.show_marches(_empire.marches(), EmpireRun.now())
+	_view.show_marches(_on_the_way(), EmpireRun.now())
 	_uncover(_view.where(march, _clock))
 
 
@@ -250,7 +280,7 @@ func choose_army(order: String) -> void:
 	var target: String = S.t("world.ground_at", [_tile.x, _tile.y, _tiles_away(_tile)]) if _site.is_empty() else WorldText.site_name(_view.sites[_site])
 	_hud.show_army(order, target, home, _last_army, _empire.commanders().filter(func(one: Dictionary) -> bool: return String(one["busy"]).is_empty()))
 	_preview()
-	_uncover(_view.spot_of(_site) if not _site.is_empty() else (Vector2(_tile) + Vector2(0.5, 0.5)) * WorldView.TILE)
+	_uncover(_view.spot_of(_site) if not _site.is_empty() else _view.spot_at(_tile))
 
 
 func _preview() -> void:
@@ -280,7 +310,10 @@ func _risks(said: Dictionary) -> Array:
 		left += (int(troops.get(id, {}).get("home", 0)) - int(_hud.army.get(id, 0))) * _config.unit(id).supply
 	var soonest: int = 0
 	for id: Variant in _view.incoming:
-		var lands: int = int(_view.find_march(id)["arrives"])
+		var one: Dictionary = _view.find_march(id)
+		var lands: int = int(one["arrives"])
+		if one["order"] != "attack":  # after an army of yours, not your base
+			continue
 		soonest = lands if soonest == 0 else mini(soonest, lands)
 	if soonest > 0:
 		out.append([S.t("world.risk.attacked", [Clock.ticking(maxi(0, soonest - now)), left]), Palette.DANGER])

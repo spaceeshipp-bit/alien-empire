@@ -16,6 +16,8 @@ static func site_name(site: Dictionary) -> String:
 			return S.t("enemy." + WorldArt.monster(site))
 		"nest", "rift", "camp":
 			return S.t("world.kind." + site["kind"])
+		"citadel":
+			return S.t("world." + String(site["id"]))
 	return given if not given.is_empty() else S.t("world.kind." + site["kind"])
 
 
@@ -23,6 +25,8 @@ static func site_name(site: Dictionary) -> String:
 static func whose(site: Dictionary, side: String) -> String:
 	if site["kind"] == "rival":
 		return S.t("world.rival_ai")  # rivals run by the game are never passed off as people
+	if site["kind"] == "citadel":
+		return S.t("world.sealed")
 	if side == WorldArt.NOBODY:
 		return S.t("world.whose.nobody")
 	return S.t("world.whose." + side)

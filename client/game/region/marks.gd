@@ -1,109 +1,174 @@
 extends Node2D
-## Names, times and signs on the region: thin lines, small letters, one color and one shape for
-## each side. Nothing here is cute, and no color stands alone.
+## Names, times and signs on the map: thin lines, small letters, one color and one shape for each side.
+## Nothing here is cute, no color stands alone, and no sign covers another.
 
 const Lens := preload("res://game/region/lens.gd")
 const Places := preload("res://game/region/places.gd")
 const Columns := preload("res://game/region/columns.gd")
+const Ink := preload("res://game/region/ink.gd")
 const Clock := preload("res://game/world/clock.gd")
 const Palette := preload("res://art/palette.gd")
 
 const SIDES: Dictionary = {"yours": Color(0.45, 0.86, 1.0), "guild": Color(0.42, 0.92, 0.6), "rival": Color(1.0, 0.62, 0.25), "chorus": Color(0.82, 0.55, 1.0), "": Color(0.80, 0.78, 0.74), "gate": Color(1.0, 0.82, 0.42)}
 const INK := Color(0.02, 0.02, 0.035, 0.82)
+const PX := 16
+const TALL := 23.0
+## What is named first when there's no room for all.
+const RANK: Dictionary = {"home": 0, "citadel": 1, "camp": 2, "rival": 3, "guild": 3, "gate": 3, "nest": 4, "deposit": 5, "rift": 5, "monster": 6}
 
 var lens: Lens
 var places: Places
 var armies: Array = []
-var chosen: int = -1  # of places.sites
-var _points := PackedVector2Array()
-var _colors := PackedColorArray()
-var _order := PackedInt32Array()
-var _words: Array = []  # [where, words]
+var regions: Array = []  # [middle, name]
+var fights: Array = []  # what being fought over covers
+var chosen: String = ""  # a place's id
+var army: Variant = null  # or an army's
+var tile: Variant = null  # or the middle of a tile
+static var _widths: Dictionary = {}  # words and size -> pixels
+var _ink := Ink.new()
+var _words: Array = []  # [where, words, size, color]
+var _taken: Array = []
 
 
 func _draw() -> void:
-	var font: Font = ThemeDB.fallback_font
 	var window: Rect2 = get_viewport_rect()
-	var taken: Array = []
-	_points.clear()
-	_colors.clear()
-	_order.clear()
+	_taken.clear()
+	_taken.append_array(fights)
 	_words.clear()
-	if chosen >= 0:
-		_ring(places.sites[chosen])
-	for army: Dictionary in armies:  # armies first: their times matter most
-		var here: Array = Columns.along(army["path"], army["gone"])
-		var at: Vector2 = lens.to_screen(here[0])
-		if lens.nearness(here[0]) < 0.3 or not window.has_point(at):
+	if places.sites.has(chosen):
+		var site: Dictionary = places.sites[chosen]
+		_ring(site["at"], Places.width(site) * 0.56, SIDES[site["side"]])
+	elif tile != null:
+		_ring(tile, 84.0, SIDES["yours"])
+	var order: Array = armies.filter(func(one: Dictionary) -> bool: return not one.get("hidden", false))
+	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _urgent(a) > _urgent(b))
+	for one: Dictionary in order:  # armies first: their times matter most
+		var spot: Vector2 = one["at"]
+		var at: Vector2 = lens.to_screen(spot)
+		if lens.nearness(spot) < 0.27 or not window.has_point(at):
 			continue
-		var color: Color = Palette.DANGER if army.get("danger", false) else SIDES[army["side"]]
-		var top: Vector2 = at - Vector2(0, 44)
-		_box(Rect2(at.x - 0.75, top.y + 9.0, 1.5, 23.0), Color(color, 0.8))
-		_plate(font, top, army["side"], color, Clock.ticking(int(army["left"])), 16, taken, army.get("danger", false))
-	for i in range(places.sites.size() - 1, -1, -1):  # near ones first
-		var site: Dictionary = places.sites[i]
+		var color: Color = Palette.DANGER if one["danger"] else SIDES[one["side"]]
+		var picked: bool = army != null and one["id"] == army
+		if picked:
+			_ring(spot, 90.0, color)
+		var words: String = Clock.ticking(int(one["left"])) if int(one["left"]) > 0 else ""
+		var lift: float = 44.0
+		if one["busy"]:
+			lift = 58.0
+		var box: Rect2 = _plate(at, [Vector2(0, -lift), Vector2(0, -lift - 26), Vector2(52, -lift + 8), Vector2(-52, -lift + 8)], "danger" if one["danger"] else one["side"], color, words + ("  " + one["words"] if picked else ""), one["danger"] or picked)
+		if box.has_area():
+			_ink.box(Rect2(at.x - 0.75, box.end.y, 1.5, maxf(0.0, at.y - 12.0 - box.end.y)), Color(color, 0.8))
+	var near: Array = places.shown.duplicate()
+	for site: Dictionary in near:  # nothing is written across your own base
+		if site["kind"] == "home":
+			var wide: float = places.wide(site)
+			_taken.append(Rect2(lens.to_screen(site["at"]) - Vector2(wide * 0.36, wide * 0.3), Vector2(wide * 0.72, wide * 0.6)))
+	near.reverse()
+	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _rank(a) < _rank(b))
+	for site: Dictionary in near:
 		var size: float = places.wide(site)
 		var at: Vector2 = lens.to_screen(site["at"])
 		if size < 34.0 or not window.grow(-8.0).has_point(at):
 			continue
 		var side: String = "gate" if site["kind"] == "gate" and site["side"] == "" else site["side"]
-		var words: String = site["name"] if size > 66.0 or i == chosen else ""
-		var level: String = str(site["level"]) if int(site.get("level", 0)) > 0 else ""
-		_plate(font, at + Vector2(0, size * 0.36 + 12.0), side, SIDES[side], (level + "  " + words).strip_edges(), 16, taken)
-	# All shapes are one draw and all letters another, however many signs there are
-	if not _order.is_empty():
-		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _order, _points, _colors)
+		var level: String = str(site["level"]) if int(site["level"]) > 0 and site["kind"] != "citadel" else ""
+		var must: bool = site["id"] == chosen or site["kind"] in ["home", "citadel"]
+		var words: String = site["name"] if must or size > (66.0 if RANK[site["kind"]] < 4 else 128.0) else ""
+		size = minf(size, 110.0) if site["kind"] == "citadel" else size
+		var ways: Array = [Vector2(0, size * 0.36 + 12), Vector2(0, size * 0.36 + 38), Vector2(0, -size * 0.42 - 6), Vector2(size * 0.42 + 30, 0), Vector2(-size * 0.42 - 30, 0)]
+		if not _plate(at, ways, side, SIDES[side], (level + "  " + words).strip_edges(), must).has_area() and not words.is_empty():
+			_plate(at, ways, side, SIDES[side], level, false)
+	_name_regions(window)
+	_ink.flush(self)
+	var font: Font = ThemeDB.fallback_font
 	for one: Array in _words:
-		draw_string(font, one[0], one[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.93, 0.93, 0.95))
+		draw_string(font, one[0], one[1], HORIZONTAL_ALIGNMENT_LEFT, -1, one[2], one[3])
 
 
-func _box(at: Rect2, color: Color) -> void:
-	_shape([at.position, Vector2(at.end.x, at.position.y), at.end, Vector2(at.position.x, at.end.y)], color)
+static func _urgent(one: Dictionary) -> int:
+	return 2 if one["danger"] else 1 if one["side"] == "yours" else 0
 
 
-## A filled shape without dents.
-func _shape(points: PackedVector2Array, color: Color) -> void:
-	var from: int = _points.size()
-	_points.append_array(points)
-	for i in points.size():
-		_colors.append(color)
-	for i in range(1, points.size() - 1):
-		_order.append_array([from, from + i, from + i + 1])
+func _rank(site: Dictionary) -> float:
+	return -1.0 if site["id"] == chosen else float(RANK[site["kind"]]) + (0.0 if site["side"] == "yours" else 0.4) - lens.nearness(site["at"])
 
 
-## A closed line with soft edges.
-func _outline(points: PackedVector2Array, wide: float, color: Color) -> void:
-	var clear := Color(color, 0.0)
-	for i in points.size():
-		var a: Vector2 = points[i]
-		var b: Vector2 = points[(i + 1) % points.size()]
-		var side: Vector2 = (b - a).normalized().orthogonal()
-		var along: Vector2 = (b - a).normalized() * wide * 0.4
-		var from: int = _points.size()
-		for one: Array in [[-wide / 2.0 - 0.8, clear], [-wide / 2.0, color], [wide / 2.0, color], [wide / 2.0 + 0.8, clear]]:
-			_points.append_array([a - along + side * float(one[0]), b + along + side * float(one[0])])
-			_colors.append_array([one[1], one[1]])
-		for k in 3:
-			var at: int = from + k * 2
-			_order.append_array([at, at + 1, at + 2, at + 1, at + 3, at + 2])
+## The region's name lies wide over its land, seen from farther up.
+func _name_regions(window: Rect2) -> void:
+	var clear: float = smoothstep(0.62, 0.5, lens.zoom)
+	for one: Array in regions:
+		var at: Vector2 = lens.to_screen(one[0])
+		var near: float = lens.nearness(one[0])
+		if clear <= 0.0 or near < 0.22 or not window.grow(100.0).has_point(at):
+			continue
+		var px: int = int(clampf(52.0 * near, 15.0, 34.0))
+		var words: String = String(one[1]).to_upper()
+		var gap: float = px * 0.42
+		var wide: float = _wide(words, px) + gap * (words.length() - 1)
+		var box := Rect2(at - Vector2(wide / 2.0, px * 0.7), Vector2(wide, px * 1.4))
+		if _is_taken(box):
+			continue
+		_taken.append(box)
+		var x: float = box.position.x
+		for letter: String in words:
+			_words.append([Vector2(x, at.y + px * 0.35), letter, px, Color(0.92, 0.88, 0.96, 0.62 * clear)])
+			x += _wide(letter, px) + gap
 
 
-## One line of text beside its side's sign, over a thin rule in the side's color.
-func _plate(font: Font, at: Vector2, side: String, color: Color, words: String, px: int, taken: Array, danger: bool = false) -> void:
-	var wide: float = 24.0 + (font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 8.0 if not words.is_empty() else 0.0)
-	var box := Rect2(at - Vector2(wide / 2.0, 11), Vector2(wide, 23))
-	for other: Rect2 in taken:
+func _is_taken(box: Rect2) -> bool:
+	for other: Rect2 in _taken:
 		if box.intersects(other):
-			box.position.y = other.end.y + 3.0
-	taken.append(box)
-	_box(box, Color(0.22, 0.02, 0.03, 0.9) if danger else INK)
-	_box(Rect2(box.position + Vector2(0, box.size.y - 1.5), Vector2(box.size.x, 1.5)), Color(color, 0.95))
-	_sign(box.position + Vector2(13, 11), 6.0, "danger" if danger else side, color)
+			return true
+	return false
+
+
+## How wide words are; measuring them anew each frame costs more than drawing them.
+static func _wide(words: String, px: int) -> float:
+	var key: int = hash(words) * 100 + px
+	if not _widths.has(key):
+		if _widths.size() > 3000:
+			_widths.clear()
+		_widths[key] = ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return _widths[key]
+
+
+## One line of text beside its side's sign, over a thin rule in the side's color, at the first of
+## these places where it covers nothing. Returns where it went, or an empty box. must: it takes the
+## first place if there is none.
+func _plate(at: Vector2, ways: Array, side: String, color: Color, words: String, must: bool) -> Rect2:
+	var wide: float = 24.0 + (_wide(words, PX) + 8.0 if not words.is_empty() else 0.0)
+	var box := Rect2()
+	for way: Vector2 in ways:
+		var here := Rect2(at + way - Vector2(wide / 2.0 - signf(way.x) * (wide / 2.0 - 24.0), 11), Vector2(wide, TALL))
+		if not _is_taken(here.grow(2.0)):
+			box = here
+			break
+	if not box.has_area():
+		if not must:
+			return box
+		box = Rect2(at + (ways[0] as Vector2) - Vector2(wide / 2.0, 11), Vector2(wide, TALL))
+		while _is_taken(box):
+			box.position.y += TALL + 2.0
+	_taken.append(box)
+	_ink.box(box, Color(0.22, 0.02, 0.03, 0.9) if side == "danger" else INK)
+	_ink.box(Rect2(box.position + Vector2(0, TALL - 1.5), Vector2(wide, 1.5)), Color(color, 0.95))
+	_sign(box.position + Vector2(13, 11), 6.0, side, color)
 	if not words.is_empty():
-		_words.append([box.position + Vector2(25, 11 + px * 0.36), words])
+		_words.append([box.position + Vector2(25, 11 + PX * 0.36), words, PX, Color(0.93, 0.93, 0.95)])
+	return box
 
 
 func _sign(at: Vector2, r: float, side: String, color: Color) -> void:
+	var points: PackedVector2Array = sign_of(side, r)
+	for i in points.size():
+		points[i] += at
+	if side == "yours" or side == "danger":
+		_ink.shape(points, color)
+	_ink.outline(points, 1.6, color)
+
+
+## The shape that stands for a side.
+static func sign_of(side: String, r: float) -> PackedVector2Array:
 	var points := PackedVector2Array()
 	match side:
 		"yours":
@@ -123,18 +188,15 @@ func _sign(at: Vector2, r: float, side: String, color: Color) -> void:
 				points.append(Vector2.from_angle(TAU * i / 14.0) * r * 0.95)
 		_:
 			points = [Vector2(-r, -r * 0.8), Vector2(r, -r * 0.8), Vector2(r, r * 0.8), Vector2(-r, r * 0.8)]
-	for i in points.size():
-		points[i] += at
-	if side == "yours" or side == "danger":
-		_shape(points, color)
-	_outline(points, 1.6, color)
+	return points
 
 
-## A thin broken ring on the ground around the chosen place.
-func _ring(site: Dictionary) -> void:
-	var r: float = float(Places.LOOKS[site["kind"]][1]) * 0.56
+## A thin broken ring on the ground around what's chosen.
+func _ring(at: Vector2, r: float, color: Color) -> void:
 	for part in 4:
-		var line := PackedVector2Array()
+		var before := Vector2.INF
 		for i in 13:
-			line.append(lens.to_screen(site["at"] + Vector2.from_angle(TAU * (part + 0.1 + i / 15.0) / 4.0) * r))
-		draw_polyline(line, Color(SIDES[site["side"]], 0.95), 2.5, true)
+			var here: Vector2 = lens.to_screen(at + Vector2.from_angle(TAU * (part + 0.1 + i / 15.0) / 4.0) * r)
+			if before != Vector2.INF:
+				_ink.line(before, here, 2.5, Color(color, 0.95))
+			before = here
