@@ -241,6 +241,25 @@ A weakness the model found on the way: in the field, at equal strength, only 3 o
 - **The night.** The cap at `1a862ab` counts loot taken at home. The limit of 8 means everything lost while away for over an hour: at home and out there, loot and the cost of troops killed. Asked for: `fairness.away_loss_max_h` 8 counting all of that, after which rivals pick no new target of ours until the player acts.
 - **Ambushes** lose 60% to 80% because the pace player sends 80% of whatever is home at every hostile march, and the game shows no odds for an ambush (`preview` returns none). Asked for: odds for an ambush when the march has been seen, the pace player ambushing only at odds of 1.2 or better with a counter army, and escorts of two unit kinds so that scouting finds the answer. Target: 70% or more of ambushes sent are won.
 
+## 0f. Research Lab: the first levels are thin (proposal, not to be built until the coordinator says)
+
+Worked out on paper; nothing was run. As built, a node's first level takes about 4 hours and gives +1%. In week one a 4-hour player finishes about 31 researches (all 12 nodes to level 2, 7 to level 3): each unit pair is +2% to +3% by day 7, and day 1 sees one research finish.
+
+The build prompt fixes 10 levels, cost and time growing 1.35 a level, and level n needing Lab 2n. It does not say what a level is worth.
+
+| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Total |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Worth now | 1% | 1% | 1% | 1% | 1% | 1% | 1% | 1% | 1% | 1% | 10% |
+| Worth, proposed | 2.5% | 2% | 1.5% | 1% | 1% | 0.5% | 0.5% | 0.5% | 0.25% | 0.25% | 10% |
+| Hours now (prompt) | 4.0 | 5.4 | 7.3 | 9.8 | 13.3 | 17.9 | 24.2 | 32.7 | 44.1 | 59.6 | 218 |
+| Hours, proposed | 1 | 2 | 4 | 8 | 13.3 | 17.9 | 24.2 | 32.7 | 44.1 | 71.1 | 218 |
+
+- **Worth more early** stays inside the prompt. The total at level 10 and the soft cap are unchanged. At the levels reachable now it gives everyone more: 8.5% a node at level 6 against 6%. Rivals get the same 70% share, so nobody gains on anybody.
+- **Quicker early** departs from the prompt's 1.35 on time for levels 1 to 4 and 10, so **the owner decides**. Total queue time to level 10 is the same.
+- **Day 1 to 7 with both:** day 1 has three or four researches done at +2.5% each instead of one at +1%; by day 7 all 12 nodes are at level 3, +6% each instead of +2% to +3%. The queue is then held back by the Lab's level, not by time, about half of week one.
+- **Pace:** research is not something the Nexus waits for, so the Nexus is not slowed directly. But the first level costs 16 hours of a Nexus 2 colony's production, and quick levels let a player spend that much sooner, against builders. **Not measured**; it needs a pace run.
+- **To check before building:** the strength gap for 3 Nexus levels (20% to 35%) with 2.5% steps early.
+
 ## 1. How it is measured
 
 | Tool | What it does | Time |
