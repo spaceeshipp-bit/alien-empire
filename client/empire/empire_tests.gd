@@ -35,6 +35,7 @@ static func run(expect: Callable) -> void:
 	_goals(expect)
 	_guilds(expect)
 	_wars(expect)
+	_siege_report(expect)
 	_random_player(expect)
 	_world_roads(expect)
 	_gates(expect)
@@ -911,6 +912,33 @@ static func _guilds(expect: Callable) -> void:
 	expect.call([e.fortify(camp["id"]), e.fortify(camp["id"]), e.fortify(camp["id"])], ["", "", "max_level"], "three at most")
 
 
+## In a line with guildmates, the report has the line's losses in its rows and ours apart.
+static func _siege_report(expect: Callable) -> void:
+	var e: RefCounted = _grown(12)
+	_quiet(e)
+	var war: Dictionary = e.Wars.of(e, "war_voice")
+	war["state"] = "open"
+	war["closes_at"] = NOW + HOUR
+	war["next_at"] = NOW + HOUR
+	war["cap"] = 4000
+	war["left"] = 4000
+	war["units_max"] = {"skimmer": 40}
+	war["units"] = {"skimmer": 40}
+	e._s["units"]["trooper_squad"]["home"] = 100
+	var mate: String = _site(e, "guild")["id"]
+	e._site(mate)["units"] = {"trooper_squad": 60}
+	for who: Array in [["home", 20], [mate, 60]]:
+		var march: Dictionary = e._depart(who[0], "siege", e._spot("war_voice"), "war_voice", {"trooper_squad": who[1]})
+		march["phase"] = "busy"
+		e._index.march(march["id"])
+	for i in 2:
+		e.Wars._round(e, "war_voice", war, NOW)
+	var report: Dictionary = e.reports()[0]
+	var row: Dictionary = report["sides"]["you"]["trooper_squad"]
+	var own: Array = [int(report["own"]["lost"].get("trooper_squad", 0)), int(report["own"]["wounded"].get("trooper_squad", 0))]
+	expect.call([row["sent"], own[0] + own[1] > 0, int(row["wounded"]) > own[1], int(row["lost"]) - int(row["wounded"]) > own[0], own[0] + own[1] <= 20], [80, true, true, true, true], "whole line in the rows, ours apart")
+
+
 ## A throne falls after three windows at the soonest, to the guild that did the most, and is harder to keep each time.
 static func _wars(expect: Callable) -> void:
 	var e: RefCounted = _grown(12)
@@ -935,7 +963,7 @@ static func _wars(expect: Callable) -> void:
 	hold["ends"] = opens + 30 * DAY
 	e._index.march(hold["id"])
 	war["units"] = {}
-	war["units_max"] = {"brute": 0}
+	war["units_max"] = {"skimmer": 0}
 	expect.call(e.send("siege", "war_voice", {"trooper_squad": 25}), "", "with one we go")
 	var line: Dictionary = e.marches()[-1]
 	var windows: int = 0
