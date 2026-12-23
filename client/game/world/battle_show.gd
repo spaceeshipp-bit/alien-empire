@@ -188,6 +188,12 @@ func _draw_over() -> void:
 		_draw_result()
 
 
+## What its plate covers, for others to stay clear of.
+func plate() -> Rect2:
+	var top: float = minf(minf(_sides[0]["at"].y, _sides[1]["at"].y), -40.0) - 48.0
+	return Rect2(position + Vector2(-125, top - 74) * scale, Vector2(250, 74) * scale)
+
+
 ## A dark plate over the higher of the two armies.
 func _plate(wide: float, tall: float, edge: Color) -> Rect2:
 	var top: float = minf(minf(_sides[0]["at"].y, _sides[1]["at"].y), -40.0) - 48.0

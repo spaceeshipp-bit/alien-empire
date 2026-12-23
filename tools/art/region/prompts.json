@@ -1,83 +1,121 @@
 {
-  "about": "What made the AI pictures of the region, so they can be made again or replaced. Made with Higgsfield (Nano Banana 3), with docs/art/concept/world_region.jpg as the style reference.",
-  "pictures": {
-    "home": {
-      "job": "9b2c1a80-c3a0-448e-a281-3ff3ad8ab05b",
-      "resolution": "1k",
-      "aspect_ratio": "1:1",
-      "prompt": "Isolated game map sprite on a fully transparent background: the grey military colony fortress from the bottom of the reference picture, alone. Two rings of octagonal concrete and steel walls with gun towers, hangars, tanks and barracks inside, a cyan glowing reactor in the middle. Same realistic rendering, materials and scale of detail as the reference. Orthographic view from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of dark dusty ground that breaks up into loose gravel at its rim. No sky, no landscape, no ravine, no text."
-    },
-    "rival": {
-      "job": "6dd2eeb6-9cc8-4a91-986d-d4e28395ed4f",
-      "resolution": "1k",
-      "aspect_ratio": "1:1",
-      "prompt": "Isolated game map sprite on a fully transparent background: the hostile rival fortress with orange lights from the upper right of the reference picture, alone. A heavy stepped industrial keep with smoking chimneys, thick rust-dark angular walls, orange windows and fire pits, war machines in the yard. Same realistic rendering and materials as the reference. Orthographic view from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of dark dusty ground that breaks up into loose gravel at its rim. No sky, no landscape, no ravine, no text."
-    },
-    "guild": {
-      "job": "2e93c930-d72e-4c59-8c87-b8bf4db6da35",
-      "resolution": "1k",
-      "aspect_ratio": "1:1",
-      "prompt": "Isolated game map sprite on a fully transparent background: the allied fortress with green lights from the left of the reference picture, alone. A square-cornered fortified airfield base with thick grey walls, corner towers with green beacons, landing pads, a command building with antennas. Same realistic rendering and materials as the reference. Orthographic view from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of dark dusty ground that breaks up into loose gravel at its rim. No sky, no landscape, no ravine, no text."
-    },
-    "mine": {
-      "job": "03a45b89-9b62-48f2-a1dd-9576851d734c",
-      "resolution": "1k",
-      "aspect_ratio": "1:1",
-      "prompt": "Isolated game map sprite on a fully transparent background: an open pit ore mine like the one in the reference picture, alone. Terraced round pit dug into dark basalt, excavator cranes and drills at work with welding sparks, piles of shiny silver alloy ore around the rim, haul trucks. Same realistic rendering and materials as the reference. Orthographic view from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left. The ground around the pit is dark brown-grey dust that breaks up into loose gravel at an irregular rim. No sky, no landscape, no text."
-    },
-    "nest": {
-      "job": "11ea5fbe-0881-4be5-9fec-d8aed6dd0ff3",
-      "resolution": "1k",
-      "aspect_ratio": "1:1",
-      "prompt": "Isolated game map sprite on a fully transparent background: the alien crystal nest from the right of the reference picture, alone. A ring of jagged violet crystal spires around a burning orange core caged in dark ribs, broken basalt heaved up around it. Same realistic rendering and materials as the reference, menacing. Orthographic view from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of dark broken rock that breaks up into loose gravel at its rim. No sky, no landscape, no text."
-    },
-    "camp": {
-      "job": "33d2d1db-7ae8-4005-999d-61746f4624e7",
-      "resolution": "1k",
-      "aspect_ratio": "1:1",
-      "prompt": "Isolated game map sprite on a fully transparent background: the military field camp from the right of the reference picture, alone. A few olive canvas tents, parked armored trucks, supply crates, a radio mast, sandbags and a low spiked barricade. Same realistic rendering and materials as the reference. Orthographic view from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of brown dust that breaks up into loose gravel at its rim. No sky, no landscape, no text."
-    },
-    "gate": {
-      "job": "1162a8db-7b07-4ce7-b035-1277734841e8",
-      "resolution": "1k",
-      "aspect_ratio": "1:1",
-      "prompt": "Isolated game map sprite on a fully transparent background: an ancient alien relic gate, a huge upright weathered golden ring held by two dark stone buttresses on a round stepped platform, faint golden light inside the ring and engraved lines glowing. Same realistic rendering and mood as the reference picture. View from 45 degrees above, slightly turned, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of dark dusty ground that breaks up into loose gravel at its rim. No sky, no landscape, no text."
-    },
-    "ground": {
-      "job": "83373abb-2411-4b62-aa8f-b5d1637bf637",
-      "resolution": "1k",
-      "aspect_ratio": "1:1",
-      "prompt": "Seamless tileable texture for a game: only the bare dark basalt plateau ground of the reference picture, seen straight from above, flat and even. Large calm smooth slabs of charcoal grey volcanic rock with a few long thin cracks between slabs and soft patches of dark brown-grey dust in the low places. Low contrast, matte, quiet, no pebbles noise, no big rocks, no cliffs, no craters, no roads, no objects. Same even brightness everywhere from edge to edge, soft light from the upper left. No text, no border."
-    },
-    "cliff": {
-      "job": "1d92426c-d651-4be7-bbdf-ba6b448434f1",
-      "resolution": "1k",
-      "aspect_ratio": "1:1",
-      "prompt": "Seamless tileable texture for a game: a sheer basalt cliff wall as in the canyons of the reference picture, seen straight from the front, filling the whole picture edge to edge. Tall massive vertical blocks and buttresses of dark grey rock with deep vertical fissures, broken ledges and chipped edges, realistic and detailed. Even flat lighting from the upper left, no sky, no ground, no fog, no glow, no purple. Same brightness from top to bottom and left to right. No text, no border."
-    },
-    "sky": {
-      "job": "6b15d519-c5f1-4dee-9684-a145459296dc",
-      "resolution": "2k",
-      "aspect_ratio": "21:9",
-      "prompt": "Wide panorama of only the far horizon and stormy sky of the reference picture, with no tower, no citadel, no crystals and no buildings at all. Heavy dark layered storm clouds above, a pale warm lilac-grey glow along the horizon, layers of distant flat-topped mesas fading into bright lilac-grey haze, banks of low mist in front of them. The lowest quarter of the picture is only soft pale lilac-grey mist. Same realistic rendering, wide, empty, tense. No text."
-    },
-    "war": {
-      "job": "b472ec0d-c9fe-4a88-9801-35d2d39ee0ab",
-      "resolution": "1k",
-      "aspect_ratio": "3:4",
-      "prompt": "Isolated game sprite on a fully transparent background: a colossal hostile alien citadel seen from far away at eye level, alone. A jagged mass of dark red-black obsidian spikes and broken blades around a burning red-orange heart, with a thin red beam rising from its top. It stands on a rough dark rock base. Same realistic rendering as the reference, sun from the upper left. No sky, no landscape, no mist, no text."
-    },
-    "ward": {
-      "job": "cc6343fe-9a59-4cfe-87ef-863b11dbdef9",
-      "resolution": "1k",
-      "aspect_ratio": "3:4",
-      "prompt": "Isolated game sprite on a fully transparent background: a colossal serene alien citadel seen from far away at eye level, alone. Tall smooth curved pale blue-white stone and glass towers, rounded and flowing like polished shells, nested around a cold white-blue shining heart, with a thin pale blue beam rising from its top. It stands on a rough dark rock base. Same realistic rendering as the reference, sun from the upper left. No sky, no landscape, no mist, no text."
-    },
-    "rocks": {
-      "job": "1212e79a-8613-48fd-bb71-98b803df789f",
-      "resolution": "1k",
-      "aspect_ratio": "1:1",
-      "prompt": "Isolated game map sprites on a fully transparent background, four separate pieces of dark basalt landscape in a two by two grid with wide empty space between them: top left a jagged rocky ridge, top right a cluster of big broken boulders, bottom left a shallow round impact crater with a low rim, bottom right a single craggy rock spire with rubble. Same realistic rendering and dark charcoal rock as the reference. Orthographic view from 45 degrees above, sun from the upper left, soft contact shadow to the lower right, each standing on a thin irregular patch of dark dust. No sky, no text, no lines between them."
-    }
+ "about": "What made the AI pictures of the region, so they can be made again or replaced. Made with Higgsfield (Nano Banana 3 unless a picture names another model), with docs/art/concept/world_region.jpg as the style reference.",
+ "pictures": {
+  "home": {
+   "job": "9b2c1a80-c3a0-448e-a281-3ff3ad8ab05b",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprite on a fully transparent background: the grey military colony fortress from the bottom of the reference picture, alone. Two rings of octagonal concrete and steel walls with gun towers, hangars, tanks and barracks inside, a cyan glowing reactor in the middle. Same realistic rendering, materials and scale of detail as the reference. Orthographic view from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of dark dusty ground that breaks up into loose gravel at its rim. No sky, no landscape, no ravine, no text."
+  },
+  "rival": {
+   "job": "277e07ce-8a7d-4fd4-abd3-b758125d8c7c",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprite on a fully transparent background: the hostile rival fortress with orange lights from the upper right of the reference picture, alone. A tall massive industrial keep that towers over its walls, stepped and slab-sided, with high smoking chimneys, thick rust-dark angular walls, orange lit windows and fire pits, war machines at its gate. Same realistic rendering and materials as the reference. Orthographic view from low, only 30 degrees above the ground, so the front walls and the tall keep are seen from the front and stand up high, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of dark dusty ground that breaks up into loose gravel at its rim. No sky, no landscape, no ravine, no text."
+  },
+  "guild": {
+   "job": "91231e4c-7a81-49cb-ad55-1a1136246fad",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprite on a fully transparent background: the allied fortress with green lights from the left of the reference picture, alone. A square-cornered fortified base with thick grey walls, tall corner towers with green beacons, a high command tower with antennas and a landing pad. Same realistic rendering and materials as the reference. Orthographic view from low, only 30 degrees above the ground, so the front walls and towers are seen from the front and stand up high, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of dark dusty ground that breaks up into loose gravel at its rim. No sky, no landscape, no ravine, no text."
+  },
+  "mine": {
+   "job": "03a45b89-9b62-48f2-a1dd-9576851d734c",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprite on a fully transparent background: an open pit ore mine like the one in the reference picture, alone. Terraced round pit dug into dark basalt, excavator cranes and drills at work with welding sparks, piles of shiny silver alloy ore around the rim, haul trucks. Same realistic rendering and materials as the reference. Orthographic view from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left. The ground around the pit is dark brown-grey dust that breaks up into loose gravel at an irregular rim. No sky, no landscape, no text."
+  },
+  "nest": {
+   "job": "11ea5fbe-0881-4be5-9fec-d8aed6dd0ff3",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprite on a fully transparent background: the alien crystal nest from the right of the reference picture, alone. A ring of jagged violet crystal spires around a burning orange core caged in dark ribs, broken basalt heaved up around it. Same realistic rendering and materials as the reference, menacing. Orthographic view from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of dark broken rock that breaks up into loose gravel at its rim. No sky, no landscape, no text."
+  },
+  "camp": {
+   "job": "33d2d1db-7ae8-4005-999d-61746f4624e7",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprite on a fully transparent background: the military field camp from the right of the reference picture, alone. A few olive canvas tents, parked armored trucks, supply crates, a radio mast, sandbags and a low spiked barricade. Same realistic rendering and materials as the reference. Orthographic view from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of brown dust that breaks up into loose gravel at its rim. No sky, no landscape, no text."
+  },
+  "gate": {
+   "job": "1162a8db-7b07-4ce7-b035-1277734841e8",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprite on a fully transparent background: an ancient alien relic gate, a huge upright weathered golden ring held by two dark stone buttresses on a round stepped platform, faint golden light inside the ring and engraved lines glowing. Same realistic rendering and mood as the reference picture. View from 45 degrees above, slightly turned, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of dark dusty ground that breaks up into loose gravel at its rim. No sky, no landscape, no text."
+  },
+  "ground": {
+   "job": "83373abb-2411-4b62-aa8f-b5d1637bf637",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Seamless tileable texture for a game: only the bare dark basalt plateau ground of the reference picture, seen straight from above, flat and even. Large calm smooth slabs of charcoal grey volcanic rock with a few long thin cracks between slabs and soft patches of dark brown-grey dust in the low places. Low contrast, matte, quiet, no pebbles noise, no big rocks, no cliffs, no craters, no roads, no objects. Same even brightness everywhere from edge to edge, soft light from the upper left. No text, no border."
+  },
+  "cliff": {
+   "job": "1d92426c-d651-4be7-bbdf-ba6b448434f1",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Seamless tileable texture for a game: a sheer basalt cliff wall as in the canyons of the reference picture, seen straight from the front, filling the whole picture edge to edge. Tall massive vertical blocks and buttresses of dark grey rock with deep vertical fissures, broken ledges and chipped edges, realistic and detailed. Even flat lighting from the upper left, no sky, no ground, no fog, no glow, no purple. Same brightness from top to bottom and left to right. No text, no border."
+  },
+  "sky": {
+   "job": "6b15d519-c5f1-4dee-9684-a145459296dc",
+   "resolution": "2k",
+   "aspect_ratio": "21:9",
+   "prompt": "Wide panorama of only the far horizon and stormy sky of the reference picture, with no tower, no citadel, no crystals and no buildings at all. Heavy dark layered storm clouds above, a pale warm lilac-grey glow along the horizon, layers of distant flat-topped mesas fading into bright lilac-grey haze, banks of low mist in front of them. The lowest quarter of the picture is only soft pale lilac-grey mist. Same realistic rendering, wide, empty, tense. No text."
+  },
+  "war": {
+   "job": "b472ec0d-c9fe-4a88-9801-35d2d39ee0ab",
+   "resolution": "1k",
+   "aspect_ratio": "3:4",
+   "prompt": "Isolated game sprite on a fully transparent background: a colossal hostile alien citadel seen from far away at eye level, alone. A jagged mass of dark red-black obsidian spikes and broken blades around a burning red-orange heart, with a thin red beam rising from its top. It stands on a rough dark rock base. Same realistic rendering as the reference, sun from the upper left. No sky, no landscape, no mist, no text."
+  },
+  "ward": {
+   "job": "cc6343fe-9a59-4cfe-87ef-863b11dbdef9",
+   "resolution": "1k",
+   "aspect_ratio": "3:4",
+   "prompt": "Isolated game sprite on a fully transparent background: a colossal serene alien citadel seen from far away at eye level, alone. Tall smooth curved pale blue-white stone and glass towers, rounded and flowing like polished shells, nested around a cold white-blue shining heart, with a thin pale blue beam rising from its top. It stands on a rough dark rock base. Same realistic rendering as the reference, sun from the upper left. No sky, no landscape, no mist, no text."
+  },
+  "rocks": {
+   "job": "1212e79a-8613-48fd-bb71-98b803df789f",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprites on a fully transparent background, four separate pieces of dark basalt landscape in a two by two grid with wide empty space between them: top left a jagged rocky ridge, top right a cluster of big broken boulders, bottom left a shallow round impact crater with a low rim, bottom right a single craggy rock spire with rubble. Same realistic rendering and dark charcoal rock as the reference. Orthographic view from 45 degrees above, sun from the upper left, soft contact shadow to the lower right, each standing on a thin irregular patch of dark dust. No sky, no text, no lines between them."
+  },
+  "rival_b": {
+   "job": "23372b83-7684-4a5d-9207-e9b95aa7323c",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprite on a fully transparent background: a hostile warlord's stronghold with orange lights, in the style of the rival fortress in the reference picture, alone. Two high square gun towers and a tall slanted command tower joined by heavy armored curtain walls, a wide front gate with orange floodlights, artillery on the roofs, banners of rusted steel plate. Same realistic rendering and materials as the reference. Orthographic view from low, only 30 degrees above the ground, so the front walls and towers are seen from the front and stand up high, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of dark dusty ground that breaks up into loose gravel at its rim. No sky, no landscape, no ravine, no text."
+  },
+  "rift": {
+   "job": "05d59df5-b48e-4965-b1cb-6a9cbf6f41ec",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprite on a fully transparent background: a rift torn open in the ground, alone. A long jagged crack in dark basalt with slabs of rock heaved up and leaning around it, bright magenta-violet light and thin violet mist pouring up out of it, small shards of rock floating above. Same realistic rendering and mood as the reference picture, menacing. View from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of dark broken rock that breaks up into loose gravel at its rim. No sky, no landscape, no text."
+  },
+  "stray": {
+   "job": "80a824f1-b485-4431-a639-99963e5f7ff9",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprite on a fully transparent background: a small prowling pack of three alien beasts seen from far above, alone. Low six-legged carapaced hunters of black chitin with jagged violet crystal spines along their backs and a dull orange glow between the plates, spread out, stalking to the lower left. Realistic and menacing, same rendering and materials as the alien crystal nest in the reference picture. View from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft contact shadows falling to the lower right on a thin faint patch of dark dust that breaks up at its rim. No sky, no landscape, no text.",
+   "model": "Seedream 5.5"
+  },
+  "swarm": {
+   "job": "fcf9c425-b6aa-452c-8b1a-91d3b400457e",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game sprite on a fully transparent background: one single alien beast seen straight from above, alone, its head pointing exactly to the right. A long low six-legged carapaced hunter of black chitin with jagged violet crystal spines along its back and a dull orange glow between the plates, running. Realistic and menacing, same rendering and materials as the alien crystal nest in the reference picture. Straight top-down view, centered, entire body and all legs visible with empty margin. Soft light. No ground, no shadow, no text.",
+   "model": "Seedream 5.5"
+  },
+  "wreck_hull": {
+   "job": "0cf67ac2-c3c2-4aae-a48b-d46aa2871814",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprite on a fully transparent background: the crashed hull of an alien bio-ship, alone. A long broken carcass of black ribbed chitin and dark metal lying on its side, half buried, torn open so its glowing dull violet insides show, small orange fires and scattered plates around it. Same realistic rendering and mood as the reference picture, menacing. View from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It lies in a thin irregular patch of scorched dark rock that breaks up into loose gravel at its rim. No sky, no landscape, no text."
+  },
+  "wreck_core": {
+   "job": "e9dbc9ee-c196-4e7b-8e62-55af61de8bbd",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "prompt": "Isolated game map sprite on a fully transparent background: the crashed power core of an alien ship, alone. A cracked round reactor of black chitin and dark metal, bent spikes standing around it like a broken crown, burning with intense pale magenta light through its cracks, sunk in a small impact crater. Same realistic rendering and mood as the reference picture, menacing. View from 45 degrees above, no perspective, centered, entire object visible with empty margin. Sun from the upper left, soft shadow falling to the lower right. It stands on a thin irregular patch of scorched dark rock that breaks up into loose gravel at its rim. No sky, no landscape, no text."
   }
+ }
 }

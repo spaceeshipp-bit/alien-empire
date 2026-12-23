@@ -238,6 +238,8 @@ def icon(kind: str) -> str:
     star = [(13 * (1 if i % 2 == 0 else 0.6) * math.cos(math.radians(i * 45 - 90)), 13 * (1 if i % 2 == 0 else 0.6) * math.sin(math.radians(i * 45 - 90))) for i in range(8)]
     return {
         "attack": line("M-10 -11 L7 6 M10 -11 L-7 6") + line("M-11 5 L-5 11 M11 5 L5 11") + line("M-8 8 L-12 12 M8 8 L12 12", 3.4),
+        # Two ways that meet: one runs on, the other cuts it off
+        "ambush": line("M-13 -10 L-5 -10 M-1 -10 L13 -10", 3.4) + line("M-10 11 L3 -3 M-5 -4 L4 -4 L4 5"),
         "scout": line("M-13 0 Q0 -14 13 0 Q0 14 -13 0 Z") + circle(0, 0, 4.2, fill=w),
         "gather": line("M-11 -5 Q0 -14 11 -5") + line("M0 -9 L0 12", 3.4) + line("M-6 12 L6 12"),
         "camp": line("M-13 11 L0 -11 L13 11 Z") + line("M-4 11 L0 3 L4 11"),
@@ -257,7 +259,7 @@ def icon(kind: str) -> str:
     }[kind]
 
 
-ICONS = ("attack", "scout", "gather", "camp", "reinforce", "return", "home", "base", "march", "clock", "rift", "yours", "guild", "rival", "chorus", "danger")
+ICONS = ("attack", "ambush", "scout", "gather", "camp", "reinforce", "return", "home", "base", "march", "clock", "rift", "yours", "guild", "rival", "chorus", "danger")
 # name: (drawing, size in units). What belongs to a side is in SIDED.
 SPRITES = {f"colony_{tier}": (lambda tier=tier: colony(tier), 220) for tier in (1, 2, 3, 4)}
 SPRITES |= {"camp": (camp, 110), "nest_1": (nest, 130), "nest_2": (lambda: nest(True), 160), "rift": (rift, 200), "scout": (drone, 70)}

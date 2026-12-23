@@ -268,7 +268,7 @@
     "ai_field_raids_per_day": 24,
     "overrun_rest_s": 21600,
     "integrity_per_hour": 10,
-    "away_loot_max_h": 6,
+    "away_loss_max_h": 8,
     "gatherer_loss_max_bp": 6000
   },
   "march": {
@@ -413,6 +413,7 @@
     "fades_bp": 2000,
     "wounded_bp": 5000,
     "eager_bp": 6500,
+    "eager_per_reign_bp": 1500,
     "sends_supply_bp": 6000,
     "leaves_supply_bp": 3000,
     "most_guilds": 3,

@@ -818,7 +818,7 @@
         "ai_field_raids_per_day",
         "overrun_rest_s",
         "integrity_per_hour",
-        "away_loot_max_h",
+        "away_loss_max_h",
         "gatherer_loss_max_bp"
       ],
       "properties": {
@@ -880,7 +880,7 @@
           "minimum": 0,
           "maximum": 1000000
         },
-        "away_loot_max_h": {
+        "away_loss_max_h": {
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
@@ -1496,6 +1496,7 @@
         "fades_bp",
         "wounded_bp",
         "eager_bp",
+        "eager_per_reign_bp",
         "sends_supply_bp",
         "leaves_supply_bp",
         "most_guilds",
@@ -1664,6 +1665,9 @@
           "$ref": "common.schema.json#/$defs/bp"
         },
         "eager_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "eager_per_reign_bp": {
           "$ref": "common.schema.json#/$defs/bp"
         },
         "sends_supply_bp": {

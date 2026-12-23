@@ -21,7 +21,8 @@ const EmpireRun := preload("res://game/empire_run.gd")
 const Lens := preload("res://game/region/lens.gd")
 const LandPlan := preload("res://game/region/land_plan.gd")
 const LandForm := preload("res://game/region/land_form.gd")
-const Region := preload("res://scenes/region.gd")
+const RegionView := preload("res://game/region/region_view.gd")
+const Roads := preload("res://empire/roads.gd")
 const BattleShow := preload("res://game/world/battle_show.gd")
 const MarchLines := preload("res://game/world/march_lines.gd")
 const Empire := preload("res://empire/empire.gd")
@@ -177,7 +178,9 @@ static func run(host: Node) -> PackedStringArray:
 	_the_sector_map(host, bundle, expect)
 	_choosing_an_army(host, bundle, expect)
 	_a_fight_replayed(host, expect)
-	_the_region(expect)
+	await _the_region(host, expect)
+	_a_far_bigger_world(expect)
+	_many_threats_at_once(host, expect)
 	await _orders_on_the_map(host, expect)
 	return failures
 
@@ -614,9 +617,9 @@ static func _choosing_an_army(host: Node, bundle: Dictionary, expect: Callable) 
 	hud.free()
 
 
-## The region's lens can be turned around and agrees with the 3D camera, its ravines go on from piece to
-## piece, neighboring chunks of land fit, and places and roads have ground under them.
-static func _the_region(expect: Callable) -> void:
+## The map's lens can be turned around and agrees with the 3D camera. On the real world, neighboring chunks of
+## land fit, everything stands on ground, and every way the rules lead an army is drawn on ground.
+static func _the_region(host: Node, expect: Callable) -> void:
 	var lens := Lens.new()
 	lens.eye = Vector2(5000, 9000)
 	for zoom: float in [0.3, 0.5, 1.1]:
@@ -633,38 +636,136 @@ static func _the_region(expect: Callable) -> void:
 		var drawn: Vector2 = lens.middle + Vector2(seen.x, -seen.y) * lens.horizon / -seen.z
 		expect.call(drawn.distance_to(lens.to_screen(spot)) < 0.5, true, "the 3D camera sees the same, at zoom %s" % zoom)
 		camera.free()
-	expect.call(LandPlan.unbend(LandPlan.bend(Vector2(3300, 4100))).distance_to(Vector2(3300, 4100)) < 1.0, true, "the land's bow and back")
-	var region := Region.new()
-	region.alone = true
-	region.lay_out()
-	var land: RefCounted = LandForm.new()
-	var torn: Array = []
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.reset()
+	var empire: RefCounted = EmpireRun.current()
+	var world: Dictionary = empire.world()
+	world["regions"] = EmpireRun.rules()["map"]["regions"]
+	var view := RegionView.new()
+	host.add_child(view)
+	view.setup(null, world)
+	var form: RefCounted = LandForm.new()
+	var known: Dictionary = {}
+	const N := 16 + LandForm.BACK + 2
 	var apart: float = 0.0
-	for y in range(1, 9):
-		for x in range(0, 7):
-			var at := Vector2i(x, y)
-			var way: String = region.view.land.plan.ravine(at)
-			if way.contains("e") != region.view.land.plan.ravine(Vector2i(x + 1, y)).contains("w") or way.contains("s") != region.view.land.plan.ravine(Vector2i(x, y + 1)).contains("n"):
-				torn.append(at)
-			var here: Dictionary = _fields(land, region, at)
-			var below: Dictionary = _fields(land, region, at + Vector2i(0, 1))
-			var right: Dictionary = _fields(land, region, at + Vector2i(1, 0))
-			const N := 16 + LandForm.BACK + 2
-			for i in 17:
-				for key: String in ["rim", "mesa"]:
-					var a: int = LandForm.BACK + i
-					apart = maxf(apart, absf(here[key][(LandForm.BACK + 16) * N + a] - below[key][LandForm.BACK * N + a]))
-					apart = maxf(apart, absf(here[key][a * N + LandForm.BACK + 16] - right[key][a * N + LandForm.BACK]))
-	expect.call(torn, [], "ravines go on from piece to piece")
+	for at: Vector2i in [Vector2i(14, 24), Vector2i(15, 25), Vector2i(7, 15), Vector2i(12, 14), Vector2i(4, 9), Vector2i(20, 22)]:
+		var here: Dictionary = _fields(form, view, at, known)
+		var below: Dictionary = _fields(form, view, at + Vector2i(0, 1), known)
+		var right: Dictionary = _fields(form, view, at + Vector2i(1, 0), known)
+		for i in 17:
+			for key: String in ["rim", "mesa", "crown", "peak"]:
+				var a: int = LandForm.BACK + i
+				apart = maxf(apart, absf(here[key][(LandForm.BACK + 16) * N + a] - below[key][LandForm.BACK * N + a]))
+				apart = maxf(apart, absf(here[key][a * N + LandForm.BACK + 16] - right[key][a * N + LandForm.BACK]))
 	expect.call(apart < 0.5, true, "neighboring chunks fit (%.1f units apart)" % apart)
-	for at: Vector2i in Region.BRIDGES:
-		expect.call(region.view.land.plan.ravine(at) in ["ns", "ew"], true, "a bridge crosses a straight ravine: %s" % at)
-	region.view.free()
-	region.free()
+	var sunk: Array = []
+	var fallen: Array = []
+	for i in (world["sites"] as Array).size():
+		var site: Dictionary = world["sites"][i]
+		if _ground(form, view, view.spot_of(site["id"]), known, "rim") < 20.0 or _ground(form, view, view.spot_of(site["id"]), known, "mesa") > 0.0:
+			sunk.append(site["id"])
+		var from: Dictionary = world["sites"][(i * 31 + 7) % world["sites"].size()]
+		if i % 4 != 0 or from == site:
+			continue
+		var points := PackedVector2Array()
+		for p: Array in Roads.way(empire, [from["x"], from["y"]], [site["x"], site["y"]], []).get("path", []):
+			points.append(view.land.plan.spot(Vector2(float(p[0]), float(p[1])) / 1000.0))
+		if points.is_empty():
+			continue
+		var way: PackedVector2Array = view.land.plan.way(points)
+		var over: int = 0
+		for spot: Vector2 in way:  # about 40 units apart; a corner may be cut, an abyss never crossed
+			over = over + 1 if _ground(form, view, spot, known, "rim") < -45.0 else 0
+			if over == 3:
+				fallen.append([from["id"], site["id"], spot])
+				break
+	expect.call(sunk, [], "everything stands on open ground")
+	expect.call(fallen, [], "no army is drawn over an abyss")
+	# What a finger picks, in the new look
+	var taps: Array = []
+	view.site_tapped.connect(func(id: String) -> void: taps.append(id))
+	view.march_tapped.connect(func(id: Variant) -> void: taps.append(id))
+	view.ground_tapped.connect(func(tile: Vector2i) -> void: taps.append(tile))
+	var home: Dictionary = view.sites[view.home_id]
+	var near: Dictionary = {}
+	for site: Dictionary in world["sites"]:
+		if site["kind"] == "rival" and (near.is_empty() or view.spot_of(site["id"]).distance_to(view.spot_of("home")) < view.spot_of(near["id"]).distance_to(view.spot_of("home"))):
+			near = site
+	var between: Array = [(int(home["x"]) + int(near["x"])) / 2, (int(home["y"]) + int(near["y"])) / 2]
+	view.show_marches([{"id": "raid", "owner": near["id"], "order": "attack", "phase": "out", "from": [near["x"], near["y"]], "to": [home["x"], home["y"]], "to_site": "home", "departs": 100, "arrives": 200, "army": {}},
+		{"id": "swarm", "owner": "chorus", "order": "attack", "phase": "out", "from": [int(home["x"]) + 9, home["y"]], "to": [home["x"], home["y"]], "to_site": "home", "departs": 0, "arrives": 400, "army": {}},
+		{"id": "mine", "owner": "home", "order": "scout", "phase": "out", "from": [home["x"], home["y"]], "to": [int(home["x"]) + 12, home["y"]], "to_site": "", "departs": 0, "arrives": 400, "army": {}},
+		{"id": "ambush", "owner": near["id"], "order": "ambush", "phase": "out", "from": [near["x"], near["y"]], "to": [int(home["x"]) + 12, home["y"]], "to_site": "", "to_march": "mine", "departs": 0, "arrives": 380, "army": {}}], 150)
+	expect.call(view.incoming, ["raid", "swarm", "ambush"], "a raid and a swarm on their way to you, and an ambush on your scout")
+	expect.call(view.where(view.find_march("raid"), 150.0).distance_to(view.land.plan.spot(Vector2(between[0], between[1]))) < 400.0, true, "halfway there")
+	for spot: Vector2 in [view.spot_of(near["id"]), view._armies["raid"]["at"], view.spot_of("home")]:
+		view.look_at_land(spot, 0.9)
+		await host.get_tree().process_frame
+		view.pick_at(view.to_screen(spot))
+	expect.call(taps, [near["id"], "raid", "home"], "a rival, an army on its way and your base")
+	view.look_at_land(view.spot_of("home"), 0.42)
+	for i in 3:
+		await host.get_tree().process_frame
+	var covered: Array = []
+	var signs: Array = view.marks._taken.filter(func(box: Rect2) -> bool: return is_equal_approx(box.size.y, view.marks.TALL))  # not the ground kept clear at your base
+	for i in signs.size():
+		for k in i:
+			if (signs[i] as Rect2).intersects(signs[k]):
+				covered.append([signs[i], signs[k]])
+	expect.call(signs.size() > 5, true, "signs over the places")
+	expect.call(covered, [], "no sign covers another")
+	view.free()
+	EmpireRun.close(EMPIRE_SAVE)
 
 
-static func _fields(land: RefCounted, region: Node, at: Vector2i) -> Dictionary:
-	return land.callv("fields", [at, 16] + region.view.land.around(at, 16))
+static func _fields(form: RefCounted, view: Node, at: Vector2i, known: Dictionary) -> Dictionary:
+	if not known.has(at):
+		known[at] = form.fields(at, 16, view.land.around(at, 16))
+	return known[at]
+
+
+## How far inside an outline ("rim", "mesa") a spot is, to the nearest corner of the land's cells.
+static func _ground(form: RefCounted, view: Node, spot: Vector2, known: Dictionary, outline: String) -> float:
+	var at := Vector2i((spot / LandPlan.PIECE).floor())
+	var cell := Vector2i(((spot - Vector2(at) * LandPlan.PIECE) / 64.0).round())
+	return _fields(form, view, at, known)[outline][(LandForm.BACK + cell.y) * (16 + LandForm.BACK + 2) + LandForm.BACK + cell.x]
+
+
+## Arrows to many threats on one side stand beside each other, and end somewhere even without room.
+static func _many_threats_at_once(host: Node, expect: Callable) -> void:
+	var hud := WorldHud.new()
+	host.add_child(hud)
+	hud.size = Vector2(720, 1280)
+	for count: int in [3, 40]:
+		var spots: Array = []
+		for i in count:
+			spots.append([Vector2.ZERO, Vector2(5000, 600 + i), Color.RED, "danger", ""])
+		hud.point_to(spots)
+		expect.call(hud._places.size(), count, "%d arrows" % count)
+		expect.call(count > 3 or hud._places[0].distance_to(hud._places[1]) > 50.0 and hud._places[1].distance_to(hud._places[2]) > 50.0 and hud._places[0].distance_to(hud._places[2]) > 50.0, true, "a few arrows don't cover each other")
+	hud.free()
+
+
+## The online world: 600 by 600 tiles and 3,000 bases on the same land. What it keeps is what's near the screen.
+static func _a_far_bigger_world(expect: Callable) -> void:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 6
+	var map: Dictionary = {"width": 600, "height": 600, "land_radius": 290, "canyons": [{"x": 300, "y": 300, "radius": 200}, {"x": 200, "y": 300, "radius": 55}, {"x": 400, "y": 300, "radius": 55}],
+		"bridges": [{"x": 300, "y": 500, "owner": ""}, {"x": 200, "y": 245, "owner": ""}], "sites": [{"id": "home", "kind": "home", "x": 300, "y": 540, "level": 1, "owner": "home", "name": ""}]}
+	for i in 3000:
+		var at: Vector2 = Vector2(300, 300) + Vector2.from_angle(luck.randf() * TAU) * 285.0 * sqrt(luck.randf())
+		map["sites"].append({"id": "r%d" % i, "kind": "rival", "x": int(at.x), "y": int(at.y), "level": 5, "owner": "r%d" % i, "name": "x"})
+	var view := RegionView.new()
+	view.setup(null, map)
+	view.land.lens.eye = view.spot_of("home")
+	view.land.lens.set_zoom(0.42)
+	var near: Dictionary = view.land.around(Vector2i((view.spot_of("home") / LandPlan.PIECE).floor()), 32)
+	expect.call((near["lines"] as PackedVector3Array).size() < 200 and (near["busy"] as PackedVector3Array).size() < 1500, true, "a chunk hears only of what's near it")
+	expect.call(view.land.roads._blocks.size() < 20 and view.land.plan._chasms.size() < 160, true, "only roads and chasms near the screen are worked out (%d, %d)" % [view.land.roads._blocks.size(), view.land.plan._chasms.size()])
+	view.places.see(Rect2(0, 0, 720, 1280))
+	expect.call(view.places.shown.size() < 150, true, "and only places in sight are drawn (%d)" % view.places.shown.size())
+	view.free()
+
 
 
 ## The replay ends on the report's numbers and never shows a fallen kind still standing.

@@ -86,7 +86,7 @@ The raid screen (`client/scenes/raid.gd`, D-046) and the scouting screen show al
 - **Disabled** by a Ghost: the tower's head goes dark and droops, static crawls over it, and a blue ring empties as the lockout runs out.
 - **The Core falls** (`core_view.gd`): it pulls its light in, bursts, and is left dark and burning.
 
-### The sector map
+### The sector map (old look)
 
 The map (`client/scenes/world.gd`, `client/game/world/`, D-048) uses the same stone and abyss, seen from much higher.
 
@@ -110,22 +110,24 @@ The map (`client/scenes/world.gd`, `client/game/world/`, D-048) uses the same st
 - **Risk is said out loud:** the army picker warns when a target is unscouted or its report is old, and says what is left to defend home. Warnings carry a sign as well as a color.
 - **Text thins out as you zoom out:** first names go, then levels; the badges stay.
 
-### The region
+### The map
 
-The new look of the world map (D-050 to D-052), built as one region to judge before the game's map moves over to it: `godot --path client res://scenes/region.tscn`. Its places and armies are made up. The target is `docs/art/concept/world_region_wide.jpg`.
+The live map (`client/game/region/region_view.gd`, D-050 to D-052). The flat look described under "The sector map" stays in the Developer menu ("Map, old look") until a phone has proved this one; both answer to the same screen (`client/scenes/world.gd`) through `client/game/world/map_base.gd`. The target is `docs/art/concept/world_region_wide.jpg`.
 
-- **Ground shaped while you play, never a picture of the world.** Each corner of a grid of 8 by 8 tile pieces belongs to a plateau, and a ravine runs between corners that belong to different ones (`land_plan.gd`). So a world of any size is a few letters. The ravines wander, branch and widen, and `bend()` bows the whole land with its places and roads, so no line stays straight and no grid shows.
-- **Real height.** `land_form.gd` turns that into plateaus, mesas in steps, ledges, land bridges and sheer walls, 760 units deep: a light 3D mesh for each piece. Light and shadow are worked out once and kept in its corners, so the phone does no lighting. Two repeating pictures paint it: calm rock on top, cliff on the walls.
-- **Streamed.** `land.gd` shapes the pieces in sight on worker threads, with fewer triangles far away. What it holds depends on the screen, not on the world.
-- **One eye, one sun.** `lens.gd` looks down at 45 degrees and sets the 3D camera from the same numbers, so flat pictures (places, armies, signs) stand exactly on the ground. The sun is in the upper left.
-- **Air:** haze, banks of mist between near and far land, violet light drifting in the depths, dust behind every column, flickering lamps.
-- **Citadels** stand where they really lie, so the one on the horizon is the right one, in the right direction.
-- **Places** are drawn up to 1.85 times bigger in the distance, each with its side's light on the ground, so they stay landmarks.
-- **Signs** (`marks.gd`) are thin: a shape and a color for each side, a level, a name and a rule under them. Hexagon: you. Shield: guild. Star: rival. Shard: Chorus. Red triangle: an attack on you.
-- **Three ranges:** a fortress close up, the region with its horizon, and the world from orbit (`world_picture.gd`), which shows only the citadels, gates, regions and you.
-- **Low detail:** fewer triangles and mist banks, one puff of dust, the 3D land at three quarters of the size and without edge smoothing. The Performance test plays the region at both levels.
+- **The rules' world, never a picture of it.** The rules give the round canyons, the bridges, the edge and every place. `land_plan.gd` lets the canyons wander about their circles with gullies, and tears chasms in the empty land between, rolled from the spot they lie at. The rules know nothing of chasms: `way()` leads roads and armies around them and over the bridges.
+- **Any size.** Land, roads, chasms and places are worked out for what's near the screen and forgotten again. A test runs it at 600 by 600 tiles with 3,000 bases.
+- **The map looks toward the heart of the world.** For a base in the north the land is turned halfway round, so both citadels stand on everyone's horizon, each in its true direction.
+- **Real height.** `land_form.gd` shapes plateaus, mesas in steps, ledges, craters, bridges and sheer walls: a light 3D mesh for each piece of 8 by 8 tiles, made on worker threads, coarser far away and with flat ground in big tiles. Light and shadow are worked out once, so the phone does no lighting.
+- **Regions differ** in how torn they are, how high their mesas stand, their craters and their tint (`REGIONS` in `region_view.gd`).
+- **Roads** (`road_net.gd`) ring the canyons, cross the bridges, reach the citadels and tie each cluster of places to them.
+- **One eye, one sun.** `lens.gd` looks down at 45 degrees and sets the 3D camera from the same numbers, so flat pictures stand exactly on the ground. The sun is in the upper left.
+- **Air:** haze, banks of mist between near and far land, violet light in the depths, dust behind every column, a sea of cloud past the world's edge.
+- **Signs** (`marks.gd`) are thin: a shape and a color for each side, a level, a name and a rule under them. Hexagon: you. Shield: guild. Star: rival. Shard: Chorus. Ring: gate. Red triangle: an attack on you. No sign covers another, a button or a battle; the least important gives way.
+- **Orders** (`paths.gd`) keep the lines of the table above. An ambush is long dashes with chevrons. A bridge someone holds is barred in their color.
+- **Three ranges:** a fortress close up, the region with its horizon, and the world from orbit (`world_picture.gd`).
+- **Low detail** comes by itself when frames run long: coarser land, fewer mist banks, one puff of dust, the 3D land at three quarters of the size and without edge smoothing. The Performance test plays the player's own world with 30 armies at both levels.
 
-To rebuild the art: `pip install bpy scipy pillow`, then in `tools/art/region/` run `vehicles.py` and `finish.py`. Most pictures are AI-made and listed in the [asset log](ASSET_LOG.md).
+To rebuild the art: `pip install bpy scipy pillow`, then in `tools/art/region/` run `vehicles.py`, `finish.py`, and `world.gd` for the picture from orbit (again whenever the canyons or the land's rules change). Most pictures are AI-made and listed in the [asset log](ASSET_LOG.md).
 
 ### The base
 
