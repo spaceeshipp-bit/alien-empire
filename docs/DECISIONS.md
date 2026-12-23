@@ -730,6 +730,8 @@ Every design or technical decision, with its date, the options considered and th
   - Camps, gathering teams and gates cost a little alloy to hold.
   - Two rivals of one region may raid together, each with 15% more troops than one march of the player's may have. That bends the rule that rivals march like the player. Without it 9 to 15% of raids broke in, whatever else changed. It never starts once the player has been away for half an hour.
   - **More to choose in the second week** (provisional): wrecks that open and close, rivals' convoys worth scouting, and a guild goal the player picks. Each asks for the same two marches, so taking one means leaving another. Nothing is lost by not playing: no wreck comes down for a player who is away, and a goal waits.
+  - However full the stores, the raids of one absence together take at most 6 hours of production. A 60-day run of 12 hours a day had a night that cost 29.8 hours.
+- **Evidence, 60 days** (one seed each, week-two rules, before that limit): the 4-hour player reaches Nexus 11 on day 24, 12 on day 34 and 13 on day 52; the 12-hour player on days 14, 23 and 38. Neither reaches 14 by day 60. From about day 30 both have full stores.
 - **Fixed:** a beaten gathering team lost none of its load, because it was worked out after the team had fallen. Attackers now get the 60%.
 - **Evidence for the raids, before wrecks and goals** (`tools/empire_pace.gd`, 8 seeds, 10 days of 4 hours, a player who meets every threat they can): 29 of 104 raids on the base broke in (28%), the worst night took 7.3 hours of production, and rivals came for what the player had on the map 1.2 times an hour of play, none of it in the three protected days.
 

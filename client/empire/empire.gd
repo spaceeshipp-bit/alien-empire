@@ -2331,7 +2331,15 @@ func _loot(march: Dictionary, id: String, breach: String, revenge: bool, now: in
 		var free: int = maxi(int(stock[resource]) / HOUR - _secured(resource, warehouse), 0)
 		free += _held(resource) if id == HOME else 0  # nothing waiting in a producer is secured
 		open[resource] = mini(free * share / FULL, free)
-	var taken: Dictionary = _fit(open, _carry_of(march["army"], _owner_level(owner)) * cut / FULL)
+	var room: int = _carry_of(march["army"], _owner_level(owner)) * cut / FULL
+	if id == HOME:  # however full the stores, all the raids of one absence together take no more than some hours of production
+		var hour: int = 0
+		for resource: String in RAIDED:
+			hour += _per_hour(resource)
+		room = mini(room, maxi(hour * int(_c["fairness"]["away_loot_max_h"]) - int(_s.get("lost_away", 0)), 0))
+	var taken: Dictionary = _fit(open, room)
+	if id == HOME:
+		_s["lost_away"] = int(_s.get("lost_away", 0)) + _sum(taken)
 	for resource: String in taken:
 		var left: int = int(taken[resource]) * HOUR
 		if id == HOME:

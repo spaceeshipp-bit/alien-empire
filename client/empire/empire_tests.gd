@@ -585,6 +585,23 @@ static func _raids(expect: Callable) -> void:
 	expect.call([_kinds(events).has("overrun"), e._spot("home") != home, e.status()["integrity"]], [true, true, 100], "overrun: somewhere else, whole again")
 	expect.call(e._attack_blocked(id, 4, "home"), "just_overrun", "and left alone by who did it")
 
+	# All the raids of one absence take a few hours of production at most; the count starts again when the player does something.
+	e = _grown(12)
+	_quiet(e)
+	e._s["protected_until"] = NOW
+	for unit: String in e._units:
+		e._s["units"][unit]["home"] = 0
+	var most: int = (int(e.resources()["alloy"]["per_hour"]) + int(e.resources()["energy"]["per_hour"])) * int(e._c["fairness"]["away_loot_max_h"])
+	var march: Dictionary = {"owner": _site(e, "rival")["id"], "army": {"trooper_squad": 9000}}
+	e._site(march["owner"])["level"] = 12
+	for resource: String in e.RAIDED:
+		e._s["res"][resource] = 400000 * HOUR
+	var taken: int = e._sum(e._loot(march, "home", "total", false, NOW))
+	taken += e._sum(e._loot(march, "home", "total", false, NOW))
+	expect.call(taken <= most and taken >= most - 2, true, "a night's raids together take no more than that")
+	e.recall("")
+	expect.call(e._sum(e._loot(march, "home", "total", false, NOW)) >= most - 2, true, "a player who is back can lose again")
+
 	# The same army fights better for a warned defender.
 	var plain: int = _defense(false)
 	expect.call(_defense(true) < plain, true, "the Ward Note saves troops or the base")
