@@ -91,11 +91,11 @@ static func _card(panel: Control, n: Dictionary, running: bool) -> void:
 	var top: bool = int(n["level"]) >= int(n["most"])
 	var gives: HBoxContainer = Look.row(18)
 	box.add_child(gives)
-	gives.add_child(Look.label(S.t("research.now", [Look.percent(int(n["bonus_bp"]))]), 23))
+	gives.add_child(Look.label(S.t("research.now", [Look.percent(int(n["bonus_bp"]), 2)]), 23))
 	if top:
 		gives.add_child(Look.label(S.t("research.top"), 23, Palette.EYE))
 		return
-	gives.add_child(Look.label(S.t("research.next", [Look.percent(int(n["bonus_bp"]) + int(n["step_bp"]))]), 23, Palette.EYE))
+	gives.add_child(Look.label(S.t("research.next", [Look.percent(int(n["bonus_bp"]) + int(n["step_bp"]), 2)]), 23, Palette.EYE))
 	if running:
 		return  # the card above has its clock
 	gives.add_child(Look.spacer())

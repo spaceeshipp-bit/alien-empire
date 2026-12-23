@@ -10,15 +10,19 @@ const Palette := preload("res://art/palette.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Detail := preload("res://game/detail.gd")
 
-const TALL := 26.0
-const GUN_SCALE := 0.36
-## Where guns stand, as shares of the way round the wall from the right, the front ones first.
-const POSTS := [0.19, 0.31, 0.25, 0.06, 0.44, 0.11, 0.39, 0.15, 0.35, 0.56, 0.94, 0.22, 0.28, 0.60, 0.90]
+const TALL := 54.0
+const GUN_SCALE := 0.62
+const TOWER := 34.0  # half a turret's tower across
+## Where guns stand, most needed first: each on the wall nearest to its place.
+const POSTS := [Vector2(960, 4290), Vector2(1340, 4290), Vector2(760, 4290), Vector2(1540, 4290), Vector2(540, 4100), Vector2(1760, 4100), Vector2(450, 3300), Vector2(1850, 3300),
+		Vector2(100, 2300), Vector2(2200, 2300), Vector2(100, 1250), Vector2(2200, 1250), Vector2(300, 340), Vector2(2000, 340), Vector2(1150, 210)]
+const BEACONS := [Vector2(860, 4290), Vector2(1440, 4290), Vector2(430, 3000), Vector2(1870, 3000), Vector2(100, 2000), Vector2(2200, 2000)]
 
 var alarmed: bool = false
 var _warning: Color = Palette.DANGER
 
-var _wall := PackedVector2Array()
+var _runs: Array = []  # PackedVector2Array, each a stretch of wall
+var _wall := PackedVector2Array()  # all their points
 var _light := MeshInstance2D.new()
 var _guns: Array = []  # [head, light, facing]
 var _beacons: Array = []
@@ -26,26 +30,33 @@ var _shown: Dictionary = {}
 var _time: float = 0.0
 
 
-func setup(edge: PackedVector2Array) -> void:
-	for p: Vector2 in edge:
-		_wall.append(p.move_toward(Plan.SIZE / 2.0, 30.0))
+## runs: where the wall stands, from Ground.walls().
+func setup(runs: Array) -> void:
+	_runs = runs
+	for run: PackedVector2Array in runs:
+		_wall.append_array(run)
 	var stone := Sketch.new()
-	_draw_wall(stone)
+	var order: Array = runs.duplicate()  # the far ones first
+	order.sort_custom(func(a: PackedVector2Array, b: PackedVector2Array) -> bool: return a[a.size() / 2].y < b[b.size() / 2].y)
+	for run: PackedVector2Array in order:
+		_draw_wall(stone, run)
+	_draw_gate(stone)
 	var wall := MeshInstance2D.new()
 	wall.mesh = stone.mesh()
 	add_child(wall)
 	var light := Sketch.new()
-	var top := PackedVector2Array()
-	for p: Vector2 in _wall:
-		top.append(p - Vector2(0, TALL))
-	light.line(top, 3.0, Color.WHITE, true, 1.0)
-	light.line(top, 3.0, Color(1, 1, 1, 0.28), true, 16.0)
+	for run: PackedVector2Array in runs:
+		var top := PackedVector2Array()
+		for p: Vector2 in run:
+			top.append(p - Vector2(0, TALL))
+		light.line(top, 3.0, Color.WHITE, false, 1.0)
+		light.line(top, 3.0, Color(1, 1, 1, 0.28), false, 16.0)
 	_light.mesh = light.mesh()
 	add_child(_light)
-	for share: float in [0.125, 0.375, 0.625, 0.875]:
+	for near: Vector2 in BEACONS:
 		var beacon: Sprite2D = Art.light_sprite(Art.GLOW)
-		beacon.position = _wall[int(share * _wall.size())] - Vector2(0, TALL + 8)
-		beacon.scale = Vector2.ONE * 3.0
+		beacon.position = _nearest(near) - Vector2(0, TALL + 8)
+		beacon.scale = Vector2.ONE * 1.8
 		beacon.modulate = Palette.DANGER
 		beacon.visible = false
 		add_child(beacon)
@@ -53,22 +64,52 @@ func setup(edge: PackedVector2Array) -> void:
 	_paint()
 
 
-func _draw_wall(sketch: Sketch) -> void:
-	var n: int = _wall.size()
-	var order: Array = range(n)  # the far side first, so the near side stands before it
-	order.sort_custom(func(a: int, b: int) -> bool: return _wall[a].y < _wall[b].y)
-	for i: int in order:
-		var a: Vector2 = _wall[i]
-		var b: Vector2 = _wall[(i + 1) % n]
-		var up := Vector2(0, -TALL)
-		var front: bool = (a.y + b.y) / 2.0 > Plan.SIZE.y / 2.0
-		var face: Color = Color(0.30, 0.38, 0.53) if front else Color(0.20, 0.26, 0.38)
-		sketch.line(PackedVector2Array([a + Vector2(4, 6), b + Vector2(4, 6)]), 12.0, Color(0, 0, 0, 0.3), false, 6.0)
-		sketch.quad(a + up, b + up, b, a, face, face, face * Color(0.45, 0.45, 0.5), face * Color(0.45, 0.45, 0.5))
-		sketch.line(PackedVector2Array([a + up, b + up]), 11.0, Color(0.05, 0.08, 0.14))
-		sketch.line(PackedVector2Array([a + up, b + up]), 8.0, Color(0.56, 0.66, 0.80))
-		if i % 2 == 0:  # a buttress
-			sketch.quad(a + up + Vector2(-7, -6), a + up + Vector2(7, -6), a + Vector2(9, 5), a + Vector2(-9, 5), Color(0.66, 0.75, 0.88), Color(0.42, 0.52, 0.68), Color(0.18, 0.23, 0.34), Color(0.26, 0.33, 0.46))
+func _nearest(to: Vector2) -> Vector2:
+	var best: Vector2 = _wall[0]
+	for p: Vector2 in _wall:
+		if p.distance_squared_to(to) < best.distance_squared_to(to):
+			best = p
+	return best
+
+
+func _draw_wall(sketch: Sketch, run: PackedVector2Array) -> void:
+	var up := Vector2(0, -TALL)
+	var parts: Array = range(run.size() - 1)
+	parts.sort_custom(func(a: int, b: int) -> bool: return run[a].y + run[a + 1].y < run[b].y + run[b + 1].y)
+	for i: int in parts:
+		var a: Vector2 = run[i]
+		var b: Vector2 = run[i + 1]
+		var steep: float = absf((b - a).normalized().y)
+		var face: Color = Color(0.225, 0.255, 0.325) * (1.0 - 0.3 * steep)
+		face.a = 1.0
+		sketch.line(PackedVector2Array([a + Vector2(6, 9), b + Vector2(6, 9)]), 18.0, Color(0, 0, 0, 0.35), false, 8.0)
+		sketch.quad(a + up, b + up, b, a, face, face, face * Color(0.42, 0.42, 0.5), face * Color(0.42, 0.42, 0.5))
+		sketch.line(PackedVector2Array([a.lerp(a + up, 0.55), b.lerp(b + up, 0.55)]), 2.0, Color(0.04, 0.05, 0.08, 0.7))
+		sketch.line(PackedVector2Array([a + up, b + up]), 21.0, Color(0.045, 0.055, 0.085))
+		sketch.line(PackedVector2Array([a + up, b + up]), 16.0, Color(0.33, 0.37, 0.46))
+	for i in run.size():
+		if i % 2 == 0 or i == run.size() - 1:  # a buttress
+			_block(sketch, run[i], 11.0, TALL + 8.0, Color(0.36, 0.41, 0.51))
+
+
+func _block(sketch: Sketch, at: Vector2, half: float, tall: float, tone: Color) -> void:
+	var up := Vector2(0, -tall)
+	sketch.quad(at + up + Vector2(-half, 0), at + up + Vector2(half, 0), at + Vector2(half * 1.25, 7), at + Vector2(-half * 1.25, 7), tone, tone * Color(0.75, 0.75, 0.8), tone * Color(0.3, 0.3, 0.36), tone * Color(0.42, 0.42, 0.5))
+	sketch.quad(at + up + Vector2(-half, -half * 0.8), at + up + Vector2(half, -half * 0.8), at + up + Vector2(half, 0), at + up + Vector2(-half, 0), tone * Color(1.4, 1.4, 1.4), tone * Color(1.25, 1.25, 1.25), tone * Color(1.15, 1.15, 1.15), tone * Color(1.3, 1.3, 1.3))
+
+
+## Two heavy towers and the doors between them, where the bridge comes in.
+func _draw_gate(sketch: Sketch) -> void:
+	var at: Vector2 = Plan.GATE - Vector2(0, 12)
+	var door := Color(0.16, 0.18, 0.24)
+	sketch.quad(at + Vector2(-70, -92), at + Vector2(70, -92), at + Vector2(70, 8), at + Vector2(-70, 8), door * Color(1.5, 1.5, 1.5), door * Color(1.4, 1.4, 1.4), door * Color(0.6, 0.6, 0.7), door * Color(0.6, 0.6, 0.7))
+	for x: float in [-35.0, 0.0, 35.0]:
+		sketch.line(PackedVector2Array([at + Vector2(x, -88), at + Vector2(x, 6)]), 3.0, Color(0.04, 0.05, 0.08))
+	sketch.line(PackedVector2Array([at + Vector2(-66, -50), at + Vector2(66, -50)]), 3.0, Color(Palette.HEAT, 0.9), false, 7.0)
+	for side: float in [-1.0, 1.0]:
+		_block(sketch, at + Vector2(side * 98, 4), 36.0, 132.0, Color(0.33, 0.37, 0.46))
+		sketch.line(PackedVector2Array([at + Vector2(side * 98, -104), at + Vector2(side * 98, -30)]), 5.0, Palette.YOU, false, 8.0)
+	_block(sketch, at + Vector2(0, -78), 66.0, 26.0, Color(0.30, 0.34, 0.43))
 
 
 ## Empire.status()["towers"]: {tower id: how many}.
@@ -84,15 +125,20 @@ func show_towers(towers: Dictionary) -> void:
 		for i in int(towers[id]):
 			if post >= POSTS.size():
 				return
-			_add_gun(id, _wall[int(POSTS[post] * _wall.size()) % _wall.size()])
+			_add_gun(id, _nearest(POSTS[post]))
 			post += 1
 
 
 func _add_gun(id: String, at: Vector2) -> void:
 	var gun := Node2D.new()
-	gun.position = at - Vector2(0, TALL)
+	gun.position = at - Vector2(0, TALL + 14)
 	gun.scale = Vector2.ONE * GUN_SCALE
 	add_child(gun)
+	var tower := Sketch.new()
+	_block(tower, Vector2(0, (TALL + 22) / GUN_SCALE), TOWER / GUN_SCALE, (TALL + 10) / GUN_SCALE, Color(0.31, 0.35, 0.44))
+	var stand := MeshInstance2D.new()
+	stand.mesh = tower.mesh()
+	gun.add_child(stand)
 	var base := Sprite2D.new()
 	base.texture = Art.tower_base()
 	gun.add_child(base)
@@ -103,7 +149,7 @@ func _add_gun(id: String, at: Vector2) -> void:
 	glow.scale = Vector2.ONE * 1.5
 	glow.modulate = Palette.DANGER
 	gun.add_child(glow)
-	_guns.append([head, glow, (at - Plan.SIZE / 2.0).angle() - PI / 2.0])  # heads are drawn facing down
+	_guns.append([head, glow, (at - Plan.NEXUS).angle() - PI / 2.0])  # heads are drawn facing down
 	_paint()
 
 
@@ -115,8 +161,13 @@ func gun_spots() -> PackedVector2Array:
 	return out
 
 
-func wall() -> PackedVector2Array:
-	return _wall
+## The wall's points on both sides of the gate, where attackers come.
+func front() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p: Vector2 in _wall:
+		if absf(p.x - Plan.GATE.x) < 430.0 and p.y > Plan.GATE.y - 90.0:
+			out.append(p)
+	return out
 
 
 ## color: red for a rival, violet for the Chorus.

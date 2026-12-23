@@ -53,6 +53,7 @@ class Doc:
     def __init__(self, size: float, drop: float = 0.0):
         self.size, self.drop = size, drop
         self.out: list[str] = []
+        self.under: list = []
         self.defs: dict[str, str] = {}
 
     def p(self, x, y, z=0.0):
@@ -218,7 +219,7 @@ class Doc:
 
     def deck(self, points, look, color=YOU, tone="#4a5d7c"):
         """The pad a building stands on: a low plate with a lit edge that brightens with its look."""
-        self.shadow(points, reach=9)
+        self.under = points  # its shadow on the ground is a picture of its own
         self.prism(points, 0, 7, wall=SLATE, top=tone, edge=False)
         mx = sum(q[0] for q in points) / len(points)
         my = sum(q[1] for q in points) / len(points)
@@ -243,6 +244,7 @@ def command_nexus(d: Doc, look: int):
         for i in (4, 5, 3):  # the far pylons
             x, y = ngon(0, 0, 112, 6)[i % 6]
             _pylon(d, x, y, 40 + 14 * look)
+    _spire(d, 240 + 14 * look)
     d.prism(ngon(0, 0, 100, 6), 7, 24, STEEL, "#b9c9de")
     d.prism(ngon(0, 0, 88, 6), 24, 62, METAL, "#dfe9f6", taper=0.74)
     # Buttresses down each slope, and lit panels between them.
@@ -287,6 +289,17 @@ def command_nexus(d: Doc, look: int):
             x, y = ngon(0, 0, 112, 6)[i]
             _pylon(d, x, y, 40 + 14 * look)
     d.door(0, 87 * 0.866 + 11, 26, 20)
+
+
+def _spire(d: Doc, h):
+    """Two blades around the beam, far over everything else in the base."""
+    for side in (-1, 1):
+        foot, waist, tip = (side * 92, -34), (side * 44, -34), (side * 26, -34)
+        near = (side * 30, -34)
+        d.face([(*foot, 7), (*waist, h * 0.55), (*tip, h), (side * 18, -34, h * 0.5), (*near, 7)], fill=d.down((0, "#6f86a6"), (1, "#222f48")), stroke=INK, sw=2.0)
+        d.face([(*foot, 7), (*waist, h * 0.55), (*tip, h), (side * 34, -34, h * 0.5), (side * 62, -34, 7)], fill=d.down((0, "#b9c9de") if side < 0 else (0, "#57698a"), (1, "#3a4a68") if side < 0 else (1, "#1b263c")))
+        d.line([(side * 18, -34, h * 0.5), (side * 25, -34, h * 0.93)], YOU, 3.0)
+        d.line([(side * 18, -34, h * 0.5), (side * 25, -34, h * 0.93)], YOU, 9.0, 0.25)
 
 
 def _pylon(d: Doc, x, y, h, color=YOU):
@@ -1135,6 +1148,7 @@ def files() -> dict[str, str]:
             d = Doc(size, drop)
             draw(d, look)
             out[f"buildings/{key}_{level}.svg"] = d.svg()
+        out[f"buildings/{key}_shadow.svg"] = _ground_shadow(d.under, size, drop)
     out["buildings/parts/container_alloy.svg"] = _container("#7f9cc0", YOU)
     out["buildings/parts/container_energy.svg"] = _container("#2f8fb0", "#ffffff")
     out["buildings/parts/container_xenite.svg"] = _container("#7a5ad8", "#ffd9f6")
@@ -1147,6 +1161,16 @@ def files() -> dict[str, str]:
         out[f"buildings/icons/{key}.svg"] = _icon(draw)
     out["buildings/info.gd"] = _info()
     return out
+
+
+def _ground_shadow(points, size: float, drop: float) -> str:
+    """What a whole building throws on the ground to its lower right, soft-edged, on the building's own canvas."""
+    d = Doc(size, drop)
+    mx = sum(x for x, _y in points) / len(points)
+    my = sum(y for _x, y in points) / len(points)
+    for grow in (1.16, 1.10, 1.04, 0.98):
+        d.face([(mx + (x - mx) * grow + 15, my + (y - my) * grow + 11, 0) for x, y in points], fill="#02060e", op=0.17)
+    return d.svg()
 
 
 def _info() -> str:
