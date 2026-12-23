@@ -788,6 +788,18 @@ Provisional: the owner has seen none of these numbers. The rules are in `docs/mi
 - **Ambush odds** stand under the threat's buttons and on a loaded march's card, or it says their strength can't be seen.
 - **Messages** never cover a sheet's title or close button: over a sheet that takes the whole height they stand on the resource bar.
 
+### D-062 · 2026-12-23 · Veteran rank, paid with honors, and the Research Lab
+
+- **Decision (owner, as passed on by the coordinating session):** veteran troops are in, as the balance work specified them (`docs/BALANCE.md`, 0d). Honors come only from beating worthy rivals, pay less as the day goes on, and can't be bought. The numbers are provisional.
+- **Rank** adds 2% attack and health to the player's own troops, outside the soft-capped pool. This departs from the build prompt's "power compression": inside the pool, 12 hours a day could be worth at most about 5% over 4 hours.
+- **The limit** is one number: `fairness.marathon_strength_bp`, 15000, so the top rank of 25 is +50%. The config check refuses ranks that add more.
+- **What the rules add to the specification:** the player must have started the fight; the foe is at most 3 Nexus levels below; the army is at least a fifth of the supply limit, so tiny armies can't farm tiny camps; and a lost round of a siege costs nothing, because a siege is many rounds.
+- **What the runs changed:** the specification paid 10 honors a win and counted on 8 worthy wins in a 4-hour day. The pace tool's player finds about 2 in 4 hours and 9 in 12. So a win pays 50, the day's third to fifth 25 and later ones 12, which keeps the approved pace of ranks.
+- **Rivals** have the rank of a 4-hour player of the same age, 2 up or down by temperament. It is worked out when needed and isn't in the save.
+- **The Research Lab** is the build prompt's: 12 nodes, 10 levels, one queue of its own. It gives idle stores a use and slows the Nexus, because both want the same alloy and energy.
+- **Rivals' levels** now rise at the pace of a 4-hour player with a Lab (`rivals.level_up_growth_bp` 13500, was 12500). Before, every rival was 1 to 3 levels ahead of the player by day 21, and hardly any base was worth attacking.
+- **Odds above even now always mean a win.** The forecast used to show a likely win for an army that dies at the walls after breaking much of them; rivals planned their raids by the same number.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

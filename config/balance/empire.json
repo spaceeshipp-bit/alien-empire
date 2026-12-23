@@ -276,6 +276,7 @@
     "overrun_rest_s": 21600,
     "integrity_per_hour": 10,
     "away_loss_max_h": 8,
+    "marathon_strength_bp": 15000,
     "gatherer_loss_max_bp": 6000
   },
   "march": {
@@ -390,6 +391,27 @@
       }
     ]
   },
+  "honors": {
+    "per_win": 50,
+    "lost_costs": 15,
+    "worthy_bp": 7000,
+    "levels_below": 3,
+    "army_min_bp": 2000,
+    "day_steps": [ 2, 5 ],
+    "day_pays_bp": [ 10000, 5000, 2500 ],
+    "from_nexus": 5
+  },
+  "veterans": {
+    "ranks": 25,
+    "bp_per_rank": 200,
+    "cost_first": 60,
+    "cost_step": 30,
+    "season_s": 2592000,
+    "season_keeps_bp": 5000,
+    "rival_from_s": 345600,
+    "rival_per_day": 83,
+    "rival_spread": 2
+  },
   "lab": {
     "levels": 10,
     "lab_per_level": 2,
@@ -444,12 +466,12 @@
     "garrison_s": 86400,
     "wall": 10000,
     "window_cap_bp": 4000,
-    "wall_per_supply_x10": 14,
+    "wall_per_supply_x10": 2,
     "mends_bp": 5000,
     "new_wall_bp": 8000,
     "gate_bp": 1000,
-    "rams": { "most": 6, "bp": 500, "cost_h": 3 },
-    "mend": { "most": 3, "bp": 500, "cost_h": 4 },
+    "rams": { "most": 6, "bp": 800, "cost_h": 3 },
+    "mend": { "most": 6, "bp": 300, "cost_h": 4 },
     "reign_wall_bp": 1000,
     "reign_wall_least_bp": 6000,
     "reign_upkeep_bp": 2500,
@@ -578,7 +600,7 @@
     "muster_bp": 20000,
     "regrow_bp": 2500,
     "level_up_s": 43200,
-    "level_up_growth_bp": 12500,
+    "level_up_growth_bp": 13500,
     "temperaments": [
       { "id": "raider", "weight": 25, "attack_player": 45, "attack_others": 25, "gather": 20, "note_bp": 2500 },
       { "id": "even", "weight": 30, "attack_player": 15, "attack_others": 15, "gather": 35, "note_bp": 2000 },

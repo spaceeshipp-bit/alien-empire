@@ -199,7 +199,7 @@ static func helpers(e: RefCounted, march: Dictionary) -> Array:
 	var room: int = e._room_at(target)
 	for id: String in e._index.of_kind("guild"):
 		var site: Dictionary = e._s["sites"][id]
-		if id == target or not _march_of(e, id).is_empty():
+		if id == target or not _march_of(e, id).is_empty() or e.Wars.called(e, site, e._s["clock"]):
 			continue
 		var army: Dictionary = _army(e, site, 60)
 		if army.is_empty() or e._supply_of(army) > room:

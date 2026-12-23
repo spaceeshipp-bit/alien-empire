@@ -1,5 +1,5 @@
 {
- "config_hash": "e4845138609fdc1087d522f8086e3a8c380c364b0fa412673594c5df2e7a766b",
+ "config_hash": "966da0251170d1e24a82750af86e9f0ae30046757ad05dcb3048b48bbb761c04",
  "data": {
   "counters": {
    "counters": {
@@ -435,6 +435,7 @@
     "hits_total": 6,
     "hits_total_s": 86400,
     "integrity_per_hour": 10,
+    "marathon_strength_bp": 15000,
     "overrun_rest_s": 21600,
     "protected_s": 259200,
     "protected_until_nexus": 6,
@@ -598,6 +599,23 @@
      "The Hollow Kin"
     ],
     "size": 8
+   },
+   "honors": {
+    "army_min_bp": 2000,
+    "day_pays_bp": [
+     10000,
+     5000,
+     2500
+    ],
+    "day_steps": [
+     2,
+     5
+    ],
+    "from_nexus": 5,
+    "levels_below": 3,
+    "lost_costs": 15,
+    "per_win": 50,
+    "worthy_bp": 7000
    },
    "invasions": {
     "away_s": 3600,
@@ -957,7 +975,7 @@
     "joint_bp": 5500,
     "joint_gap_s": 30,
     "joint_supply_bp": 11500,
-    "level_up_growth_bp": 12500,
+    "level_up_growth_bp": 13500,
     "level_up_s": 43200,
     "look_again_s": 900,
     "memory_s": 21600,
@@ -1204,6 +1222,17 @@
      "train_s": 90
     }
    ],
+   "veterans": {
+    "bp_per_rank": 200,
+    "cost_first": 60,
+    "cost_step": 30,
+    "ranks": 25,
+    "rival_from_s": 345600,
+    "rival_per_day": 83,
+    "rival_spread": 2,
+    "season_keeps_bp": 5000,
+    "season_s": 2592000
+   },
    "walls": {
     "cost_h": 2,
     "defense_bp": 1000,
@@ -1225,9 +1254,9 @@
     "least_guilds": 2,
     "leaves_supply_bp": 3000,
     "mend": {
-     "bp": 500,
+     "bp": 300,
      "cost_h": 4,
-     "most": 3
+     "most": 6
     },
     "mends_bp": 5000,
     "most_guilds": 3,
@@ -1241,7 +1270,7 @@
     },
     "prepare_s": 86400,
     "rams": {
-     "bp": 500,
+     "bp": 800,
      "cost_h": 3,
      "most": 6
     },
@@ -1274,7 +1303,7 @@
     ],
     "tick_s": 3600,
     "wall": 10000,
-    "wall_per_supply_x10": 14,
+    "wall_per_supply_x10": 2,
     "window_cap_bp": 4000,
     "windows": 3,
     "wounded_bp": 5000

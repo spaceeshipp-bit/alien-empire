@@ -146,7 +146,11 @@ func _visit(t: int) -> void:
 		elif event["kind"] == "throne_taken":
 			print("    day %.1f: %s taken by %s from %s" % [float(int(event["at"]) - START) / DAY, event["throne"], event["by"], event["from"] if event["from"] != "" else "the Chorus"])
 		elif event["kind"] == "war_over":
-			print("    day %.1f: war for %s over, ruler %s, our points %d; so far: troops dead there %d h of production, works and walls %d h of alloy" % [float(int(event["at"]) - START) / DAY, event["throne"], event["ruler"], event["points"],
+			var sides: Array = []
+			for report: Dictionary in _e.reports():
+				if report["id"] == event["report"]:
+					sides = report["sides"].map(func(side: Dictionary) -> String: return "%s %d" % [side["guild"], side["damage"]])
+			print("    day %.1f: war for %s over, wall left %d, ruler %s, damage %s, our points %d; so far: troops dead there %d h of production, works and walls %d h of alloy" % [float(int(event["at"]) - START) / DAY, event["throne"], _e.Wars.of(_e, event["throne"])["wall"], event["ruler"], ", ".join(sides), event["points"],
 				int(_e._s["totals"].get("war_dead", 0)) / maxi(_e._per_hour("alloy") + _e._per_hour("energy"), 1), int(_e._s["totals"].get("war_alloy", 0)) / maxi(_e._per_hour("alloy"), 1)])
 		elif event["kind"] == "invasion":
 			_raids["beaten" if event["won"] else "lost to"] += 1
@@ -339,7 +343,7 @@ func _march(t: int) -> void:
 		if _e.pick_goal(goals[int(_e.guild_goal()["finished"]) % 3]) == "":
 			_did(t, "pick a goal")
 	for march: Dictionary in _e.marches():
-		if march["owner"] != "home" and march["phase"] == "back" and march["army_known"] and _e.preview("ambush", march["id"], army)["blocked"] == "" and _e.send("ambush", march["id"], army) == "":
+		if march["owner"] != "home" and march["phase"] == "back" and march["army_known"] and _e.preview("ambush", march["id"], army)["blocked"] == "" and int(_e.preview("ambush", march["id"], army)["odds_bp"]) >= 12000 and _e.send("ambush", march["id"], army) == "":
 			_did(t, "ambush a convoy")
 			return
 	for site: Dictionary in sites:
@@ -362,6 +366,15 @@ func _march(t: int) -> void:
 			if site["owner"] != "" and _fresh(site) and _wins(army, site) and _e.send("attack", site["id"], army) == "":
 				_did(t, "take a deposit")
 				return
+	if free > (0 if gathering else 1) and t > HOUR and _e.veteran()["blocked"] == "":  # a worthy fight first: only those pay honors
+		for site: Dictionary in sites.slice(0, 60):
+			if site["kind"] in ["rival", "camp", "gate"] and _fresh(site):
+				for share: int in [90, 60]:
+					var some: Dictionary = _army(share)
+					var look: Dictionary = _e.preview("attack", site["id"], some)
+					if look["blocked"] == "" and int(look["honors"].get("win", 0)) > 0 and int(look["odds_bp"]) >= 12000 and _e.send("attack", site["id"], some) == "":
+						_did(t, "attack " + String(site["kind"]))
+						return
 	if free > (0 if gathering else 1) or (free > 0 and t < HOUR):
 		for site: Dictionary in sites.slice(0, 30):
 			if site["kind"] in ["monster", "nest", "rival"] and (t > HOUR or site["kind"] != "rival") and _fresh(site) and _wins(army, site) and _e.send("attack", site["id"], army) == "":
@@ -376,8 +389,8 @@ func _march(t: int) -> void:
 			_did(t, "recall")
 			return
 	if t > 300 and int(slots["scouts_used"]) < int(slots["scouts_max"]):
-		for site: Dictionary in sites.slice(0, 25):
-			var wanted: bool = site["kind"] == "rival" and int(site["level"]) <= int(_e.nexus()) + 1 and (site["known"].is_empty() or _e.clock() - int(site["known"]["at"]) > HOUR)
+		for site: Dictionary in sites.slice(0, 60 if _e.veteran()["blocked"] == "" else 25):
+			var wanted: bool = site["kind"] == "rival" and int(site["level"]) <= int(_e.nexus()) + 1 and int(site["level"]) >= int(_e.nexus()) - 3 and (site["known"].is_empty() or _e.clock() - int(site["known"]["at"]) > HOUR)
 			wanted = wanted or (site["kind"] == "deposit" and String(site["owner"]).begins_with("rival") and int(site["level"]) >= int(_e.nexus()) - 1 and not _fresh(site))
 			if wanted and _e.send("scout", site["id"], {}) == "":
 				_did(t, "scout")
@@ -430,11 +443,11 @@ func _wins(army: Dictionary, site: Dictionary) -> bool:
 	var ours: Array = []
 	var theirs: Array = []
 	for id: String in army:
-		ours.append(_e._unit_stack(id, army[id], 10000, 10000, _e.nexus()))
+		ours.append(_e._unit_stack(id, army[id], 10000, 10000, _e.nexus(), _e.Veterans.strength(_e, "home")))
 	var real: Dictionary = _e._site(site["id"])
 	var units: Dictionary = real["units"] if site["kind"] in ["monster", "nest"] else site["known"]["army"]
 	for id: String in units:
-		theirs.append(_e._unit_stack(id, units[id], real.get("power_bp", 10000) if site["owner"] == "" else 10000, real.get("power_bp", 10000) if site["owner"] == "" else 10000, int(site["level"]) if site["kind"] == "rival" or site["owner"] != "" else 1))
+		theirs.append(_e._unit_stack(id, units[id], real.get("power_bp", 10000) if site["owner"] == "" else 10000, real.get("power_bp", 10000) if site["owner"] == "" else 10000, int(site["level"]) if site["kind"] == "rival" or site["owner"] != "" else 1, _e.Veterans.bp(_e, int(site["known"].get("rank", 0))) if site["owner"] != "" or site["kind"] == "rival" else 10000))
 	if site["kind"] == "rival":
 		_e._tower_stacks(site["level"], site["known"]["towers"], 10000, theirs)
 	if not Fight.resolve(_e._c["fight"], ours, theirs)["won"]:
@@ -479,6 +492,8 @@ func _print_line(label: String, t: int) -> void:
 		_e.status()["army_supply"], _e.status()["army_limit"], res["alloy"]["amount"], res["energy"]["amount"], res["alloy"]["cap"], _built.size(), _e.rift()["best"],
 		_raids["won"], _raids["lost"], _raids["held"], _raids["fell"], _raids["ground"], _raids["guild"], _raids["beaten"], _raids["lost to"]])
 	var sum: Dictionary = _e._s["totals"]
+	var rank: Dictionary = _e.veteran()
+	print("    veteran rank %d (rivals %d), %d honors earned in %d worthy wins, %d wins today" % [rank["rank"], _e.Veterans.usual(_e), rank["earned"], rank["wins"], rank["wins_today"]])
 	print("    speed-ups: %d h won, %d%% of all building time skipped" % [int(sum.get("speedup_won_s", 0)) / HOUR,
 		int(sum.get("speedup_build_s", 0)) * 100 / maxi(int(sum.get("speedup_build_s", 0)) + int(sum.get("built_s", 0)), 1)])
 	print("   ", ", ".join(levels))
