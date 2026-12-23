@@ -7,6 +7,7 @@ const Painted := preload("res://game/base/skin.gd")
 const HIGH := 78.0
 const THICK := 30.0
 const LONG := 253.0  # how many units one picture of the wall covers
+const POST := 58.0
 const TURRET := 104.0
 const GATE_WIDE := 330.0
 
@@ -53,19 +54,25 @@ func _paint_run(run: PackedVector2Array) -> void:
 		if flat < 0.1:
 			continue
 		var right: float = (b - a).normalized().y * signf(b.x - a.x)  # which way a slanting piece faces
-		var lit: float = clampf(1.05 + right * 0.30, 0.6, 1.3)
+		var lit: float = clampf(0.80 + right * 0.2, 0.55, 0.97)
 		var high := Color(lit, lit, lit * 1.03)
 		var low := Color(lit * 0.55, lit * 0.53, lit * 0.62)
 		face.quad([a + up, b + up, b, a], [Vector2(a.x / LONG, 0.02), Vector2(b.x / LONG, 0.02), Vector2(b.x / LONG, 0.98), Vector2(a.x / LONG, 0.98)], [high, high, low, low])
 	add_child(face.node(art("wall")))
+	var post: Texture2D = art("post")
 	var walk := Painted.new()  # the rail of the bridge, seen from above, is the walk of the wall
 	var gone: float = 0.0
 	for i in run.size() - 1:
 		var next: float = gone + run[i].distance_to(run[i + 1]) / 150.0
-		var tone := Color(1.25, 1.27, 1.34)
+		var tone := Color(0.97, 0.98, 1.0)
 		walk.quad([near[i] + up, near[i + 1] + up, far[i + 1] + up, far[i] + up], [Vector2(0.145, gone), Vector2(0.145, next), Vector2(0.03, next), Vector2(0.03, gone)], [tone, tone, tone, tone])
 		gone = next
 	add_child(walk.node(art("bridge")))
+	var ends := Painted.new()
+	for foot: Vector2 in [run[0], run[run.size() - 1]]:
+		if foot.distance_to(Plan.GATE) > GATE_WIDE:  # there the gate ends it
+			ends.stand(foot + Vector2(0, 18), POST, POST * post.get_height() / post.get_width(), Color.WHITE, foot.x < Plan.NEXUS.x)
+	add_child(ends.node(post))
 
 
 ## The run's two edges: the one nearer the player first.

@@ -43,10 +43,13 @@ def cut(path: Path) -> Image.Image:
     return Image.fromarray(np.dstack([rgba[..., :3], alpha * 255]).astype(np.uint8)).crop(box)
 
 
-def grade(rgb: np.ndarray, solid: np.ndarray, middle: float = 0.17) -> np.ndarray:
+def grade(rgb: np.ndarray, solid: np.ndarray, middle: float = 0.225) -> np.ndarray:
     """All of them at the same brightness, by the metal and not by the lights."""
     grey = rgb.mean(2)
     metal = np.median(grey[(solid > 0.9) & (grey < 0.55)])
+    cool = grey[..., None] + (rgb - grey[..., None]) * 0.5
+    tinted = np.clip((rgb.max(2) - rgb.min(2) - 0.14) / 0.14, 0, 1)[..., None]
+    rgb = rgb * tinted + cool * np.array([0.95, 1.0, 1.06]) * (1 - tinted)  # the metal without its olive
     return np.clip(rgb ** (np.log(middle) / np.log(max(0.05, min(0.6, metal)))), 0, 1)
 
 
@@ -137,6 +140,9 @@ def even(image: Image.Image, rows: list[int]) -> Image.Image:
 def tone(image: Image.Image, middle: float, warmth: float = 0.0) -> Image.Image:
     a = np.asarray(image.convert("RGB"), float) / 255
     a = a ** (np.log(middle) / np.log(np.median(a.mean(2))))
+    grey = a.mean(2, keepdims=True)
+    lights = np.clip((a.max(2, keepdims=True) - a.min(2, keepdims=True) - 0.22) / 0.2, 0, 1)
+    a = a * lights + (grey + (a - grey) * 0.45) * (1 - lights)  # the metal without its olive, its lights as they are
     a *= np.array([1 + warmth, 1.0, 1 - warmth])
     return Image.fromarray((a.clip(0, 1) * 255).astype(np.uint8))
 
@@ -145,16 +151,16 @@ def ground(pictures: Path, out: Path) -> None:
     deck = Image.open(pictures / "deck.png").convert("RGB").resize((1024, 1024), Image.LANCZOS)
     deck = repeats(even(deck, DECK_ROWS), True, False, pattern=True)
     deck = repeats(deck, False, True, seam=1 / 6)  # five rows of plates, the sixth fades into the first
-    tone(deck, 0.155, -0.05).save(out / "deck.webp", quality=90, method=6)
+    tone(deck, 0.235, -0.06).save(out / "deck.webp", quality=90, method=6)
     cliff = Image.open(pictures / "cliff.png").convert("RGB")
-    tone(repeats(cliff.resize((1160, round(1160 * cliff.height / cliff.width)), Image.LANCZOS), True, False), 0.15, -0.04).resize((1024, 512), Image.LANCZOS).save(out / "cliff.webp", quality=88, method=6)
+    tone(repeats(cliff.resize((1160, round(1160 * cliff.height / cliff.width)), Image.LANCZOS), True, False), 0.23, -0.05).resize((1024, 512), Image.LANCZOS).save(out / "cliff.webp", quality=88, method=6)
     wall = cut(pictures / "wall.png")
     wall = wall.crop((0, 0, wall.width, wall.height)).convert("RGB")
     third = period(np.asarray(wall.convert("L"), float), 1, wall.width // 5, wall.width // 3)
     wall = wall.crop((third // 2, 0, third // 2 + third * 2, wall.height)).resize((1024, 192), Image.LANCZOS)
-    tone(wall, 0.17, -0.04).save(out / "wall.webp", quality=90, method=6)
+    tone(wall, 0.27, -0.05).save(out / "wall.webp", quality=90, method=6)
     bridge = Image.open(pictures / "bridge.png").convert("RGB")
-    tone(repeats(bridge, False, True, 0.06).resize((512, 512), Image.LANCZOS), 0.15, -0.04).save(out / "bridge.webp", quality=88, method=6)
+    tone(repeats(bridge, False, True, 0.06).resize((512, 512), Image.LANCZOS), 0.27, -0.05).save(out / "bridge.webp", quality=88, method=6)
     tone(repeats(Image.open(pictures / "abyss.png"), True, True, 0.2), 0.055, -0.1).save(out / "abyss.webp", quality=80, method=6)
     parts = Image.open(pictures / "parts.png").convert("RGBA")
     half = parts.width // 2
@@ -172,7 +178,7 @@ def prop(picture: Path, to: Path, wide: int) -> None:
     shape = cut(picture)
     shape = shape.resize((wide, round(wide * shape.height / shape.width)), Image.LANCZOS)
     a = np.asarray(shape, float) / 255
-    Image.fromarray((np.dstack([grade(a[..., :3], a[..., 3], 0.19), a[..., 3]]) * 255).astype(np.uint8)).save(to, quality=88, method=6)
+    Image.fromarray((np.dstack([grade(a[..., :3], a[..., 3], 0.225), a[..., 3]]) * 255).astype(np.uint8)).save(to, quality=88, method=6)
 
 
 def main(pictures: Path) -> None:

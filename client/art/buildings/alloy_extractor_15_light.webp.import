@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bbclp4c3cdoqt"
-path="res://.godot/imported/alloy_extractor_15_light.webp-60a0cc69914ebaa0c745060d9704714a.ctex"
+path.s3tc="res://.godot/imported/alloy_extractor_15_light.webp-60a0cc69914ebaa0c745060d9704714a.s3tc.ctex"
+path.etc2="res://.godot/imported/alloy_extractor_15_light.webp-60a0cc69914ebaa0c745060d9704714a.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/buildings/alloy_extractor_15_light.webp"
-dest_files=["res://.godot/imported/alloy_extractor_15_light.webp-60a0cc69914ebaa0c745060d9704714a.ctex"]
+dest_files=["res://.godot/imported/alloy_extractor_15_light.webp-60a0cc69914ebaa0c745060d9704714a.s3tc.ctex", "res://.godot/imported/alloy_extractor_15_light.webp-60a0cc69914ebaa0c745060d9704714a.etc2.ctex"]
 
 [params]
 

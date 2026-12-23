@@ -59,7 +59,7 @@ func _paint_terrace(i: int) -> void:
 			out = -out
 		if out.y < -0.2:
 			continue
-		var lit: float = clampf(0.92 - out.x * 0.42, 0.45, 1.25)
+		var lit: float = clampf(0.72 - out.x * 0.30, 0.36, 0.95)
 		var high := Color(lit, lit, lit * 1.04)
 		var mid := Color(lit * 0.62, lit * 0.52, lit * 0.80)
 		var low := Color(0.42, 0.20, 0.70, 0.0)
@@ -95,16 +95,19 @@ func _paint_terrace(i: int) -> void:
 	_add(edge)
 
 
-## How the great lights of the base fall on its ground.
+## How the great lights of the base fall on its ground. Colors of a mesh end at 1.
 static func _light_at(p: Vector2) -> Color:
 	var core: float = clampf(1.0 - p.distance_to(Plan.NEXUS) / 1250.0, 0.0, 1.0)
 	var rift: float = clampf(1.0 - p.distance_to(Plan.SPOTS["rift_gate"][0]) / 850.0, 0.0, 1.0)
-	var out := Color(0.86, 0.88, 0.96)
-	out = out.lerp(Color(0.92, 1.12, 1.22), core * 0.7)
-	return out.lerp(Color(1.30, 0.86, 1.62), rift * 0.75)
+	var out := Color(0.80, 0.84, 0.95)
+	out = out.lerp(Color(0.66, 0.97, 1.0), core * 0.7)
+	return out.lerp(Color(0.98, 0.70, 1.0), rift * 0.75)
 
 
 func _paint_bridge(from: Vector2, to: Vector2) -> void:
+	var shade := Sketch.new()  # what it hangs over is darker, and dim where it lands
+	shade.line(PackedVector2Array([from + Vector2(0, 26), to + Vector2(0, 26)]), BRIDGE * 1.2, Color(0, 0, 0, 0.45), false, 30.0)
+	_add(shade)
 	var skin := Painted.new()
 	var way: Vector2 = (to - from).normalized()
 	var wide: float = BRIDGE * 1.25
@@ -157,16 +160,16 @@ func _add_crystals() -> void:
 		var rift: bool = Plan.TERRACES[i]["id"] == "rift"
 		var rim: PackedVector2Array = _edges[i]
 		for k in range(0, rim.size(), 2 if rift else 5):
-			if _rng.randf() < (0.45 if rift else 0.5):
+			if _rng.randf() < (0.50 if rift else 0.74):
 				continue
 			if Plan.BRIDGES.any(func(b: Array) -> bool: return Geometry2D.get_closest_point_to_segment(rim[k], b[0], b[1]).distance_to(rim[k]) < 90.0) or rim[k].distance_to(Plan.GATE) < 160.0:
 				continue
-			spots.append([rim[k].lerp(Plan.TERRACES[i]["at"], 0.06), _rng.randf_range(80, 130) if rift else _rng.randf_range(34, 70)])
+			spots.append([rim[k].lerp(Plan.TERRACES[i]["at"], 0.06), _rng.randf_range(50, 135) if rift else _rng.randf_range(30, 62)])
 	spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)
 	for s: Array in spots:
 		var foot: Vector2 = s[0]
 		var wide: float = s[1]
 		glow.disc(foot - Vector2(0, wide * 0.15), Vector2(wide * 1.25, wide), Color(0.62, 0.22, 1.0, 0.34), Color(0.5, 0.15, 0.9, 0.0), 0.0, 20)
-		skin.stand(foot + Vector2(0, wide * 0.18), wide, wide * 1.05, Color(0.82, 0.78, 0.9), _rng.randf() < 0.5)
+		skin.stand(foot + Vector2(0, wide * 0.18), wide, wide * 1.05, Color(0.80, 0.80, 0.92) if _rng.randf() < 0.5 else Color(0.62, 0.62, 0.86), _rng.randf() < 0.5)
 	_add(glow)
 	add_child(skin.node(art("crystal")))

@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dok20782ymwlo"
-path="res://.godot/imported/command_nexus_15_light.webp-07b2aa355f5e231d2b1842c1152b6d61.ctex"
+path.s3tc="res://.godot/imported/command_nexus_15_light.webp-07b2aa355f5e231d2b1842c1152b6d61.s3tc.ctex"
+path.etc2="res://.godot/imported/command_nexus_15_light.webp-07b2aa355f5e231d2b1842c1152b6d61.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/buildings/command_nexus_15_light.webp"
-dest_files=["res://.godot/imported/command_nexus_15_light.webp-07b2aa355f5e231d2b1842c1152b6d61.ctex"]
+dest_files=["res://.godot/imported/command_nexus_15_light.webp-07b2aa355f5e231d2b1842c1152b6d61.s3tc.ctex", "res://.godot/imported/command_nexus_15_light.webp-07b2aa355f5e231d2b1842c1152b6d61.etc2.ctex"]
 
 [params]
 

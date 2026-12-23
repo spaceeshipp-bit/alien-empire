@@ -3,6 +3,7 @@ extends Node2D
 ## scaffold while it's being upgraded, its name and level, and the bubble over it.
 ## Position is the middle of its footprint.
 
+const Sketch := preload("res://game/sketch.gd")
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 const Info := preload("res://art/buildings/info.gd")
@@ -39,6 +40,7 @@ var _time: float = 0.0
 var _radar: Sprite2D
 var _glass: Sprite2D
 var _beam: Sprite2D
+var _sweep: MeshInstance2D
 var _moves: Array = []  # [kind, sprite, strength, pace, scale]
 var _rings: Array = []
 var _rift: Array = []
@@ -295,6 +297,8 @@ func _move(delta: float) -> void:
 		(l[0] as Sprite2D).modulate.a = 0.34 + 0.16 * beat
 		(l[0] as Sprite2D).scale = Vector2.ONE * float(l[2]) * (1.0 + 0.06 * beat)
 	_move_painted()
+	if _sweep != null:
+		_sweep.position.y = -half() * (0.55 + 0.55 * sin(_time * 1.3))
 	if _light.visible:
 		_light.modulate.a = 0.8 + 0.2 * sin(_time * 1.3)
 	if _anim.visible:
@@ -363,6 +367,7 @@ func _show_work(ends: int) -> void:
 		for child in _work.get_children():
 			child.queue_free()
 		_bar = null
+		_sweep = null
 		return
 	if _bar == null:
 		var scaffold := Sprite2D.new()
@@ -370,13 +375,42 @@ func _show_work(ends: int) -> void:
 		var wide: float = half() / 108.0
 		scaffold.scale = Vector2.ONE * wide / Art.PX_PER_UNIT
 		scaffold.position.y = -24.0 * wide
-		_work.add_child(scaffold)
+		if Plan.stands_in(type, level):
+			_work.add_child(scaffold)
+		else:
+			scaffold.free()
+			_add_sweep()
 		_bar = Node2D.new()
 		_bar.draw.connect(_draw_bar)
 		_bar.position = Vector2(0, -8)
 		_bar.z_index = 2
 		_work.add_child(_bar)
 	_upgrade_from = ends - int(data.get("upgrade_s", 1))
+
+
+## A painted building is rebuilt in light: a frame of it stands on the ground around the
+## building, and one passes up and down through it.
+func _add_sweep() -> void:
+	var frame: PackedVector2Array = Sketch.oval(Vector2.ZERO, Vector2(half(), half() * 0.8) * 1.02, PI / 8, 8)
+	var near := PackedVector2Array()  # the half in front of the building
+	for i in 8:
+		if frame[i].y > 0.0:
+			near.append(frame[i])
+	var ground := Sketch.new()
+	ground.line(frame, 9.0, Color(Palette.HEAT, 0.10), true, 16.0)
+	ground.line(frame, 2.4, Color(Palette.HEAT, 0.9), true, 1.5)
+	var foot := MeshInstance2D.new()
+	foot.mesh = ground.mesh()
+	foot.z_index = -1
+	_work.add_child(foot)
+	var light := Sketch.new()
+	for i in near.size() - 1:
+		light.quad(near[i], near[i + 1], near[i + 1] + Vector2(0, 46), near[i] + Vector2(0, 46), Color(Palette.HEAT, 0.34), Color(Palette.HEAT, 0.34), Color(Palette.HEAT, 0.0), Color(Palette.HEAT, 0.0))
+	light.line(near, 2.6, Color(1.0, 0.80, 0.52, 0.95), false, 2.0)
+	_sweep = MeshInstance2D.new()
+	_sweep.mesh = light.mesh()
+	_sweep.material = Art.additive()
+	_work.add_child(_sweep)
 
 
 ## Called each second while it's being upgraded.

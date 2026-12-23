@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://mnoirfrnni72"
-path="res://.godot/imported/rift_gate_15_light.webp-6984c0b7a2402feb9154fee14217e76e.ctex"
+path.s3tc="res://.godot/imported/rift_gate_15_light.webp-6984c0b7a2402feb9154fee14217e76e.s3tc.ctex"
+path.etc2="res://.godot/imported/rift_gate_15_light.webp-6984c0b7a2402feb9154fee14217e76e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/buildings/rift_gate_15_light.webp"
-dest_files=["res://.godot/imported/rift_gate_15_light.webp-6984c0b7a2402feb9154fee14217e76e.ctex"]
+dest_files=["res://.godot/imported/rift_gate_15_light.webp-6984c0b7a2402feb9154fee14217e76e.s3tc.ctex", "res://.godot/imported/rift_gate_15_light.webp-6984c0b7a2402feb9154fee14217e76e.etc2.ctex"]
 
 [params]
 

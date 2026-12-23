@@ -98,7 +98,7 @@ static func _painted_look(type: String, level: int) -> int:
 ## Null without one.
 static func layer(type: String, level: int, name: String) -> Texture2D:
 	var own: Texture2D = _picture("%s_%d_%s" % [type, _painted_look(type, level), name])
-	return own if own != null or not stands_in(type, level) else _picture("%s_%s" % [type, name])
+	return own if own != null else _picture("%s_%s" % [type, name])
 
 
 ## A terrace's painted ground, client/art/buildings/ground_<terrace>, or null without one.

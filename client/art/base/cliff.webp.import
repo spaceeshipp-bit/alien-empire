@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://de8hewem0jqq0"
-path="res://.godot/imported/cliff.webp-7e96976f9026ca6884c09458cc068704.ctex"
+path.s3tc="res://.godot/imported/cliff.webp-7e96976f9026ca6884c09458cc068704.s3tc.ctex"
+path.etc2="res://.godot/imported/cliff.webp-7e96976f9026ca6884c09458cc068704.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/base/cliff.webp"
-dest_files=["res://.godot/imported/cliff.webp-7e96976f9026ca6884c09458cc068704.ctex"]
+dest_files=["res://.godot/imported/cliff.webp-7e96976f9026ca6884c09458cc068704.s3tc.ctex", "res://.godot/imported/cliff.webp-7e96976f9026ca6884c09458cc068704.etc2.ctex"]
 
 [params]
 
