@@ -33,7 +33,7 @@ varying vec3 spot;
 vec3 deep(vec3 color, vec3 at) {
 	float drift = texture(mist, at.xz * vec2(0.00065, 0.0009) + vec2(clock * -0.003, clock * 0.006)).r;
 	vec3 glow = mix(vec3(0.105, 0.040, 0.235), vec3(0.420, 0.200, 0.680), smoothstep(0.25, 0.80, drift));
-	float low = clamp((-at.y - 60.0) / 470.0, 0.0, 1.0);
+	float low = clamp((-at.y - 35.0) / 340.0, 0.0, 1.0);
 	return mix(color, glow, low * low * (3.0 - 2.0 * low));
 }
 // Far land sinks into the haze, and banks of it drift everywhere.
@@ -411,7 +411,7 @@ func around(at: Vector2i, cells: int) -> Dictionary:
 	var moods: Array = []
 	for k in 4:
 		moods.append(plan.mood(Vector2(at + Vector2i(k % 2, k / 2)) * PIECE).y)
-	return {"lines": plan.lines(near.grow(700.0)), "busy": busy_in.call(near.grow(600.0)), "middle": plan.middle, "radius": plan.radius, "mood": moods,
+	return {"lines": plan.lines(near.grow(700.0)), "busy": busy_in.call(near.grow(600.0)), "home": plan.home, "middle": plan.middle, "radius": plan.radius, "mood": moods,
 		"craters": plan.mood((Vector2(at) + Vector2(0.5, 0.5)) * PIECE).z, "bridges": plan.bridges.filter(func(b: Array) -> bool: return near.grow(700.0).has_point(b[0]))}
 
 

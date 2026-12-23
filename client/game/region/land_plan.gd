@@ -19,6 +19,7 @@ const BRIDGE := 470.0  # half a bridge's length, banks and all
 ## They stay where they are, so chasms keep clear of them.
 const FIXED: Array = ["home", "rival", "guild", "deposit", "gate", "citadel", "nest", "rift"]
 
+var home := Vector2.INF  # your base
 var middle := Vector2.ZERO  # of the round land
 var radius: float = INF
 var canyons: Array = []  # [middle, radius]
@@ -42,8 +43,9 @@ func _init(map: Dictionary) -> void:
 	for site: Dictionary in map["sites"]:
 		if site["kind"] == "home":
 			_turned = float(site["y"]) < float(map["height"]) * 0.42
-			_grid = (spot(Vector2(site["x"], site["y"])) + Vector2(0, -1150) - Vector2.ONE * CELL / 2.0).posmod(CELL)
-			_front = cell_of(spot(Vector2(site["x"], site["y"])) + Vector2(0, -1150))
+			home = spot(Vector2(site["x"], site["y"]))
+			_grid = (home + Vector2(0, -1150) - Vector2.ONE * CELL / 2.0).posmod(CELL)
+			_front = cell_of(home + Vector2(0, -1150))
 	middle = spot(Vector2(float(map["width"]), float(map["height"])) / 2.0)
 	radius = (float(map.get("land_radius", map["width"])) + 1.0) * TILE
 	for one: Dictionary in map.get("canyons", []):
@@ -101,7 +103,7 @@ func _lay_ring(which: int) -> void:
 		var calm: float = smoothstep(300.0, 1000.0, bridge_near(at))
 		var sway: float = (luck.randf_range(-70, 70) + 130.0 * sin(i * 0.43 + 2.0 * sin(i * 0.17) + which)) * calm
 		var p: Vector2 = from + (at - from) * (1.0 + sway / far)
-		line.append(Vector3(p.x, p.y, -luck.randf_range(0, 80) * calm))
+		line.append(Vector3(p.x, p.y, -(luck.randf_range(0, 80) + 90.0 * smoothstep(2600.0, 1300.0, at.distance_to(home))) * calm))
 		if calm >= 1.0 and luck.randf() < 0.36:  # a gully runs into the land the canyon goes around
 			var tip: Vector2 = p + (from - p).normalized().rotated(luck.randf_range(-0.7, 0.7)) * luck.randf_range(360, 620)
 			var bend: Vector2 = (p + tip) / 2.0 + (tip - p).orthogonal() * luck.randf_range(-0.2, 0.2)

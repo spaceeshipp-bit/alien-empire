@@ -123,6 +123,7 @@ func fields(at: Vector2i, cells: int, near: Dictionary) -> Dictionary:
 	var moods: Array = near["mood"]
 	var middle: Vector2 = near["middle"]
 	var radius: float = near["radius"]
+	var view: Vector2 = (near["home"] as Vector2) - Vector2(0, 640)  # nothing tall stands between your base and the canyon
 	var i: int = 0
 	var highest: float = -1.0
 	for y in across:
@@ -150,6 +151,7 @@ func fields(at: Vector2i, cells: int, near: Dictionary) -> Dictionary:
 			# Broad mesas, and here and there a lone butte
 			var tall: float = maxf((hill - 0.40 + 0.26 * high) * 640.0, (_knob.get_noise_2dv(p) - 0.74 + 0.16 * high) * 520.0) + blocks * 0.9
 			tall = minf(minf(tall, inside - 60.0), room - 60.0 + blocks * 0.9)
+			tall = minf(tall, ((p - view) * Vector2(0.55, 1.0)).length() - 520.0 + blocks)
 			rim[i] = inside
 			mesa[i] = tall
 			# The upper steps sit off the middle, so that one side drops sheer and another has a wide shelf

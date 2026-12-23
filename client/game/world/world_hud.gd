@@ -741,7 +741,7 @@ func point_to(spots: Array) -> void:
 ## arrows than room, the last ones share.
 func _free_place(at: Vector2, inside: Rect2) -> Vector2:
 	var toward: float = 1.0 if at.y < inside.get_center().y else -1.0
-	for i in 2 * _places.size() + 1:
+	for i in 2 * _places.size() + 13:
 		var here: Vector2 = at + Vector2(0, ARROW * 2.7 * ceilf(i / 2.0) * (toward if i % 2 == 1 else -toward))
 		if not _crowded(here) and (i == 0 or inside.has_point(here)):
 			return here
@@ -752,7 +752,7 @@ func _crowded(at: Vector2) -> bool:
 	for other: Vector2 in _places:
 		if other.distance_to(at) < ARROW * 2.6:
 			return true
-	return false
+	return covers().any(func(box: Rect2) -> bool: return box.grow(ARROW).has_point(at))
 
 
 func _clear_view() -> Rect2:

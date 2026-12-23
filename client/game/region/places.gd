@@ -17,7 +17,7 @@ const OTHER: Dictionary = {"rival": "rival_b"}
 ## Colonies grow with their level, up to this one.
 const GROWN := 20.0
 const CELL := 4096.0
-const TALL := 0.86  # how tall the tallest pictures are, as a share of their width
+const LEAST := 0.5  # a picture that would shrink more than this makes way instead
 const SMALL := 24.0  # pixels: what matters less isn't drawn when it's smaller
 ## Side: the light it throws on the land around it.
 const SHINE: Dictionary = {"yours": Color(0.20, 0.55, 0.75), "guild": Color(0.14, 0.62, 0.30), "rival": Color(0.85, 0.36, 0.10), "chorus": Color(0.48, 0.20, 0.80), "": Color(0.62, 0.48, 0.30)}
@@ -59,7 +59,8 @@ var _paint := ShaderMaterial.new()
 var _sheet: Texture2D = load(Land.DIR + "places.webp")
 var _spots: Dictionary = JsonFile.read_dict(Land.DIR + "places.json")["data"]
 var _pictures: Dictionary = {}
-var _fits: Dictionary = {}  # id -> how big it may be drawn before it touches a neighbor
+var _fits: Dictionary = {}  # id -> how big it's drawn, as a share of what it would be alone
+var _beside: Dictionary = {}  # id -> the ids of those that could ever be in its way
 
 
 func _init() -> void:
@@ -99,7 +100,7 @@ func show_sites(now: Array) -> Array:
 		changed.append([left[id]["at"], room(left[id])])
 		sites.erase(id)
 	if not changed.is_empty():
-		_fits.clear()
+		_beside.clear()
 	return changed
 
 
@@ -129,22 +130,67 @@ static func room(site: Dictionary) -> float:
 	return 1650.0 if site["kind"] == "citadel" else width(site) * 0.5  # armies camp around a citadel
 
 
-## How wide a site looks now, in pixels. In the distance it's drawn bigger than it is, to stay a landmark.
+## How wide a site looks now, in pixels.
 func wide(site: Dictionary) -> float:
+	return _alone(site) * float(_fits.get(site["id"], 1.0))
+
+
+## The same if nothing stood beside it. In the distance it's drawn bigger than it is, to stay a landmark.
+func _alone(site: Dictionary) -> float:
 	var near: float = lens.nearness(site["at"])
-	return width(site) * lens.zoom * near * minf(1.1 + 0.75 * smoothstep(0.85, 0.45, near), _fit(site))
+	return width(site) * lens.zoom * near * (1.1 + 0.75 * smoothstep(0.85, 0.45, near))
 
 
-## No two pictures ever cover each other: neighbors share the room between them.
-func _fit(site: Dictionary) -> float:
-	if not _fits.has(site["id"]):
-		var most: float = 2.0
-		for other: Dictionary in within(Rect2(site["at"], Vector2.ZERO).grow(1100.0)):
-			if other["id"] != site["id"] and other["kind"] != "citadel":
-				var off: Vector2 = ((other["at"] - site["at"]) as Vector2).abs() / ((width(site) + width(other)) / 2.0)
-				most = minf(most, maxf(off.x, off.y * Lens.SQUASH / TALL))
-		_fits[site["id"]] = maxf(most * 0.96, 0.3)
-	return _fits[site["id"]]
+## No two pictures ever cover each other: those that would share the room between them. Far away, where
+## that leaves too little, the one that matters less isn't drawn. Takes sites that may be seen, returns those that are.
+func _make_room(all: Array) -> Array:
+	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _weight(a) > _weight(b) if _weight(a) != _weight(b) else a["id"] < b["id"])
+	var out: Array = []
+	_fits.clear()
+	for site: Dictionary in all:
+		var fit: float = 1.0
+		var others: Array = []
+		for id: String in _near_to(site):
+			if _fits.has(id):
+				var share: float = _share(site, sites[id])
+				if share < 1.0:
+					others.append([id, share])
+					fit = minf(fit, share)
+		if fit < LEAST and site["kind"] != "home":
+			continue
+		_fits[site["id"]] = fit
+		for one: Array in others:
+			_fits[one[0]] = minf(_fits[one[0]], one[1])
+		out.append(site)
+	return out
+
+
+static func _weight(site: Dictionary) -> int:
+	return 9 if site["kind"] == "home" else (5 if site["side"] == "yours" else 0) + int({"citadel": 8, "gate": 4, "wreck": 4, "rival": 3, "guild": 3, "nest": 2, "rift": 2, "camp": 2, "deposit": 1}.get(site["kind"], 0))
+
+
+## How big two places can be drawn, as a share of what they'd be alone, before they touch.
+func _share(a: Dictionary, b: Dictionary) -> float:
+	var front: Dictionary = a if a["at"].y > b["at"].y else b
+	var back: Dictionary = b if front == a else a
+	var off: Vector2 = (lens.to_screen(front["at"]) - lens.to_screen(back["at"])).abs()
+	var front_wide: float = _alone(front)
+	var back_wide: float = _alone(back)
+	var up: float = front_wide * (_tall(front) / 2.0 + float(LOOKS[front["kind"]][2]))
+	var down: float = back_wide * (_tall(back) / 2.0 - float(LOOKS[back["kind"]][2]))
+	return maxf(off.x / ((front_wide + back_wide) / 2.0), off.y / maxf(up + down, 1.0))
+
+
+func _tall(site: Dictionary) -> float:
+	var size: Vector2 = _picture(site).get_size()
+	return size.y / size.x
+
+
+func _near_to(site: Dictionary) -> Array:
+	if not _beside.has(site["id"]):
+		_beside[site["id"]] = within(Rect2(site["at"], Vector2.ZERO).grow_individual(900, 5000, 900, 5000)).filter(
+			func(one: Dictionary) -> bool: return one["id"] != site["id"] and one["kind"] != "citadel").map(func(one: Dictionary) -> String: return one["id"])
+	return _beside[site["id"]]
 
 
 func sheet() -> Texture2D:
@@ -171,13 +217,14 @@ func _picture(site: Dictionary) -> Texture2D:
 
 
 func see(window: Rect2) -> void:
-	shown.clear()
+	var all: Array = []
 	for site: Dictionary in within(lens.seen(window.size).grow(300.0)):
 		var near: float = lens.nearness(site["at"])
-		if wide(site) < SMALL and site["kind"] in ["monster", "nest", "deposit", "camp"] and site["side"] != "yours":
+		if _alone(site) < SMALL and site["kind"] in ["monster", "nest", "deposit", "camp"] and site["side"] != "yours":
 			continue
-		if near > 0.2 and not _behind(site) and window.grow(wide(site)).has_point(lens.to_screen(site["at"])):
-			shown.append(site)
+		if near > 0.2 and not _behind(site) and window.grow(_alone(site)).has_point(lens.to_screen(site["at"])):
+			all.append(site)
+	shown = _make_room(all)
 	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"].y < b["at"].y)
 	while _sprites.size() < shown.size():
 		var sprite := Sprite2D.new()
