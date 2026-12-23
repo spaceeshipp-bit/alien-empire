@@ -283,14 +283,15 @@ func show_bubble(icon: String, loud: bool = false) -> void:
 		return
 	_bubble = Node2D.new()
 	_bubble.position.y = top() - 34.0
-	_bubble.draw.connect(func() -> void:
+	var bubble: Node2D = _bubble  # its own: the one before may still be drawn once more
+	bubble.draw.connect(func() -> void:
 		var edge: Color = Palette.EYE if loud else Palette.YOU
 		if loud:
-			_bubble.draw_circle(Vector2.ZERO, 38, Color(edge, 0.22))
-		_bubble.draw_colored_polygon(PackedVector2Array([Vector2(-10, 24), Vector2(10, 24), Vector2(0, 40)]), edge)
-		_bubble.draw_circle(Vector2.ZERO, 30, edge)
-		_bubble.draw_circle(Vector2.ZERO, 27, Color(0.05, 0.10, 0.19, 0.97))
-		_bubble.draw_texture_rect(Plan.icon(icon), Rect2(-19, -19, 38, 38), false)
+			bubble.draw_circle(Vector2.ZERO, 38, Color(edge, 0.22))
+		bubble.draw_colored_polygon(PackedVector2Array([Vector2(-10, 24), Vector2(10, 24), Vector2(0, 40)]), edge)
+		bubble.draw_circle(Vector2.ZERO, 30, edge)
+		bubble.draw_circle(Vector2.ZERO, 27, Color(0.05, 0.10, 0.19, 0.97))
+		bubble.draw_texture_rect(Plan.icon(icon), Rect2(-19, -19, 38, 38), false)
 	)
 	add_child(_bubble)
 

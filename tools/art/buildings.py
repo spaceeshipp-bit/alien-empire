@@ -1076,9 +1076,14 @@ def _i_convoy(d):
         d.oval(x, 6, 0, 3, fill=INK, stroke="#dbe7f5", sw=1.4, squash=1.0)
 
 
+def _i_throne(d):
+    d.flat([(-10, 9), (-8, -2), (-4, 4), (0, -12), (4, 4), (8, -2), (10, 9)], fill="#ffe14d", stroke=INK, sw=1)
+    d.oval(0, 4, 0, 2.4, fill="#ff5a5f", stroke=INK, sw=0.8, squash=1.0)
+
+
 ICONS = {"alloy": _i_alloy, "energy": _i_energy, "xenite": _i_xenite, "glass": _i_glass, "base": _i_base, "map": _i_map,
          "reports": _i_reports, "guild": _i_guild, "army": _i_army, "clock": _i_clock, "builder": _i_builder, "alert": _i_alert,
-         "up": _i_up, "shelter": _i_shelter, "strike": _i_strike, "ranks": _i_ranks, "recall": _i_recall, "gear": _i_gear, "gate": _i_gate, "letgo": _i_letgo, "hull": _i_hull, "core": _i_core, "convoy": _i_convoy}
+         "up": _i_up, "shelter": _i_shelter, "strike": _i_strike, "ranks": _i_ranks, "recall": _i_recall, "gear": _i_gear, "gate": _i_gate, "letgo": _i_letgo, "hull": _i_hull, "core": _i_core, "convoy": _i_convoy, "throne": _i_throne}
 
 
 def files() -> dict[str, str]:
