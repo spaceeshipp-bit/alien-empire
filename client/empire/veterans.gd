@@ -1,5 +1,5 @@
 extends RefCounted
-## Veteran rank (docs/milestones/EMPIRE.md, D-061): honors for beating worthy rivals in
+## Veteran rank (docs/milestones/EMPIRE.md, D-062): honors for beating worthy rivals in
 ## fights the player starts, and ranks that make the player's own troops better on top
 ## of the soft-capped pool. A season ends every 30 days and half the rank stays. Rivals
 ## have the rank of a 4-hour player of the same age. e is the empire.

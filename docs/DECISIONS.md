@@ -781,7 +781,14 @@ Provisional: the owner has seen none of these numbers. The rules are in `docs/mi
 - **A war's line on the base** is the only thing shown beside an alarm. One tap waves it off until the war's next stage.
 - **Try day 7 and day 21** (developer menu) load colonies that the pace tool's player built, in a save of their own. The settings button turns yellow and has the way back; closing the app also ends it. Run `tools/empire_trials.gd` again when the save's version or the numbers change: a client test fails when they no longer load.
 
-### D-061 · 2026-12-23 · Veteran rank, paid with honors, and the Research Lab
+### D-061 · 2026-12-23 · The Research Lab on screen
+
+- **Its place** is the middle of the base, below the Relay Hall. The base is 180 units longer, and the third Extractor and Reactor stand in the side columns like the others. Its look is a stand-in, in the same slots as the others (`client/art/buildings/research_lab_<look>`).
+- **Its sheet** takes the whole height: what's running, four branches, and three cards each with what it improves, now, next, time, cost and what it needs. When only a higher Lab opens more, its own upgrade comes first. A flask over the building says the Lab is idle and something can start.
+- **Ambush odds** stand under the threat's buttons and on a loaded march's card, or it says their strength can't be seen.
+- **Messages** never cover a sheet's title or close button: over a sheet that takes the whole height they stand on the resource bar.
+
+### D-062 · 2026-12-23 · Veteran rank, paid with honors, and the Research Lab
 
 - **Decision (owner, as passed on by the coordinating session):** veteran troops are in, as the balance work specified them (`docs/BALANCE.md`, 0d). Honors come only from beating worthy rivals, pay less as the day goes on, and can't be bought. The numbers are provisional.
 - **Rank** adds 2% attack and health to the player's own troops, outside the soft-capped pool. This departs from the build prompt's "power compression": inside the pool, 12 hours a day could be worth at most about 5% over 4 hours.
@@ -790,6 +797,7 @@ Provisional: the owner has seen none of these numbers. The rules are in `docs/mi
 - **What the runs changed:** the specification paid 10 honors a win and counted on 8 worthy wins in a 4-hour day. The pace tool's player finds about 2 in 4 hours and 9 in 12. So a win pays 40, the day's third to fifth 20 and later ones 10, which keeps the approved pace of ranks.
 - **Rivals** have the rank of a 4-hour player of the same age, 2 up or down by temperament. It is worked out when needed and isn't in the save.
 - **The Research Lab** is the build prompt's: 12 nodes, 10 levels, one queue of its own. It gives idle stores a use and slows the Nexus, because both want the same alloy and energy.
+- **Odds above even now always mean a win.** The forecast used to show a likely win for an army that dies at the walls after breaking much of them; rivals planned their raids by the same number.
 
 ## Open questions for the owner
 

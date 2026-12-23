@@ -937,6 +937,11 @@ static func _the_base(host: Node, expect: Callable) -> void:
 	shell.toast("A word")
 	shell._place_toast()
 	expect.call(shell._toast.get_global_rect().intersects(shell._sheet.get_global_rect()), false, "a message never covers the open sheet")
+	shell.open("thrones", "war_voice")
+	shell._sheet.position.y = Shell.TOP
+	shell._show_toast("A word")
+	shell._place_toast()
+	expect.call(shell._toast.position.y + shell._toast.size.y <= Shell.TOP + 6.0, true, "nor the title of one that takes the whole height")
 	for text: Label in shell.find_children("*", "Label", true, false):
 		if text.get_theme_font_size("font_size") < Shell.Look.MIN_TEXT:
 			expect.call(text.text, "", "text at least %d px" % Shell.Look.MIN_TEXT)
@@ -995,6 +1000,10 @@ static func _the_thrones(expect: Callable) -> void:
 		var e: RefCounted = EmpireRun.current()
 		expect.call(e.nexus() >= mini(day, 9), true, "day %d is as far as its days" % day)
 		expect.call(absi(e.clock() - EmpireRun.now()) < 60, true, "day %d is now" % day)
+		var ready: int = 0
+		for unit: String in e.troops():
+			ready += int(e.troops()[unit]["home"]) * EmpireRun.supply(unit)
+		expect.call(ready * 10 >= int(e.status()["army_limit"]) * 8, true, "day %d has an army fit to fight: %d supply" % [day, ready])
 	var base: Dictionary = Thrones.of("war_voice")
 	for state: String in ["sealed", "quiet", "announced", "open", "between"]:
 		for ruler: String in ["", "g1", "ours"]:

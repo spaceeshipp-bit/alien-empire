@@ -3,6 +3,7 @@ extends Control
 ## (game/base/colony_view.gd) inside the empire's frame (game/base/shell.gd). A tap
 ## on a building opens its panel; a tap on the bubble over it collects.
 
+const Research := preload("res://game/base/research.gd")
 const EmpireRun := preload("res://game/empire_run.gd")
 const Shell := preload("res://game/base/shell.gd")
 const ColonyView := preload("res://game/base/colony_view.gd")
@@ -153,6 +154,8 @@ func _show_bubble(view: BuildingView, builder_idle: bool) -> void:
 		view.show_bubble("army", true)
 	elif view.type == "watchtower" and (not shell.attacks().is_empty() or shell.swarm_nears()):
 		view.show_bubble("alert", true)
+	elif view.type == "research_lab" and Research.idle(EmpireRun.current()):
+		view.show_bubble("lab")
 	elif view.type == "rift_gate" and _rift_waiting() > 0:
 		view.show_bubble("alloy", _rift_waiting() >= NEARLY_FULL * _rift_most())
 	elif builder_idle and not view.upgrading() and str(b["blocked"]).is_empty():

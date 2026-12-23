@@ -26,6 +26,11 @@ func title() -> String:
 	return ""
 
 
+## Whether it takes the whole height instead of leaving a strip of what is behind.
+func tall() -> bool:
+	return false
+
+
 ## Adds the panel's content. Overridden.
 func build() -> void:
 	pass

@@ -62,6 +62,9 @@ Made on 2026-12-22, after the owner saw the first sector map in the game and cal
 | File | What it shows |
 | --- | --- |
 | [`base_fortress.jpg`](base_fortress.jpg) | A proposed target for the home base, with the first version's twelve buildings. Not approved yet. Its trucks and containers look too much like Earth's. |
+| [`base_terrace_city.jpg`](base_terrace_city.jpg) | The home base fully built, version 1 (recommended): terraces over the chasm, joined by bridges. Waiting for the owner's choice. |
+| [`base_walled_city.jpg`](base_walled_city.jpg) | The home base fully built, version 2: three rings of walls, more room. Waiting for the owner's choice. |
+| [`map_base_mountain.jpg`](map_base_mountain.jpg), [`map_base_chasm.jpg`](map_base_chasm.jpg), [`map_base_crater.jpg`](map_base_crater.jpg) | Three ideas for bases that grow out of the land on the map, after the owner found the live ones pasted on. Waiting for the owner's choice. |
 | [`world_full.jpg`](world_full.jpg) | **The current world** at its full size (D-052). The model drew four relic gates; two more were copied in with code. |
 | [`world_full_3000_bases.jpg`](world_full_3000_bases.jpg) | The same, labeled, with 3,000 bases placed by code at true spacing: a world 600 tiles across, none closer than 6 tiles. |
 | [`world_two_thrones.jpg`](world_two_thrones.jpg) | An earlier, smaller world, still the best look at the two citadels: bigger than the first, with six regions, six relic gates and two rival citadels. |
@@ -249,6 +252,14 @@ Made in two steps with Nano Banana 3. Step 1 drew the abyss map with the Unfolde
 > Six tiny gold points of light, two near each citadel and two between them. Hundreds of minuscule isolated points of warm amber and cold white light are sprinkled thinly and evenly over all the land, single lonely settlements with vast dark wilderness between them. Never clustered into cities, no visible buildings, no roads wider than a hair.
 >
 > Low light from the north-west with long soft shadows, thin atmosphere haze at the edges. No text, no labels, no icons, no interface, no frame, no watermark.
+
+### base_terrace_city.jpg and base_walled_city.jpg
+
+Both asked for a fully upgraded stronghold seen from high above: a split command spire with a cyan reactor heart, the Rift ring, a molten ore shaft, a reactor, caged crystal, a sensor tower, flight decks, a war forge, a barracks citadel, medical domes, a laboratory, vault silos, a guild embassy and layered walls, with nothing that looks like present-day Earth. The first was made from text alone; the second is `base_fortress.jpg` enlarged, then edited to take out containers, trucks, trees and road markings.
+
+### map_base_mountain.jpg, map_base_chasm.jpg and map_base_crater.jpg
+
+Made from one picture of the land without any base. Each asked for a fortress that is not round and has no ring of built walls: one crowning a basalt mountain, one carved into both walls of a violet chasm with its core hung in the middle, and one sunk in an impact crater whose broken rim is the outer wall.
 
 ### base_fortress.jpg
 

@@ -6,24 +6,25 @@ extends RefCounted
 const Info := preload("res://art/buildings/info.gd")
 const Art := preload("res://game/art.gd")
 
-const SIZE := Vector2(960, 1780)
+const SIZE := Vector2(960, 1960)
 const SPOTS := {
 	"rift_gate": [Vector2(480, 200)],
 	"watchtower": [Vector2(158, 370)],
 	"airfield": [Vector2(802, 360)],
 	"command_nexus": [Vector2(480, 590)],
-	"alloy_extractor": [Vector2(158, 640), Vector2(158, 1440), Vector2(330, 1650)],
-	"fusion_reactor": [Vector2(802, 640), Vector2(802, 1440), Vector2(630, 1650)],
+	"alloy_extractor": [Vector2(158, 640), Vector2(158, 1440), Vector2(158, 1710)],
+	"fusion_reactor": [Vector2(802, 640), Vector2(802, 1440), Vector2(802, 1710)],
 	"barracks": [Vector2(158, 905)],
 	"vehicle_factory": [Vector2(802, 905)],
 	"resonance_chamber": [Vector2(480, 960)],
 	"hospital": [Vector2(158, 1170)],
 	"warehouse": [Vector2(802, 1170)],
 	"relay_hall": [Vector2(480, 1310)],
+	"research_lab": [Vector2(480, 1655)],
 }
-## The twelve, most needed first: the order empty plots are offered in.
+## All of them, most needed first: the order empty plots are offered in.
 const TYPES := ["command_nexus", "alloy_extractor", "fusion_reactor", "warehouse", "barracks", "watchtower", "rift_gate",
-		"hospital", "vehicle_factory", "relay_hall", "airfield", "resonance_chamber"]
+		"research_lab", "hospital", "vehicle_factory", "relay_hall", "airfield", "resonance_chamber"]
 const PRODUCES := {"alloy_extractor": "alloy", "fusion_reactor": "energy"}
 const TRAINS := ["barracks", "vehicle_factory", "airfield"]
 
