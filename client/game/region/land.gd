@@ -263,6 +263,7 @@ static func _many(mesh: Mesh, kinds: bool) -> MultiMesh:
 ## colors: [middle of a region, its shade], at most 12.
 func set_land(new_plan: Plan, new_roads: RoadNet, busy: Callable, colors: Array) -> void:
 	plan = new_plan
+	forts.edge_near = plan.edge_near
 	roads = new_roads
 	busy_in = busy
 	var middles := PackedVector3Array()

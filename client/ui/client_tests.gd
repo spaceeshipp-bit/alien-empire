@@ -725,6 +725,7 @@ static func _the_region(host: Node, expect: Callable) -> void:
 	expect.call([raid["path"][-1], raid["inside"][1]], [view.spot_of("home"), wide], "a raid ends in the middle of your base")
 	expect.call(view.land.forts.GATES.any(func(gate: float) -> bool:
 		return (raid["path"][-2] as Vector2).distance_to(view.spot_of("home") + Vector2.from_angle(deg_to_rad(gate)) * wide * view.land.forts.OUTSIDE) < 1.0), true, "and comes in through a gate")
+	expect.call([1, 4, 9, 15, 30].map(view.land.forts.stage), [0, 1, 2, 3, 3], "bases grow in stages")
 	# The first look: the canyon close ahead and both thrones on the horizon
 	view.look_at_land(view.spot_of("home"), RegionView.START)
 	await host.get_tree().process_frame

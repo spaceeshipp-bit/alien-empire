@@ -9,7 +9,7 @@ const DIR := "res://art/region/"
 ## kind: [land units across, at size 1, how far its light and shadow fall, in land units, where on the sheet of those]
 const MODELS: Dictionary = {"home": [440.0, 760.0, 0], "rival": [360.0, 640.0, 1], "guild": [350.0, 640.0, 2], "deposit": [260.0, 500.0, 3], "nest": [250.0, 460.0, 4],
 	"gate": [230.0, 520.0, 5], "camp": [180.0, 360.0, 6], "rift": [320.0, 420.0, 7], "wreck": [290.0, 500.0, 8]}
-const FINE: Array = [280.0, 150.0, 62.0]  # pixels: places drawn wider than this use the model of that size
+const FINE: Array = [260.0, 135.0, 60.0]  # pixels: places drawn wider than this use the model of that size
 const SIZES: Array = ["", "_mid", "_far", "_tiny"]
 ## A base gets its next buildings, guns and walls at these levels. As in tools/art/region/sites.py.
 const GROWS: Array = [1, 4, 9, 15]
@@ -53,14 +53,21 @@ void fragment() {
 ## Shadow (alpha) and lamplight (color) on the land around a place.
 const FLOOR := """
 uniform sampler2D look : source_color, filter_linear_mipmap;
+varying vec2 out_there;
+varying flat vec2 edge;  // which way the nearest canyon lies, and how far off, in halves of this picture's width
 void vertex() {
+	out_there = VERTEX.xz * 2.0;
+	edge = INSTANCE_CUSTOM.zw;
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	UV = (UV + INSTANCE_CUSTOM.xy) * vec2(1.0 / 3.0);
 }
 void fragment() {
 	vec4 seen = texture(look, UV);
 	float clear = smoothstep(0.12, 0.62, middle / -VERTEX.z);
-	ALBEDO = seen.rgb * 0.30 * clear;
+	// Nothing falls on the open canyon
+	float past = dot(out_there, vec2(cos(edge.x), sin(edge.x))) - edge.y;
+	clear *= max(1.0 - smoothstep(-0.14, 0.06, past), 1.0 - smoothstep(0.60, 0.70, length(out_there)));
+	ALBEDO = seen.rgb * 0.42 * clear;
 	ALPHA = seen.a * 0.82 * clear;
 }
 """
@@ -68,6 +75,9 @@ void fragment() {
 var _many: Dictionary = {}  # kind -> a MultiMeshInstance3D for each of SIZES
 var _floor := MultiMeshInstance3D.new()
 var _shown: Array = []
+var _edges: Dictionary = {}  # spot -> as edge_near gave it
+## Where the nearest canyon is: Callable(spot, most) -> [direction in radians, distance to its rim].
+var edge_near: Callable
 
 
 ## paint: what makes a material of shader code and pictures (land.gd).
@@ -88,6 +98,7 @@ func _crowd(mesh: Mesh, material: Material) -> MultiMeshInstance3D:
 	out.multimesh = MultiMesh.new()
 	out.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	out.multimesh.use_custom_data = true
+	out.multimesh.use_colors = true  # without it the shader sees no color of the points either
 	out.multimesh.mesh = mesh
 	out.material_override = material
 	out.custom_aabb = AABB(Vector3(-1e6, -1e4, -1e6), Vector3(2e6, 2e4, 2e6))
@@ -122,6 +133,7 @@ func stand(rows: Array) -> void:
 			body.multimesh.visible_instance_count = mine.size()
 			for i in mine.size():
 				body.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * mine[i][2] / MODELS[kind][0]), Vector3(mine[i][1].x, 0, mine[i][1].y)))
+				body.multimesh.set_instance_color(i, Color.WHITE)
 				body.multimesh.set_instance_custom_data(i, Color(mine[i][4], stage(mine[i][5]) / 4.0, 0, 0))
 	_floor.visible = not rows.is_empty()
 	if _floor.multimesh.instance_count < rows.size():
@@ -130,8 +142,13 @@ func stand(rows: Array) -> void:
 	for i in rows.size():
 		var model: Array = MODELS[rows[i][0]]
 		var wide: float = model[1] * rows[i][2] / model[0]
+		if not _edges.has(rows[i][1]):
+			if _edges.size() > 400:
+				_edges.clear()
+			_edges[rows[i][1]] = edge_near.call(rows[i][1], 1000.0)
+		var edge: Array = _edges[rows[i][1]]
 		_floor.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(wide, 1, wide)), Vector3(rows[i][1].x, 5.0, rows[i][1].y)))
-		_floor.multimesh.set_instance_custom_data(i, Color(int(model[2]) % 3, int(model[2]) / 3, 0, 0))
+		_floor.multimesh.set_instance_custom_data(i, Color(int(model[2]) % 3, int(model[2]) / 3, edge[0], edge[1] * 2.0 / wide))
 
 
 ## Where the road from a base starts, toward a spot: the middle, and outside the gate nearest that way.

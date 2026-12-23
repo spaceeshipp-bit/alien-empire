@@ -419,6 +419,18 @@ static func smooth(points: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
+## Where the nearest canyon or chasm is, looking about this far: [its direction in radians, how far off its rim is].
+func edge_near(at: Vector2, most: float) -> Array:
+	var best: Array = [0.0, most]
+	var all: PackedVector3Array = lines(Rect2(at, Vector2.ZERO).grow(most))
+	for k in range(0, all.size(), 2):
+		var near: Vector2 = Geometry2D.get_closest_point_to_segment(at, Vector2(all[k].x, all[k].y), Vector2(all[k + 1].x, all[k + 1].y))
+		var far: float = at.distance_to(near) - HALF - 25.0 + (all[k].z + all[k + 1].z) / 2.0
+		if far < best[1]:
+			best = [(near - at).angle(), far]
+	return best
+
+
 ## Where someone who tapped into a chasm most likely meant: the nearest rim.
 func ashore(at: Vector2) -> Vector2:
 	for turn in 4:

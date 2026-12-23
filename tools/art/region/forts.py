@@ -38,7 +38,7 @@ CELL = 400  # of a place on the ground sheet, 3 to a row
 ## The light in the middle of a sunken base, which climbs its walls: how strong, and its color.
 CLIMBS = {"home": (0.62, (0.10, 0.75, 1.0)), "rival": (0.60, (1.0, 0.34, 0.06)), "guild": (0.34, (0.12, 0.9, 0.35)), "rift": (0.5, (0.5, 0.14, 1.0))}
 ## Triangles for each of forts.gd's SIZES: near, middle, far, tiny.
-DETAIL = {"home": (None, 4600, 1300, 300), "rival": (None, 3600, 1000, 260), "guild": (None, 3600, 1000, 260), "": (None, 1500, 450, 110)}
+DETAIL = {"home": (None, 4600, 1300, 300), "rival": (None, 3600, 1000, 260), "guild": (None, 3600, 1000, 260), "": (None, 1700, 800, 130)}
 SIZES = ("", "_mid", "_far", "_tiny")
 EYE = Vector((0, -math.sqrt(0.5), math.sqrt(0.5)))
 MIDDLE = 0.10  # what the paint's picture is centered on, above the ground
@@ -211,6 +211,12 @@ def lay_paint(kind: str, obj, color: np.ndarray, at: np.ndarray, normal: np.ndar
     _, who = tree.query(np.hstack([at[ly, lx], normal[ly, lx] * 0.25, kin[ly, lx]]), k=24, workers=-1)
     filled = color.copy()
     filled[ly, lx] = np.clip(color[ly, lx] * np.median(ratio[who], axis=1), 0, 1)
+    # Ground that lies black under a building of a later stage looks like the ground beside it
+    bare = (normal[ly, lx, 2] > 0.7) & (color[ly, lx].max(axis=1) < 0.24)
+    by, bx = ly[bare], lx[bare]
+    beside = cKDTree(np.hstack([at[gy, gx], normal[gy, gx]]))
+    _, who = beside.query(np.hstack([at[by, bx], normal[by, bx]]), k=60, workers=-1)
+    filled[by, bx] = np.median(painted[gy, gx][who], axis=1)
     out = filled * (1 - sees[..., None]) + painted * sees[..., None]
     # Bleed over the edges of the islands, for smaller versions of the sheet
     empty = ~known

@@ -314,7 +314,7 @@ def spire(z: float, body: str, trim: str, core: str) -> None:
         fin(a, [(0.42, 0.64, z - 0.05), (0.36, 0.46, z + 0.14), (0.245, 0.29, z + 0.52)], 0.030, trim)
         block(0.45 * math.cos(a), 0.45 * math.sin(a), z + 0.05, 0.03, 0.075, 0.04, core, a)
     drum(0, 0, 0.17, z + 1.22, 0.07, trim, 8, 1.1)
-    STAGE[0] = 2
+    STAGE[0] = 1
     for i in range(4):
         a = math.pi / 4 + i * math.pi / 2
         fin(a, [(0.13, 0.21, z + 1.24), (0.16, 0.235, z + 1.42), (0.10, 0.12, z + 1.78)], 0.032, body)
