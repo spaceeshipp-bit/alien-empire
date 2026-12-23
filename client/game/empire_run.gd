@@ -160,7 +160,7 @@ static func skip(seconds: int) -> void:
 static func army() -> Dictionary:
 	var out: Dictionary = {}
 	for unit: String in current()._s["units"]:
-		out[unit] = _at_base(current()._s["units"][unit])
+		out[unit] = _at_base(unit)
 	return out
 
 
@@ -170,12 +170,14 @@ static func keep_army(had: Dictionary) -> void:
 		return
 	for unit: String in had:
 		var row: Dictionary = current()._s["units"][unit]
-		row["home"] = maxi(int(had[unit]), _at_base(row)) - int(row["sheltered"])
+		row["home"] = maxi(int(had[unit]), _at_base(unit)) - int(row["sheltered"])
 		row["wounded"] = 0
+	current()._s["healing"] = {"units": {}, "ends": 0}
 
 
-static func _at_base(row: Dictionary) -> int:
-	return int(row["home"]) + int(row["wounded"]) + int(row["sheltered"])
+static func _at_base(unit: String) -> int:
+	var row: Dictionary = current()._s["units"][unit]
+	return int(row["home"]) + int(row["wounded"]) + int(row["sheltered"]) + int(current()._s["healing"]["units"].get(unit, 0))
 
 
 static func save() -> void:

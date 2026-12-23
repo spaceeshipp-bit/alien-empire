@@ -25,8 +25,9 @@ func _make(day: int, until: int) -> void:
 	_visit(until - 2 * HOUR)
 	_visit(until)
 	for unit: String in _e._s["units"]:  # rested, so there's an army to go with
-		_e._s["units"][unit]["home"] += int(_e._s["units"][unit]["wounded"])
+		_e._s["units"][unit]["home"] += int(_e._s["units"][unit]["wounded"]) + int(_e._s["healing"]["units"].get(unit, 0))
 		_e._s["units"][unit]["wounded"] = 0
+	_e._s["healing"] = {"units": {}, "ends": 0}
 	for report: Dictionary in _e._s["reports"]:
 		report["read"] = true
 	_e._shift(_e._s, LATER)

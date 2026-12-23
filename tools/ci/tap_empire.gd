@@ -1093,6 +1093,7 @@ func _convoy() -> void:
 	await _press_node("Chance_" + str(team["id"]))
 	_expect(_says(_shell, S.t("chance.belongs", [Threats.owner_name(rival)])), "their march is a chance now")
 	await _shot("convoy")
+	_expect(_says(_shell, S.t("chance.odds").get_slice("{0}", 0)), "and it says what the odds are before you go")
 	await _press_node("Go")
 	await _press_node("Close")
 	_expect(await _later(func() -> bool: return not _fights("march", since).is_empty(), 30, 100), "the ambush meets them")
@@ -1302,6 +1303,7 @@ func _take_a_gate() -> void:
 		if str(m["owner"]) == "home":
 			_lands_in(m, 60)
 	_expect(await _later(func() -> bool: return Thrones.gates(Thrones.of("war_voice")).any(func(g: Dictionary) -> bool: return g["yours"]), 30, 30), "and holds it")
+	print("DBG ", gate, " holder ", e._holder(gate), " site ", e._s["sites"][gate], " marches ", e._s["marches"].values().filter(func(m: Dictionary) -> bool: return m["owner"] == "home"), " report ", str(e.reports()[0]).left(1500))
 	var holder: Dictionary = e._holder(gate)
 	holder["army"] = {"trooper_squad": 2}  # the rest come home for the siege
 	e._s["units"]["trooper_squad"]["home"] += 40

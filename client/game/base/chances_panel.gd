@@ -59,12 +59,12 @@ func _chance(c: Dictionary) -> void:
 		_fact("chance.sends", BuildingPanel.units_strip(trip["army"], 46), box)
 		if int(trip["seconds"]) > 0:
 			note(S.t("chance.away", [Clock.short(int(trip["seconds"])), Clock.short(int(trip["away"]))]), Palette.TEXT, box)
+	if c["kind"] == "convoy" and not (c["army"] as Dictionary).is_empty():
+		_fact("chance.guards", BuildingPanel.units_strip(c["army"], 46), box)
 	var odds: int = int(trip["odds_bp"])
 	if odds >= 0:
 		note(S.t("chance.odds", [odds / 100]), Palette.TEXT if odds >= 10000 else Palette.RIVAL, box)
-	elif c["kind"] == "convoy":
-		_fact("chance.guards", BuildingPanel.units_strip(c["army"], 46), box)
-	else:
+	elif c["kind"] != "convoy":
 		note(S.t("chance.unscouted"), Palette.MUTED, box)
 	if c["kind"] == "convoy" and int(empire().status()["protected_until"]) > 0:
 		note(S.t("chance.protection"), Palette.RIVAL, box)

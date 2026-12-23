@@ -960,6 +960,10 @@ static func _the_thrones(expect: Callable) -> void:
 		var e: RefCounted = EmpireRun.current()
 		expect.call(e.nexus() >= mini(day, 9), true, "day %d is as far as its days" % day)
 		expect.call(absi(e.clock() - EmpireRun.now()) < 60, true, "day %d is now" % day)
+		var ready: int = 0
+		for unit: String in e.troops():
+			ready += int(e.troops()[unit]["home"]) * EmpireRun.supply(unit)
+		expect.call(ready * 10 >= int(e.status()["army_limit"]) * 8, true, "day %d has an army fit to fight: %d supply" % [day, ready])
 	var base: Dictionary = Thrones.of("war_voice")
 	for state: String in ["sealed", "quiet", "announced", "open", "between"]:
 		for ruler: String in ["", "g1", "ours"]:
