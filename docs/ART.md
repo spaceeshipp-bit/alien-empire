@@ -125,8 +125,8 @@ The live map (`client/game/region/region_view.gd`, D-050 to D-052). The flat loo
 - **Air:** haze, banks of mist between near and far land, violet light in the depths, dust behind every column, a sea of cloud past the world's edge.
 - **Signs** (`marks.gd`) are thin: a shape and a color for each side, a level, a name and a rule under them. Hexagon: you. Shield: guild. Star: rival. Shard: Chorus. Ring: gate. Red triangle: an attack on you. No sign covers another, a button or a battle; the least important gives way.
 - **Places never cover each other** (`places.gd`). They are drawn bigger in the distance as landmarks, share the room when they're close, and where that leaves too little the one that matters less isn't drawn. 
-- **Places are part of the land** (`forts.gd`), not pictures on it. Bases, pits, nests, gates, camps, rifts and wrecks are 3D models of 600 to 4,900 triangles, and under 1,500 when small. Every place of a kind is drawn at once.
-  - A base is a crater: the land's own rock is its outer wall, and its floor lies below the ground. `forts.py` bakes in the light, from the land's own sun and the base's lamps. The land's haze, tint and depth do the rest, so cliffs and rubble hide what's behind them.
+- **Places are part of the land** (`forts.gd`), not pictures on it. Bases, pits, nests, gates, camps, rifts and wrecks are 3D models of 600 to 5,000 triangles, a third of that when they look small and 45 to 350 when tiny. (Godot's own counter counts a model once, however many copies are drawn.) Every place of a kind is drawn at once.
+  - A base is a crater: the land's own rock is its outer wall, and its floor lies below the ground. `forts.py` bakes in the light, from the land's own sun and the base's lamps. The land's haze, tint and depth do the rest, so cliffs and rubble hide what's behind them. Right in front of a place nothing tall stands.
   - What lies below the ground is drawn just above it, in its own order, so the land needs no hole.
   - Each throws its shadow and lamplight on the ground around it (`forts_ground.webp`).
   - Roads and armies go in and out through the gate that faces their way; `GATES` is the same in `forts.gd` and `forts.py`.
@@ -135,7 +135,7 @@ The live map (`client/game/region/region_view.gd`, D-050 to D-052). The flat loo
 - **Three ranges:** a fortress close up, the region with its horizon, and the world from orbit (`world_picture.gd`).
 - **Low detail** comes by itself when frames run long: coarser land, fewer mist banks, one puff of dust, the 3D land at three quarters of the size and without edge smoothing. The Performance test plays the player's own world with 30 armies at both levels.
 
-To rebuild the art: `pip install bpy scipy pillow`, then in `tools/art/region/` run `vehicles.py`, `finish.py`, `forts.py` (about 15 minutes; name kinds to redo only those), and `world.gd` for the picture from orbit (again whenever the canyons or the land's rules change). Most pictures are AI-made and listed in the [asset log](ASSET_LOG.md).
+To rebuild the art: `pip install bpy scipy pillow`, then in `tools/art/region/` run `vehicles.py`, `finish.py`, `forts.py` (about 15 minutes; name kinds to redo only those, `--shapes` for the models without the light), and `world.gd` for the picture from orbit (again whenever the canyons or the land's rules change). Most pictures are AI-made and listed in the [asset log](ASSET_LOG.md).
 
 ### The base
 

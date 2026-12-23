@@ -294,7 +294,11 @@ func _lay_roads(block: Vector2i, wide: float, loop: float) -> void:
 	var points := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var order := PackedInt32Array()
-	for road: PackedVector2Array in roads.roads_of(block):
+	for whole: PackedVector2Array in roads.roads_of(block):
+		var road := PackedVector2Array([whole[0]])
+		for i in range(1, whole.size()):  # points side by side would fold the strip over itself
+			if whole[i].distance_to(road[-1]) > 24.0 or i == whole.size() - 1:
+				road.append(whole[i])
 		var gone: float = 0.0
 		for i in road.size():
 			var ahead: Vector2 = (road[mini(i + 1, road.size() - 1)] - road[maxi(i - 1, 0)]).normalized()

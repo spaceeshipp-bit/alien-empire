@@ -1,5 +1,5 @@
 """Builds the places of the map as light 3D models that stand in the land itself:
-python tools/art/region/forts.py [kind ...]   (needs `pip install bpy numpy pillow`)
+python tools/art/region/forts.py [--shapes] [kind ...]   (--shapes: the models only, with the light they had; needs `pip install bpy numpy pillow`)
 
 A model is a few thousand triangles. Its light (the land's own sun, the sky, its lamps, every shadow) is
 baked once into one shared sheet, so the phone works out none of it. The rock is the land's own rock.
@@ -603,7 +603,7 @@ def bake(obj, image, kind: str, samples: int, margin: int) -> np.ndarray:
     return out.reshape(size, size, 4)[::-1, :, :3].copy()
 
 
-def build(kind: str, sheet: Image.Image, ground: Image.Image) -> None:
+def build(kind: str, sheet: Image.Image, ground: Image.Image, lit: bool) -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     luck.seed(kind)
     scene = bpy.context.scene
@@ -613,7 +613,7 @@ def build(kind: str, sheet: Image.Image, ground: Image.Image) -> None:
     bpy.context.view_layer.objects.active = scene.collection.objects[0]
     bpy.ops.object.join()
     obj = bpy.context.object
-    x, y, size, span = SPOTS[kind]
+    x, y, size, _span = SPOTS[kind]
     # What the eye never sees: it always looks from the south, from above
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
@@ -631,6 +631,19 @@ def build(kind: str, sheet: Image.Image, ground: Image.Image) -> None:
     bpy.ops.uv.smart_project(angle_limit=math.radians(50), island_margin=0.0015 if size > 600 else 0.003)
     bpy.ops.object.mode_set(mode="OBJECT")
 
+    if lit:
+        shine_on(kind, obj, sheet, ground)
+    for name, share in (("", 1.0), ("_far", 0.3), ("_tiny", 0.07)):  # for places that look big, small and tiny
+        if share < 1.0:
+            small = obj.modifiers.get("small") or obj.modifiers.new("small", "DECIMATE")
+            small.ratio = share
+        write(obj, kind, name, (x, y, size))
+
+
+def shine_on(kind: str, obj, sheet: Image.Image, ground: Image.Image) -> None:
+    """Bakes the light on a model and on the land around it."""
+    scene = bpy.context.scene
+    x, y, size, span = SPOTS[kind]
     scene.render.engine = "CYCLES"
     scene.cycles.max_bounces = 3
     scene.cycles.use_denoising = True
@@ -667,12 +680,6 @@ def build(kind: str, sheet: Image.Image, ground: Image.Image) -> None:
     slot = list(SPOTS).index(kind)
     ground.paste(Image.fromarray((np.dstack([spill * fade[..., None], dark * fade]) * 255).astype(np.uint8), "RGBA"), (slot % 4 * CELL, slot // 4 * CELL))
 
-    write(obj, kind, "", (x, y, size))
-    small = obj.modifiers.new("small", "DECIMATE")
-    small.ratio = 0.3
-    write(obj, kind, "_far", (x, y, size))
-    scene.render.filepath = str(OUT)
-
 
 def write(obj, kind: str, name: str, place: tuple) -> None:
     """A plain .obj in land units: x right, y up, z toward the player. Its UVs are on the shared sheet."""
@@ -705,8 +712,11 @@ def main(kinds: list) -> None:
         return Image.open(file).convert("RGBA") if file.exists() else Image.new("RGBA", (wide, tall))
 
     sheet, ground = old("forts.webp", SHEET, SHEET), old("forts_ground.webp", CELL * 4, CELL * 3)
-    for kind in kinds or list(SPOTS):
-        build(kind, sheet, ground)
+    lit = "--shapes" not in kinds
+    for kind in [k for k in kinds if k in SPOTS] or list(SPOTS):
+        build(kind, sheet, ground, lit)
+        if not lit:
+            continue
         sheet.save(OUT / "forts.webp", quality=92, method=6, exact=True)
         ground.save(OUT / "forts_ground.webp", quality=90, method=6, exact=True)
 

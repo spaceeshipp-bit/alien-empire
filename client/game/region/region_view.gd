@@ -132,9 +132,13 @@ func _roadside(around: Rect2) -> Array:
 func _busy(around: Rect2) -> PackedVector3Array:
 	var out: PackedVector3Array = land.roads.busy(around)
 	for site: Dictionary in places.within(around.grow(1700.0)):
-		if not around.grow(Places.room(site)).has_point(site["at"]):
-			continue
-		out.append(Vector3(site["at"].x, site["at"].y, Places.room(site)))
+		var room: float = Places.room(site)
+		if around.grow(room).has_point(site["at"]):
+			out.append(Vector3(site["at"].x, site["at"].y, room))
+		# Rock may cover a base's side, never all of it
+		var before: Vector2 = site["at"] + Vector2(0, room * 1.3)
+		if site["kind"] != "citadel" and around.grow(room * 0.6).has_point(before):
+			out.append(Vector3(before.x, before.y, room * 0.6))
 	return out
 
 

@@ -9,7 +9,8 @@ const DIR := "res://art/region/"
 ## kind: [land units across, at size 1, how far its light and shadow fall, in land units, where on the sheet of those]
 const MODELS: Dictionary = {"home": [420.0, 760.0, 0], "rival": [345.0, 640.0, 1], "guild": [340.0, 640.0, 2], "deposit": [260.0, 500.0, 3], "nest": [250.0, 460.0, 4],
 	"gate": [230.0, 520.0, 5], "camp": [180.0, 360.0, 6], "rift": [320.0, 420.0, 7], "wreck": [290.0, 500.0, 8]}
-const FINE := 150.0  # pixels: those drawn wider have all their triangles
+const FINE: Array = [150.0, 62.0]  # pixels: those drawn wider have all their triangles, or a third; the rest very few
+const SIZES: Array = ["", "_far", "_tiny"]
 ## The breaches in a base's rim, which roads lead to: directions on the land. As in forts.py.
 const GATES: Array = [128.0, 52.0, -24.0, -112.0]
 const OUTSIDE := 0.62  # from a base's middle to just outside its rim, in widths
@@ -60,7 +61,7 @@ void fragment() {
 }
 """
 
-var _many: Dictionary = {}  # kind -> [fine, far]: MultiMeshInstance3D
+var _many: Dictionary = {}  # kind -> a MultiMeshInstance3D for each of SIZES
 var _floor := MultiMeshInstance3D.new()
 var _shown: Array = []
 
@@ -70,7 +71,7 @@ func setup(common: String, ground: String, paint: Callable) -> void:
 	var stone: ShaderMaterial = paint.call(common.replace("cull_disabled", "cull_back") % "" + ground + CODE, {"look": "forts.webp"})
 	for kind: String in MODELS:
 		_many[kind] = []
-		for far: String in ["", "_far"]:
+		for far: String in SIZES:
 			_many[kind].append(_crowd(load(DIR + "forts/%s%s.obj" % [kind, far]), stone))
 	var flat := PlaneMesh.new()
 	flat.size = Vector2.ONE
@@ -98,12 +99,12 @@ func stand(rows: Array) -> void:
 	_shown = rows
 	var crowds: Dictionary = {}
 	for row: Array in rows:
-		var which: Array = [row[0], 0 if row[3] >= FINE else 1]
+		var which: Array = [row[0], 0 if row[3] >= FINE[0] else 1 if row[3] >= FINE[1] else 2]
 		if not crowds.has(which):
 			crowds[which] = []
 		crowds[which].append(row)
 	for kind: String in MODELS:
-		for far in 2:
+		for far in SIZES.size():
 			var mine: Array = crowds.get([kind, far], [])
 			var body: MultiMeshInstance3D = _many[kind][far]
 			body.visible = not mine.is_empty()
