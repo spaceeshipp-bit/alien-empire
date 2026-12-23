@@ -6,27 +6,61 @@ extends RefCounted
 const Info := preload("res://art/buildings/info.gd")
 const Art := preload("res://game/art.gd")
 
-const SIZE := Vector2(960, 1960)
+const SIZE := Vector2(2300, 4400)
+## The land the base stands on, back to front: raised terraces over the abyss. "deep"
+## is how far down its cliff shows. "walled" ones carry the wall where they face outward.
+## One big terrace instead of these, without bridges, makes one walled city: nothing else changes.
+const TERRACES := [
+	{"id": "rift", "at": Vector2(1150, 540), "half": Vector2(480, 330), "deep": 190.0, "walled": true},
+	{"id": "west_ridge", "at": Vector2(310, 610), "half": Vector2(270, 270), "deep": 150.0, "walled": true},
+	{"id": "east_ridge", "at": Vector2(1990, 610), "half": Vector2(270, 270), "deep": 150.0, "walled": true},
+	{"id": "watch", "at": Vector2(540, 1300), "half": Vector2(440, 330), "deep": 150.0, "walled": true},
+	{"id": "flight", "at": Vector2(1760, 1300), "half": Vector2(440, 330), "deep": 150.0, "walled": true},
+	{"id": "mines", "at": Vector2(450, 2180), "half": Vector2(350, 400), "deep": 150.0, "walled": true},
+	{"id": "power", "at": Vector2(1850, 2180), "half": Vector2(350, 400), "deep": 150.0, "walled": true},
+	{"id": "nexus", "at": Vector2(1150, 2180), "half": Vector2(280, 260), "deep": 230.0, "walled": false},
+	{"id": "yard", "at": Vector2(1150, 3000), "half": Vector2(720, 420), "deep": 150.0, "walled": true},
+	{"id": "gate", "at": Vector2(1150, 3960), "half": Vector2(640, 330), "deep": 230.0, "walled": true},
+]
+## From one terrace to the next: where each bridge starts and ends.
+const BRIDGES := [
+	[Vector2(1150, 830), Vector2(1150, 1960)],
+	[Vector2(560, 610), Vector2(690, 580)], [Vector2(1740, 610), Vector2(1610, 580)],
+	[Vector2(400, 850), Vector2(440, 1000)], [Vector2(1900, 850), Vector2(1860, 1000)],
+	[Vector2(500, 1600), Vector2(480, 1810)], [Vector2(1800, 1600), Vector2(1820, 1810)],
+	[Vector2(770, 2180), Vector2(900, 2180)], [Vector2(1530, 2180), Vector2(1400, 2180)],
+	[Vector2(1150, 2410), Vector2(1150, 2610)],
+	[Vector2(1150, 3390), Vector2(1150, 3660)],
+]
+## The way in, at the near edge: where an attack arrives.
+const GATE := Vector2(1150, 4290)
+const NEXUS := Vector2(1150, 2180)
 const SPOTS := {
-	"rift_gate": [Vector2(480, 200)],
-	"watchtower": [Vector2(158, 370)],
-	"airfield": [Vector2(802, 360)],
-	"command_nexus": [Vector2(480, 590)],
-	"alloy_extractor": [Vector2(158, 640), Vector2(158, 1440), Vector2(158, 1710)],
-	"fusion_reactor": [Vector2(802, 640), Vector2(802, 1440), Vector2(802, 1710)],
-	"barracks": [Vector2(158, 905)],
-	"vehicle_factory": [Vector2(802, 905)],
-	"resonance_chamber": [Vector2(480, 960)],
-	"hospital": [Vector2(158, 1170)],
-	"warehouse": [Vector2(802, 1170)],
-	"relay_hall": [Vector2(480, 1310)],
-	"research_lab": [Vector2(480, 1655)],
+	"command_nexus": [NEXUS],
+	"rift_gate": [Vector2(1150, 560)],
+	"watchtower": [Vector2(400, 1270)],
+	"airfield": [Vector2(1920, 1270)],
+	"resonance_chamber": [Vector2(1560, 1330)],
+	"alloy_extractor": [Vector2(650, 2040), Vector2(300, 2060), Vector2(450, 2400)],
+	"fusion_reactor": [Vector2(1650, 2040), Vector2(2000, 2060), Vector2(1850, 2400)],
+	"barracks": [Vector2(730, 2790)],
+	"warehouse": [Vector2(1150, 2810)],
+	"hospital": [Vector2(1570, 2790)],
+	"vehicle_factory": [Vector2(730, 3190)],
+	"relay_hall": [Vector2(1150, 3220)],
+	"research_lab": [Vector2(1570, 3190)],
 }
+## Leveled ground kept free for buildings the game doesn't have yet.
+const RESERVED := [Vector2(740, 1360), Vector2(310, 610), Vector2(1990, 610), Vector2(740, 3920), Vector2(1150, 3900), Vector2(1560, 3920)]
 ## All of them, most needed first: the order empty plots are offered in.
 const TYPES := ["command_nexus", "alloy_extractor", "fusion_reactor", "warehouse", "barracks", "watchtower", "rift_gate",
 		"research_lab", "hospital", "vehicle_factory", "relay_hall", "airfield", "resonance_chamber"]
 const PRODUCES := {"alloy_extractor": "alloy", "fusion_reactor": "energy"}
 const TRAINS := ["barracks", "vehicle_factory", "airfield"]
+
+
+## Pictures a test puts in the slots: {"warehouse_1_light": Texture2D}.
+static var swapped: Dictionary = {}
 
 
 ## The level whose look a building of this level has: 1, 5, 10 or 15.
@@ -38,12 +72,34 @@ static func look(level: int) -> int:
 	return out
 
 
+## The picture of a building at this level: client/art/buildings/<type>_<look>, as .webp,
+## .png or .svg, the first found. The stand-ins are the .svg ones.
 static func sprite(type: String, level: int) -> Texture2D:
-	var path: String = "res://art/buildings/%s_%d" % [type, look(level)]
-	for kind: String in [".webp", ".png"]:
-		if ResourceLoader.exists(path + kind):
-			return Art.texture(path + kind)
-	return Art.texture(path + ".svg")
+	return _picture("%s_%d" % [type, look(level)])
+
+
+## One of the pictures that may lie with it, drawn on the same canvas: "shadow" on the
+## ground under every building, "light" added over it and breathing, "anim" its moving
+## parts as frames side by side. <type>_<look>_<layer> or, for all looks, <type>_<layer>.
+## Null without one.
+static func layer(type: String, level: int, name: String) -> Texture2D:
+	var own: Texture2D = _picture("%s_%d_%s" % [type, look(level), name])
+	return own if own != null else _picture("%s_%s" % [type, name])
+
+
+## Whether a building still has its stand-in, whose lights and moving parts dress.gd adds.
+static func stands_in(type: String, level: int) -> bool:
+	var shown: Texture2D = sprite(type, level)
+	return shown != null and shown.resource_path.get_extension() == "svg"
+
+
+static func _picture(name: String) -> Texture2D:
+	if swapped.has(name):
+		return swapped[name]
+	for kind: String in [".webp", ".png", ".svg"]:
+		if ResourceLoader.exists("res://art/buildings/" + name + kind):
+			return Art.texture("res://art/buildings/" + name + kind)
+	return null
 
 
 static func part(id: String) -> Texture2D:

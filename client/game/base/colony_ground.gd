@@ -1,43 +1,57 @@
 extends Node2D
-## The plate the colony stands on, adrift in the abyss: stone cut into hexagons, a
-## broken rim lit from below, roads with light in them, and the lamps, tanks and
-## glass between the buildings. All of it is one mesh, built once.
+## The ground the base stands on: raised terraces of black stone over a violet abyss
+## (plan.gd says where), joined by bridges, with leveled lots where buildings stand or
+## could one day, and paths of light between them. One still mesh, built once.
 
 const Sketch := preload("res://game/sketch.gd")
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 const Plan := preload("res://game/base/plan.gd")
+const Dress := preload("res://game/base/dress.gd")
 const Detail := preload("res://game/detail.gd")
 
-const DEPTH := 58.0
-const HEX := 46.0
+const HEX := 62.0
 const FLAT := 0.8  # how much the slant squeezes the ground
-const BLEED := Vector2(560, 620)
-const RING_X := [314.0, 646.0]
-const TOP := 440.0
-const BOTTOM := 1820.0
-const STONE := Color(0.155, 0.205, 0.315)
-const SEAM := Color(0.045, 0.07, 0.125)
-const ROAD := Color(0.085, 0.12, 0.195)
+const BLEED := Vector2(900, 900)
+const CUT := 0.42  # how much of a terrace's corners is cut off
+const STEP := 64.0  # between the points of an edge
+const BRIDGE := 84.0  # how wide one is
+const STONE := Color(0.150, 0.172, 0.222)
+const SEAM := Color(0.040, 0.050, 0.080)
+const PAVED := Color(0.205, 0.235, 0.295)
 const GLASS := [Color(0.93, 0.86, 1.0), Color(0.62, 0.4, 1.0), Color(0.3, 0.16, 0.62)]
 const PINK := [Color(1.0, 0.86, 0.97), Color(0.95, 0.35, 0.85), Color(0.42, 0.12, 0.6)]
 
 var _rng := RandomNumberGenerator.new()
-var edge := PackedVector2Array()
+var _edges: Array = []  # each terrace's outline, as Plan.TERRACES
 var _mists: Array = []
 var _time: float = 0.0
 
 
 func _init() -> void:
 	_rng.seed = 48
-	var sketch := Sketch.new()
-	_draw_abyss(sketch)
-	_add(sketch)
+	for t: Dictionary in Plan.TERRACES:
+		_edges.append(_outline(t))
+	var abyss := Sketch.new()
+	_draw_abyss(abyss)
+	_add(abyss)
 	_add_mists()
 	var stone := Sketch.new()
 	_draw_shards(stone)
-	_draw_plate(stone)
-	_draw_roads(stone)
+	var order: Array = range(_edges.size())  # the far ones first: a near one hides their cliffs
+	order.sort_custom(func(a: int, b: int) -> bool: return _low(a) < _low(b))
+	for i: int in order:
+		_draw_terrace(stone, i)
+	for b: Array in Plan.BRIDGES:
+		_draw_bridge(stone, b[0], b[1])
+	_draw_bridge(stone, Plan.GATE - Vector2(0, 60), Plan.GATE + Vector2(0, 560))
+	for path: PackedVector2Array in paths():
+		_draw_path(stone, path)
+	for type: String in Plan.SPOTS:
+		for at: Vector2 in Plan.SPOTS[type]:
+			_draw_lot(stone, at, Dress.half(type) + 26.0, false)
+	for at: Vector2 in Plan.RESERVED:
+		_draw_lot(stone, at, 156.0, true)
 	_draw_props(stone)
 	_add(stone)
 
@@ -46,6 +60,10 @@ func _add(sketch: Sketch) -> void:
 	var shown := MeshInstance2D.new()
 	shown.mesh = sketch.mesh()
 	add_child(shown)
+
+
+func _low(i: int) -> float:
+	return Plan.TERRACES[i]["at"].y + Plan.TERRACES[i]["half"].y
 
 
 func _process(delta: float) -> void:
@@ -58,76 +76,143 @@ func _process(delta: float) -> void:
 		(m[0] as Sprite2D).modulate.a = 0.34 + 0.12 * sin(phase * 2.1)
 
 
-## The middles of the roads, for the haulers that drive them.
-static func roads() -> Array:
-	var ring := PackedVector2Array([Vector2(480, TOP - 40), Vector2(RING_X[0] + 40, TOP - 10), Vector2(RING_X[0], TOP + 30), Vector2(RING_X[0], BOTTOM - 60),
-			Vector2(RING_X[0] + 50, BOTTOM - 20), Vector2(RING_X[1] - 50, BOTTOM - 20), Vector2(RING_X[1], BOTTOM - 60), Vector2(RING_X[1], TOP + 30),
-			Vector2(RING_X[1] - 40, TOP - 10), Vector2(480, TOP - 40)])
-	var out: Array = [ring]
-	for type: String in Plan.SPOTS:
-		for at: Vector2 in Plan.SPOTS[type]:
-			if at.x < RING_X[0] - 20:
-				out.append(PackedVector2Array([at + Vector2(20, 76), Vector2(RING_X[0] - 34, at.y + 76), Vector2(RING_X[0], maxf(at.y + 48, TOP + 44))]))
-			elif at.x > RING_X[1] + 20:
-				out.append(PackedVector2Array([at + Vector2(-20, 76), Vector2(RING_X[1] + 34, at.y + 76), Vector2(RING_X[1], maxf(at.y + 48, TOP + 44))]))
-			elif at.y > BOTTOM - 200.0:  # the last in the middle: straight down to the ring
-				out.append(PackedVector2Array([at, Vector2(at.x, BOTTOM - 20)]))
-			elif at.y > TOP:
-				out.append(PackedVector2Array([Vector2(RING_X[0], at.y + 92), Vector2(RING_X[0] + 40, at.y + 118), Vector2(RING_X[1] - 40, at.y + 118), Vector2(RING_X[1], at.y + 92)]))
-	out.append(PackedVector2Array([Vector2(480, 200), Vector2(480, TOP - 40)]))
+## Which terrace a point is on, or -1 over the abyss.
+func terrace_at(at: Vector2) -> int:
+	for i in _edges.size():
+		if Geometry2D.is_point_in_polygon(at, _edges[i]):
+			return i
+	return -1
+
+
+## Where the wall runs: along every walled terrace's edge that faces outward, away from
+## the other terraces and clear of the bridges and the gate.
+func walls() -> Array:
+	var out: Array = []
+	for i in _edges.size():
+		if not bool(Plan.TERRACES[i]["walled"]):
+			continue
+		var rim: PackedVector2Array = _edges[i]
+		var n: int = rim.size()
+		var open: Array = range(n).map(func(k: int) -> bool: return _faces_out(i, k))
+		var from: int = maxi(0, open.find(false))  # so a run never crosses the end of the list
+		var run := PackedVector2Array()
+		for k in n + 1:
+			var at: int = (from + k) % n
+			if open[at] and k < n:
+				run.append(rim[at].move_toward(Plan.TERRACES[i]["at"], 22.0))
+			else:
+				if run.size() > 1:
+					out.append(run)
+				run = PackedVector2Array()
 	return out
 
 
-## The plate's edge: a rounded slab, bitten by the abyss.
-func _outline() -> PackedVector2Array:
-	var middle: Vector2 = Plan.SIZE / 2.0
-	var half: Vector2 = Plan.SIZE / 2.0 + Vector2(52, 44)
-	var noise := FastNoiseLite.new()
-	noise.seed = 7
-	noise.frequency = 0.9
+func _faces_out(i: int, k: int) -> bool:
+	var rim: PackedVector2Array = _edges[i]
+	var p: Vector2 = rim[k]
+	var along: Vector2 = rim[(k + 1) % rim.size()] - rim[k - 1]
+	var out: Vector2 = along.orthogonal().normalized()
+	if out.dot(p - Plan.TERRACES[i]["at"]) < 0.0:
+		out = -out
+	if absf(p.x - Plan.GATE.x) < 105.0 and p.y > Plan.GATE.y - 120.0:
+		return false
+	for b: Array in Plan.BRIDGES:
+		if Geometry2D.get_closest_point_to_segment(p, b[0], b[1]).distance_to(p) < BRIDGE * 0.85:
+			return false
+	for reach: float in [90.0, 180.0, 300.0]:
+		var on: int = terrace_at(p + out * reach)
+		if on >= 0 and on != i:
+			return false
+	return true
+
+
+## The lit paths: from the front of every lot along the ground to its terrace's middle, and on
+## to the bridges.
+static func paths() -> Array:
+	var out: Array = []
+	var ends: Array = []
+	for b: Array in Plan.BRIDGES:
+		ends.append_array(b)
+	ends.append(Plan.GATE)
+	for t: Dictionary in Plan.TERRACES:
+		var hub: Vector2 = t["at"]
+		for type: String in Plan.SPOTS:
+			for at: Vector2 in Plan.SPOTS[type]:
+				if _on(t, at) and at.distance_to(hub) > 60.0:
+					out.append(PackedVector2Array([at, Vector2(at.x, hub.y), hub] if absf(at.y - hub.y) > 40.0 else [at, hub]))
+		for at: Vector2 in Plan.RESERVED:
+			if _on(t, at) and at.distance_to(hub) > 60.0:
+				out.append(PackedVector2Array([at, Vector2(at.x, hub.y), hub] if absf(at.y - hub.y) > 40.0 else [at, hub]))
+		for at: Vector2 in ends:
+			if _on(t, at):
+				out.append(PackedVector2Array([at, Vector2(at.x, hub.y), hub] if absf(at.x - hub.x) > 30.0 and absf(at.y - hub.y) > 30.0 else [at, hub]))
+	return out
+
+
+static func _on(t: Dictionary, at: Vector2) -> bool:
+	var off: Vector2 = (at - t["at"]).abs() - (t["half"] as Vector2)
+	return off.x < 30.0 and off.y < 30.0
+
+
+## The round the haulers make: from the mines over the Nexus's terrace to the yard, to the
+## reactors, and back.
+static func rounds() -> PackedVector2Array:
+	var way := PackedVector2Array([Vector2(450, 2180), Vector2(890, 2180), Vector2(940, 2330), Vector2(1080, 2405), Vector2(1130, 2430), Vector2(1130, 3000),
+			Vector2(1170, 3000), Vector2(1170, 2430), Vector2(1220, 2405), Vector2(1360, 2330), Vector2(1410, 2180), Vector2(1850, 2180)])
+	var back: PackedVector2Array = way.duplicate()
+	back.reverse()
+	way.append_array(back)
+	return way
+
+
+## A terrace's edge: a slab with cut corners, chipped by the abyss.
+func _outline(t: Dictionary) -> PackedVector2Array:
+	var h: Vector2 = t["half"]
+	var c: float = minf(h.x, h.y) * CUT
+	var corners := PackedVector2Array([Vector2(h.x, -h.y + c), Vector2(h.x, h.y - c), Vector2(h.x - c * 1.2, h.y), Vector2(-h.x + c * 1.2, h.y),
+			Vector2(-h.x, h.y - c), Vector2(-h.x, -h.y + c), Vector2(-h.x + c * 1.2, -h.y), Vector2(h.x - c * 1.2, -h.y)])
 	var out := PackedVector2Array()
-	var sides: int = 76
-	for i in sides:
-		var way: Vector2 = Vector2.from_angle(TAU * i / sides)
-		# A superellipse: straight sides, cut corners.
-		var reach: float = pow(pow(absf(way.x), 4.6) + pow(absf(way.y), 4.6), -1.0 / 4.6)
-		var bite: float = noise.get_noise_2d(way.x * 5.0, way.y * 5.0) * 34.0 + _rng.randf_range(-7.0, 7.0)
-		out.append(middle + way * reach * half + way * bite)
+	for i in corners.size():
+		var a: Vector2 = corners[i]
+		var b: Vector2 = corners[(i + 1) % corners.size()]
+		var steps: int = maxi(1, roundi(a.distance_to(b) / STEP))
+		for k in steps:
+			out.append((t["at"] as Vector2) + a.lerp(b, float(k) / steps) + Vector2(_rng.randf_range(-6, 6), _rng.randf_range(-5, 5)))
 	return out
 
 
 func _draw_abyss(sketch: Sketch) -> void:
 	var from: Vector2 = -BLEED
 	var to: Vector2 = Plan.SIZE + BLEED
-	var top := Color(0.10, 0.035, 0.20)
-	var low := Color(0.045, 0.03, 0.13)
+	var top := Color(0.055, 0.035, 0.105)
+	var low := Color(0.035, 0.025, 0.080)
 	sketch.quad(from, Vector2(to.x, from.y), to, Vector2(from.x, to.y), top, top, low, low)
-	# The rift's light falls over the far edge.
-	sketch.disc(Vector2(480, 60), Vector2(760, 420), Color(0.75, 0.15, 0.7, 0.36), Color(0.4, 0.1, 0.6, 0.0), 0.0, 36)
-	for i in 240:
+	sketch.disc(Vector2(1150, 420), Vector2(1300, 620), Color(0.55, 0.14, 0.75, 0.38), Color(0.4, 0.1, 0.6, 0.0), 0.0, 36)  # the rift's light
+	for t: Dictionary in Plan.TERRACES:  # the violet far below shows around every terrace
+		sketch.disc((t["at"] as Vector2) + Vector2(0, 90), (t["half"] as Vector2) * 1.75, Color(0.36, 0.10, 0.62, 0.42), Color(0.3, 0.08, 0.5, 0.0), 0.0, 28)
+	for i in 160:
 		var at := Vector2(_rng.randf_range(from.x, to.x), _rng.randf_range(from.y, to.y))
-		var size: float = _rng.randf_range(0.8, 2.2)
-		sketch.disc(at, Vector2(size, size) * 3.0, Color(0.8, 0.6, 1.0, 0.4), Color(0.6, 0.3, 1.0, 0.0), 0.0, 6)
-		sketch.disc(at, Vector2(size, size), Color(1, 0.95, 1, 0.9), Color(1, 0.8, 1, 0.4), 0.0, 5)
+		var size: float = _rng.randf_range(0.8, 2.0)
+		sketch.disc(at, Vector2(size, size) * 3.0, Color(0.8, 0.6, 1.0, 0.3), Color(0.6, 0.3, 1.0, 0.0), 0.0, 6)
 
 
 func _add_mists() -> void:
-	for at: Vector2 in [Vector2(-90, 120), Vector2(1050, 260), Vector2(-120, 760), Vector2(1080, 1000), Vector2(-60, 1560), Vector2(1020, 1840), Vector2(480, Plan.SIZE.y + 120), Vector2(480, -90)]:
+	for at: Vector2 in [Vector2(-60, 1000), Vector2(2360, 980), Vector2(1150, 1600), Vector2(850, 1700), Vector2(-40, 1700), Vector2(2340, 1720), Vector2(180, 2820), Vector2(2120, 2820),
+			Vector2(1150, 3560), Vector2(330, 3760), Vector2(1980, 3760), Vector2(1150, 4560)]:
 		var mist: Sprite2D = Art.light_sprite(Art.GLOW)
-		mist.modulate = Color(0.55, 0.2, 0.85, 0.36)
-		mist.scale = Vector2(2.9, 2.2)
+		mist.modulate = Color(0.5, 0.2, 0.85, 0.36)
+		mist.scale = Vector2(3.6, 2.4)
 		mist.position = at
 		add_child(mist)
 		_mists.append([mist, at, _rng.randf_range(0.12, 0.26)])
 
 
-## Rubble and glass adrift around the plate.
+## Rubble and glass adrift in the gaps.
 func _draw_shards(sketch: Sketch) -> void:
-	for i in 54:
-		var side: float = -1.0 if i % 2 == 0 else 1.0
-		var at := Vector2(480 + side * _rng.randf_range(560, 760), _rng.randf_range(-120, Plan.SIZE.y + 120))
-		if i % 6 == 0:
-			at = Vector2(_rng.randf_range(40, 920), _rng.randf_range(-190, -110) if i % 12 == 0 else _rng.randf_range(Plan.SIZE.y + 140, Plan.SIZE.y + 240))
+	for i in 130:
+		var at := Vector2(_rng.randf_range(-260, Plan.SIZE.x + 260), _rng.randf_range(-160, Plan.SIZE.y + 260))
+		if range(4).any(func(k: int) -> bool: return terrace_at(at + Vector2.from_angle(k * PI / 2.0) * 50.0) >= 0):
+			continue
 		if i % 3 == 0:
 			sketch.splinter(at, _rng.randf_range(16, 42), _rng.randf_range(-1.2, 1.2), GLASS if i % 4 else PINK)
 			continue
@@ -152,57 +237,53 @@ func _cliff(sketch: Sketch, rim: PackedVector2Array, depth: float) -> void:
 		var da: float = depth * (0.72 + 0.5 * absf(sin(a.x * 0.31 + a.y * 0.17)))
 		var db: float = depth * (0.72 + 0.5 * absf(sin(b.x * 0.31 + b.y * 0.17)))
 		var lit: float = clampf(0.9 - (b - a).normalized().orthogonal().x * 0.35, 0.5, 1.3)
-		var high: Color = Color(0.17, 0.15, 0.32) * lit
-		var low: Color = Color(0.32, 0.10, 0.42) * lit
+		var high: Color = Color(0.135, 0.140, 0.185) * lit
+		var low: Color = Color(0.21, 0.08, 0.34) * lit
 		high.a = 1.0
 		low.a = 1.0
 		sketch.quad(a, b, b + Vector2(0, db), a + Vector2(0, da), high, high, low, low)
-		sketch.line(PackedVector2Array([a, a + Vector2(0, da)]), 1.0, Color(SEAM, 0.6))
-		sketch.line(PackedVector2Array([a + Vector2(0, da), b + Vector2(0, db)]), 1.5, Color(1.0, 0.45, 0.95, 0.5), false, 5.0)
+		sketch.line(PackedVector2Array([a, a + Vector2(0, da)]), 1.6, Color(SEAM, 0.8))
+		sketch.line(PackedVector2Array([a + Vector2(0, da), b + Vector2(0, db)]), 1.5, Color(0.72, 0.3, 1.0, 0.45), false, 7.0)
 
 
-func _draw_plate(sketch: Sketch) -> void:
-	edge = _outline()
-	_cliff(sketch, edge, DEPTH)
-	sketch.fill(edge, SEAM)
-	# Hexagons of stone, chipped away where they'd cross the edge.
+func _draw_terrace(sketch: Sketch, i: int) -> void:
+	var rim: PackedVector2Array = _edges[i]
+	var t: Dictionary = Plan.TERRACES[i]
+	var at: Vector2 = t["at"]
+	var half: Vector2 = t["half"]
+	_cliff(sketch, rim, t["deep"])
+	sketch.fill(rim, SEAM)
 	var row: int = 0
-	var y: float = -60.0
-	while y < Plan.SIZE.y + 80.0:
-		var x: float = -60.0 + (HEX * 1.5 if row % 2 else 0.0)
-		while x < Plan.SIZE.x + 80.0:
-			_hex(sketch, Vector2(x, y))
+	var y: float = at.y - half.y - HEX
+	while y < at.y + half.y + HEX:
+		var x: float = at.x - half.x - HEX * 2.0 + (HEX * 1.5 if row % 2 else 0.0)
+		while x < at.x + half.x + HEX * 2.0:
+			_hex(sketch, Vector2(x, y), rim)
 			x += HEX * 3.0
 		y += HEX * 0.866 * FLAT
 		row += 1
-	# The rim catches the light, and glows where it meets the abyss.
-	sketch.line(edge, 3.0, Color(0.62, 0.72, 0.95, 0.55), true, 1.0)
-	sketch.line(edge, 2.0, Color(0.7, 0.35, 1.0, 0.16), true, 26.0)
-	for i in range(0, edge.size(), 3):  # glass takes hold on the rim
-		var p: Vector2 = edge[i].lerp(Plan.SIZE / 2.0, 0.02)
-		if p.y < 330 and absf(p.x - 480) < 330 or _rng.randf() < 0.35:
+	sketch.line(rim, 3.0, Color(0.55, 0.62, 0.78, 0.5), true, 1.0)
+	for k in range(0, rim.size(), 3):  # glass takes hold on the rim, most of all by the rift
+		if _rng.randf() < (0.25 if t["id"] == "rift" else 0.72):
 			continue
-		var tones: Array = PINK if p.y < 500 else GLASS
-		for k in _rng.randi_range(2, 4):
-			sketch.crystal(p + Vector2(_rng.randf_range(-24, 24), _rng.randf_range(-6, 10) + k), _rng.randf_range(8, 15), _rng.randf_range(16, 46), _rng.randf_range(-0.35, 0.35), tones)
+		var tall: float = 1.9 if t["id"] == "rift" else 1.0
+		for g in _rng.randi_range(2, 4):
+			sketch.crystal(rim[k].lerp(at, 0.03) + Vector2(_rng.randf_range(-24, 24), _rng.randf_range(-6, 10) + g), _rng.randf_range(8, 15) * tall, _rng.randf_range(16, 46) * tall,
+					_rng.randf_range(-0.35, 0.35), PINK if t["id"] == "rift" else GLASS)
 
 
-func _hex(sketch: Sketch, at: Vector2) -> void:
+func _hex(sketch: Sketch, at: Vector2, rim: PackedVector2Array) -> void:
 	var shape := PackedVector2Array()
 	var inside: int = 0
 	for k in 6:
 		var p: Vector2 = at + Vector2.from_angle(TAU * k / 6) * Vector2(HEX - 1.6, (HEX - 1.6) * FLAT)
 		shape.append(p)
-		if Geometry2D.is_point_in_polygon(p, edge):
+		if Geometry2D.is_point_in_polygon(p, rim):
 			inside += 1
-	if inside < 4:
+	if inside < 1:
 		return
-	var pieces: Array = [shape] if inside == 6 else Geometry2D.intersect_polygons(shape, edge)
-	var bright: float = _rng.randf_range(0.86, 1.13)
-	if _rng.randf() < 0.07:
-		bright = 0.62  # a plate that has sunk
-	var near: float = clampf(1.0 - at.distance_to(Vector2(480, 640)) / 1200.0, 0.0, 1.0)
-	var tint: Color = (STONE.lerp(Color(0.19, 0.26, 0.40), near * 0.6)) * bright
+	var pieces: Array = [shape] if inside == 6 else Geometry2D.intersect_polygons(shape, rim)
+	var tint: Color = STONE * (_rng.randf_range(0.86, 1.12) if _rng.randf() > 0.07 else 0.66)
 	tint.a = 1.0
 	for piece: PackedVector2Array in pieces:
 		if inside < 6:
@@ -210,56 +291,76 @@ func _hex(sketch: Sketch, at: Vector2) -> void:
 			continue
 		var colors := PackedColorArray()
 		for p: Vector2 in piece:
-			var lit: float = (p - at).normalized().dot(Vector2(-0.5, -0.86))
-			var c: Color = tint * (1.0 + 0.16 * lit)
+			var c: Color = tint * (1.0 + 0.16 * (p - at).normalized().dot(Vector2(-0.5, -0.86)))
 			c.a = 1.0
 			colors.append(c)
 		sketch.fan(piece, at, tint, colors)
-		sketch.line(PackedVector2Array([piece[3], piece[4], piece[5]]), 1.0, Color(0.7, 0.82, 1.0, 0.16))
-		var pick: float = _rng.randf()
-		if pick < 0.05:  # a vent
-			sketch.fill(Sketch.oval(at, Vector2(10, 8), 0.0, 12), SEAM)
-			sketch.line(Sketch.oval(at, Vector2(10, 8), 0.0, 12), 1.2, Color(Palette.YOU, 0.35), true)
-		elif pick < 0.10:
-			sketch.line(PackedVector2Array([piece[3].lerp(at, 0.3), at + Vector2(4, -5), piece[0].lerp(at, 0.45)]), 1.0, Color(SEAM, 0.8))
+		sketch.line(PackedVector2Array([piece[3], piece[4], piece[5]]), 1.0, Color(0.7, 0.8, 1.0, 0.13))
+		if _rng.randf() < 0.05:  # a vent
+			sketch.fill(Sketch.oval(at, Vector2(12, 9), 0.0, 12), SEAM)
+			sketch.line(Sketch.oval(at, Vector2(12, 9), 0.0, 12), 1.2, Color(Palette.YOU, 0.3), true)
 
 
-func _draw_roads(sketch: Sketch) -> void:
-	var all: Array = roads()
-	for road: PackedVector2Array in all:
-		sketch.line(road, 40.0, SEAM, false, 2.0)
-	for road: PackedVector2Array in all:
-		sketch.line(road, 34.0, Color(0.36, 0.47, 0.64), false, 1.0)
-	for road: PackedVector2Array in all:
-		sketch.line(road, 30.0, ROAD, false, 1.0)
-	for road: PackedVector2Array in all:  # power runs under them
-		sketch.line(road, 2.0, Color(Palette.YOU, 0.34), false, 9.0)
-		_dashes(sketch, road)
+## A deck with rails and a strip of light, and its dark side below.
+func _draw_bridge(sketch: Sketch, from: Vector2, to: Vector2) -> void:
+	var way: Vector2 = (to - from).normalized()
+	var side: Vector2 = way.orthogonal() * BRIDGE / 2.0 * (1.0 if absf(way.y) > 0.5 else 0.84)
+	var under := Vector2(0, 26)
+	var a: Vector2 = from + side
+	var b: Vector2 = to + side
+	var c: Vector2 = to - side
+	var d: Vector2 = from - side
+	for edge: Array in [[a, b], [c, d], [b, c]]:
+		sketch.quad(edge[0], edge[1], edge[1] + under, edge[0] + under, Color(0.16, 0.18, 0.24), Color(0.16, 0.18, 0.24), Color(0.06, 0.05, 0.11), Color(0.06, 0.05, 0.11))
+	sketch.quad(a, b, c, d, PAVED * Color(0.92, 0.92, 0.92), PAVED * Color(0.92, 0.92, 0.92), PAVED * Color(0.78, 0.78, 0.8), PAVED * Color(0.78, 0.78, 0.8))
+	var length: float = from.distance_to(to)
+	var at: float = 0.0
+	while at < length:  # its plates
+		sketch.line(PackedVector2Array([a + way * at, d + way * at]), 1.4, Color(SEAM, 0.8))
+		at += 42.0
+	for rail: Array in [[a, b], [d, c]]:
+		sketch.line(PackedVector2Array(rail), 7.0, SEAM)
+		sketch.line(PackedVector2Array([rail[0] - Vector2(0, 7), rail[1] - Vector2(0, 7)]), 4.0, Color(0.42, 0.48, 0.60))
+	_draw_path(sketch, PackedVector2Array([from, to]))
 
 
-func _dashes(sketch: Sketch, road: PackedVector2Array) -> void:
-	for i in road.size() - 1:
-		var a: Vector2 = road[i]
-		var b: Vector2 = road[i + 1]
-		var length: float = a.distance_to(b)
-		var way: Vector2 = (b - a) / maxf(length, 0.1)
-		var at: float = 6.0
-		while at + 12.0 < length:
-			sketch.line(PackedVector2Array([a + way * at, a + way * (at + 12.0)]), 2.2, Color(0.72, 0.97, 1.0, 0.9))
-			at += 30.0
+## A strip of cyan light set into the ground.
+func _draw_path(sketch: Sketch, path: PackedVector2Array) -> void:
+	sketch.line(path, 26.0, Color(0.10, 0.12, 0.17, 0.9), false, 3.0)
+	sketch.line(path, 2.0, Color(Palette.YOU, 0.20), false, 12.0)
+	for i in path.size() - 1:
+		var way: Vector2 = path[i + 1] - path[i]
+		var length: float = way.length()
+		way /= maxf(length, 0.1)
+		var at: float = 10.0
+		while at + 34.0 < length:
+			sketch.line(PackedVector2Array([path[i] + way * at, path[i] + way * (at + 34.0)]), 2.6, Color(0.62, 0.95, 1.0, 0.75))
+			at += 74.0
+
+
+## A paved lot with a lit edge; one kept for later is bare, its corners marked.
+func _draw_lot(sketch: Sketch, at: Vector2, half: float, kept: bool) -> void:
+	var shape: PackedVector2Array = Sketch.oval(at + Vector2(0, 8), Vector2(half, half * 0.82), PI / 8, 8)
+	sketch.fill(Sketch.oval(at + Vector2(0, 17), Vector2(half, half * 0.82), PI / 8, 8), Color(0.05, 0.06, 0.09))
+	sketch.fill(shape, PAVED * (Color(0.72, 0.72, 0.75) if kept else Color.WHITE))
+	sketch.line(shape, 2.0, Color(0.55, 0.64, 0.80, 0.35 if kept else 0.7), true)
+	var inner: PackedVector2Array = Sketch.oval(at + Vector2(0, 8), Vector2(half, half * 0.82) * 0.9, PI / 8, 8)
+	for i in 8:
+		if kept:
+			sketch.line(PackedVector2Array([inner[i].lerp(inner[i - 1], 0.16), inner[i], inner[i].lerp(inner[(i + 1) % 8], 0.16)]), 3.0, Color(Palette.HEAT, 0.45))
+		elif i % 2 == 0:
+			sketch.line(PackedVector2Array([inner[i], inner[(i + 1) % 8]]), 2.0, Color(Palette.YOU, 0.55), false, 5.0)
 
 
 func _draw_props(sketch: Sketch) -> void:
-	for x: float in RING_X:
-		var y: float = TOP + 60.0
-		while y < BOTTOM - 60.0:
-			for side: float in [-23.0, 23.0]:
-				_lamp(sketch, Vector2(x + side, y))
-			y += 132.0
-	# Bunkers and tanks in the gaps between the buildings.
-	for at: Vector2 in [Vector2(52, 500), Vector2(908, 505), Vector2(50, 1040), Vector2(912, 1038), Vector2(395, 1500), Vector2(565, 1500), Vector2(56, 1300), Vector2(904, 1306)]:
+	for b: Array in Plan.BRIDGES + [[Plan.GATE - Vector2(0, 60), Plan.GATE + Vector2(0, 560)]]:
+		var way: Vector2 = (b[1] - b[0]).normalized()
+		for at: float in range(20, int((b[0] as Vector2).distance_to(b[1])), 150):
+			for side: float in [-1.0, 1.0]:
+				_lamp(sketch, b[0] + way * at + way.orthogonal() * side * BRIDGE * 0.5)
+	for at: Vector2 in [Vector2(800, 330), Vector2(1500, 330), Vector2(790, 1130), Vector2(1510, 1130), Vector2(200, 2280), Vector2(2100, 2280), Vector2(930, 2700), Vector2(1370, 2700), Vector2(940, 3330), Vector2(1360, 3330)]:
 		_bunker(sketch, at)
-	for at: Vector2 in [Vector2(270, 250), Vector2(690, 250), Vector2(480, 780), Vector2(200, 1870), Vector2(760, 1870), Vector2(480, 1130)]:
+	for at: Vector2 in [Vector2(650, 2330), Vector2(1650, 2330), Vector2(560, 1420), Vector2(1740, 1160), Vector2(520, 3030), Vector2(1780, 3030), Vector2(960, 3010), Vector2(1340, 3010), Vector2(600, 4080), Vector2(1700, 4080)]:
 		_tanks(sketch, at)
 
 

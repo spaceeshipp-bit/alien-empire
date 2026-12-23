@@ -306,8 +306,7 @@ func _start_base() -> Callable:
 	_time = 0.0
 	return func(delta: float) -> void:  # pans end to end, so every building is drawn
 		_time += delta
-		colony.zoom = 0.68
-		colony.look_at_place(Vector2(Plan.SIZE.x / 2.0, Plan.SIZE.y * (0.5 + 0.5 * sin(_time))), 0.5, true)
+		colony.look_at_place(Vector2(Plan.SIZE.x / 2.0, Plan.SIZE.y * (0.5 + 0.5 * sin(_time * 0.5))), 0.5, true, 0.45)
 
 
 # --- The new world map ----------------------------------------------------------------------

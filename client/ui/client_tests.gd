@@ -27,6 +27,9 @@ const BattleShow := preload("res://game/world/battle_show.gd")
 const MarchLines := preload("res://game/world/march_lines.gd")
 const Empire := preload("res://empire/empire.gd")
 const Shell := preload("res://game/base/shell.gd")
+const ColonyGround := preload("res://game/base/colony_ground.gd")
+const BuildingView := preload("res://game/base/building_view.gd")
+const Dress := preload("res://game/base/dress.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Guide := preload("res://game/base/guide.gd")
 const Reports := preload("res://game/base/reports_panel.gd")
@@ -838,6 +841,41 @@ static func _orders_on_the_map(host: Node, expect: Callable) -> void:
 	EmpireRun.close()
 
 
+## The ground holds every lot with space around it, and painted pictures drop into a building's slots.
+static func _the_ground(host: Node, expect: Callable) -> void:
+	var ground := ColonyGround.new()
+	host.add_child(ground)
+	var lots: Array = []  # [what, where, half its width]
+	for type: String in Plan.SPOTS:
+		for at: Vector2 in Plan.SPOTS[type]:
+			lots.append([type, at, Dress.half(type)])
+	for at: Vector2 in Plan.RESERVED:
+		lots.append(["a lot kept free", at, 130.0])
+	expect.call(Plan.RESERVED.size() >= 6, true, "room for six more buildings")
+	for i in lots.size():
+		var on: int = ground.terrace_at(lots[i][1])
+		for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			expect.call([on >= 0, ground.terrace_at(lots[i][1] + way * lots[i][2] * 0.8)], [true, on], "%s stands on one terrace" % lots[i][0])
+		for j in i:
+			var apart: Vector2 = ((lots[i][1] - lots[j][1]) as Vector2).abs()
+			expect.call(maxf(apart.x, apart.y) >= lots[i][2] + lots[j][2] + 40.0, true, "open ground between %s and %s" % [lots[i][0], lots[j][0]])
+	for b: Array in Plan.BRIDGES:
+		expect.call([ground.terrace_at(b[0]) >= 0, ground.terrace_at(b[1]) >= 0, ground.terrace_at(b[0]) != ground.terrace_at(b[1])], [true, true, true], "a bridge joins two terraces: %s" % str(b))
+	expect.call(ground.walls().size() >= 4, true, "the wall follows the edges")
+	ground.queue_free()
+	var tall := ImageTexture.create_from_image(Image.create_empty(64, 128, false, Image.FORMAT_RGBA8))
+	var strip := ImageTexture.create_from_image(Image.create_empty(256, 128, false, Image.FORMAT_RGBA8))
+	Plan.swapped = {"warehouse_1": tall, "warehouse_1_light": tall, "warehouse_1_anim": strip}
+	var view := BuildingView.new()
+	host.add_child(view)
+	view.show_building({"id": "w", "type": "warehouse", "level": 1})
+	view.show_stock({"alloy": 1.0})
+	expect.call([view._body.texture == tall, view._light.visible, view._anim.hframes, view._shadow.visible, view._extras.get_child_count()], [true, true, 4, true, 0], "painted pictures fill the slots, and the stand-in's parts go")
+	expect.call(view.top() < Dress.top("warehouse", 0) - 60.0, true, "a taller picture grows upward")
+	Plan.swapped = {}
+	view.queue_free()
+
+
 ## Every building has a place, the texts cover the rules, and every panel opens on the real empire.
 static func _the_base(host: Node, expect: Callable) -> void:
 	EmpireRun.close(EMPIRE_SAVE)
@@ -852,6 +890,7 @@ static func _the_base(host: Node, expect: Callable) -> void:
 		var type: String = what["type"]
 		expect.call(S.has("building." + type) and S.has("building.%s.about" % type), true, "words for " + type)
 		expect.call(Plan.SPOTS.has(type) and (Plan.SPOTS[type] as Array).size() >= int(what["max"]), true, "room for every " + type)
+	_the_ground(host, expect)
 	EmpireRun.close(EMPIRE_SAVE)
 	expect.call(EmpireRun.current().buildings(), empire.buildings(), "the base comes back from the save")
 	expect.call(Guide.step(), "collect", "the guide starts with collecting")
