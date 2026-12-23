@@ -15,6 +15,7 @@ const PIECE := Plan.PIECE
 const CELLS: Array = [[0.23, 32, 16], [0.115, 16, 10], [0.0, 8, 8]]
 const ROADS_KEPT := 16  # blocks of roads kept after they left the screen
 const KEPT := 40  # chunks kept after they left the screen
+const FAR_CELLS := 8  # chunks this coarse are joined
 const AT_ONCE := 4  # chunks shaped at the same time
 const HAZE := Color(0.50, 0.465, 0.545)
 
@@ -164,6 +165,7 @@ var busy_in: Callable
 var roads: RoadNet
 var _form := Form.new()
 var _chunks: Dictionary = {}  # Vector2i -> {"mesh": MeshInstance3D, "cells", "rocks", "seen", "old"}
+var _blocks: Dictionary = {}  # four far chunks as one: Vector2i -> {"mesh", "parts": the meshes in it}
 var _tasks: Dictionary = {}  # Vector2i -> [task, cells]
 var _done: Array = []
 var _lock := Mutex.new()
@@ -359,6 +361,7 @@ func see(window: Vector2, clock: float) -> void:
 	if changed:
 		_place_rocks()
 		_forget()
+		_join()
 	_see_roads(seen)
 	_place_banks()
 	_place_sky(window)
@@ -437,7 +440,8 @@ func _receive() -> void:
 			body.mesh = _mesh(made["points"], made["uvs"], made["colors"], made["order"])
 		body.material_override = _paint
 		add_child(body)
-		_chunks[at] = {"mesh": body, "cells": one[1], "rocks": made["rocks"], "seen": 0, "old": false}
+		_chunks[at] = {"mesh": body, "cells": one[1], "rocks": made["rocks"], "seen": 0, "old": false,
+			"made": made if one[1] <= FAR_CELLS else {}}
 
 
 ## Lets go of the chunks that have been out of sight the longest.
@@ -450,6 +454,61 @@ func _forget() -> void:
 	for i in gone.size() - KEPT:
 		_chunks[gone[i][1]]["mesh"].queue_free()
 		_chunks.erase(gone[i][1])
+
+
+## Far land has few triangles but many chunks: every four of them become one mesh, so the whole view is few draws.
+func _join() -> void:
+	var groups: Dictionary = {}
+	for at: Vector2i in _chunks:
+		if _chunks[at]["seen"] == _frame and not _chunks[at]["made"].is_empty():
+			var block := Vector2i(floori(at.x / 2.0), floori(at.y / 2.0))
+			if not groups.has(block):
+				groups[block] = []
+			groups[block].append(at)
+	for block: Vector2i in _blocks:
+		_blocks[block]["mesh"].visible = false
+	for block: Vector2i in groups:
+		if groups[block].size() < 2:
+			continue
+		var parts: Array = []
+		var all: Array = []
+		for k in 4:
+			var at: Vector2i = block * 2 + Vector2i(k % 2, k / 2)
+			if _chunks.has(at) and not _chunks[at]["made"].is_empty():
+				all.append(at)
+				parts.append((_chunks[at]["mesh"] as Object).get_instance_id())
+		if not _blocks.has(block) or _blocks[block]["parts"] != parts:
+			if _blocks.has(block):
+				_blocks[block]["mesh"].queue_free()
+			_blocks[block] = {"mesh": _joined(all), "parts": parts}
+		_blocks[block]["mesh"].visible = true
+		for at: Vector2i in all:
+			_chunks[at]["mesh"].visible = false
+	for block: Vector2i in _blocks.keys():
+		if not groups.has(block) and _blocks.size() > KEPT / 4:
+			_blocks[block]["mesh"].queue_free()
+			_blocks.erase(block)
+
+
+func _joined(all: Array) -> MeshInstance3D:
+	var points := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var order := PackedInt32Array()
+	for at: Vector2i in all:
+		var made: Dictionary = _chunks[at]["made"]
+		var first: int = points.size()
+		points.append_array(made["points"])
+		uvs.append_array(made["uvs"])
+		colors.append_array(made["colors"])
+		for i: int in made["order"]:
+			order.append(first + i)
+	var out := MeshInstance3D.new()
+	if not order.is_empty():
+		out.mesh = _mesh(points, uvs, colors, order)
+	out.material_override = _paint
+	add_child(out)
+	return out
 
 
 func _place_rocks() -> void:
