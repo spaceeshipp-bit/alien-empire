@@ -1,5 +1,5 @@
 {
- "config_hash": "c377a033025ce7d2219802b937058d7b8e5645ce38f4f25f54fb91063c835a8a",
+ "config_hash": "f97a92e3ae2f091b89b1f1065fbbcb8c4b245b3f1e7d3ca2dd4761b0b1cdb6c5",
  "data": {
   "counters": {
    "counters": {
@@ -435,6 +435,7 @@
     "hits_total": 6,
     "hits_total_s": 86400,
     "integrity_per_hour": 10,
+    "marathon_strength_bp": 15000,
     "overrun_rest_s": 21600,
     "protected_s": 259200,
     "protected_until_nexus": 6,
@@ -598,6 +599,23 @@
      "The Hollow Kin"
     ],
     "size": 8
+   },
+   "honors": {
+    "army_min_bp": 2000,
+    "day_pays_bp": [
+     10000,
+     6000,
+     4000
+    ],
+    "day_steps": [
+     10,
+     30
+    ],
+    "from_nexus": 5,
+    "levels_below": 3,
+    "lost_costs": 15,
+    "per_win": 10,
+    "worthy_bp": 7000
    },
    "invasions": {
     "away_s": 3600,
@@ -1204,6 +1222,17 @@
      "train_s": 90
     }
    ],
+   "veterans": {
+    "bp_per_rank": 200,
+    "cost_first": 60,
+    "cost_step": 30,
+    "ranks": 25,
+    "rival_from_s": 345600,
+    "rival_per_day": 83,
+    "rival_spread": 2,
+    "season_keeps_bp": 5000,
+    "season_s": 2592000
+   },
    "walls": {
     "cost_h": 2,
     "defense_bp": 1000,

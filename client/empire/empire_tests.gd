@@ -35,6 +35,7 @@ static func run(expect: Callable) -> void:
 	_goals(expect)
 	_guilds(expect)
 	_lab(expect)
+	_veterans(expect)
 	_wars(expect)
 	_siege_report(expect)
 	_ambush_odds(expect)
@@ -910,6 +911,76 @@ static func _lab(expect: Callable) -> void:
 	expect.call([(e._per_hour("alloy") * 100 + 99) / int(before["make"]), (e._store("alloy") * 100 + 99) / int(before["store"]), (e._carry_of({"trooper_squad": 100}, 6, "home") * 100 + 99) / int(before["carry"])], [105, 105, 105], "5% each")
 	expect.call([int(e._attack_stacks("home", {"trooper_squad": 1}, "", 0, false)[0]["attack_x100"]) > int(before["attack"]), e._seconds_of("barracks", 6) < int(before["build"]), e._stand("home", "towers"), e._lives_bp("home", 5000)], [true, true, 10500, 5500], "attack, build time, defense and the hospital's share")
 	expect.call(e.Lab.bonus(e, _site(e, "rival")["id"], "towers") > 0, true, "rivals have research too")
+
+
+## Honors for worthy fights only, fewer as the day goes on; ranks outside the pool; half stays after a season.
+static func _veterans(expect: Callable) -> void:
+	var e: RefCounted = _grown(6)
+	_quiet(e)
+	expect.call([e.veteran()["rank"], e.veteran()["next_cost"], e.veteran()["win_pays"], e.veteran()["pays_less_after"]], [0, 60, 10, 10], "a new soldier")
+	var id: String = _site(e, "rival")["id"]
+	var rival: Dictionary = e._site(id)
+	rival["level"] = 6
+	rival["units"] = {"trooper_squad": 14}
+	e._s["units"]["bulwark_mech"]["home"] = 60
+	e._s["units"]["trooper_squad"]["home"] = 60
+	var whole: Dictionary = {"bulwark_mech": 6}
+	expect.call(e.preview("attack", id, whole)["honors"], {}, "nobody knows before a scout has been there")
+	rival["known"] = e._sight(id)
+	expect.call(e.preview("attack", id, whole)["honors"], {"win": 10, "lose": 15}, "a worthy rival")
+	expect.call(e.preview("attack", id, {"trooper_squad": 1})["honors"], {"win": 0, "lose": 0}, "not with a handful of soldiers")
+	rival["level"] = 2
+	expect.call(e.preview("attack", id, whole)["honors"], {"win": 0, "lose": 0}, "nor against a much smaller colony")
+	rival["level"] = 6
+
+	# The fights themselves
+	expect.call(e.send("attack", id, whole), "", "off to war")
+	e.advance(int(e.marches()[0]["arrives"]))
+	var won: bool = e.reports()[0]["won"]
+	expect.call([e.reports()[0]["honors"], e.veteran()["honors"]], [10, 10] if won else [0, 0], "the report says what it paid")
+	e._s["marches"] = {}
+	e._index.rebuild(e._s)
+	var nest: String = _site(e, "nest")["id"]
+	e._battle({"id": "m", "owner": "home", "to_site": nest, "army": {"bulwark_mech": 30}, "wounded": {}, "load": {}, "commander": "", "order": "attack", "phase": "out", "from": e._spot("home")}, e._site(nest), e.clock())
+	expect.call(e.reports()[0]["honors"], 0, "the Chorus pays none")
+	Empire.Veterans.start(e, e.clock())
+	e._s["day"] = {"starts": e.clock(), "raids": 0, "hunts": 0}
+	var paid: Array = range(32).map(func(_i: int) -> int: return e.Veterans.settle(e, true))
+	expect.call([paid[0], paid[9], paid[10], paid[29], paid[30]], [10, 10, 6, 6, 4], "less as the day goes on, never nothing")
+	expect.call([e.veteran()["rank"], e.veteran()["honors"], e.veteran()["earned"], _kinds(e.advance(e.clock())).count("rank_up")], [2, 78, 228, 2], "60 and 90 honors for two ranks")
+	var plain: Dictionary = e._unit_stack("trooper_squad", 1, 10000, 10000, 6)
+	var ours: Dictionary = e._attack_stacks("home", {"trooper_squad": 1}, "", 0, false)[0]
+	expect.call([ours["attack_x100"], ours["hp_x100"]], [int(plain["attack_x100"]) * 10400 / 10000, int(plain["hp_x100"]) * 10400 / 10000], "2% a rank on attack and health")
+
+	# Losses, and the season
+	for i in 20:
+		e.Veterans.settle(e, false)
+	expect.call([e.veteran()["rank"], e.veteran()["honors"]], [0, 0], "losses take ranks back")
+	e._s["veteran"].merge({"rank": 7, "honors": 50, "floor": 7}, true)
+	expect.call([e.Veterans.settle(e, false), e.Veterans.settle(e, false, false)], [-15, 0], "a lost round of a siege costs nothing")
+	for i in 5:
+		e.Veterans.settle(e, false)
+	expect.call([e.veteran()["rank"], e.veteran()["honors"]], [7, 0], "but never below the season's start")
+	e._s["veteran"]["rank"] = 25
+	expect.call([e.Veterans.settle(e, true), e.veteran()["next_cost"], e.Veterans.strength(e, "home")], [0, 0, 15000], "the top is half as strong again")
+	expect.call(e.restore(JSON.parse_string(JSON.stringify(e.save())), e.clock()), "", "saved")
+	var usual: Array = []
+	for day: int in [7, 14, 30, 60]:
+		e._s["clock"] = int(e._s["veteran"]["since"]) + day * DAY - 1
+		usual.append(e.Veterans.usual(e))
+	expect.call(usual, [2, 6, 10, 12], "a rival's rank is a 4-hour player's")
+	e._s["clock"] = int(e._s["veteran"]["since"])
+	e.Veterans.step(e, int(e.veteran()["season_ends"]) - 1)
+	expect.call(e.veteran()["rank"], 25, "a season isn't over early")
+	e.Veterans.step(e, int(e.veteran()["season_ends"]))
+	expect.call([e.veteran()["rank"], e.veteran()["season_floor"], e.veteran()["season_keeps"]], [12, 12, 6], "half stays")
+	rival["temper"] = "raider"
+	var bold: int = e.Veterans.of_rival(e, rival, 6)
+	rival["temper"] = "turtle"
+	expect.call([bold, e.Veterans.of_rival(e, rival, 6)], [8, 4], "the daring have more")
+	var old: Dictionary = e.save()
+	old.erase("veteran")
+	expect.call([e.restore(old, e.clock()), e.veteran()["rank"], e.Veterans.usual(e)], ["", 0, 0], "a save from before starts with everyone new")
 
 
 ## Rivals belong to guilds of equal size and leave each other alone.

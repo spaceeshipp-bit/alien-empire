@@ -338,10 +338,11 @@ static func _assault(e: RefCounted, id: String, war: Dictionary, guild: String, 
 			var stand: int = FULL + e._pool(e._note(march["owner"], "defense_bp") + e._gates_of(march["owner"]) * int(e._c["gates"]["defense_bp_each"]) + e.Lab.bonus(e, march["owner"], "garrison"))
 			var stacks: Array = []
 			for unit: String in march["army"]:
-				stacks.append(e._unit_stack(unit, march["army"][unit], stand, FULL, e._owner_level(march["owner"])))
+				stacks.append(e._unit_stack(unit, march["army"][unit], stand, FULL, e._owner_level(march["owner"]), e.Veterans.strength(e, march["owner"])))
 			held.append([march, stacks])
 			defenders.append_array(stacks)
 	var strength: Array = [e.Fight.strength(attackers), e.Fight.strength(defenders)]
+	var worthy: bool = _worthy(e, by, held, guild == OURS, strength)
 	var won: bool = true
 	var why: Array = []
 	if not defenders.is_empty():
@@ -394,11 +395,22 @@ static func _assault(e: RefCounted, id: String, war: Dictionary, guild: String, 
 			broke_ours = part
 			war["points"] = int(war["points"]) + mini(part / 50, rules["points"]["damage_most"])
 		war["last"] = {"at": now, "attacking": attacking, "won": won == attacking, "lost": lost, "wounded": hurt, "broke": broke_ours, "left": standing}
-		_report(e, id, war, guild, attacking, won == attacking, attackers if attacking else defenders, defenders if attacking else attackers, line_hurt, {"lost": lost, "wounded": hurt}, strength, e._why(why, attacking), broke)
+		_report(e, id, war, guild, attacking, won == attacking, attackers if attacking else defenders, defenders if attacking else attackers, line_hurt, {"lost": lost, "wounded": hurt}, strength, e._why(why, attacking), broke, e.Veterans.settle(e, won == attacking, false) if worthy else 0)
 	for pair: Array in by + held:  # nobody is left to stand there, or a computer's army has had enough
 		var march: Dictionary = pair[0]
 		if march["phase"] == "busy" and (march["army"].is_empty() or (march["owner"] != HOME and e._supply_of(march["army"]) * FULL < e.supply_limit(e._owner_level(march["owner"])) * int(rules["leaves_supply_bp"]))):
 			e._leave(march)
+
+
+## Whether this round pays the player honors if their side wins it: the other line or garrison is a guild's, and strong enough.
+static func _worthy(e: RefCounted, line: Array, held: Array, attacking: bool, strength: Array) -> bool:
+	var supply: int = 0
+	for pair: Array in line if attacking else held:
+		supply += e._supply_of(pair[0]["army"]) if pair[0]["owner"] == HOME else 0
+	var level: int = 0
+	for pair: Array in held if attacking else line:
+		level = maxi(level, e._owner_level(pair[0]["owner"]))
+	return supply > 0 and level > 0 and e.Veterans.worthy(e, strength[0 if attacking else 1], strength[1 if attacking else 0], supply, level)
 
 
 static func _fallen(stacks: Array) -> Dictionary:
@@ -410,7 +422,7 @@ static func _fallen(stacks: Array) -> Dictionary:
 
 
 ## One report a window, which grows with every round the player's troops were in: the sides are whole lines, "own" is what the player lost.
-static func _report(e: RefCounted, id: String, war: Dictionary, guild: String, attacking: bool, won: bool, us: Array, them: Array, hurt: Dictionary, own: Dictionary, strength: Array, why: Array, broke: int) -> void:
+static func _report(e: RefCounted, id: String, war: Dictionary, guild: String, attacking: bool, won: bool, us: Array, them: Array, hurt: Dictionary, own: Dictionary, strength: Array, why: Array, broke: int, honors: int) -> void:
 	var sides: Dictionary = {"you": e._side(us, hurt), "them": e._side(them, {})}
 	var foe: String = war["ruler"] if attacking else guild
 	for report: Dictionary in e._s["reports"]:
@@ -426,6 +438,7 @@ static func _report(e: RefCounted, id: String, war: Dictionary, guild: String, a
 			for key: String in own:
 				report["own"][key] = e._plus(report["own"][key], own[key])
 			report["rounds"] = int(report["rounds"]) + 1
+			report["honors"] = int(report["honors"]) + honors
 			report["wall_broken"] = int(report["wall_broken"]) + broke
 			report["won"] = won
 			report["why"] = why if not why.is_empty() else report["why"]
@@ -436,7 +449,7 @@ static func _report(e: RefCounted, id: String, war: Dictionary, guild: String, a
 	war["report"] = e._file({"kind": "battle", "site": id, "site_kind": "citadel", "place": "", "level": site["level"], "x": site["x"], "y": site["y"], "attacking": attacking, "won": won,
 		"them": {"site": "", "name": e.Guilds.name_of(e, foe), "level": site["level"]}, "commander": "", "sides": sides, "strength": {"you": strength[0 if attacking else 1], "them": strength[1 if attacking else 0]},
 		"towers": {}, "breach": "none", "base_damage_bp": 0, "loot": {}, "loot_waiting": {}, "speedup_s": 0, "no_bed": {}, "scouted": true, "overrun": false, "revenge": false, "why": why,
-		"rounds": 1, "wall_broken": broke, "own": own.duplicate(true)})
+		"honors": honors, "ranks": {"you": e.Veterans.rank(e, HOME), "them": 0}, "rounds": 1, "wall_broken": broke, "own": own.duplicate(true)})
 	for march: Dictionary in e._index.marches_to(id):
 		if march["owner"] == HOME and march["phase"] == "busy":
 			march["report"] = war["report"]

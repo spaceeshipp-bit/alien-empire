@@ -141,7 +141,7 @@ static func _guard(e: RefCounted, groups: Array) -> Array:
 	for group: Dictionary in groups:
 		group["stacks"] = []
 		for unit: String in group["units"]:
-			group["stacks"].append(e._unit_stack(unit, group["units"][unit], stand, FULL, e._owner_level(group["owner"])))
+			group["stacks"].append(e._unit_stack(unit, group["units"][unit], stand, FULL, e._owner_level(group["owner"]), e.Veterans.strength(e, group["owner"])))
 		out.append_array(group["stacks"])
 	e._tower_stacks(e.nexus(), e._towers_of(e.nexus(), e._c["base_defense"]["order"]), e._stand(HOME, "towers"), out, FULL + e._pool(e.Lab.bonus(e, HOME, "walls")))
 	return out
@@ -192,7 +192,7 @@ static func _land(e: RefCounted, now: int) -> void:
 		"kind": "battle", "invasion": true, "first": first, "site": HOME, "site_kind": "home", "place": e._site(HOME)["name"], "level": e.nexus(), "x": spot[0], "y": spot[1],
 		"attacking": false, "won": won, "them": {"site": "", "name": "", "level": level}, "commander": "", "sides": {"you": yours, "them": e._side(swarm, {})},
 		"strength": strength, "towers": e._towers_of(e.nexus(), e._c["base_defense"]["order"]), "breach": result["breach"], "base_damage_bp": result["base_damage_bp"],
-		"loot": loot, "loot_waiting": {}, "speedup_s": speedup, "no_bed": {}, "scouted": false, "overrun": false, "revenge": false, "why": e._why(result["reasons"], false),
+		"loot": loot, "loot_waiting": {}, "speedup_s": speedup, "no_bed": {}, "scouted": false, "overrun": false, "revenge": false, "why": e._why(result["reasons"], false), "honors": 0, "ranks": {"you": e.Veterans.rank(e, HOME), "them": 0},
 	})
 	mine["first"] = 0
 	mine["army"] = {}

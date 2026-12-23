@@ -781,6 +781,15 @@ Provisional: the owner has seen none of these numbers. The rules are in `docs/mi
 - **A war's line on the base** is the only thing shown beside an alarm. One tap waves it off until the war's next stage.
 - **Try day 7 and day 21** (developer menu) load colonies that the pace tool's player built, in a save of their own. The settings button turns yellow and has the way back; closing the app also ends it. Run `tools/empire_trials.gd` again when the save's version or the numbers change: a client test fails when they no longer load.
 
+### D-061 · 2026-12-23 · Veteran rank, paid with honors, and the Research Lab
+
+- **Decision (owner, as passed on by the coordinating session):** veteran troops are in, as the balance work specified them (`docs/BALANCE.md`, 0d). Honors come only from beating worthy rivals, pay less as the day goes on, and can't be bought. The numbers are provisional.
+- **Rank** adds 2% attack and health to the player's own troops, outside the soft-capped pool. This departs from the build prompt's "power compression": inside the pool, 12 hours a day could be worth at most about 5% over 4 hours.
+- **The limit** is one number: `fairness.marathon_strength_bp`, 15000, so the top rank of 25 is +50%. The config check refuses ranks that add more.
+- **What the rules add to the specification:** the player must have started the fight; the foe is at most 3 Nexus levels below; the army is at least a fifth of the supply limit, so tiny armies can't farm tiny camps; and a lost round of a siege costs nothing, because a siege is many rounds.
+- **Rivals** have the rank of a 4-hour player of the same age, 2 up or down by temperament. It is worked out when needed and isn't in the save.
+- **The Research Lab** is the build prompt's: 12 nodes, 10 levels, one queue of its own. It gives idle stores a use and slows the Nexus, because both want the same alloy and energy.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

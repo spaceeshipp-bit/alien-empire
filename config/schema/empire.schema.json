@@ -26,6 +26,8 @@
     "invasions",
     "wrecks",
     "goals",
+    "honors",
+    "veterans",
     "lab",
     "wars",
     "guilds",
@@ -820,6 +822,7 @@
         "overrun_rest_s",
         "integrity_per_hour",
         "away_loss_max_h",
+        "marathon_strength_bp",
         "gatherer_loss_max_bp"
       ],
       "properties": {
@@ -885,6 +888,9 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
+        },
+        "marathon_strength_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
         },
         "gatherer_loss_max_bp": {
           "$ref": "common.schema.json#/$defs/bp"
@@ -1461,6 +1467,126 @@
               }
             }
           }
+        }
+      }
+    },
+    "honors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "per_win",
+        "lost_costs",
+        "worthy_bp",
+        "levels_below",
+        "army_min_bp",
+        "day_steps",
+        "day_pays_bp",
+        "from_nexus"
+      ],
+      "properties": {
+        "per_win": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "lost_costs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "worthy_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "levels_below": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "army_min_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "day_steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "day_pays_bp": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.schema.json#/$defs/bp"
+          }
+        },
+        "from_nexus": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      }
+    },
+    "veterans": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ranks",
+        "bp_per_rank",
+        "cost_first",
+        "cost_step",
+        "season_s",
+        "season_keeps_bp",
+        "rival_from_s",
+        "rival_per_day",
+        "rival_spread"
+      ],
+      "properties": {
+        "ranks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "bp_per_rank": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "cost_first": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "cost_step": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "season_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "season_keeps_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "rival_from_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "rival_per_day": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "rival_spread": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
         }
       }
     },

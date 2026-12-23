@@ -276,6 +276,7 @@
     "overrun_rest_s": 21600,
     "integrity_per_hour": 10,
     "away_loss_max_h": 8,
+    "marathon_strength_bp": 15000,
     "gatherer_loss_max_bp": 6000
   },
   "march": {
@@ -389,6 +390,27 @@
         "speedup_per_level_s": 900
       }
     ]
+  },
+  "honors": {
+    "per_win": 10,
+    "lost_costs": 15,
+    "worthy_bp": 7000,
+    "levels_below": 3,
+    "army_min_bp": 2000,
+    "day_steps": [ 10, 30 ],
+    "day_pays_bp": [ 10000, 6000, 4000 ],
+    "from_nexus": 5
+  },
+  "veterans": {
+    "ranks": 25,
+    "bp_per_rank": 200,
+    "cost_first": 60,
+    "cost_step": 30,
+    "season_s": 2592000,
+    "season_keeps_bp": 5000,
+    "rival_from_s": 345600,
+    "rival_per_day": 83,
+    "rival_spread": 2
   },
   "lab": {
     "levels": 10,
