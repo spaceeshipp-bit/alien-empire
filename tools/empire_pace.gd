@@ -134,6 +134,10 @@ func _visit(t: int) -> void:
 				_raids["ground"] += 1
 			else:
 				_raids["held" if event["won"] else "fell"] += 1
+		elif event["kind"] == "throne_taken":
+			print("    day %.1f: %s taken by %s from %s" % [float(int(event["at"]) - START) / DAY, event["throne"], event["by"], event["from"] if event["from"] != "" else "the Chorus"])
+		elif event["kind"] == "war_over":
+			print("    day %.1f: war for %s over, ruler %s, our points %d" % [float(int(event["at"]) - START) / DAY, event["throne"], event["ruler"], event["points"]])
 		elif event["kind"] == "invasion":
 			_raids["beaten" if event["won"] else "lost to"] += 1
 		elif event["kind"] == "reinforced" and event["site"] == "home":
@@ -186,6 +190,32 @@ func _base_raids(days: int, active: int) -> void:
 		worst = maxi(worst, night)
 	print("raids on the base: alone %d, fell %d; two marches %d, fell %d; awake %d, fell %d; away %d, fell %d; the worst night took %d.%d hours of production" % (count + awake + [worst / 10, worst % 10]))
 	print("    their strength in %% of ours: %s" % str(_hits.map(func(hit: Array) -> int: return hit[4])))
+
+
+## The thrones: goes for one the guild doesn't rule, with rams, a wall at its gates and an army in every window it's there for; garrisons its own.
+func _war(t: int, army: Dictionary) -> bool:
+	var thrones: Array = _e.thrones()
+	var ours: Array = thrones.filter(func(row: Dictionary) -> bool: return row["ruler"] == "ours")
+	for row: Dictionary in thrones:
+		if not (row["state"] in ["announced", "between", "open"]) or (not ours.is_empty() and row["ruler"] != "ours"):
+			continue
+		if row["ruler"] != "ours" and not row["picked"] and _e.pick_war(row["id"]) == "":
+			_did(t, "pick a war")
+			return true
+		if row["work"]["blocked"] == "" and _e.war_work(row["id"]) == "":
+			_did(t, "war works")
+			return true
+		var there: bool = _e.marches().any(func(march: Dictionary) -> bool: return march["owner"] == "home" and march["to_site"] == row["id"] and march["phase"] != "back")
+		if there or int(row["opens_at"]) - _e.clock() > 3 * HOUR:
+			continue
+		if _e.send("reinforce" if row["ruler"] == "ours" else "siege", row["id"], army) == "":
+			_did(t, "garrison" if row["ruler"] == "ours" else "siege")
+			return true
+	for march: Dictionary in _e.marches():
+		if march["owner"] == "home" and march["phase"] == "busy" and int(_e.resources()["alloy"]["amount"]) * 2 > int(_e.resources()["alloy"]["cap"]) and _e.fortify_cost(march["id"])["blocked"] == "" and _e.fortify(march["id"]) == "":
+			_did(t, "fortify")
+			return true
+	return false
 
 
 ## A threat to troops of ours: meet it on its way if we can, bring them home if they carry much, or let it come.
@@ -283,6 +313,8 @@ func _march(t: int) -> void:
 		gathering = gathering or (march["owner"] == "home" and march["order"] == "gather" and march["phase"] != "back")
 	var free: int = int(slots["max"]) - int(slots["used"])
 	var army: Dictionary = _army(90)
+	if _war(t, army):
+		return
 	if _e.guild_goal()["blocked"] == "" and _e.guild_goal()["id"] == "":
 		var goals: Array = ["hunt", "hold", "raid"]
 		if _e.pick_goal(goals[int(_e.guild_goal()["finished"]) % 3]) == "":

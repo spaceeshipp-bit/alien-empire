@@ -26,6 +26,9 @@
     "invasions",
     "wrecks",
     "goals",
+    "wars",
+    "guilds",
+    "walls",
     "prowl",
     "speedups",
     "boosts",
@@ -1457,6 +1460,339 @@
               }
             }
           }
+        }
+      }
+    },
+    "wars": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "first_s",
+        "every_s",
+        "apart_s",
+        "windows",
+        "open_s",
+        "muster_s",
+        "round_s",
+        "prepare_s",
+        "tick_s",
+        "chorus_supply",
+        "chorus_mends_bp",
+        "garrison_supply",
+        "garrison_s",
+        "wall",
+        "window_cap_bp",
+        "wall_per_supply_x10",
+        "mends_bp",
+        "new_wall_bp",
+        "gate_bp",
+        "rams",
+        "mend",
+        "reign_wall_bp",
+        "reign_wall_least_bp",
+        "reign_upkeep_bp",
+        "reign_upkeep_most_bp",
+        "garrison_upkeep_bp",
+        "fades_bp",
+        "wounded_bp",
+        "eager_bp",
+        "sends_supply_bp",
+        "leaves_supply_bp",
+        "most_guilds",
+        "least_guilds",
+        "points",
+        "ruler_spoils_bp",
+        "spoils"
+      ],
+      "properties": {
+        "first_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "every_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "apart_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "windows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "open_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "muster_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "round_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "prepare_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "tick_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "chorus_supply": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "chorus_mends_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "garrison_supply": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "garrison_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "wall": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "window_cap_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "wall_per_supply_x10": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "mends_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "new_wall_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "gate_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "rams": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "most",
+            "bp",
+            "cost_h"
+          ],
+          "properties": {
+            "most": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "bp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "cost_h": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        },
+        "mend": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "most",
+            "bp",
+            "cost_h"
+          ],
+          "properties": {
+            "most": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "bp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "cost_h": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        },
+        "reign_wall_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "reign_wall_least_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "reign_upkeep_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "reign_upkeep_most_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "garrison_upkeep_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "fades_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "wounded_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "eager_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "sends_supply_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "leaves_supply_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "most_guilds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "least_guilds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "points": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "round",
+            "damage_most",
+            "work"
+          ],
+          "properties": {
+            "round": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "damage_most": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "work": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        },
+        "ruler_spoils_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "spoils": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "points",
+              "glass",
+              "xp_bp",
+              "speedup_per_level_s"
+            ],
+            "properties": {
+              "points": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "glass": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "xp_bp": {
+                "$ref": "common.schema.json#/$defs/bp"
+              },
+              "speedup_per_level_s": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31536000
+              }
+            }
+          }
+        }
+      }
+    },
+    "guilds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "size",
+        "names"
+      ],
+      "properties": {
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "names": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          }
+        }
+      }
+    },
+    "walls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "steps",
+        "defense_bp",
+        "cost_h"
+      ],
+      "properties": {
+        "steps": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "defense_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "cost_h": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
         }
       }
     },
