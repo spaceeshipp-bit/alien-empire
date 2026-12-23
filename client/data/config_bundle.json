@@ -1,5 +1,5 @@
 {
- "config_hash": "e1fbe4da1f96418c1e44bf63de84b07c829e3570b18a254ae408ee55386833ab",
+ "config_hash": "dd976cc2ddefbab80edb42bfec19c90db97cd3f6daa090990e01aeb31d49a424",
  "data": {
   "counters": {
    "counters": {
@@ -576,6 +576,18 @@
     "secured_bp": 13500,
     "storage_bp": 14500
    },
+   "guilds": {
+    "names": [
+     "The Ashen Pact",
+     "Cold Meridian",
+     "The Red Tithe",
+     "Order of Glass",
+     "The Long Watch",
+     "Iron Covenant",
+     "The Hollow Kin"
+    ],
+    "size": 8
+   },
    "invasions": {
     "away_s": 3600,
     "back_s": 120,
@@ -645,7 +657,7 @@
        "defense_bp": 0,
        "gather_bp": 0,
        "heal_time_bp": 0,
-       "march_speed_bp": 1500
+       "march_speed_bp": 1000
       },
       "id": "war_voice",
       "x": 80,
@@ -655,8 +667,8 @@
       "bonus": {
        "attack_bp": 0,
        "defense_bp": 1000,
-       "gather_bp": 2500,
-       "heal_time_bp": 2500,
+       "gather_bp": 1000,
+       "heal_time_bp": 1000,
        "march_speed_bp": 0
       },
       "id": "ward_voice",
@@ -1092,6 +1104,80 @@
      "train_s": 90
     }
    ],
+   "walls": {
+    "cost_h": 2,
+    "defense_bp": 1000,
+    "steps": 3
+   },
+   "wars": {
+    "apart_s": 259200,
+    "chorus_mends_bp": 3000,
+    "chorus_supply": 600,
+    "eager_bp": 6500,
+    "every_s": 604800,
+    "fades_bp": 2000,
+    "first_s": 1814400,
+    "garrison_s": 86400,
+    "garrison_supply": 600,
+    "garrison_upkeep_bp": 1000,
+    "gate_bp": 1000,
+    "least_guilds": 2,
+    "leaves_supply_bp": 3000,
+    "mend": {
+     "bp": 500,
+     "cost_h": 6,
+     "most": 3
+    },
+    "mends_bp": 5000,
+    "most_guilds": 3,
+    "muster_s": 1800,
+    "new_wall_bp": 8000,
+    "open_s": 10800,
+    "points": {
+     "damage_most": 3,
+     "round": 10,
+     "work": 10
+    },
+    "prepare_s": 86400,
+    "rams": {
+     "bp": 500,
+     "cost_h": 6,
+     "most": 6
+    },
+    "reign_upkeep_bp": 2500,
+    "reign_upkeep_most_bp": 20000,
+    "reign_wall_bp": 1000,
+    "reign_wall_least_bp": 6000,
+    "round_s": 900,
+    "ruler_spoils_bp": 15000,
+    "sends_supply_bp": 6000,
+    "spoils": [
+     {
+      "glass": 6,
+      "points": 50,
+      "speedup_per_level_s": 300,
+      "xp_bp": 500
+     },
+     {
+      "glass": 15,
+      "points": 150,
+      "speedup_per_level_s": 900,
+      "xp_bp": 1500
+     },
+     {
+      "glass": 40,
+      "points": 400,
+      "speedup_per_level_s": 2400,
+      "xp_bp": 4000
+     }
+    ],
+    "tick_s": 3600,
+    "wall": 10000,
+    "wall_per_supply_x10": 14,
+    "window_cap_bp": 4000,
+    "windows": 3,
+    "wounded_bp": 7500
+   },
    "wrecks": {
     "back_s": 300,
     "contest_bp": 6000,

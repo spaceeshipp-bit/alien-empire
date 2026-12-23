@@ -160,7 +160,7 @@ static func act(e: RefCounted, site: Dictionary, now: int) -> void:
 	if site["temper"] == "wildcard" and int(site["next_mood"]) <= now:
 		site["next_mood"] = now + int(rules["wildcard_switch_s"])
 		site["mood"] = _temper(e)
-	if not _march_of(e, id).is_empty():
+	if not _march_of(e, id).is_empty() or (site["kind"] == "rival" and site["plan"] == "" and e.Wars.called(e, site, now)):
 		return
 	if site["kind"] == "guild":
 		_guild_act(e, site, id)
@@ -435,7 +435,7 @@ static func _prepare(e: RefCounted, site: Dictionary) -> int:
 	return _hire(e, site, best[0], batch / int(e._units[best[0]]["supply"]))
 
 
-## The armies it would raid the player with: its own, and with luck one of a rival from the same region, [{"site", "army"}].
+## The armies it would raid the player with: its own, and with luck one of a guildmate's, [{"site", "army"}].
 ## Empty unless that looks good against what its scout saw, less what has marched out since. Some take worse odds.
 static func _raid_plan(e: RefCounted, site: Dictionary) -> Array:
 	if not site.has("saw"):
@@ -470,12 +470,12 @@ static func _raid_plan(e: RefCounted, site: Dictionary) -> Array:
 	return []
 
 
-## A rival of the same region who is free to raid the player too, or {}.
+## A rival of the same guild who is free to raid the player too, or {}.
 static func _ally(e: RefCounted, site: Dictionary) -> Dictionary:
-	var region: String = e._region(site["x"], site["y"])
+	var guild: String = site.get("guild", "")
 	var able: Array = e._index.around(e._spot(HOME), e._c["rivals"]["raid_tiles"]).filter(func(id: String) -> bool:
 		var other: Dictionary = e._s["sites"][id]
-		return other["kind"] == "rival" and id != site["owner"] and e._region(other["x"], other["y"]) == region and _march_of(e, id).is_empty() \
+		return other["kind"] == "rival" and id != site["owner"] and other.get("guild", "") == guild and _march_of(e, id).is_empty() \
 			and _may_raid_player(e, other, id, e._s["clock"]))
 	return e._s["sites"][_pick(e, able)] if not able.is_empty() else {}
 
