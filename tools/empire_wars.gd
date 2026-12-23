@@ -1,7 +1,7 @@
 extends SceneTree
 ## The war for the two thrones without a player: who takes them, when, and how long they keep them.
 ##
-##   godot --headless --path client -s "$PWD/tools/empire_wars.gd" -- [days=60] [seeds=3] [verbose=0]
+##   godot --headless --path client -s "$PWD/tools/empire_wars.gd" -- [days=60] [seeds=3] [seed=1] [verbose=0]
 
 const Empire := preload("res://empire/empire.gd")
 const START := 1800000000
@@ -9,12 +9,12 @@ const DAY := 86400
 
 
 func _init() -> void:
-	var args: Dictionary = {"days": 60, "seeds": 3, "verbose": 0}
+	var args: Dictionary = {"days": 60, "seeds": 3, "seed": 1, "verbose": 0}
 	for arg: String in OS.get_cmdline_user_args():
 		var parts: PackedStringArray = arg.split("=")
 		if parts.size() == 2 and args.has(parts[0]):
 			args[parts[0]] = int(parts[1])
-	for seed: int in range(1, int(args["seeds"]) + 1):
+	for seed: int in range(int(args["seed"]), int(args["seed"]) + int(args["seeds"])):
 		_watch(seed, args["days"], int(args["verbose"]) == 1)
 	quit()
 

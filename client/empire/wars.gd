@@ -362,7 +362,7 @@ static func _assault(e: RefCounted, id: String, war: Dictionary, guild: String, 
 				lost = e._plus(lost, e._minus(fallen, saved))
 				standing += e._supply_of(pair[0]["army"])
 				for unit: String in fallen:
-					e._count("war_dead_s", (int(fallen[unit]) - int(saved.get(unit, 0))) * int(e._units[unit]["train_s"]))
+					e._count("war_dead", (int(fallen[unit]) - int(saved.get(unit, 0))) * int(e._sum(e._unit_cost(unit, e.nexus()))))
 			if side == by:
 				alive += e._supply_of(pair[0]["army"])
 				ours += e._supply_of(pair[0]["army"]) if pair[0]["owner"] == HOME else 0
@@ -570,6 +570,7 @@ static func work(e: RefCounted, id: String) -> String:
 	if step["blocked"] != "":
 		return step["blocked"]
 	e._pay(step["cost"])
+	e._count("war_alloy", step["cost"]["alloy"])
 	var war: Dictionary = of(e, id)
 	war["works"][OURS] = int(step["steps"]) + 1
 	war["points"] = int(war["points"]) + int(e._c["wars"]["points"]["work"])
