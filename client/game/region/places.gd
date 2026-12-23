@@ -48,6 +48,7 @@ void fragment() {
 
 var lens: Lens
 var citadels: Array = []  # as in land.gd
+var on_horizon: Dictionary = {}  # citadel id -> where it stands on the screen (land.gd keeps it)
 var sites: Dictionary = {}  # id -> {"id", "kind", "side", "level", "name", "at"}
 var shown: Array = []  # the ones in sight, far ones first
 var ground := Node2D.new()  # what lies under places and armies: light and shadow
@@ -125,7 +126,7 @@ static func width(site: Dictionary) -> float:
 
 ## How much open ground a place needs around it.
 static func room(site: Dictionary) -> float:
-	return width(site) * 0.5
+	return 1650.0 if site["kind"] == "citadel" else width(site) * 0.5  # armies camp around a citadel
 
 
 ## How wide a site looks now, in pixels. In the distance it's drawn bigger than it is, to stay a landmark.
@@ -146,6 +147,15 @@ func _fit(site: Dictionary) -> float:
 	return _fits[site["id"]]
 
 
+func sheet() -> Texture2D:
+	return _sheet
+
+
+## Where a picture is on the sheet.
+func piece(name: String) -> Rect2:
+	return Rect2(_spots[name][0], _spots[name][1], _spots[name][2], _spots[name][3])
+
+
 func _picture(site: Dictionary) -> Texture2D:
 	var name: String = LOOKS[site["kind"]][0]
 	if OTHER.has(site["kind"]) and hash(site["id"]) % 2 == 1:
@@ -155,8 +165,7 @@ func _picture(site: Dictionary) -> Texture2D:
 	if not _pictures.has(name):
 		var part := AtlasTexture.new()
 		part.atlas = _sheet
-		var spot: Array = _spots[name]
-		part.region = Rect2(spot[0], spot[1], spot[2], spot[3])
+		part.region = piece(name)
 		_pictures[name] = part
 	return _pictures[name]
 

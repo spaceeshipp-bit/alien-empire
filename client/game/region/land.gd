@@ -160,6 +160,7 @@ var plan: Plan
 var camera := Camera3D.new()
 ## [picture, where it stands on the land, width in land units]
 var citadels: Array = []
+var horizon: Dictionary = {}  # the picture of each -> where it is on the screen
 ## Tells where open ground is needed: Callable(Rect2) -> PackedVector3Array of (x, y, room).
 var busy_in: Callable
 var roads: RoadNet
@@ -574,4 +575,7 @@ func _place_sky(window: Vector2) -> void:
 		var size := Vector2(citadels[i][2], float(citadels[i][2]) * 1.3333)
 		tower.scale = Vector3(size.x, size.y, 1)
 		tower.position = Vector3(foot.x, -foot.y + size.y * 0.30, -ahead)
+		var near: float = lens.horizon / ahead
+		if ahead > 0.0:
+			horizon[citadels[i][0]] = Rect2(lens.middle + Vector2(tower.position.x - size.x / 2.0, -tower.position.y - size.y / 2.0) * near, size * near)
 		(tower.material_override as ShaderMaterial).set_shader_parameter("clear", clampf(0.45 + 3000.0 / ahead, 0.5, 1.0))

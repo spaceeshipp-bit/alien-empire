@@ -20,6 +20,7 @@ var lens: Lens
 var places: Places
 var armies: Array = []
 var regions: Array = []  # [middle, name]
+var notes: Array = []  # siege lines: [spot, words, color, whether ours]
 var fights: Array = []  # what being fought over covers
 var chosen: String = ""  # a place's id
 var army: Variant = null  # or an army's
@@ -80,6 +81,10 @@ func _draw() -> void:
 		var ways: Array = [Vector2(0, size * 0.36 + 12), Vector2(0, size * 0.36 + 38), Vector2(0, -size * 0.42 - 6), Vector2(size * 0.42 + 30, 0), Vector2(-size * 0.42 - 30, 0)]
 		if not _plate(at, ways, side, SIDES[side], (level + "  " + words).strip_edges(), must).has_area() and not words.is_empty():
 			_plate(at, ways, side, SIDES[side], level, false)
+	for note: Array in notes:
+		var at: Vector2 = lens.to_screen(note[0])
+		if lens.nearness(note[0]) > 0.45 and window.has_point(at):
+			_plate(at, [Vector2.ZERO, Vector2(0, 26), Vector2(0, -26)], "guild" if note[3] else "rival", note[2], note[1], false)
 	_name_regions(window)
 	_ink.flush(self)
 	var font: Font = ThemeDB.fallback_font

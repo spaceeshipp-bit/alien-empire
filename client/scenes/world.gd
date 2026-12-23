@@ -142,6 +142,7 @@ func _on_news(events: Array) -> void:
 func _refresh() -> void:
 	var now: int = EmpireRun.now()
 	_view.show_sites(_empire.world())
+	_view.show_thrones(_empire.thrones(), now)
 	_view.show_marches(_on_the_way(), now)
 	var entries: Array = []
 	for march: Dictionary in _empire.marches():
