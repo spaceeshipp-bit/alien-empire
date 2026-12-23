@@ -100,12 +100,12 @@ def crater(r: float, out, high: float, deep: float, shaft: float, glow: str, thi
     even = [0.6 * out(math.tau * i / 48) + 0.4 for i in range(48)]
     floor = [(r * 0.86 * even[i] * math.cos(math.tau * i / 48), r * 0.86 * even[i] * math.sin(math.tau * i / 48), low) for i in range(48)]
     edge = [(r * shaft * luck.uniform(0.94, 1.06) * math.cos(math.tau * i / 48), r * shaft * luck.uniform(0.94, 1.06) * math.sin(math.tau * i / 48), low) for i in range(48)]
-    sheet([around(r * 1.34, out, -0.05), around(r * 1.2, out, 0.05), around(r * 1.0, out, 0.05), around(r * 0.92, out, 0.0), floor], ["ground", "ground", "ground", "cliff"])
+    sheet([around(r * 1.19, out, -0.06), around(r * 1.10, out, 0.04), around(r * 1.0, out, 0.05), around(r * 0.92, out, 0.0), floor], ["ground", "ground", "ground", "cliff"])
     sheet([floor, edge, [(x * 0.93, y * 0.93, low - 0.35) for x, y, _ in edge], [(x * 0.84, y * 0.84, low - 0.8) for x, y, _ in edge], [(x * 0.7, y * 0.7, low - 1.25) for x, y, _ in edge]],
           ["ground", "lit_" + glow, "lit_" + glow, "lit_" + glow])
     solid([(x * 0.7, y * 0.7, low - 1.25) for x, y, _ in edge], [tuple(range(48))], glow)
     for g in GATES:  # the way in, down a ramp
-        for a, b, za, zb in ((1.22, 1.0, 0.012, 0.012), (1.0, 0.80, 0.012, low + 0.01)):
+        for a, b, za, zb in ((1.13, 1.0, 0.005, 0.012), (1.0, 0.80, 0.012, low + 0.01)):
             points = []
             for share, z in ((a, za), (b, zb)):
                 far = r * share * out(g)
@@ -137,7 +137,7 @@ def mountain(r: float, out, high: float, deep: float, shaft: float, glow: str, t
         under = top * 0.9
     seat.pads += [(math.radians(-35), r * 0.36, steps[2][1] * 0.93)]
     fallen(r * 1.15, out, GATES, int(34 * r), (0.06, 0.17))
-    sheet([around(r * 1.4, out, -0.05), around(r * 1.2, out, 0.05), around(r * 1.0, out, 0.05)], ["ground", "ground"])
+    sheet([around(r * 1.22, out, -0.06), around(r * 1.12, out, 0.04), around(r * 1.0, out, 0.05)], ["ground", "ground"])
     seat.heart = steps[2][1] * 0.93
     return seat
 
@@ -513,7 +513,7 @@ def deposit() -> None:
     """A pit in benches of basalt, a shovel at work, silver ore in its floor."""
     out = rounded
     blocks = [luck.uniform(0.8, 1.15) for _ in range(13)]
-    sheet([around(1.5, out, -0.05, 36), around(1.30, out, 0.07, 36), around(1.16, out, 0.06, 36), around(1.13, out, -0.20, 36), around(0.86, out, -0.22, 36), around(0.83, out, -0.45, 36), around(0.60, out, -0.47, 36),
+    sheet([around(1.34, out, -0.05, 36), around(1.25, out, 0.05, 36), around(1.16, out, 0.06, 36), around(1.13, out, -0.20, 36), around(0.86, out, -0.22, 36), around(0.83, out, -0.45, 36), around(0.60, out, -0.47, 36),
            around(0.57, out, -0.70, 36)], ["ground", "ground", "cliff", "ground", "cliff", "ground", "cliff"])
     solid(around(0.57, out, -0.70, 36), [tuple(range(36))], "ground")
     way = [math.radians(-52)]
@@ -554,8 +554,8 @@ def deposit() -> None:
 def nest() -> None:
     """Glass that broke out of the ground around something hot, and split the rock on its way."""
     blocks = [luck.uniform(0.5, 1.3) for _ in range(9)]
-    sheet([around(1.5, torn, -0.05, 27), around(1.1, torn, 0.06, 27), around(0.72, torn, 0.10, 27), around(0.21, torn, 0.0, 27)], ["ground", "ground", "ground"])
-    solid(around(0.21, torn, 0.0, 27), [tuple(range(27))], "heart")
+    sheet([around(1.08, torn, -0.06, 27), around(0.98, torn, 0.05, 27), around(0.72, torn, 0.10, 27), around(0.21, torn, 0.08, 27)], ["ground", "ground", "ground"])
+    solid(around(0.21, torn, 0.08, 27), [tuple(range(27))], "heart")
     columns(1.0, torn, [(1.0, -0.1, 0.12, 0.9), (0.88, -0.1, 0.24, 1.0), (0.74, -0.1, 0.26, 1.0), (0.42, -0.1, 0.20, 0.8), (0.27, -0.1, 0.13, 0.8)], [math.radians(-80)], blocks, 0.09, 0.14)
     # The tall ones stand behind the heart, in bundles; short ones ring it, leaning away
     for x, y, high, r, count in ((0.02, 0.40, 1.55, 0.155, 6), (-0.44, 0.24, 1.15, 0.13, 5), (0.47, 0.20, 1.02, 0.125, 5), (-0.62, -0.20, 0.62, 0.095, 4), (0.62, -0.24, 0.66, 0.10, 4), (-0.26, -0.52, 0.34, 0.07, 3), (0.32, -0.55, 0.30, 0.065, 3)):
@@ -632,8 +632,8 @@ def rift() -> None:
         return 1.15 / math.hypot(math.cos(a) / 1.0, math.sin(a) / 0.50) * (1 + 0.10 * math.sin(7 * turn))
 
     blocks = [luck.uniform(0.5, 1.4) for _ in range(13)]
-    sheet([around(1.45, slit, -0.05, 36), around(1.12, slit, 0.06, 36), around(0.84, slit, 0.05, 36), around(0.76, slit, -0.35, 36), around(0.62, slit, -0.75, 36)], ["ground", "ground", "lit_void", "lit_void"])
-    solid(around(0.62, slit, -0.75, 36), [tuple(range(36))], "void")
+    sheet([around(1.18, slit, -0.06, 36), around(1.08, slit, 0.04, 36), around(0.84, slit, 0.05, 36), around(0.79, slit, -0.18, 36), around(0.72, slit, -0.34, 36)], ["ground", "ground", "lit_void", "lit_void"])
+    solid(around(0.72, slit, -0.34, 36), [tuple(range(36))], "void")
     columns(1.0, slit, [(1.12, -0.1, 0.10, 0.9), (1.0, -0.1, 0.20, 1.0), (0.88, -0.45, 0.17, 1.0)], [], blocks, 0.085)
     for i in range(22):
         a = luck.random() * math.tau

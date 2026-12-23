@@ -109,7 +109,7 @@ def drop_unseen(obj) -> None:
     skin.verts.ensure_lookup_table()
     first = [f for f in skin.faces if f[stage] == 0]
     tree = BVHTree.FromPolygons([v.co for v in skin.verts], [[v.index for v in f.verts] for f in first], epsilon=0.0)
-    eyes = [Vector((math.sin(math.radians(yaw)) * math.cos(math.radians(up)), -math.cos(math.radians(yaw)) * math.cos(math.radians(up)), math.sin(math.radians(up)))) for up in (26, 45, 60) for yaw in (-20, 0, 20)]
+    eyes = [Vector((math.sin(math.radians(yaw)) * math.cos(math.radians(up)), -math.cos(math.radians(yaw)) * math.cos(math.radians(up)), math.sin(math.radians(up)))) for up in (24, 45, 64) for yaw in (-36, -12, 12, 36)]
     gone = []
     for f in skin.faces:
         if f.calc_area() < 1e-7:
@@ -196,18 +196,19 @@ def on_paint(kind: str, paint: np.ndarray, at: np.ndarray) -> np.ndarray:
 
 
 def lay_paint(kind: str, obj, color: np.ndarray, at: np.ndarray, normal: np.ndarray, paint: np.ndarray) -> np.ndarray:
-    known = np.abs(normal).sum(axis=2) > 0.5
+    known = (np.abs(normal).sum(axis=2) > 0.5) & (np.abs(at).sum(axis=2) > 1e-6)
     sees = seen_by_painter(obj, at, normal, known)
     painted = on_paint(kind, paint, at)
-    # What the paint can't reach takes the difference that paint made to rock and metal near it
+    # What the paint can't reach takes the difference that paint made near it to what is of the same color: rock from rock
+    kin = color / np.maximum(color.sum(axis=2, keepdims=True), 0.15) * 1.6
     good = np.argwhere(sees > 0.9)
     good = good[np.random.default_rng(3).permutation(len(good))[:60000]]
     gy, gx = good.T
     ratio = np.clip((painted[gy, gx] + 0.03) / (color[gy, gx] + 0.03), 0.3, 3.5)
-    tree = cKDTree(np.hstack([at[gy, gx], normal[gy, gx] * 0.25]))
+    tree = cKDTree(np.hstack([at[gy, gx], normal[gy, gx] * 0.25, kin[gy, gx]]))
     left = np.argwhere(known & (sees < 1.0))
     ly, lx = left.T
-    _, who = tree.query(np.hstack([at[ly, lx], normal[ly, lx] * 0.25]), k=24, workers=-1)
+    _, who = tree.query(np.hstack([at[ly, lx], normal[ly, lx] * 0.25, kin[ly, lx]]), k=24, workers=-1)
     filled = color.copy()
     filled[ly, lx] = np.clip(color[ly, lx] * np.median(ratio[who], axis=1), 0, 1)
     out = filled * (1 - sees[..., None]) + painted * sees[..., None]
@@ -274,7 +275,7 @@ def cover(kind: str, obj, sheet: Image.Image, ground: Image.Image) -> None:
     color = np.where(most > 1.5, np.clip(pure + 0.10 * np.clip(most / 13.0, 0, 1), 0, 1), color)
     share = floor / open_light
     dark = np.clip(1.0 - share.min(axis=2), 0, 1)
-    spill = np.clip((share - share.min(axis=2, keepdims=True)) * 0.6, 0, 1)
+    spill = np.clip((share - share.min(axis=2, keepdims=True)) * 0.6, 0, 0.5)
     file = PAINT / f"{kind}.webp"
     if file.exists():
         plane.hide_viewport = True
@@ -321,9 +322,16 @@ def land_paint(kind: str, obj, paint: np.ndarray, span: float) -> tuple:
     gray = look.mean(axis=2)
     around = gaussian_filter(gray * free, 7) / np.maximum(gaussian_filter(free, 7), 0.05)
     cracks = np.clip((around - gray) / np.maximum(around, 0.05) * 1.5 - 0.25, 0, 0.85) * free
-    top, low = look.max(axis=2), look.min(axis=2)
-    lit = np.clip(((top - low) / np.maximum(top, 0.01) - 0.45) / 0.2, 0, 1) * np.clip((top - 0.40) / 0.2, 0, 1) * free
-    return cracks, look * lit[..., None]
+    if kind not in ("nest", "rift"):
+        return cracks, np.zeros_like(look)
+    # Their cracks burn violet, brightest near the middle, and light the ground beside them
+    red, green, blue = (look[..., k] for k in range(3))
+    lit = np.clip((np.minimum(red * 1.25, blue) / np.maximum(green, 0.02) - 1.25) / 0.5, 0, 1) * np.clip((blue - 0.16) / 0.14, 0, 1) * free
+    near = np.clip(1.5 - np.hypot(at[..., 0], at[..., 1]) / (SPOTS[kind][4] * 0.42), 0, 1)
+    heat = gaussian_filter(lit, 0.7) * 1.5 * near
+    halo = gaussian_filter(lit * near, 5) * 1.6
+    wide = np.clip(gaussian_filter(np.maximum(cracks, lit), 0.8) * 1.7, 0, 0.95)
+    return wide, np.clip(heat[..., None] * np.array([0.85, 0.42, 1.0]) + halo[..., None] * np.array([0.42, 0.12, 0.75]), 0, 1)
 
 
 def write(obj, kind: str, name: str, place: tuple) -> None:
