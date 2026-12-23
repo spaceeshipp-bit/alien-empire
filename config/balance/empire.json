@@ -413,6 +413,7 @@
     "fades_bp": 2000,
     "wounded_bp": 5000,
     "eager_bp": 6500,
+    "eager_per_reign_bp": 1500,
     "sends_supply_bp": 6000,
     "leaves_supply_bp": 3000,
     "most_guilds": 3,

@@ -1,5 +1,5 @@
 {
- "config_hash": "58d978a7d48740c29c26f1bb2fbd4913f105dbe1e8de6a8b97af486487b0b5f7",
+ "config_hash": "4b5d005089a04ae44b373e03c1132018019938a0a46f9e718a6791f451a60163",
  "data": {
   "counters": {
    "counters": {
@@ -1117,6 +1117,7 @@
     "chorus_mends_bp": 3000,
     "chorus_supply": 600,
     "eager_bp": 6500,
+    "eager_per_reign_bp": 1500,
     "every_s": 604800,
     "fades_bp": 2000,
     "first_s": 1814400,

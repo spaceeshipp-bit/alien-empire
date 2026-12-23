@@ -1496,6 +1496,7 @@
         "fades_bp",
         "wounded_bp",
         "eager_bp",
+        "eager_per_reign_bp",
         "sends_supply_bp",
         "leaves_supply_bp",
         "most_guilds",
@@ -1664,6 +1665,9 @@
           "$ref": "common.schema.json#/$defs/bp"
         },
         "eager_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "eager_per_reign_bp": {
           "$ref": "common.schema.json#/$defs/bp"
         },
         "sends_supply_bp": {

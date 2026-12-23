@@ -175,9 +175,10 @@ static func _announce(e: RefCounted, id: String, war: Dictionary) -> void:
 	war["units"] = war["units_max"].duplicate()
 	var able: Array = e.Guilds.members(e).keys().filter(func(guild: String) -> bool: return guild != OURS and war["ruler"] != guild and throne_of(e, guild) == "")
 	war["fighting"] = []
-	while not able.is_empty() and war["fighting"].size() < int(rules["most_guilds"]):
+	var tired: int = int(war["reign"])  # the longer one guild rules, the more of the others come for it
+	while not able.is_empty() and war["fighting"].size() < int(rules["most_guilds"]) + tired:
 		var guild: String = able.pop_at(e._roll(able.size()))
-		if e._roll(FULL) < int(rules["eager_bp"]) or able.size() + war["fighting"].size() < int(rules["least_guilds"]):
+		if e._roll(FULL) < int(rules["eager_bp"]) + tired * int(rules["eager_per_reign_bp"]) or able.size() + war["fighting"].size() < int(rules["least_guilds"]):
 			war["fighting"].append(guild)
 			war["works"][guild] = e._roll(int(rules["rams"]["most"]) + 1)
 	e._emit("war_announced", {"throne": id, "opens_at": war["opens_at"], "closes_at": war["closes_at"], "ruler": war["ruler"], "name": e.Guilds.name_of(e, war["ruler"])})
