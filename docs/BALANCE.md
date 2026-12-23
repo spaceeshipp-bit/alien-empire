@@ -260,6 +260,29 @@ The build prompt fixes 10 levels, cost and time growing 1.35 a level, and level 
 - **Pace:** research is not something the Nexus waits for, so the Nexus is not slowed directly. But the first level costs 16 hours of a Nexus 2 colony's production, and quick levels let a player spend that much sooner, against builders. **Not measured**; it needs a pace run.
 - **To check before building:** the strength gap for 3 Nexus levels (20% to 35%) with 2.5% steps early.
 
+## 0g. Veteran rank, the Lab and the night cap, built: first readings (wt-sim `9ceba14`)
+
+From the rules agent's 60-day runs, read by me, not rerun: **one seed each**, and not all at the same commit, so these are first readings. 1 hour a day twice, 4 hours twice, 12 hours once.
+
+| Measure | 1 hour | 4 hours | 12 hours | Reading |
+| --- | --- | --- | --- | --- |
+| Upgrades, day 60 | 180, 183 | 203, 205 | 215 | hours count a little more than before (180, 193, 201) |
+| Nexus, day 60 | 11, 12 | 13 | 14 | nobody near 15 before day 70 |
+| Veteran rank, day 60 | 3 | 9 to 11 | 16 | rivals have 12 |
+| Costliest absence, troops and all | 7.9 | 7.9, 7.9 | 7.9 | **the night limit of 8 holds** in all five runs |
+| Raids on the base that fell | 60 of 84, 52 of 94 | 29 of 72, 25 of 89 | 40 of 113 | **too many**: 28% to 40% at 4 hours, 55% to 71% at 1 hour, against about 25% before |
+| Ambushes won, lost | 1 and 0 sent | 28 to 0, 38 to 0 | 112 to 0 | repaired: sent only at good odds |
+| Wars in which our guild ruled | 3 and 2 of 11 | 3 and 5 of 11 | 4 of 11 | repaired: was never |
+| Troops dead in all 11 wars, hours of production | 5, 4 | 5, 17 | 7 | small |
+| Scouting, share of the last day's choices | 43%, 41% | 61%, 69% | 68% | **worse**: the hours are filled with one tap |
+
+**What is wrong.**
+
+- **Rivals out-rank the players they were set by.** Rivals follow my model's 4-hour rank (12 on day 60). The real 4-hour player finds about 1.6 worthy wins a day, not the 11 I assumed, and reaches 9 to 11; the 1-hour player reaches 3 and is about 17% weaker than every rival. That is the likely cause of the raids. Asked for: rivals at about 1, 4, 7 and 8 on days 7, 14, 30 and 60, then the raids measured again. My assumption of 2.8 worthy wins an hour was wrong by a factor of five or more; the rules agent's 50 honours a win with steps at 2 and 5 wins fits what the game has.
+- **The 3-level strength gap with the new Lab values** is 37.3% raw at Nexus 1 and 36.6% at Nexus 2 (the rules agent's figures), above the build prompt's 35%. My front-loaded values cause it. Asked for: 2% for the first level instead of 2.5%.
+- **Scouting** is now 61% to 69% of what a 4-hour or 12-hour player does on day 60.
+- **The 12-hour player's stores are full again** on day 60, wars and research included.
+
 ## 1. How it is measured
 
 | Tool | What it does | Time |
