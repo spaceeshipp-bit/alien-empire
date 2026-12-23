@@ -47,3 +47,6 @@ __pycache__/
 # OS clutter
 .DS_Store
 Thumbs.db
+
+# What the map's places are painted over: rendered again by tools/art/region/forts.py look
+/tools/art/region/paint/looks/

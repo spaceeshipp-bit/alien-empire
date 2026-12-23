@@ -7,6 +7,7 @@ const Lens := preload("res://game/region/lens.gd")
 const Plan := preload("res://game/region/land_plan.gd")
 const Form := preload("res://game/region/land_form.gd")
 const RoadNet := preload("res://game/region/road_net.gd")
+const Forts := preload("res://game/region/forts.gd")
 const Detail := preload("res://game/detail.gd")
 
 const DIR := "res://art/region/"
@@ -48,21 +49,29 @@ void vertex() {
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 """
-const GROUND := COMMON + """
-uniform sampler2D rock : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D cliff : source_color, repeat_enable, filter_linear_mipmap;
+## Each region's own shade of rock, with soft borders, and the colors of all that is made of it.
+const SHADES := """
 uniform vec3 regions[12];
 uniform vec3 tints[12];
 varying vec3 tint;
-void vertex() {
-	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// Each region's own shade of rock, and soft borders between them
+vec3 shade(vec2 at) {
 	vec4 all = vec4(0.0001);
 	for (int i = 0; i < 12; i++) {
-		float near = regions[i].z * pow(1500.0 / (1500.0 + distance(spot.xz, regions[i].xy)), 6.0) * 1000.0;
+		float near = regions[i].z * pow(1500.0 / (1500.0 + distance(at, regions[i].xy)), 6.0) * 1000.0;
 		all += vec4(tints[i], 1.0) * near;
 	}
-	tint = all.rgb / all.a;
+	return all.rgb / all.a;
+}
+vec3 grade(vec3 color, vec3 shaded) {
+	return mix(vec3(dot(color, vec3(0.3, 0.5, 0.2))), color, 0.75) * vec3(0.74, 0.72, 0.84) * shaded;
+}
+"""
+const GROUND := COMMON + SHADES + """
+uniform sampler2D rock : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D cliff : source_color, repeat_enable, filter_linear_mipmap;
+void vertex() {
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	tint = shade(spot.xz);
 }
 void fragment() {
 	// Color: light, worn (or how far down a wall), distance to the rim (or a wall's foot), top or wall
@@ -74,8 +83,7 @@ void fragment() {
 	vec3 wall = texture(cliff, UV / 820.0 * vec2(1.0, -1.0)).rgb;
 	wall *= mix(1.45, 1.0, smoothstep(0.0, 0.22, COLOR.g)) * mix(0.5, 1.0, smoothstep(0.0, 0.5, COLOR.b));
 	vec3 color = mix(wall, top, step(0.5, COLOR.a)) * COLOR.r * 2.0;
-	color = mix(vec3(dot(color, vec3(0.3, 0.5, 0.2))), color, 0.75) * vec3(0.74, 0.72, 0.84) * tint;
-	ALBEDO = air(deep(color, spot), spot.xz, middle / -VERTEX.z);
+	ALBEDO = air(deep(grade(color, tint), spot), spot.xz, middle / -VERTEX.z);
 }
 """
 const ABYSS := COMMON + SEEN + """
@@ -164,6 +172,7 @@ var horizon: Dictionary = {}  # the picture of each -> where it is on the screen
 ## Tells where open ground is needed: Callable(Rect2) -> PackedVector3Array of (x, y, room).
 var busy_in: Callable
 var roads: RoadNet
+var forts := Forts.new()
 var _form := Form.new()
 var _chunks: Dictionary = {}  # Vector2i -> {"mesh": MeshInstance3D, "cells", "rocks", "seen", "old"}
 var _blocks: Dictionary = {}  # four far chunks as one: Vector2i -> {"mesh", "parts": the meshes in it}
@@ -214,6 +223,8 @@ func _init() -> void:
 	_banks.material_override = _material(BANKS % ", depth_draw_never", {})
 	_banks.sorting_offset = 100.0
 	add_child(_banks)
+	forts.setup(COMMON, SHADES, _material)
+	add_child(forts)
 	for one: MeshInstance3D in [_abyss, _sky]:
 		one.extra_cull_margin = 16384.0
 	for one: MultiMeshInstance3D in [_rocks, _banks]:
@@ -252,6 +263,7 @@ static func _many(mesh: Mesh, kinds: bool) -> MultiMesh:
 ## colors: [middle of a region, its shade], at most 12.
 func set_land(new_plan: Plan, new_roads: RoadNet, busy: Callable, colors: Array) -> void:
 	plan = new_plan
+	forts.edge_near = plan.edge_near
 	roads = new_roads
 	busy_in = busy
 	var middles := PackedVector3Array()
@@ -265,8 +277,9 @@ func set_land(new_plan: Plan, new_roads: RoadNet, busy: Callable, colors: Array)
 	middles.resize(12)
 	tints.resize(12)
 	(_abyss.material_override as ShaderMaterial).set_shader_parameter("land", Vector3(plan.middle.x, plan.middle.y, plan.radius))
-	_paint.set_shader_parameter("regions", middles)
-	_paint.set_shader_parameter("tints", tints)
+	for one: ShaderMaterial in _materials:
+		one.set_shader_parameter("regions", middles)
+		one.set_shader_parameter("tints", tints)
 
 
 ## Something new stands here, or something is gone: the ground takes its shape again.
@@ -282,7 +295,11 @@ func _lay_roads(block: Vector2i, wide: float, loop: float) -> void:
 	var points := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var order := PackedInt32Array()
-	for road: PackedVector2Array in roads.roads_of(block):
+	for whole: PackedVector2Array in roads.roads_of(block):
+		var road := PackedVector2Array([whole[0]])
+		for i in range(1, whole.size()):  # points side by side would fold the strip over itself
+			if whole[i].distance_to(road[-1]) > 24.0 or i == whole.size() - 1:
+				road.append(whole[i])
 		var gone: float = 0.0
 		for i in road.size():
 			var ahead: Vector2 = (road[mini(i + 1, road.size() - 1)] - road[maxi(i - 1, 0)]).normalized()

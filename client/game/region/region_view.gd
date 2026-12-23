@@ -22,7 +22,7 @@ const S := preload("res://game/strings.gd")
 const Clock := preload("res://game/world/clock.gd")
 const EmpireRun := preload("res://game/empire_run.gd")
 
-const CLOSEST := 1.15
+const CLOSEST := 1.6
 const FARTHEST := 0.19
 const WHOLE := Vector2(0.28, 0.20)  # the whole world fades in between these zooms
 const START := 0.52
@@ -78,6 +78,7 @@ func _init() -> void:
 	marks.places = places
 	war.places = places
 	places.citadels = land.citadels
+	places.forts = land.forts
 
 
 func _ready() -> void:
@@ -123,7 +124,7 @@ func _roadside(around: Rect2) -> Array:
 	var out: Array = []
 	for site: Dictionary in places.within(around):
 		if site["kind"] in ROADSIDE:
-			out.append([site["at"], site["id"]])
+			out.append([site["at"], site["id"], Places.walls(site)])
 	return out
 
 
@@ -131,9 +132,13 @@ func _roadside(around: Rect2) -> Array:
 func _busy(around: Rect2) -> PackedVector3Array:
 	var out: PackedVector3Array = land.roads.busy(around)
 	for site: Dictionary in places.within(around.grow(1700.0)):
-		if not around.grow(Places.room(site)).has_point(site["at"]):
-			continue
-		out.append(Vector3(site["at"].x, site["at"].y, Places.room(site)))
+		var room: float = Places.room(site)
+		if around.grow(room).has_point(site["at"]):
+			out.append(Vector3(site["at"].x, site["at"].y, room))
+		# Rock may cover a base's side, never all of it
+		var before: Vector2 = site["at"] + Vector2(0, room * 1.3)
+		if site["kind"] != "citadel" and around.grow(room * 0.6).has_point(before):
+			out.append(Vector3(before.x, before.y, room * 0.6))
 	return out
 
 
@@ -184,8 +189,9 @@ func show_marches(marches: Array, now: int) -> void:
 				points.append(land.plan.spot(Vector2(float(p[0]), float(p[1])) / 1000.0))
 			if points.size() < 2:
 				points = [_spot(march["from"]), _spot(march["to"])]
-			var path: PackedVector2Array = land.plan.way(points)
-			row = {"id": id, "route": route, "path": path, "far": Columns.lengths(path), "gone": 0.0, "next": 1, "at": path[0]}
+			var inside: Array = [_walls_at(march, "from", points[0]), _walls_at(march, "to", points[-1])]
+			var path: PackedVector2Array = land.roads.between(points, inside[0], inside[1])
+			row = {"id": id, "route": route, "path": path, "far": Columns.lengths(path), "gone": 0.0, "next": 1, "at": path[0], "inside": inside}
 			_armies[id] = row
 		var whose: String = whose_march(march)
 		row["side"] = whose
@@ -204,6 +210,14 @@ func show_marches(marches: Array, now: int) -> void:
 	paths.armies = columns.armies
 	marks.armies = columns.armies
 	move(float(now))
+
+
+## How wide the base is that a march leaves or comes to, 0 if it's none.
+func _walls_at(march: Dictionary, end: String, spot: Vector2) -> float:
+	for site: Dictionary in places.within(Rect2(spot, Vector2.ZERO).grow(4.0)):
+		if String(march.get(end + "_site", site["id"])) in ["", site["id"]]:
+			return Places.walls(site)
+	return 0.0
 
 
 ## How long a column an army makes. One nobody has seen could be any size.
