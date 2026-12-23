@@ -9,6 +9,7 @@ const Look := preload("res://game/base/look.gd")
 const Palette := preload("res://art/palette.gd")
 const S := preload("res://game/strings.gd")
 const Clock := preload("res://game/base/clock.gd")
+const Plan := preload("res://game/base/plan.gd")
 
 ## Below this share of their strength (percent), better troops wouldn't have saved it.
 const HOPELESS := 50
@@ -138,6 +139,56 @@ static func all_waits(shell: Control) -> bool:
 	if shell.own_marches().any(func(m: Dictionary) -> bool: return str(m["order"]) != "scout"):
 		return true
 	return e.troops().values().all(func(row: Dictionary) -> bool: return int(row["home"]) == 0)
+
+
+## In the first half hour: nothing worth doing can start for a while yet, so a Rift level fits in. Sooner than all_waits(): the army may
+## be home: whether it can win anything out there only the player can judge.
+const NEW_S := 1800
+const LONG_S := 90
+const RIFT_LEVEL_S := 240
+
+static func long_wait(shell: Control) -> bool:
+	if EmpireRun.age() > NEW_S:
+		return false
+	var e: RefCounted = EmpireRun.current()
+	var now: int = EmpireRun.now()
+	var swarm: Dictionary = Swarm.coming()
+	if not _has(e, "rift_gate") or not shell.attacks().is_empty() or (not swarm.is_empty() and int(swarm["arrives"]) - now < RIFT_LEVEL_S) or str(e.hospital()["blocked"]).is_empty():
+		return false
+	if shell.own_marches().any(func(m: Dictionary) -> bool: return int(m["arrives"]) > now and int(m["arrives"]) - now < LONG_S and str(m["phase"]) == "back"):
+		return false
+	var crew: int = 0  # until a builder is free
+	var status: Dictionary = e.status()
+	var buildings: Array = e.buildings()
+	if int(status["builders_busy"]) >= int(status["builders"]):
+		crew = 1 << 30
+		for b: Dictionary in buildings:
+			if int(b["upgrade_ends"]) > 0:
+				crew = mini(crew, int(b["upgrade_ends"]) - now)
+	for b: Dictionary in buildings:
+		if _within(e, buildings, str(b["blocked"]), b["upgrade_cost"], crew):
+			return false
+	if e.buildable().any(func(o: Dictionary) -> bool: return _within(e, buildings, str(o["blocked"]), o["cost"], crew)):
+		return false
+	var limit: int = int(status["army_limit"])
+	return not e.trainable().any(func(t: Dictionary) -> bool: return str(t["blocked"]).is_empty() and int(t["max"]) * int(t["supply"]) * 10 >= limit)
+
+
+## Whether this could start within LONG_S: a builder is free by then, and what's missing is made or lies ready by then.
+static func _within(e: RefCounted, buildings: Array, blocked: String, cost: Dictionary, crew: int) -> bool:
+	if blocked.is_empty():
+		return true
+	if not blocked in ["not_enough_alloy", "not_enough_energy", "builders_busy"] or crew >= LONG_S:
+		return false
+	var have: Dictionary = e.resources()
+	for id: String in cost:
+		var there: int = int(have[id]["amount"]) + int(have[id]["per_hour"]) * LONG_S / 3600
+		for b: Dictionary in buildings:
+			if Plan.PRODUCES.get(str(b["type"]), "") == id:
+				there += int(b["waiting"])
+		if there < int(cost[id]):
+			return false
+	return true
 
 
 static func count(units: Dictionary) -> int:

@@ -105,6 +105,11 @@ static func supply(unit: String) -> int:
 	return int(_supply.get(unit, 1))
 
 
+## How long this colony has been going, in seconds.
+static func age() -> int:
+	return now() - int(current()._s["started"])
+
+
 ## A building type's entry in the rules.
 static func rule_of(type: String) -> Dictionary:
 	for rule: Dictionary in rules()["buildings"]:

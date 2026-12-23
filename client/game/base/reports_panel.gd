@@ -2,6 +2,7 @@ extends "res://game/base/panel.gd"
 ## What happened: battles and why they went the way they did, scouting, and who
 ## scouted you. arg: a report's id, to open that one.
 
+const Threats := preload("res://game/base/threats.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
 const Swarm := preload("res://game/base/swarm.gd")
 const Advice := preload("res://game/base/advice.gd")
@@ -44,8 +45,10 @@ static func headline(r: Dictionary) -> String:
 	if str(r["kind"]) == "battle":
 		if Swarm.is_one(r):
 			return S.t("report.swarm.won" if r["won"] else "report.swarm.lost")
-		if not r["attacking"] and not r["won"] and str(r["site_kind"]) in ["camp", "deposit", "gate"]:
+		if not r["attacking"] and not r["won"] and str(r["site_kind"]) in ["camp", "deposit", "gate", "wreck"]:
 			return S.t("report.battle.%s_lost" % r["site_kind"], [place_of(r)])
+		if r["attacking"] and r["won"] and str(r["site_kind"]) == "wreck":
+			return S.t("report.battle.wreck_won")
 		if str(r["site_kind"]) == "march":
 			key = "report.ambush"
 		key += (".attack" if r["attacking"] else ".defend") + (".won" if r["won"] else ".lost")
@@ -278,6 +281,16 @@ func _scouted(known: Dictionary) -> void:
 		note(S.t("report.nobody"))
 	else:
 		add_child(BuildingPanel.units_strip(known["army"]))
+	if known.has("holder"):  # whoever works it goes home with it, and can be met on the way
+		heading(S.t("report.working", [Threats.owner_name(str(known["holder"]))]))
+		if Look.words(known["load"]).is_empty():
+			note(S.t("report.no_load"), Palette.TEXT)
+		else:
+			add_child(Look.price(known["load"], {}, 23))
+		var leaves: int = int(known["leaves_at"])
+		var when: Label = note("", Palette.TEXT)
+		live(func() -> void: when.text = S.t("report.leaves", [Clock.short(leaves - EmpireRun.now()), Clock.at(leaves, EmpireRun.now())]) if leaves > EmpireRun.now() else S.t("report.left"))
+		note(S.t("report.meet", [int(EmpireRun.rules()["fairness"]["gatherer_loss_max_bp"]) / 100]))
 	var towers: Variant = known.get("towers", {})
 	if typeof(towers) == TYPE_DICTIONARY and not (towers as Dictionary).is_empty():
 		var parts := PackedStringArray()
