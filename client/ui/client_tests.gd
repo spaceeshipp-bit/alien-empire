@@ -30,6 +30,7 @@ const Shell := preload("res://game/base/shell.gd")
 const ColonyGround := preload("res://game/base/colony_ground.gd")
 const BuildingView := preload("res://game/base/building_view.gd")
 const Dress := preload("res://game/base/dress.gd")
+const Look := preload("res://game/base/look.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Guide := preload("res://game/base/guide.gd")
 const Reports := preload("res://game/base/reports_panel.gd")
@@ -851,6 +852,7 @@ static func _the_ground(host: Node, expect: Callable) -> void:
 			lots.append([type, at, Dress.half(type)])
 	for at: Vector2 in Plan.RESERVED:
 		lots.append(["a lot kept free", at, 130.0])
+	expect.call([Look.percent(975, 2), Look.percent(1000, 2), Look.percent(50, 2), Look.percent(1000), Look.percent(150)], ["9.75", "10", "0.5", "10", "1.5"], "percents without needless zeros")
 	expect.call(Plan.RESERVED.size() >= 6, true, "room for six more buildings")
 	for i in lots.size():
 		var on: int = ground.terrace_at(lots[i][1])
