@@ -156,6 +156,28 @@ static func skip(seconds: int) -> void:
 	skew += seconds
 
 
+## {unit: how many are at the base}, to give back with keep_army().
+static func army() -> Dictionary:
+	var out: Dictionary = {}
+	for unit: String in current()._s["units"]:
+		out[unit] = _at_base(current()._s["units"][unit])
+	return out
+
+
+## Only in a trial: after skipping a day the army is still there. A day away can cost all of it, and the war is what's being tried.
+static func keep_army(had: Dictionary) -> void:
+	if trial == 0:
+		return
+	for unit: String in had:
+		var row: Dictionary = current()._s["units"][unit]
+		row["home"] = maxi(int(had[unit]), _at_base(row)) - int(row["sheltered"])
+		row["wounded"] = 0
+
+
+static func _at_base(row: Dictionary) -> int:
+	return int(row["home"]) + int(row["wounded"]) + int(row["sheltered"])
+
+
 static func save() -> void:
 	if _empire == null:
 		return

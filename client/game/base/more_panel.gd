@@ -51,13 +51,19 @@ func _trial() -> void:
 	var war: int = _to_war()
 	if war > 0:
 		_skip("trial.to_war", war, box)
+		note(S.t("trial.to_war_about"), Palette.MUTED, box)
 
 
 func _skip(what: String, seconds: int, into: Control) -> void:
 	var out: Button = Look.button(S.t(what), func() -> void:
+		var had: Dictionary = EmpireRun.army()
+		var base: Control = shell
 		EmpireRun.skip(seconds)
-		shell.close()
-		shell.beat(), Palette.YOU)
+		base.close()
+		base.beat()
+		if what == "trial.to_war":
+			EmpireRun.keep_army(had)
+		base.refresh(), Palette.YOU)
 	out.name = what.replace(".", "_")
 	out.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	into.add_child(out)
