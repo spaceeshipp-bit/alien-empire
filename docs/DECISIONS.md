@@ -788,6 +788,15 @@ Provisional: the owner has seen none of these numbers. The rules are in `docs/mi
 - **Ambush odds** stand under the threat's buttons and on a loaded march's card, or it says their strength can't be seen.
 - **Messages** never cover a sheet's title or close button: over a sheet that takes the whole height they stand on the resource bar.
 
+### D-063 · 2026-12-23 · A base three screens tall, on terraces
+
+- **Why:** the owner found the inside of the base cheap and too small.
+- **The ground** is ten raised terraces over the abyss, joined by bridges, a district each: the Nexus alone in the middle, far taller than all else and with a beam seen from everywhere; mines and reactors beside it; the yard with the army and the town below; the watch and the flight decks above; the Rift Gate at the far end; and the gate terrace, where attacks arrive. Walls follow the outer edges.
+- **Room to grow:** six leveled lots stand free. They are only ground: nothing there looks like something to tap.
+- **Looking around:** drag, pinch, and it opens on the Nexus. A drag or a pinch never taps, and a finger put down on a fast slide only stops it.
+- **Out of sight isn't out of mind:** a mark at the screen's edge points to an attack or a finished job. Full stores and idle builders get none, so a mark always means something happened.
+- **The look is still a stand-in.** The owner is choosing between two pictures; terraces, bridges and lots are data, so either fits, and every building has slots for a painted picture, its shadow, lights and moving parts ([ART.md](ART.md#the-base)).
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

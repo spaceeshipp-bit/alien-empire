@@ -863,6 +863,11 @@ static func _the_ground(host: Node, expect: Callable) -> void:
 		expect.call([ground.terrace_at(b[0]) >= 0, ground.terrace_at(b[1]) >= 0, ground.terrace_at(b[0]) != ground.terrace_at(b[1])], [true, true, true], "a bridge joins two terraces: %s" % str(b))
 	expect.call(ground.walls().size() >= 4, true, "the wall follows the edges")
 	ground.queue_free()
+	Plan.swapped = {"ground_nexus": ImageTexture.create_from_image(Image.create_empty(32, 32, false, Image.FORMAT_RGBA8))}
+	var painted := ColonyGround.new()
+	host.add_child(painted)
+	expect.call(painted.get_children().any(func(n: Node) -> bool: return n is Sprite2D and (n as Sprite2D).texture == Plan.swapped["ground_nexus"]), true, "a terrace can have painted ground")
+	painted.queue_free()
 	var tall := ImageTexture.create_from_image(Image.create_empty(64, 128, false, Image.FORMAT_RGBA8))
 	var strip := ImageTexture.create_from_image(Image.create_empty(256, 128, false, Image.FORMAT_RGBA8))
 	Plan.swapped = {"warehouse_1": tall, "warehouse_1_light": tall, "warehouse_1_anim": strip}

@@ -144,6 +144,7 @@ func _at_home() -> void:
 	_shell.beat()
 	_expect(int(_building("command_nexus")["level"]) == 2, "an hour later the Nexus is level 2")
 	_expect(int(_empire().troops()["trooper_squad"]["home"]) > 16, "and there are more Troopers")
+	_base.colony.look_at_place(_base.colony.plot_at("hospital"), 0.5, true)
 	await _touch(_base.colony.to_screen(_base.colony.plot_at("hospital")))
 	_expect(_shell.open_name() == "plot", "an empty plot shows what could stand there")
 	await _shot("plot")

@@ -87,6 +87,17 @@ static func layer(type: String, level: int, name: String) -> Texture2D:
 	return own if own != null else _picture("%s_%s" % [type, name])
 
 
+## A terrace's painted ground, client/art/buildings/ground_<terrace>, or null without one.
+static func ground(terrace: String) -> Texture2D:
+	return _picture("ground_" + terrace)
+
+
+## What such a picture covers: the terrace, a little around it, and its cliff below.
+static func canvas(terrace: Dictionary) -> Rect2:
+	var edge := Vector2(40, 60)
+	return Rect2(terrace["at"] - terrace["half"] - edge, terrace["half"] * 2.0 + edge * 2.0 + Vector2(0, float(terrace["deep"]) * 1.2))
+
+
 ## Whether a building still has its stand-in, whose lights and moving parts dress.gd adds.
 static func stands_in(type: String, level: int) -> bool:
 	var shown: Texture2D = sprite(type, level)

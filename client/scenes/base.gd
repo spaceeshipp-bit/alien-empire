@@ -18,6 +18,7 @@ const S := preload("res://game/strings.gd")
 const Ui := preload("res://ui/ui_kit.gd")
 const Detail := preload("res://game/detail.gd")
 
+const NEWS_ROW := 74.0  # short news shows here above the navigation, and would cover a mark
 ## Away longer than this, and the base says what happened meanwhile.
 const AWAY_S := 300
 ## A bubble turns loud when the store is this full.
@@ -114,7 +115,7 @@ func _process(delta: float) -> void:
 	if marks.visible:
 		var free: Rect2 = shell.area()
 		var top: float = shell.busy_top()
-		marks.follow(colony, Rect2(free.position.x, top, free.size.x, shell.size.y - shell.low() - top), delta, shell.holds())
+		marks.follow(colony, Rect2(free.position.x, top, free.size.x, shell.size.y - shell.low() - NEWS_ROW - top), delta, shell.holds())
 
 
 func _unhandled_input(event: InputEvent) -> void:

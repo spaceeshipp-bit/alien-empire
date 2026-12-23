@@ -41,7 +41,18 @@ func _init() -> void:
 	var order: Array = range(_edges.size())  # the far ones first: a near one hides their cliffs
 	order.sort_custom(func(a: int, b: int) -> bool: return _low(a) < _low(b))
 	for i: int in order:
-		_draw_terrace(stone, i)
+		var painted: Texture2D = Plan.ground(Plan.TERRACES[i]["id"])
+		if painted == null:
+			_draw_terrace(stone, i)
+			continue
+		_add(stone)  # what's behind it
+		stone = Sketch.new()
+		var shown := Sprite2D.new()
+		var canvas: Rect2 = Plan.canvas(Plan.TERRACES[i])
+		shown.texture = painted
+		shown.position = canvas.get_center()
+		shown.scale = canvas.size / painted.get_size()
+		add_child(shown)
 	for b: Array in Plan.BRIDGES:
 		_draw_bridge(stone, b[0], b[1])
 	_draw_bridge(stone, Plan.GATE - Vector2(0, 60), Plan.GATE + Vector2(0, 560))
@@ -57,6 +68,8 @@ func _init() -> void:
 
 
 func _add(sketch: Sketch) -> void:
+	if sketch.triangle_count() == 0:
+		return
 	var shown := MeshInstance2D.new()
 	shown.mesh = sketch.mesh()
 	add_child(shown)
