@@ -444,7 +444,7 @@
     "garrison_s": 86400,
     "wall": 10000,
     "window_cap_bp": 4000,
-    "wall_per_supply_x10": 5,
+    "wall_per_supply_x10": 2,
     "mends_bp": 5000,
     "new_wall_bp": 8000,
     "gate_bp": 1000,

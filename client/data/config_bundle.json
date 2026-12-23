@@ -1,5 +1,5 @@
 {
- "config_hash": "27a32470dafdb92aa43535cba233f99c924c5b07a1797654b99858c3d34687dc",
+ "config_hash": "c377a033025ce7d2219802b937058d7b8e5645ce38f4f25f54fb91063c835a8a",
  "data": {
   "counters": {
    "counters": {
@@ -1274,7 +1274,7 @@
     ],
     "tick_s": 3600,
     "wall": 10000,
-    "wall_per_supply_x10": 5,
+    "wall_per_supply_x10": 2,
     "window_cap_bp": 4000,
     "windows": 3,
     "wounded_bp": 5000
