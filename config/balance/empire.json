@@ -392,13 +392,13 @@
     ]
   },
   "honors": {
-    "per_win": 10,
+    "per_win": 40,
     "lost_costs": 15,
     "worthy_bp": 7000,
     "levels_below": 3,
     "army_min_bp": 2000,
-    "day_steps": [ 10, 30 ],
-    "day_pays_bp": [ 10000, 6000, 4000 ],
+    "day_steps": [ 2, 5 ],
+    "day_pays_bp": [ 10000, 5000, 2500 ],
     "from_nexus": 5
   },
   "veterans": {

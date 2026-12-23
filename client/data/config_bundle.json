@@ -1,5 +1,5 @@
 {
- "config_hash": "f97a92e3ae2f091b89b1f1065fbbcb8c4b245b3f1e7d3ca2dd4761b0b1cdb6c5",
+ "config_hash": "36065837e961a4c6736809a9e16da395ffb7544396cfe9a7170bd275f9f0c624",
  "data": {
   "counters": {
    "counters": {
@@ -604,17 +604,17 @@
     "army_min_bp": 2000,
     "day_pays_bp": [
      10000,
-     6000,
-     4000
+     5000,
+     2500
     ],
     "day_steps": [
-     10,
-     30
+     2,
+     5
     ],
     "from_nexus": 5,
     "levels_below": 3,
     "lost_costs": 15,
-    "per_win": 10,
+    "per_win": 40,
     "worthy_bp": 7000
    },
    "invasions": {
