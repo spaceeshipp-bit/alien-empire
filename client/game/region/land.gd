@@ -15,6 +15,7 @@ const PIECE := Plan.PIECE
 const CELLS: Array = [[0.23, 32, 16], [0.115, 16, 10], [0.0, 8, 8]]
 const ROADS_KEPT := 16  # blocks of roads kept after they left the screen
 const KEPT := 40  # chunks kept after they left the screen
+const FAR_CELLS := 8  # chunks this coarse are joined
 const AT_ONCE := 4  # chunks shaped at the same time
 const HAZE := Color(0.50, 0.465, 0.545)
 
@@ -32,7 +33,7 @@ varying vec3 spot;
 vec3 deep(vec3 color, vec3 at) {
 	float drift = texture(mist, at.xz * vec2(0.00065, 0.0009) + vec2(clock * -0.003, clock * 0.006)).r;
 	vec3 glow = mix(vec3(0.105, 0.040, 0.235), vec3(0.420, 0.200, 0.680), smoothstep(0.25, 0.80, drift));
-	float low = clamp((-at.y - 60.0) / 470.0, 0.0, 1.0);
+	float low = clamp((-at.y - 35.0) / 340.0, 0.0, 1.0);
 	return mix(color, glow, low * low * (3.0 - 2.0 * low));
 }
 // Far land sinks into the haze, and banks of it drift everywhere.
@@ -159,11 +160,13 @@ var plan: Plan
 var camera := Camera3D.new()
 ## [picture, where it stands on the land, width in land units]
 var citadels: Array = []
+var horizon: Dictionary = {}  # the picture of each -> where it is on the screen
 ## Tells where open ground is needed: Callable(Rect2) -> PackedVector3Array of (x, y, room).
 var busy_in: Callable
 var roads: RoadNet
 var _form := Form.new()
 var _chunks: Dictionary = {}  # Vector2i -> {"mesh": MeshInstance3D, "cells", "rocks", "seen", "old"}
+var _blocks: Dictionary = {}  # four far chunks as one: Vector2i -> {"mesh", "parts": the meshes in it}
 var _tasks: Dictionary = {}  # Vector2i -> [task, cells]
 var _done: Array = []
 var _lock := Mutex.new()
@@ -180,6 +183,8 @@ var _road_paint: ShaderMaterial
 var _look_again: bool = false  # a chunk in sight was made anew
 var _wants: bool = true  # land in sight is still missing
 var _frame: int = 0
+var _seen_from: Array = []
+var _is_done: bool = false
 
 
 func _init() -> void:
@@ -266,6 +271,7 @@ func set_land(new_plan: Plan, new_roads: RoadNet, busy: Callable, colors: Array)
 
 ## Something new stands here, or something is gone: the ground takes its shape again.
 func reshape(at: Vector2, room: float) -> void:
+	_look_again = true
 	for chunk: Vector2i in _chunks:
 		if Rect2(Vector2(chunk) * PIECE, Vector2.ONE * PIECE).grow(room + 400.0).has_point(at):
 			_chunks[chunk]["old"] = true
@@ -315,13 +321,17 @@ static func _mesh(points: PackedVector3Array, uvs: PackedVector2Array, colors: P
 # --- Every frame ----------------------------------------------------------------------------
 
 func see(window: Vector2, clock: float) -> void:
-	_frame += 1
 	lens.aim(camera, window)
 	for one: ShaderMaterial in _materials:
 		one.set_shader_parameter("clock", clock)
 		one.set_shader_parameter("middle", lens.horizon / lens.zoom)
 	# It ends where the land does; past that, the sky picture shows mist and far mesas
 	_abyss.position = Vector3(lens.eye.x, -Form.DEEP + 40.0, lens.eye.y + 30000.0 - (1.0 / Lens.FARTHEST - 1.0) * lens.horizon / lens.zoom / Lens.SQUASH)
+	var from_here: Array = [lens.eye, lens.zoom, lens.middle, window, Detail.low]
+	if from_here == _seen_from and _is_done and not _look_again and ready_to_show():
+		return  # nothing moved and nothing is missing
+	_seen_from = from_here
+	_frame += 1
 	_receive()
 	var seen: Rect2 = lens.seen(window)
 	var from := Vector2i((seen.position / PIECE).floor())
@@ -359,16 +369,20 @@ func see(window: Vector2, clock: float) -> void:
 	if changed:
 		_place_rocks()
 		_forget()
-	_see_roads(seen)
+		_join()
+	_is_done = _see_roads(seen)
 	_place_banks()
 	_place_sky(window)
 
 
-func _see_roads(seen: Rect2) -> void:
+## Lays the roads in sight, one block a frame. Returns whether all are there.
+func _see_roads(seen: Rect2) -> bool:
 	var made: bool = false
+	var all: bool = true
 	for block: Vector2i in RoadNet.blocks(seen.grow(400.0)):
 		if not _strips.has(block):
 			if made:
+				all = false
 				continue
 			made = true  # one a frame
 			_lay_roads(block, 92.0, 420.0)
@@ -382,6 +396,7 @@ func _see_roads(seen: Rect2) -> void:
 		gone.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		_strips[gone[0][1]]["mesh"].queue_free()
 		_strips.erase(gone[0][1])
+	return all
 
 
 ## Whether nothing in sight is still being shaped.
@@ -407,7 +422,7 @@ func around(at: Vector2i, cells: int) -> Dictionary:
 	var moods: Array = []
 	for k in 4:
 		moods.append(plan.mood(Vector2(at + Vector2i(k % 2, k / 2)) * PIECE).y)
-	return {"lines": plan.lines(near.grow(700.0)), "busy": busy_in.call(near.grow(600.0)), "middle": plan.middle, "radius": plan.radius, "mood": moods,
+	return {"lines": plan.lines(near.grow(700.0)), "busy": busy_in.call(near.grow(600.0)), "home": plan.home, "middle": plan.middle, "radius": plan.radius, "mood": moods,
 		"craters": plan.mood((Vector2(at) + Vector2(0.5, 0.5)) * PIECE).z, "bridges": plan.bridges.filter(func(b: Array) -> bool: return near.grow(700.0).has_point(b[0]))}
 
 
@@ -437,7 +452,8 @@ func _receive() -> void:
 			body.mesh = _mesh(made["points"], made["uvs"], made["colors"], made["order"])
 		body.material_override = _paint
 		add_child(body)
-		_chunks[at] = {"mesh": body, "cells": one[1], "rocks": made["rocks"], "seen": 0, "old": false}
+		_chunks[at] = {"mesh": body, "cells": one[1], "rocks": made["rocks"], "seen": 0, "old": false,
+			"made": made if one[1] <= FAR_CELLS else {}}
 
 
 ## Lets go of the chunks that have been out of sight the longest.
@@ -450,6 +466,61 @@ func _forget() -> void:
 	for i in gone.size() - KEPT:
 		_chunks[gone[i][1]]["mesh"].queue_free()
 		_chunks.erase(gone[i][1])
+
+
+## Far land has few triangles but many chunks: every four of them become one mesh, so the whole view is few draws.
+func _join() -> void:
+	var groups: Dictionary = {}
+	for at: Vector2i in _chunks:
+		if _chunks[at]["seen"] == _frame and not _chunks[at]["made"].is_empty():
+			var block := Vector2i(floori(at.x / 2.0), floori(at.y / 2.0))
+			if not groups.has(block):
+				groups[block] = []
+			groups[block].append(at)
+	for block: Vector2i in _blocks:
+		_blocks[block]["mesh"].visible = false
+	for block: Vector2i in groups:
+		if groups[block].size() < 2:
+			continue
+		var parts: Array = []
+		var all: Array = []
+		for k in 4:
+			var at: Vector2i = block * 2 + Vector2i(k % 2, k / 2)
+			if _chunks.has(at) and not _chunks[at]["made"].is_empty():
+				all.append(at)
+				parts.append((_chunks[at]["mesh"] as Object).get_instance_id())
+		if not _blocks.has(block) or _blocks[block]["parts"] != parts:
+			if _blocks.has(block):
+				_blocks[block]["mesh"].queue_free()
+			_blocks[block] = {"mesh": _joined(all), "parts": parts}
+		_blocks[block]["mesh"].visible = true
+		for at: Vector2i in all:
+			_chunks[at]["mesh"].visible = false
+	for block: Vector2i in _blocks.keys():
+		if not groups.has(block) and _blocks.size() > KEPT / 4:
+			_blocks[block]["mesh"].queue_free()
+			_blocks.erase(block)
+
+
+func _joined(all: Array) -> MeshInstance3D:
+	var points := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var order := PackedInt32Array()
+	for at: Vector2i in all:
+		var made: Dictionary = _chunks[at]["made"]
+		var first: int = points.size()
+		points.append_array(made["points"])
+		uvs.append_array(made["uvs"])
+		colors.append_array(made["colors"])
+		for i: int in made["order"]:
+			order.append(first + i)
+	var out := MeshInstance3D.new()
+	if not order.is_empty():
+		out.mesh = _mesh(points, uvs, colors, order)
+	out.material_override = _paint
+	add_child(out)
+	return out
 
 
 func _place_rocks() -> void:
@@ -508,8 +579,14 @@ func _place_sky(window: Vector2) -> void:
 		var tower: MeshInstance3D = _towers[i]
 		var ahead: float = lens.horizon / lens.zoom - (float(citadels[i][1].y) - lens.eye.y) * Lens.SQUASH
 		var foot: Vector2 = (citadels[i][1] - lens.eye) * Vector2(1, Lens.SQUASH)
+		# On the horizon one that would stand past the screen's edge stands at it, on its own side
+		var edge: float = window.x * 0.36 * ahead / lens.horizon
+		foot.x = lerpf(foot.x, edge * tanh(foot.x / edge), smoothstep(5000.0, 9000.0, ahead))
 		tower.visible = ahead > 1000.0
 		var size := Vector2(citadels[i][2], float(citadels[i][2]) * 1.3333)
 		tower.scale = Vector3(size.x, size.y, 1)
 		tower.position = Vector3(foot.x, -foot.y + size.y * 0.30, -ahead)
+		var near: float = lens.horizon / ahead
+		if ahead > 0.0:
+			horizon[citadels[i][0]] = Rect2(lens.middle + Vector2(tower.position.x - size.x / 2.0, -tower.position.y - size.y / 2.0) * near, size * near)
 		(tower.material_override as ShaderMaterial).set_shader_parameter("clear", clampf(0.45 + 3000.0 / ahead, 0.5, 1.0))

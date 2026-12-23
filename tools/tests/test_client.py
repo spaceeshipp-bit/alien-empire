@@ -66,9 +66,11 @@ def test_the_base_has_words_for_everything():
     balance = REPO / "config" / "balance"
     empire = json.loads((balance / "empire.json").read_text(encoding="utf-8"))
     buildings = [b["id"] for b in empire["buildings"]]
-    assert len(buildings) == 12
+    assert len(buildings) == 13
     wanted = [f"building.{b}{part}" for b in buildings for part in ("", ".about")]
     wanted += [f"news.{n}" for n in ("built", "trained", "battle.won", "battle.lost", "scouted", "scouted_by", "guild_attacked", "overrun")]
+    wanted += [f"research.{n['id']}{part}" for n in empire["lab"]["nodes"] for part in ("", ".about")]
+    wanted += [f"research.branch.{n['branch']}" for n in empire["lab"]["nodes"]] + ["news.researched"]
     wanted += [f"guide.{step}" for step in ("collect", "upgrade", "train", "send_scout", "send_attack")]
     wanted += [f"answer.{a}" for a in ("help", "shelter", "ward", "recall")]
     wanted += [f"region.{r["id"]}" for r in empire["map"]["regions"]] + ["lost.save_version", "lost.save_damaged"]

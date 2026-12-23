@@ -118,11 +118,14 @@ The live map (`client/game/region/region_view.gd`, D-050 to D-052). The flat loo
 - **Any size.** Land, roads, chasms and places are worked out for what's near the screen and forgotten again. A test runs it at 600 by 600 tiles with 3,000 bases.
 - **The map looks toward the heart of the world.** For a base in the north the land is turned halfway round, so both citadels stand on everyone's horizon, each in its true direction.
 - **Real height.** `land_form.gd` shapes plateaus, mesas in steps, ledges, craters, bridges and sheer walls: a light 3D mesh for each piece of 8 by 8 tiles, made on worker threads, coarser far away and with flat ground in big tiles. Light and shadow are worked out once, so the phone does no lighting.
+- **The first look.** Nothing tall stands between a base and the canyon before it, the canyon is wider there, and a citadel past the edge of the screen stands at it, on its own side.
 - **Regions differ** in how torn they are, how high their mesas stand, their craters and their tint (`REGIONS` in `region_view.gd`).
 - **Roads** (`road_net.gd`) ring the canyons, cross the bridges, reach the citadels and tie each cluster of places to them.
 - **One eye, one sun.** `lens.gd` looks down at 45 degrees and sets the 3D camera from the same numbers, so flat pictures stand exactly on the ground. The sun is in the upper left.
 - **Air:** haze, banks of mist between near and far land, violet light in the depths, dust behind every column, a sea of cloud past the world's edge.
 - **Signs** (`marks.gd`) are thin: a shape and a color for each side, a level, a name and a rule under them. Hexagon: you. Shield: guild. Star: rival. Shard: Chorus. Ring: gate. Red triangle: an attack on you. No sign covers another, a button or a battle; the least important gives way.
+- **Places never cover each other** (`places.gd`). They are drawn bigger in the distance as landmarks, share the room when they're close, and where that leaves too little the one that matters less isn't drawn. They are one sheet, so any number of them is few draws.
+- **The war for a throne** (`throne_war.gd`) shows what `thrones()` says: the wall and its breaches, each guild's siege lines and their fire, and the ruler's banners. A guild has a color of its own and its first letter on its banner. From afar fire flickers at the citadel's foot while a window is open.
 - **Orders** (`paths.gd`) keep the lines of the table above. An ambush is long dashes with chevrons. A bridge someone holds is barred in their color.
 - **Three ranges:** a fortress close up, the region with its horizon, and the world from orbit (`world_picture.gd`).
 - **Low detail** comes by itself when frames run long: coarser land, fewer mist banks, one puff of dust, the 3D land at three quarters of the size and without edge smoothing. The Performance test plays the player's own world with 30 armies at both levels.

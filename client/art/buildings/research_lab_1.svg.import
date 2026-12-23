@@ -2,22 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pip6pu1wbscf"
-path.s3tc="res://.godot/imported/rift.webp-7c36429b3b22ec8ff8ba753523ee5e55.s3tc.ctex"
-path.etc2="res://.godot/imported/rift.webp-7c36429b3b22ec8ff8ba753523ee5e55.etc2.ctex"
+uid="uid://bno7720psfx7r"
+path="res://.godot/imported/research_lab_1.svg-00d1b6753fc3434879eb528b1df0eacb.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/region/places/rift.webp"
-dest_files=["res://.godot/imported/rift.webp-7c36429b3b22ec8ff8ba753523ee5e55.s3tc.ctex", "res://.godot/imported/rift.webp-7c36429b3b22ec8ff8ba753523ee5e55.etc2.ctex"]
+source_file="res://art/buildings/research_lab_1.svg"
+dest_files=["res://.godot/imported/research_lab_1.svg-00d1b6753fc3434879eb528b1df0eacb.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,4 +37,7 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
+svg/scale=2.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

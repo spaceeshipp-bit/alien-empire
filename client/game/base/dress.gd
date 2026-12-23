@@ -15,7 +15,7 @@ const MOVING := true
 ## Half a building's footprint across, in the base's units.
 const HALF := {"command_nexus": 128.0, "rift_gate": 134.0, "resonance_chamber": 126.0, "watchtower": 84.0}
 ## How tall it stands, for what floats over it.
-const TALL := {"command_nexus": 128.0, "rift_gate": 170.0, "resonance_chamber": 130.0, "watchtower": 150.0, "relay_hall": 150.0,
+const TALL := {"command_nexus": 128.0, "rift_gate": 170.0, "resonance_chamber": 130.0, "watchtower": 150.0, "relay_hall": 150.0, "research_lab": 128.0,
 		"fusion_reactor": 92.0, "vehicle_factory": 112.0, "airfield": 110.0, "alloy_extractor": 108.0}
 ## Lights that breathe: where (from the footprint's middle), size, color, pace.
 const LIGHTS := {
@@ -25,6 +25,7 @@ const LIGHTS := {
 	"vehicle_factory": [[Vector2(0, 26), 0.6, Palette.HEAT, 4.1]],
 	"hospital": [[Vector2(0, -52), 0.6, Palette.YOU, 0.9]],
 	"relay_hall": [[Vector2(0, -101), 0.8, Palette.CLAN, 1.4]],
+	"research_lab": [[Vector2(0, -68), 0.9, Palette.ION, 1.3]],
 	"airfield": [[Vector2(66, 26), 0.5, Palette.YOU, 2.0]],
 }
 

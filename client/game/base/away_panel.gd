@@ -3,6 +3,8 @@ extends "res://game/base/panel.gd"
 
 const Swarm := preload("res://game/base/swarm.gd")
 const Advice := preload("res://game/base/advice.gd")
+const Moment := preload("res://game/base/throne_moment.gd")
+const Thrones := preload("res://game/base/thrones.gd")
 const Reports := preload("res://game/base/reports_panel.gd")
 
 
@@ -27,10 +29,19 @@ func build() -> void:
 				_line("builder", S.t("news.built", [S.t("building." + str(e.get("type", ""))), int(e.get("level", 1))]), Palette.HEAT)
 			"trained":
 				trained[e["unit"]] = int(trained.get(e["unit"], 0)) + int(e.get("count", 1))
+			"researched":
+				_line("lab", S.t("news.researched", [S.t("research." + str(e["node"])), int(e["level"])]), Palette.ION)
 			"healed":
 				_line("army", S.t("news.healed"), Palette.CLAN)
 			"boost_ended":
 				_line("glass", S.t("news.boost_ended"), Palette.MUTED)
+	for e: Dictionary in EmpireRun.away_events:
+		if Moment.KINDS.has(str(e["kind"])):
+			var throne: String = str(e["throne"])
+			var line: Button = Look.button(Moment.words(e)["title"], func() -> void: shell.open("thrones", throne), Thrones.COLORS[throne])
+			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			line.name = "Away_" + throne
+			add_child(line)
 	if not trained.is_empty():
 		_line("army", S.t("away.trained", [Look.army_words(trained)]), Palette.YOU)
 	for r: Dictionary in _missed():

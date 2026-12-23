@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dw3dbwqbwaw0v"
-path.s3tc="res://.godot/imported/wreck_core.webp-2975fb4b35236bc499502f4dd3a5f527.s3tc.ctex"
-path.etc2="res://.godot/imported/wreck_core.webp-2975fb4b35236bc499502f4dd3a5f527.etc2.ctex"
+uid="uid://bcro25j1hb8li"
+path.s3tc="res://.godot/imported/places.webp-d91e94dbb328f20a8f278d3fba72301c.s3tc.ctex"
+path.etc2="res://.godot/imported/places.webp-d91e94dbb328f20a8f278d3fba72301c.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://art/region/places/wreck_core.webp"
-dest_files=["res://.godot/imported/wreck_core.webp-2975fb4b35236bc499502f4dd3a5f527.s3tc.ctex", "res://.godot/imported/wreck_core.webp-2975fb4b35236bc499502f4dd3a5f527.etc2.ctex"]
+source_file="res://art/region/places.webp"
+dest_files=["res://.godot/imported/places.webp-d91e94dbb328f20a8f278d3fba72301c.s3tc.ctex", "res://.godot/imported/places.webp-d91e94dbb328f20a8f278d3fba72301c.etc2.ctex"]
 
 [params]
 

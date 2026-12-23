@@ -6,6 +6,7 @@ const Lens := preload("res://game/region/lens.gd")
 const Land := preload("res://game/region/land.gd")
 const Art := preload("res://game/art.gd")
 const Detail := preload("res://game/detail.gd")
+const JsonFile := preload("res://sim/core/json_file.gd")
 
 ## kind: [picture, width in land units, how far its picture's middle stands above its spot, as a share of its width]
 const LOOKS: Dictionary = {"home": ["home", 420.0, 0.0], "rival": ["rival", 340.0, 0.12], "guild": ["guild", 330.0, 0.10], "deposit": ["mine", 235.0, 0.0],
@@ -16,6 +17,7 @@ const OTHER: Dictionary = {"rival": "rival_b"}
 ## Colonies grow with their level, up to this one.
 const GROWN := 20.0
 const CELL := 4096.0
+const LEAST := 0.5  # a picture that would shrink more than this makes way instead
 const SMALL := 24.0  # pixels: what matters less isn't drawn when it's smaller
 ## Side: the light it throws on the land around it.
 const SHINE: Dictionary = {"yours": Color(0.20, 0.55, 0.75), "guild": Color(0.14, 0.62, 0.30), "rival": Color(0.85, 0.36, 0.10), "chorus": Color(0.48, 0.20, 0.80), "": Color(0.62, 0.48, 0.30)}
@@ -46,6 +48,7 @@ void fragment() {
 
 var lens: Lens
 var citadels: Array = []  # as in land.gd
+var on_horizon: Dictionary = {}  # citadel id -> where it stands on the screen (land.gd keeps it)
 var sites: Dictionary = {}  # id -> {"id", "kind", "side", "level", "name", "at"}
 var shown: Array = []  # the ones in sight, far ones first
 var ground := Node2D.new()  # what lies under places and armies: light and shadow
@@ -53,7 +56,13 @@ var _cells: Dictionary = {}  # cell of land -> ids
 var _sprites: Array = []  # as many as were ever in sight at once
 var _glow := Node2D.new()
 var _paint := ShaderMaterial.new()
+var _sheet: Texture2D = load(Land.DIR + "places.webp")
+var _spots: Dictionary = JsonFile.read_dict(Land.DIR + "places.json")["data"]
+var _seen_from: Array = []
+var _new: bool = true  # places changed since they were last laid out
 var _pictures: Dictionary = {}
+static var _talls: Dictionary = {}  # kind -> its picture's height, as a share of its width
+var _fits: Dictionary = {}  # id -> how big it's drawn, as a share of what it would be alone
 
 
 func _init() -> void:
@@ -70,6 +79,7 @@ func _init() -> void:
 
 ## Takes the places as they are now. Returns [spot, room] of each that is new, moved or gone.
 func show_sites(now: Array) -> Array:
+	_new = true
 	var changed: Array = []
 	var left: Dictionary = sites.duplicate()
 	for site: Dictionary in now:
@@ -118,13 +128,75 @@ static func width(site: Dictionary) -> float:
 
 ## How much open ground a place needs around it.
 static func room(site: Dictionary) -> float:
-	return width(site) * 0.5
+	return 1650.0 if site["kind"] == "citadel" else width(site) * 0.5  # armies camp around a citadel
 
 
-## How wide a site looks now, in pixels. In the distance it's drawn bigger than it is, to stay a landmark.
+## How wide a site looks now, in pixels.
 func wide(site: Dictionary) -> float:
+	return _alone(site) * float(_fits.get(site["id"], 1.0))
+
+
+## The same if nothing stood beside it. In the distance it's drawn bigger than it is, to stay a landmark.
+func _alone(site: Dictionary) -> float:
 	var near: float = lens.nearness(site["at"])
 	return width(site) * lens.zoom * near * (1.1 + 0.75 * smoothstep(0.85, 0.45, near))
+
+
+## No two pictures ever cover each other: those that would share the room between them. Far away, where
+## that leaves too little, the one that matters less isn't drawn. Takes sites that may be seen, returns those that are.
+func _make_room(all: Array) -> Array:
+	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _weight(a) > _weight(b) if _weight(a) != _weight(b) else a["id"] < b["id"])
+	var out: Array = []
+	_fits.clear()
+	var boxes: Array = []  # of those that stay: [id, spot on the screen, width, how far up from the spot, how far down]
+	for site: Dictionary in all:
+		var at: Vector2 = lens.to_screen(site["at"])
+		var wide_px: float = _alone(site)
+		var look: Array = LOOKS[site["kind"]]
+		var half: float = 0.0 if site["kind"] == "citadel" else _tall(site) / 2.0
+		var up: float = wide_px * (half + float(look[2]))
+		var down: float = wide_px * (half - float(look[2]))
+		var fit: float = 1.0
+		var others: Array = []
+		if site["kind"] != "citadel":
+			for box: Array in boxes:
+				var aside: float = absf(at.x - box[1].x) / ((wide_px + float(box[2])) / 2.0)
+				if aside >= 1.0:
+					continue
+				var off: float = at.y - box[1].y
+				var share: float = maxf(aside, off / (up + float(box[4])) if off > 0.0 else -off / (down + float(box[3])))
+				if share < 1.0:
+					others.append([box[0], share])
+					fit = minf(fit, share)
+			if fit < LEAST and site["kind"] != "home":
+				continue
+			boxes.append([site["id"], at, wide_px, up, down])
+		_fits[site["id"]] = fit
+		for one: Array in others:
+			_fits[one[0]] = minf(_fits[one[0]], one[1])
+		out.append(site)
+	return out
+
+
+static func _weight(site: Dictionary) -> int:
+	return 9 if site["kind"] == "home" else (5 if site["side"] == "yours" else 0) + int({"citadel": 8, "gate": 4, "wreck": 4, "rival": 3, "guild": 3, "nest": 2, "rift": 2, "camp": 2, "deposit": 1}.get(site["kind"], 0))
+
+
+func _tall(site: Dictionary) -> float:
+	var kind: String = String(site["kind"]) + String(site.get("piece", ""))
+	if kind == "rival" or not _talls.has(kind):  # rivals have two looks
+		var size: Vector2 = _picture(site).get_size()
+		_talls[kind] = size.y / size.x
+	return _talls[kind]
+
+
+func sheet() -> Texture2D:
+	return _sheet
+
+
+## Where a picture is on the sheet.
+func piece(name: String) -> Rect2:
+	return Rect2(_spots[name][0], _spots[name][1], _spots[name][2], _spots[name][3])
 
 
 func _picture(site: Dictionary) -> Texture2D:
@@ -134,18 +206,28 @@ func _picture(site: Dictionary) -> Texture2D:
 	if site.get("piece", "") == "core":
 		name = "wreck_core"
 	if not _pictures.has(name):
-		_pictures[name] = load(Land.DIR + "places/%s.webp" % name)
+		var part := AtlasTexture.new()
+		part.atlas = _sheet
+		part.region = piece(name)
+		_pictures[name] = part
 	return _pictures[name]
 
 
 func see(window: Rect2) -> void:
-	shown.clear()
+	_glow.queue_redraw()
+	var from: Array = [lens.eye, lens.zoom, lens.middle, window]
+	if from == _seen_from and not _new:
+		return  # all stands where it stood
+	_seen_from = from
+	_new = false
+	var all: Array = []
 	for site: Dictionary in within(lens.seen(window.size).grow(300.0)):
 		var near: float = lens.nearness(site["at"])
-		if wide(site) < SMALL and site["kind"] in ["monster", "nest", "deposit", "camp"] and site["side"] != "yours":
+		if _alone(site) < SMALL and site["kind"] in ["monster", "nest", "deposit", "camp"] and site["side"] != "yours":
 			continue
-		if near > 0.2 and not _behind(site) and window.grow(wide(site)).has_point(lens.to_screen(site["at"])):
-			shown.append(site)
+		if near > 0.2 and not _behind(site) and window.grow(_alone(site)).has_point(lens.to_screen(site["at"])):
+			all.append(site)
+	shown = _make_room(all)
 	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"].y < b["at"].y)
 	while _sprites.size() < shown.size():
 		var sprite := Sprite2D.new()
@@ -164,7 +246,6 @@ func see(window: Rect2) -> void:
 			sprite.scale = Vector2.ONE * size / sprite.texture.get_width()
 			var far: float = 1.0 - smoothstep(0.17, 0.72, lens.nearness(site["at"]))
 			sprite.self_modulate = Color(1.0 - far * far * 0.5, 1, 1)
-	_glow.queue_redraw()
 	ground.queue_redraw()
 
 

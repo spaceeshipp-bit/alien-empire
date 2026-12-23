@@ -172,6 +172,7 @@ static func run(host: Node) -> PackedStringArray:
 	_an_ability_tapped_twice(host, expect)
 	_the_base(host, expect)
 	_the_base_at_war(host, expect)
+	_the_thrones(expect)
 	await _a_crowded_wave(host, config, expect)
 	_a_cathedral(host, bundle, expect)
 	_the_sector_map(host, bundle, expect)
@@ -702,6 +703,31 @@ static func _the_region(host: Node, expect: Callable) -> void:
 		await host.get_tree().process_frame
 		view.pick_at(view.to_screen(spot))
 	expect.call(taps, [near["id"], "raid", "home"], "a rival, an army on its way and your base")
+	# Pictures of places never cover each other, from close up to far out
+	var over: Array = []
+	for zoom: float in [1.1, 0.7, 0.52, 0.42, 0.3]:
+		for at: String in ["home", near["id"], "war_voice"]:
+			view.look_at_land(view.spot_of(at), zoom)
+			await host.get_tree().process_frame
+			var boxes: Array = []
+			for i in view.places.shown.size():
+				var sprite: Sprite2D = view.places._sprites[i]
+				if sprite.visible:
+					var size: Vector2 = sprite.texture.get_size() * sprite.scale * 0.99
+					var box := Rect2(sprite.position - size / 2.0, size)
+					for k in boxes.size():
+						if (boxes[k] as Rect2).intersects(box):
+							over.append([zoom, view.places.shown[i]["id"], view.places.shown[k]["id"], box, boxes[k]])
+					boxes.append(box)
+	expect.call(over, [], "no two places cover each other")
+	# The first look: the canyon close ahead and both thrones on the horizon
+	view.look_at_land(view.spot_of("home"), RegionView.START)
+	await host.get_tree().process_frame
+	var torn: PackedVector3Array = view.land.plan.lines(Rect2(view.spot_of("home") + Vector2(-700, -1700), Vector2(1400, 1300)))
+	expect.call(torn.is_empty(), false, "torn land right before your base")
+	for id: String in ["war_voice", "ward_voice"]:
+		expect.call(host.get_viewport().get_visible_rect().encloses(view.places.on_horizon[id]), true, "%s stands whole on the horizon, at %s" % [id, view.places.on_horizon[id]])
+	_a_throne_fought_for(view, empire, expect)
 	view.look_at_land(view.spot_of("home"), 0.42)
 	for i in 3:
 		await host.get_tree().process_frame
@@ -715,6 +741,21 @@ static func _the_region(host: Node, expect: Callable) -> void:
 	expect.call(covered, [], "no sign covers another")
 	view.free()
 	EmpireRun.close(EMPIRE_SAVE)
+
+
+## What the map says and shows of a war: how much of the wall is gone, who rules, and who stands before it.
+static func _a_throne_fought_for(view: Node, empire: RefCounted, expect: Callable) -> void:
+	var row: Dictionary = empire.thrones()[0]
+	expect.call(row["state"], "sealed", "no war yet")
+	view.show_thrones([row], 0)
+	expect.call([view.marks.notes, view.places.sites["war_voice"]["time"]], [[], "Sealed"], "and the map says so")
+	row.merge({"state": "open", "wall": 5000, "wall_max": 10000, "ruler": "g2", "ruler_name": "Cold Meridian", "next_round": 500,
+		"sides": [{"guild": "ours", "name": "Vanguard", "supply": 200}, {"guild": "g1", "name": "Order of Glass", "supply": 0}]}, true)
+	view.show_thrones([row], 440)
+	expect.call(view.places.sites["war_voice"]["time"], "Wall 50%  Next round 1:00", "the wall and the next round")
+	expect.call(view.marks.notes.map(func(note: Array) -> String: return note[1]), ["Ruled by Cold Meridian", "Vanguard  200"], "the ruler, and only the lines where someone stands")
+	var War: GDScript = view.war.get_script()
+	expect.call(range(War.PIECES).filter(func(k: int) -> bool: return War._is_broken(row, k)).size(), War.PIECES / 2, "half the wall lies broken")
 
 
 static func _fields(form: RefCounted, view: Node, at: Vector2i, known: Dictionary) -> Dictionary:
@@ -896,6 +937,11 @@ static func _the_base(host: Node, expect: Callable) -> void:
 	shell.toast("A word")
 	shell._place_toast()
 	expect.call(shell._toast.get_global_rect().intersects(shell._sheet.get_global_rect()), false, "a message never covers the open sheet")
+	shell.open("thrones", "war_voice")
+	shell._sheet.position.y = Shell.TOP
+	shell._show_toast("A word")
+	shell._place_toast()
+	expect.call(shell._toast.position.y + shell._toast.size.y <= Shell.TOP + 6.0, true, "nor the title of one that takes the whole height")
 	for text: Label in shell.find_children("*", "Label", true, false):
 		if text.get_theme_font_size("font_size") < Shell.Look.MIN_TEXT:
 			expect.call(text.text, "", "text at least %d px" % Shell.Look.MIN_TEXT)
@@ -935,6 +981,52 @@ static func _threats(expect: Callable, Threats: GDScript) -> void:
 		Threats.answer("let_go", all[1])
 		expect.call([Threats.let_go.has("b1"), Threats.let_go.has("b2")], [true, true], "letting two go lets both go")
 	Threats.let_go.clear()
+
+
+## The ready-made colonies load in this version, leave the player's own alone, and every step of a war has its words.
+static func _the_thrones(expect: Callable) -> void:
+	var Thrones: GDScript = load("res://game/base/thrones.gd")
+	var Moment: GDScript = load("res://game/base/throne_moment.gd")
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.reset()
+	EmpireRun.current()
+	EmpireRun.save()
+	var own: Array = [EmpireRun._path, EmpireRun.current().nexus(), EmpireRun.current()._s["started"]]
+	for day: int in EmpireRun.TRIALS:
+		var works: bool = EmpireRun.try_day(day)
+		expect.call(works, true, "day %d loads (else run tools/empire_trials.gd again)" % day)
+		if not works:
+			continue
+		var e: RefCounted = EmpireRun.current()
+		expect.call(e.nexus() >= mini(day, 9), true, "day %d is as far as its days" % day)
+		expect.call(absi(e.clock() - EmpireRun.now()) < 60, true, "day %d is now" % day)
+		var ready: int = 0
+		for unit: String in e.troops():
+			ready += int(e.troops()[unit]["home"]) * EmpireRun.supply(unit)
+		expect.call(ready * 10 >= int(e.status()["army_limit"]) * 8, true, "day %d has an army fit to fight: %d supply" % [day, ready])
+	var base: Dictionary = Thrones.of("war_voice")
+	for state: String in ["sealed", "quiet", "announced", "open", "between"]:
+		for ruler: String in ["", "g1", "ours"]:
+			for blocked: String in ["", "not_open", "no_gate", "rules_one"]:
+				var t: Dictionary = base.duplicate(true)
+				t.merge({"state": state, "ruler": ruler, "ruler_name": "Them", "blocked": blocked, "window": 1}, true)
+				var step: Dictionary = Thrones.step(t)
+				expect.call(S.has("throne.step." + str(step["key"])) and not str(step["text"]).contains("{"), true, "the step for %s, %s, %s has words: %s" % [state, ruler, blocked, step["text"]])
+				expect.call(str(step["do"]).is_empty(), str(step["button"]).is_empty(), "%s: a button only for something to do" % step["key"])
+				for line: String in [Thrones.clock(t), Thrones.ruler(t)]:
+					expect.call(line.contains("{") or line.begins_with("throne."), false, "words for %s, %s: %s" % [state, ruler, line])
+	for e: Dictionary in [
+			{"kind": "war_announced", "throne": "war_voice", "opens_at": EmpireRun.now() + 86400, "ruler": "", "name": ""},
+			{"kind": "throne_taken", "throne": "war_voice", "by": "ours", "name": "", "from": ""}, {"kind": "throne_taken", "throne": "war_voice", "by": "g1", "name": "Them", "from": "ours"},
+			{"kind": "throne_taken", "throne": "war_voice", "by": "g1", "name": "Them", "from": ""},
+			{"kind": "war_over", "throne": "war_voice", "ruler": "g1", "name": "Them", "points": 50, "reward": {"glass": 6}, "speedup_s": 600}, {"kind": "war_over", "throne": "war_voice", "ruler": "", "name": "", "points": 0, "reward": {}, "speedup_s": 0}]:
+		var said: Dictionary = Moment.words(e)
+		expect.call(said.values().any(func(text: String) -> bool: return text.contains("{") or text.begins_with("moment.")), false, "a big moment has its words: %s" % said)
+	EmpireRun.end_trial()
+	EmpireRun.close(own[0])
+	expect.call([EmpireRun._path, EmpireRun.current().nexus(), EmpireRun.current()._s["started"], EmpireRun.trial], own + [0], "the player's own colony is as it was")
+	EmpireRun.reset()
+	EmpireRun.close()
 
 
 static func _the_base_at_war(host: Node, expect: Callable) -> void:
