@@ -2086,11 +2086,18 @@ func _sight(id: String) -> Dictionary:
 func _scout(march: Dictionary, site: Dictionary, now: int) -> void:
 	var id: String = march["to_site"]
 	if march["owner"] == HOME:
-		site["known"] = _sight(id)
-		var holder: Dictionary = _holder(id)
-		if not holder.is_empty():
-			holder["seen"] = 1
-		var report: Dictionary = {"kind": "scout", "site": id, "site_kind": site["kind"], "place": site["name"], "level": site["level"], "known": site["known"].duplicate(true)}
+		var also: Array = []
+		for near: String in [id] + _index.around([site["x"], site["y"]], _c["march"]["scout_sight_tiles"]):
+			var other: Dictionary = _s["sites"][near]
+			if (near == id and not also.is_empty()) or (near != id and not other["kind"] in ["rival", "deposit", "camp", "gate", "wreck"]):
+				continue
+			other["known"] = _sight(near)
+			var holder: Dictionary = _holder(near)
+			if not holder.is_empty():
+				holder["seen"] = 1
+			if near != id:
+				also.append(near)
+		var report: Dictionary = {"kind": "scout", "site": id, "site_kind": site["kind"], "place": site["name"], "level": site["level"], "known": site["known"].duplicate(true), "also": also}
 		_emit("scouted", {"site": id, "report": _file(report)})
 		if site["kind"] == "rival":
 			Rivals.warned(self, site, now)

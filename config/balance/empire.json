@@ -293,7 +293,8 @@
     "scout_slots": 1,
     "watchtower_levels_per_scout": 4,
     "scout_energy": 15,
-    "report_stale_s": 1800,
+    "report_stale_s": 3600,
+    "scout_sight_tiles": 14,
     "camp_reach_tiles": 8,
     "camp_speed_bp": 15000,
     "camp_s": 43200,
@@ -409,13 +410,13 @@
     "season_s": 2592000,
     "season_keeps_bp": 5000,
     "rival_from_s": 345600,
-    "rival_per_day": 83,
+    "rival_per_day": 44,
     "rival_spread": 2
   },
   "lab": {
     "levels": 10,
     "lab_per_level": 2,
-    "bp_by_level": [ 250, 200, 150, 100, 100, 50, 50, 50, 25, 25 ],
+    "bp_by_level": [ 200, 200, 150, 100, 100, 50, 50, 50, 50, 50 ],
     "time_first_s": 14400,
     "cost_first": { "alloy": 1267, "energy": 845 },
     "growth_bp": 13500,
@@ -470,8 +471,16 @@
     "mends_bp": 5000,
     "new_wall_bp": 8000,
     "gate_bp": 1000,
-    "rams": { "most": 6, "bp": 800, "cost_h": 3 },
-    "mend": { "most": 6, "bp": 300, "cost_h": 4 },
+    "works_from_nexus": 8,
+    "guilds_rams_most": 6,
+    "rams": {
+      "bp_by_step": [ 800, 800, 800, 800, 800, 800, 400, 400, 400, 400 ],
+      "cost_h": 3
+    },
+    "mend": {
+      "bp_by_step": [ 300, 300, 300, 300, 300, 300, 150, 150, 150, 150 ],
+      "cost_h": 4
+    },
     "reign_wall_bp": 1000,
     "reign_wall_least_bp": 5000,
     "reign_upkeep_bp": 2500,

@@ -227,6 +227,12 @@ func _war(t: int, army: Dictionary) -> bool:
 		if _e.send("reinforce" if row["ruler"] == "ours" else "siege", row["id"], army) == "":
 			_did(t, "garrison" if row["ruler"] == "ours" else "siege")
 			return true
+	if ours.is_empty() and mini(int(_e.resources()["alloy"]["amount"]), int(_e.resources()["energy"]["amount"])) * 4 > int(_e.resources()["alloy"]["cap"]) * 3:  # full stores make ready for the next war
+		var next: Array = thrones.filter(func(row: Dictionary) -> bool: return row["state"] in ["sealed", "quiet"] and row["work"]["blocked"] == "")
+		next.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["opens_at"]) < int(b["opens_at"]))
+		if not next.is_empty() and _e.war_work(next[0]["id"]) == "":
+			_did(t, "war works")
+			return true
 	for march: Dictionary in _e.marches():
 		if march["owner"] == "home" and march["phase"] == "busy" and int(_e.resources()["alloy"]["amount"]) * 2 > int(_e.resources()["alloy"]["cap"]) and _e.fortify_cost(march["id"])["blocked"] == "" and _e.fortify(march["id"]) == "":
 			_did(t, "fortify")
@@ -397,7 +403,7 @@ func _march(t: int) -> void:
 				return
 
 
-## Nests and monsters show what they are; anything else needs a report less than half an hour old.
+## Nests and monsters show what they are; anything else needs a report less than an hour old.
 func _fresh(site: Dictionary) -> bool:
 	return site["kind"] in ["monster", "nest"] or (not site["known"].is_empty() and _e.clock() <= int(site["known"]["stale_at"]))
 

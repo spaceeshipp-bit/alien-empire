@@ -339,8 +339,10 @@ static func _scouting(expect: Callable) -> void:
 	expect.call(_kinds(e.advance(int(e.marches()[0]["arrives"]))), ["march_arrived", "scouted"], "seen")
 	var known: Dictionary = _site(e, "rival")["known"]
 	expect.call([known["army"], known["towers"].is_empty(), known["at"]], [e._clean(e._site(rival)["units"]), false, e.clock()], "troops, towers and when")
-	expect.call(int(known["stale_at"]) - int(known["at"]), 30 * MINUTE, "good for half an hour")
+	expect.call(int(known["stale_at"]) - int(known["at"]), HOUR, "good for an hour")
 	expect.call([e.reports()[0]["kind"], e.reports()[0]["known"], e.reports()[0]["read"]], ["scout", known, false], "and a report")
+	var also: Array = e.reports()[0]["also"]
+	expect.call([also.has(rival), also.all(func(id: String) -> bool: return int(e._site(id)["known"]["at"]) == e.clock() and e._distance(e._spot(id), e._spot(rival)) <= 2000)], [false, true], "and what lies around it, once each")
 	e.read_report(e.reports()[0]["id"])
 	expect.call(e.reports()[0]["read"], true, "read")
 	expect.call(int(e.status()["protected_until"]) > 0, true, "scouting keeps protection")
@@ -908,8 +910,8 @@ static func _lab(expect: Callable) -> void:
 	expect.call([_kinds(events).has("researched"), e.lab()["ends"], e.research("production")], [true, 0, "lab_level"], "done, and the next level needs a better lab")
 	for node: Dictionary in e.lab()["nodes"]:
 		e._s["lab"]["levels"][node["id"]] = 5
-	expect.call([(e._per_hour("alloy") * 100 + 99) / int(before["make"]), (e._store("alloy") * 100 + 99) / int(before["store"]), (e._carry_of({"trooper_squad": 100}, 6, "home") * 100 + 99) / int(before["carry"])], [108, 108, 108], "8% each at level 5")
-	expect.call([int(e._attack_stacks("home", {"trooper_squad": 1}, "", 0, false)[0]["attack_x100"]) > int(before["attack"]), e._seconds_of("barracks", 6) < int(before["build"]), e._stand("home", "towers"), e._lives_bp("home", 5000)], [true, true, 10800, 5800], "attack, build time, defense and the hospital's share")
+	expect.call([(e._per_hour("alloy") * 100 + 99) / int(before["make"]), (e._store("alloy") * 100 + 99) / int(before["store"]), (e._carry_of({"trooper_squad": 100}, 6, "home") * 100 + 99) / int(before["carry"])], [107, 107, 107], "8% each at level 5")
+	expect.call([int(e._attack_stacks("home", {"trooper_squad": 1}, "", 0, false)[0]["attack_x100"]) > int(before["attack"]), e._seconds_of("barracks", 6) < int(before["build"]), e._stand("home", "towers"), e._lives_bp("home", 5000)], [true, true, 10750, 5750], "attack, build time, defense and the hospital's share")
 	expect.call(e.Lab.bonus(e, _site(e, "rival")["id"], "towers") > 0, true, "rivals have research too")
 
 
@@ -976,7 +978,7 @@ static func _veterans(expect: Callable) -> void:
 	for day: int in [7, 14, 30, 60]:
 		e._s["clock"] = int(e._s["veteran"]["since"]) + day * DAY - 1
 		usual.append(e.Veterans.usual(e))
-	expect.call(usual, [2, 6, 10, 12], "a rival's rank is a 4-hour player's")
+	expect.call(usual, [1, 4, 7, 8], "a rival's rank stays a little below a 4-hour player's")
 	e._s["clock"] = int(e._s["veteran"]["since"])
 	e.Veterans.step(e, int(e.veteran()["season_ends"]) - 1)
 	expect.call(e.veteran()["rank"], 25, "a season isn't over early")

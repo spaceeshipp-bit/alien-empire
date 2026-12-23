@@ -171,10 +171,9 @@ static func _announce(e: RefCounted, id: String, war: Dictionary) -> void:
 	war["state"] = "announced"
 	war["window"] = 0
 	war["rounds"] = 0
-	war["points"] = 0
+	war["points"] = int(war["works"].get(OURS, 0)) * int(rules["points"]["work"])  # what the player made ready since the last war counts
 	war["yours"] = 0
 	war["last"] = {}
-	war["works"] = {}
 	war["cap"] = (int(war["wall"]) * int(rules["window_cap_bp"]) + FULL - 1) / FULL
 	if war["ruler"] == "" and war["units_max"].is_empty():
 		_chorus(e, war)
@@ -186,7 +185,7 @@ static func _announce(e: RefCounted, id: String, war: Dictionary) -> void:
 		var guild: String = able.pop_at(e._roll(able.size()))
 		if e._roll(FULL) < int(rules["eager_bp"]) + tired * int(rules["eager_per_reign_bp"]) or able.size() + war["fighting"].size() < int(rules["least_guilds"]):
 			war["fighting"].append(guild)
-			war["works"][guild] = e._roll(int(rules["rams"]["most"]) + 1)
+			war["works"][guild] = e._roll(int(rules["guilds_rams_most"]) + 1)
 	e._emit("war_announced", {"throne": id, "opens_at": war["opens_at"], "closes_at": war["closes_at"], "ruler": war["ruler"], "name": e.Guilds.name_of(e, war["ruler"])})
 
 
@@ -249,6 +248,7 @@ static func _end(e: RefCounted, id: String, war: Dictionary, now: int, fell: boo
 	if e._s["war_pick"] == id:  # our guildmates go to the next war when the player says so
 		e._s["war_pick"] = ""
 	war["state"] = "quiet"
+	war["works"] = {}
 	war["fighting"] = []
 	war["window"] = 0
 	var last: int = int(war["opens_at"]) - (int(rules["windows"]) - 1) * DAY if not fell else int(war["first_at"])
@@ -387,7 +387,7 @@ static func _assault(e: RefCounted, id: String, war: Dictionary, guild: String, 
 				ours += e._supply_of(pair[0]["army"]) if pair[0]["owner"] == HOME else 0
 	if war["ruler"] == "":
 		war["units"] = e._minus(war["units"], _fallen(defenders))
-	var bonus: int = FULL + int(war["works"].get(guild, 0)) * int(rules["rams"]["bp"]) + (_gates_held(e, id, guild) - 1) * int(rules["gate_bp"])
+	var bonus: int = FULL + _works_bp(e, "rams", war["works"].get(guild, 0)) + (_gates_held(e, id, guild) - 1) * int(rules["gate_bp"])
 	var broke: int = mini(alive * int(rules["wall_per_supply_x10"]) / 10 * done / FULL * maxi(bonus, FULL) / FULL, mini(war["left"], war["wall"]))
 	war["wall"] = int(war["wall"]) - broke
 	war["left"] = int(war["left"]) - broke
@@ -579,6 +579,14 @@ static func _take_gate(e: RefCounted, id: String, guild: String, now: int) -> vo
 
 # --- What the player can do and see -----------------------------------------
 
+## What so many steps of rams or wall add.
+static func _works_bp(e: RefCounted, kind: String, steps: int) -> int:
+	var out: int = 0
+	for i in steps:
+		out += int(e._c["wars"][kind]["bp_by_step"][i])
+	return out
+
+
 static func _work(e: RefCounted, id: String) -> Dictionary:
 	var war: Dictionary = of(e, id)
 	var ours: bool = war["ruler"] == OURS
@@ -588,15 +596,17 @@ static func _work(e: RefCounted, id: String) -> Dictionary:
 	for resource: String in ["alloy", "energy"]:  # each step costs more than the last, so nobody can afford every war in full
 		cost[resource] = e._per_hour(resource) * int(rules["cost_h"]) * (steps + 1)
 	var why: String = ""
-	if war["state"] in ["sealed", "quiet"]:
-		why = "sealed" if war["state"] == "sealed" else "not_open"
+	if e.nexus() < int(e._c["wars"]["works_from_nexus"]):
+		why = "nexus_level"
+	elif ours and war["state"] == "quiet":
+		why = "not_open"
 	elif not ours and throne_of(e, OURS) != "":
 		why = "rules_one"
-	elif steps >= int(rules["most"]) or (ours and int(war["wall"]) >= int(war["wall_max"])):
+	elif steps >= (rules["bp_by_step"] as Array).size() or (ours and int(war["wall"]) >= int(war["wall_max"])):
 		why = "works_full"
 	else:
 		why = e._lacks(cost)
-	return {"cost": cost, "steps": steps, "most": rules["most"], "blocked": why}
+	return {"cost": cost, "steps": steps, "most": (rules["bp_by_step"] as Array).size(), "step_bp": rules["bp_by_step"][mini(steps, (rules["bp_by_step"] as Array).size() - 1)], "blocked": why}
 
 
 static func work(e: RefCounted, id: String) -> String:
@@ -612,7 +622,7 @@ static func work(e: RefCounted, id: String) -> String:
 	war["points"] = int(war["points"]) + int(e._c["wars"]["points"]["work"])
 	if war["ruler"] == OURS:
 		var before: int = war["wall"]
-		war["wall"] = mini(before + int(war["wall_max"]) * int(e._c["wars"]["mend"]["bp"]) / FULL, war["wall_max"])
+		war["wall"] = mini(before + int(war["wall_max"]) * int(e._c["wars"]["mend"]["bp_by_step"][int(step["steps"])]) / FULL, war["wall_max"])
 		if war["state"] == "open" and int(war["window"]) >= int(e._c["wars"]["windows"]):
 			war["left"] = int(war["left"]) + int(war["wall"]) - before
 	return ""
@@ -629,7 +639,7 @@ static func _sides(e: RefCounted, id: String, war: Dictionary) -> Array:
 	var seen: Array = war["damage"].keys() + war["fighting"] + there.keys() + war["works"].keys()
 	for guild: String in e.Guilds.members(e):
 		if seen.has(guild) and guild != war["ruler"]:
-			out.append({"guild": guild, "name": e.Guilds.name_of(e, guild), "damage": int(war["damage"].get(guild, 0)), "supply": int(there.get(guild, 0)), "works_bp": int(war["works"].get(guild, 0)) * int(e._c["wars"]["rams"]["bp"])})
+			out.append({"guild": guild, "name": e.Guilds.name_of(e, guild), "damage": int(war["damage"].get(guild, 0)), "supply": int(there.get(guild, 0)), "works_bp": _works_bp(e, "rams", war["works"].get(guild, 0))})
 	return out
 
 
