@@ -31,7 +31,7 @@ def check_empire(part: dict[str, Any], raids: dict[str, Any], towers: set[str], 
 
     # empire.gd looks these up by name.
     needed = {"command_nexus", "alloy_extractor", "fusion_reactor", "warehouse", "barracks", "watchtower", "hospital", "rift_gate", "vehicle_factory", "relay_hall",
-              "airfield", "resonance_chamber"}
+              "airfield", "resonance_chamber", "research_lab"}
     if needed - set(buildings):
         errors.append(f"empire: missing buildings {sorted(needed - set(buildings))}")
     for building in part["buildings"]:
@@ -45,6 +45,13 @@ def check_empire(part: dict[str, Any], raids: dict[str, Any], towers: set[str], 
     for commander in commanders:
         if commander["ability"] not in part["commanders"]["abilities"]:
             errors.append(f"empire: {commander['id']} has unknown ability {commander['ability']}")
+
+    nodes = [n["id"] for n in part["lab"]["nodes"]]
+    if set(nodes) != {"light_weapons", "tech_weapons", "heavy_weapons", "garrison", "towers", "walls", "carry", "march_speed", "field_care", "production", "build_speed", "storage"} or len(nodes) != 12:
+        errors.append("empire: the lab's nodes must be the twelve that lab.gd and empire.gd look up")
+    armed = [u for w in part["lab"]["weapons"] for u in w["units"]]
+    if sorted(armed) != sorted(u["id"] for u in part["units"]) or not {w["id"] for w in part["lab"]["weapons"]} <= set(nodes):
+        errors.append("empire: every unit needs exactly one weapons node")
 
     start = part["start"]
     for building in sorted(set(start["buildings"])):
