@@ -136,7 +136,7 @@ static func _swarm(e: RefCounted) -> Array:
 
 ## Everyone at home now, helpers included, and the towers. Fills each group's "stacks".
 static func _guard(e: RefCounted, groups: Array) -> Array:
-	var stand: int = FULL + e._pool(e._note(HOME, "defense_bp") + e._gates_of(HOME) * int(e._c["gates"]["defense_bp_each"]))
+	var stand: int = FULL + e._pool(e._note(HOME, "defense_bp") + e._gates_of(HOME) * int(e._c["gates"]["defense_bp_each"]) + e.Wars.voice(e, HOME, "defense_bp"))
 	var out: Array = []
 	for group: Dictionary in groups:
 		group["stacks"] = []
