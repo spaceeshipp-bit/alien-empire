@@ -60,7 +60,6 @@ var _sheet: Texture2D = load(Land.DIR + "places.webp")
 var _spots: Dictionary = JsonFile.read_dict(Land.DIR + "places.json")["data"]
 var _pictures: Dictionary = {}
 var _fits: Dictionary = {}  # id -> how big it's drawn, as a share of what it would be alone
-var _beside: Dictionary = {}  # id -> the ids of those that could ever be in its way
 
 
 func _init() -> void:
@@ -99,8 +98,6 @@ func show_sites(now: Array) -> Array:
 		_take_away(left[id])
 		changed.append([left[id]["at"], room(left[id])])
 		sites.erase(id)
-	if not changed.is_empty():
-		_beside.clear()
 	return changed
 
 
@@ -147,17 +144,29 @@ func _make_room(all: Array) -> Array:
 	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _weight(a) > _weight(b) if _weight(a) != _weight(b) else a["id"] < b["id"])
 	var out: Array = []
 	_fits.clear()
+	var boxes: Array = []  # of those that stay: [id, spot on the screen, width, how far up from the spot, how far down]
 	for site: Dictionary in all:
+		var at: Vector2 = lens.to_screen(site["at"])
+		var wide_px: float = _alone(site)
+		var look: Array = LOOKS[site["kind"]]
+		var half: float = 0.0 if site["kind"] == "citadel" else _tall(site) / 2.0
+		var up: float = wide_px * (half + float(look[2]))
+		var down: float = wide_px * (half - float(look[2]))
 		var fit: float = 1.0
 		var others: Array = []
-		for id: String in _near_to(site):
-			if _fits.has(id):
-				var share: float = _share(site, sites[id])
+		if site["kind"] != "citadel":
+			for box: Array in boxes:
+				var aside: float = absf(at.x - box[1].x) / ((wide_px + float(box[2])) / 2.0)
+				if aside >= 1.0:
+					continue
+				var off: float = at.y - box[1].y
+				var share: float = maxf(aside, off / (up + float(box[4])) if off > 0.0 else -off / (down + float(box[3])))
 				if share < 1.0:
-					others.append([id, share])
+					others.append([box[0], share])
 					fit = minf(fit, share)
-		if fit < LEAST and site["kind"] != "home":
-			continue
+			if fit < LEAST and site["kind"] != "home":
+				continue
+			boxes.append([site["id"], at, wide_px, up, down])
 		_fits[site["id"]] = fit
 		for one: Array in others:
 			_fits[one[0]] = minf(_fits[one[0]], one[1])
@@ -169,28 +178,9 @@ static func _weight(site: Dictionary) -> int:
 	return 9 if site["kind"] == "home" else (5 if site["side"] == "yours" else 0) + int({"citadel": 8, "gate": 4, "wreck": 4, "rival": 3, "guild": 3, "nest": 2, "rift": 2, "camp": 2, "deposit": 1}.get(site["kind"], 0))
 
 
-## How big two places can be drawn, as a share of what they'd be alone, before they touch.
-func _share(a: Dictionary, b: Dictionary) -> float:
-	var front: Dictionary = a if a["at"].y > b["at"].y else b
-	var back: Dictionary = b if front == a else a
-	var off: Vector2 = (lens.to_screen(front["at"]) - lens.to_screen(back["at"])).abs()
-	var front_wide: float = _alone(front)
-	var back_wide: float = _alone(back)
-	var up: float = front_wide * (_tall(front) / 2.0 + float(LOOKS[front["kind"]][2]))
-	var down: float = back_wide * (_tall(back) / 2.0 - float(LOOKS[back["kind"]][2]))
-	return maxf(off.x / ((front_wide + back_wide) / 2.0), off.y / maxf(up + down, 1.0))
-
-
 func _tall(site: Dictionary) -> float:
 	var size: Vector2 = _picture(site).get_size()
 	return size.y / size.x
-
-
-func _near_to(site: Dictionary) -> Array:
-	if not _beside.has(site["id"]):
-		_beside[site["id"]] = within(Rect2(site["at"], Vector2.ZERO).grow_individual(900, 5000, 900, 5000)).filter(
-			func(one: Dictionary) -> bool: return one["id"] != site["id"] and one["kind"] != "citadel").map(func(one: Dictionary) -> String: return one["id"])
-	return _beside[site["id"]]
 
 
 func sheet() -> Texture2D:

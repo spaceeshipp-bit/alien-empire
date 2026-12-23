@@ -714,8 +714,9 @@ static func _the_region(host: Node, expect: Callable) -> void:
 				if sprite.visible:
 					var size: Vector2 = sprite.texture.get_size() * sprite.scale * 0.99
 					var box := Rect2(sprite.position - size / 2.0, size)
-					if boxes.any(func(other: Rect2) -> bool: return other.intersects(box)):
-						over.append([zoom, view.places.shown[i]["id"]])
+					for k in boxes.size():
+						if (boxes[k] as Rect2).intersects(box):
+							over.append([zoom, view.places.shown[i]["id"], view.places.shown[k]["id"], box, boxes[k]])
 					boxes.append(box)
 	expect.call(over, [], "no two places cover each other")
 	# The first look: the canyon close ahead and both thrones on the horizon
