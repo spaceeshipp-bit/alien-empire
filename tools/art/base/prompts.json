@@ -1,0 +1,9 @@
+{
+ "about": "What made the painted pictures of the base, so they can be made again or replaced. Higgsfield, Nano Banana 3 (Google). Every picture had docs/art/concept/base_terrace_city.jpg, or a cut of it, as the style reference, and the grey blocks of angle.png for the camera and the light.",
+ "buildings": {
+  "command_nexus": {"units": 290, "depth": 0.72, "px": 900},
+  "rift_gate": {"units": 300, "depth": 0.30, "px": 800},
+  "alloy_extractor": {"units": 236, "depth": 0.92, "px": 520},
+  "barracks": {"units": 250, "depth": 0.62, "px": 560}
+ }
+}

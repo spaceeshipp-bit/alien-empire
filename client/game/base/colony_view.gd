@@ -8,6 +8,8 @@ signal bubble(view: BuildingView)
 signal plot(type: String)
 
 const Ground := preload("res://game/base/colony_ground.gd")
+const PaintedGround := preload("res://game/base/painted_ground.gd")
+const PaintedRampart := preload("res://game/base/painted_rampart.gd")
 const BuildingView := preload("res://game/base/building_view.gd")
 const WallFight := preload("res://game/base/wall_fight.gd")
 const Rampart := preload("res://game/base/rampart.gd")
@@ -31,7 +33,7 @@ var views: Dictionary = {}  # building id -> BuildingView
 var zoom: float = START_ZOOM
 var middle: Vector2 = Plan.NEXUS  # the base pixel in the middle of the open area
 
-var rampart := Rampart.new()
+var rampart: Rampart = Rampart.new() if Plan.old_look else PaintedRampart.new()
 
 var _area := Rect2(0, 0, 720, 1280)
 var _stage := Node2D.new()  # buildings and plots, nearest in front
@@ -49,7 +51,7 @@ var _time: float = 0.0
 
 
 func _init() -> void:
-	var ground := Ground.new()
+	var ground: Ground = Ground.new() if Plan.old_look else PaintedGround.new()
 	add_child(ground)
 	rampart.setup(ground.walls())
 	add_child(rampart)
@@ -59,7 +61,8 @@ func _init() -> void:
 	_air.z_index = 2
 	add_child(_stage)
 	add_child(_air)
-	_add_life()
+	if Plan.old_look:
+		_add_life()
 
 
 ## The part of the screen not under the bars.

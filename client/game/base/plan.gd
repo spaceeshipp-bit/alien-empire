@@ -59,6 +59,8 @@ const PRODUCES := {"alloy_extractor": "alloy", "fusion_reactor": "energy"}
 const TRAINS := ["barracks", "vehicle_factory", "airfield"]
 
 
+## The Developer menu's way back to the drawn stand-ins, until the app restarts.
+static var old_look: bool = false
 ## Pictures a test puts in the slots: {"warehouse_1_light": Texture2D}.
 static var swapped: Dictionary = {}
 
@@ -75,7 +77,19 @@ static func look(level: int) -> int:
 ## The picture of a building at this level: client/art/buildings/<type>_<look>, as .webp,
 ## .png or .svg, the first found. The stand-ins are the .svg ones.
 static func sprite(type: String, level: int) -> Texture2D:
-	return _picture("%s_%d" % [type, look(level)])
+	return _picture("%s_%d" % [type, _painted_look(type, level)])
+
+
+## The look a painted building has: its own, or while that isn't painted yet, the nearest that is.
+static func _painted_look(type: String, level: int) -> int:
+	var want: int = look(level)
+	if old_look:
+		return want
+	var best: int = -1
+	for from: int in Info.LOOKS:
+		if (best < 0 or absi(from - want) < absi(best - want)) and ResourceLoader.exists("res://art/buildings/%s_%d.webp" % [type, from]):
+			best = from
+	return want if best < 0 else best
 
 
 ## One of the pictures that may lie with it, drawn on the same canvas: "shadow" on the
@@ -83,8 +97,8 @@ static func sprite(type: String, level: int) -> Texture2D:
 ## parts as frames side by side. <type>_<look>_<layer> or, for all looks, <type>_<layer>.
 ## Null without one.
 static func layer(type: String, level: int, name: String) -> Texture2D:
-	var own: Texture2D = _picture("%s_%d_%s" % [type, look(level), name])
-	return own if own != null else _picture("%s_%s" % [type, name])
+	var own: Texture2D = _picture("%s_%d_%s" % [type, _painted_look(type, level), name])
+	return own if own != null or not stands_in(type, level) else _picture("%s_%s" % [type, name])
 
 
 ## A terrace's painted ground, client/art/buildings/ground_<terrace>, or null without one.
@@ -107,7 +121,7 @@ static func stands_in(type: String, level: int) -> bool:
 static func _picture(name: String) -> Texture2D:
 	if swapped.has(name):
 		return swapped[name]
-	for kind: String in [".webp", ".png", ".svg"]:
+	for kind: String in [".svg"] if old_look else [".webp", ".png", ".svg"]:
 		if ResourceLoader.exists("res://art/buildings/" + name + kind):
 			return Art.texture("res://art/buildings/" + name + kind)
 	return null

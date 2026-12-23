@@ -23,6 +23,8 @@ var type: String = ""
 var level: int = 0
 var data: Dictionary = {}
 
+var _spill: Sprite2D = Art.light_sprite(Art.GLOW)  # its light on the ground
+var _behind := Node2D.new()
 var _shadow := Sprite2D.new()  # under every building, whichever stands in front
 var _body := Sprite2D.new()
 var _light := Sprite2D.new()
@@ -37,6 +39,7 @@ var _time: float = 0.0
 var _radar: Sprite2D
 var _glass: Sprite2D
 var _beam: Sprite2D
+var _moves: Array = []  # [kind, sprite, strength, pace, scale]
 var _rings: Array = []
 var _rift: Array = []
 var _stock: Array = []
@@ -46,9 +49,14 @@ var _zoom: float = 1.0
 
 
 func _init() -> void:
+	_spill.z_index = -1
+	_spill.visible = false
+	add_child(_shadow)
+	add_child(_spill)
+	add_child(_behind)
 	_shadow.z_index = -1
 	_light.material = Art.additive()
-	for layer: Sprite2D in [_shadow, _body, _anim, _light]:
+	for layer: Sprite2D in [_body, _anim, _light]:
 		add_child(layer)
 	add_child(_extras)
 	add_child(_work)
@@ -144,7 +152,12 @@ func _make_extras() -> void:
 	_radar = null
 	_glass = null
 	_beam = null
+	_moves.clear()
+	for child in _behind.get_children():
+		child.queue_free()
+	_spill.visible = false
 	if not Plan.stands_in(type, level):
+		_make_painted()
 		return
 	_extras.scale = Vector2.ONE * Dress.size(type)
 	var step: int = _step()
@@ -202,6 +215,74 @@ func _make_extras() -> void:
 	_move(0.0)
 
 
+## The light and the motion over a painted building.
+func _make_painted() -> void:
+	_extras.scale = Vector2.ONE
+	var how: Dictionary = Dress.PAINTED.get(type, {})
+	if how.is_empty():
+		return
+	_spill.visible = true
+	_spill.modulate = how["spill"][0]
+	_spill.scale = Vector2(1.0, 0.72) * half() * float(how["spill"][1]) / 100.0
+	_spill.position = Vector2(0, half() * 0.12)
+	_moves.append(["spill", _spill, (how["spill"][0] as Color).a, 1.2, _spill.scale])
+	var canvas: Vector2 = _body.texture.get_size() * _body.scale
+	for m: Array in how["moves"]:
+		var at: Vector2 = _body.position + ((m[1] as Vector2) - Vector2(0.5, 0.5)) * canvas
+		var side: float = float(m[2]) * Dress.size(type)
+		match m[0]:
+			"beam":
+				for wide: float in [0.10, 0.028]:
+					var beam: Sprite2D = Art.light_sprite(Art.GLOW)
+					beam.scale = Vector2(wide, 1.0) * side * 2.0 / 200.0
+					beam.position = at - Vector2(0, side * 0.42)
+					beam.modulate = Color(m[3], 0.5) if wide > 0.05 else Color(0.85, 1.0, 1.0, 0.95)
+					_behind.add_child(beam)
+					_moves.append(["beam", beam, beam.modulate.a, float(m[4]), beam.scale])
+			"pulse":
+				var glow: Sprite2D = Art.light_sprite(Art.GLOW)
+				glow.scale = Vector2.ONE * side / 200.0
+				glow.position = at
+				glow.modulate = m[3]
+				_extras.add_child(glow)
+				_moves.append(["pulse", glow, 0.42, float(m[4]), glow.scale])
+			"rift":
+				var dark: Sprite2D = Art.light_sprite(Art.GLOW)
+				dark.material = null
+				dark.modulate = Color(0.10, 0.02, 0.20, 0.95)
+				dark.scale = Vector2.ONE * side * 1.35 / 200.0
+				dark.position = at
+				_behind.add_child(dark)
+				for i in 2:
+					var tear := Sprite2D.new()
+					tear.texture = Art.texture("res://art/base/rift.webp")
+					tear.material = Art.additive()
+					tear.position = at
+					tear.scale = Vector2.ONE * side * 1.18 / tear.texture.get_width()
+					_behind.add_child(tear)
+					_moves.append(["still" if i == 0 else "turn", tear, 1.0, float(m[4]), tear.scale])
+	_move(0.0)
+
+
+func _move_painted() -> void:
+	for m: Array in _moves:
+		var shown: Sprite2D = m[1]
+		var beat: float = sin(_time * float(m[3]))
+		match m[0]:
+			"beam":
+				shown.modulate.a = float(m[2]) * (0.86 + 0.14 * sin(_time * float(m[3]) * 2.3))
+				shown.scale.x = (m[4] as Vector2).x * (1.0 + 0.12 * beat)
+			"still":
+				shown.scale = (m[4] as Vector2) * (1.0 + 0.03 * sin(_time * 1.9))
+				shown.modulate.a = 0.85 + 0.15 * sin(_time * 3.1)
+			"turn":  # slower lightning behind the first
+				shown.rotation = _time * float(m[3])
+				shown.modulate.a = 0.35 + 0.2 * sin(_time * 1.7)
+			_:
+				shown.modulate.a = float(m[2]) * (0.8 + 0.2 * beat)
+				shown.scale = (m[4] as Vector2) * (1.0 + 0.05 * beat)
+
+
 func _process(delta: float) -> void:
 	if not Detail.low:
 		_move(delta)
@@ -213,6 +294,7 @@ func _move(delta: float) -> void:
 		var beat: float = sin(_time * float(l[1]))
 		(l[0] as Sprite2D).modulate.a = 0.34 + 0.16 * beat
 		(l[0] as Sprite2D).scale = Vector2.ONE * float(l[2]) * (1.0 + 0.06 * beat)
+	_move_painted()
 	if _light.visible:
 		_light.modulate.a = 0.8 + 0.2 * sin(_time * 1.3)
 	if _anim.visible:

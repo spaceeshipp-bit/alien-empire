@@ -35,6 +35,17 @@ const LIGHTS := {
 }
 
 
+## What moves and shines on the painted buildings, each at a share of the picture's width and height:
+## "beam" and "pulse" are light over it, "rift" is the tear behind the Rift Gate's ring. Then the
+## size in units, the color and the pace. "spill" is the light it throws on the ground around it.
+const PAINTED := {
+	"command_nexus": {"spill": [Color(0.25, 0.85, 1.0, 0.42), 2.7], "moves": [["beam", Vector2(0.5, 0.55), 620.0, Palette.YOU, 1.1], ["pulse", Vector2(0.5, 0.555), 150.0, Color(0.55, 0.97, 1.0), 1.5]]},
+	"rift_gate": {"spill": [Color(0.62, 0.20, 1.0, 0.55), 3.0], "moves": [["rift", Vector2(0.5, 0.47), 205.0, Color.WHITE, 0.10], ["pulse", Vector2(0.5, 0.47), 250.0, Palette.HIVE, 1.2]]},
+	"alloy_extractor": {"spill": [Color(1.0, 0.42, 0.10, 0.40), 2.1], "moves": [["pulse", Vector2(0.5, 0.70), 150.0, Color(1.0, 0.45, 0.12), 2.1]]},
+	"barracks": {"spill": [Color(0.30, 0.85, 1.0, 0.22), 1.9], "moves": [["pulse", Vector2(0.5, 0.82), 70.0, Palette.YOU, 0.9]]},
+}
+
+
 static func half(type: String) -> float:
 	return HALF.get(type, 108.0) * size(type)
 

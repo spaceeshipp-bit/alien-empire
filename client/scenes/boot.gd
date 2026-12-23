@@ -34,6 +34,11 @@ func _ready() -> void:
 			(load("res://scenes/world.gd") as GDScript).set("old_look", look[1])
 			get_tree().change_scene_to_file(EmpireRun.WORLD_SCENE)
 		))
+	for look: Array in [["Base, new look", false], ["Base, old look", true]]:
+		column.add_child(Ui.button(look[0], func() -> void:
+			(load("res://game/base/plan.gd") as GDScript).set("old_look", look[1])
+			get_tree().change_scene_to_file(EmpireRun.BASE_SCENE)
+		))
 	column.add_child(Ui.button("Sim tests", func() -> void:
 		get_tree().change_scene_to_file("res://scenes/sim_tests.tscn")
 	))

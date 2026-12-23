@@ -35,8 +35,13 @@ func setup(runs: Array) -> void:
 	_runs = runs
 	for run: PackedVector2Array in runs:
 		_wall.append_array(run)
+	_build()
+	_paint()
+
+
+func _build() -> void:
 	var stone := Sketch.new()
-	var order: Array = runs.duplicate()  # the far ones first
+	var order: Array = _runs.duplicate()  # the far ones first
 	order.sort_custom(func(a: PackedVector2Array, b: PackedVector2Array) -> bool: return a[a.size() / 2].y < b[b.size() / 2].y)
 	for run: PackedVector2Array in order:
 		_draw_wall(stone, run)
@@ -44,24 +49,27 @@ func setup(runs: Array) -> void:
 	var wall := MeshInstance2D.new()
 	wall.mesh = stone.mesh()
 	add_child(wall)
+	_add_lights(TALL)
+
+
+func _add_lights(tall: float) -> void:
 	var light := Sketch.new()
-	for run: PackedVector2Array in runs:
+	for run: PackedVector2Array in _runs:
 		var top := PackedVector2Array()
 		for p: Vector2 in run:
-			top.append(p - Vector2(0, TALL))
+			top.append(p - Vector2(0, tall))
 		light.line(top, 3.0, Color.WHITE, false, 1.0)
 		light.line(top, 3.0, Color(1, 1, 1, 0.28), false, 16.0)
 	_light.mesh = light.mesh()
 	add_child(_light)
 	for near: Vector2 in BEACONS:
 		var beacon: Sprite2D = Art.light_sprite(Art.GLOW)
-		beacon.position = _nearest(near) - Vector2(0, TALL + 8)
+		beacon.position = _nearest(near) - Vector2(0, tall + 8)
 		beacon.scale = Vector2.ONE * 1.8
 		beacon.modulate = Palette.DANGER
 		beacon.visible = false
 		add_child(beacon)
 		_beacons.append(beacon)
-	_paint()
 
 
 func _nearest(to: Vector2) -> Vector2:
