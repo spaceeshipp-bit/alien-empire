@@ -234,6 +234,8 @@ static func _end(e: RefCounted, id: String, war: Dictionary, now: int, fell: boo
 		for guild: String in war["damage"].keys():
 			war["damage"][guild] = int(war["damage"][guild]) * (FULL - int(rules["mends_bp"])) / FULL
 	_spoils(e, id, war, from, sides)
+	if e._s["war_pick"] == id:  # our guildmates go to the next war when the player says so
+		e._s["war_pick"] = ""
 	war["state"] = "quiet"
 	war["fighting"] = []
 	war["window"] = 0
@@ -507,11 +509,12 @@ static func _muster(e: RefCounted, site: Dictionary) -> void:
 			e.Rivals._hire(e, site, unit, batch * int(site["mix"][unit]) / 100 / int(e._units[unit]["supply"]))
 
 
-## Whether a rival's guild has it at a window that is open or a few hours away: then it does nothing else.
+## Whether a colony's guild has it at a window that is open or a few hours away: then it does nothing else.
 static func called(e: RefCounted, site: Dictionary, now: int) -> bool:
+	var guild: String = e.Guilds.of(e, site["owner"])
 	for id: String in CITADELS:
 		var war: Dictionary = of(e, id)
-		if war["state"] in ["announced", "between", "open"] and now >= int(war["opens_at"]) - 4 * HOUR and (war["ruler"] == site.get("guild", "") or war["fighting"].has(site.get("guild", ""))):
+		if war["state"] in ["announced", "between", "open"] and now >= int(war["opens_at"]) - 4 * HOUR and (war["ruler"] == guild or war["fighting"].has(guild) or (guild == OURS and e._s["war_pick"] == id)):
 			return true
 	return false
 

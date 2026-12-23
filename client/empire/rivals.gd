@@ -160,7 +160,7 @@ static func act(e: RefCounted, site: Dictionary, now: int) -> void:
 	if site["temper"] == "wildcard" and int(site["next_mood"]) <= now:
 		site["next_mood"] = now + int(rules["wildcard_switch_s"])
 		site["mood"] = _temper(e)
-	if not _march_of(e, id).is_empty() or (site["kind"] == "rival" and site["plan"] == "" and e.Wars.called(e, site, now)):
+	if not _march_of(e, id).is_empty() or (site["plan"] == "" and e.Wars.called(e, site, now)):
 		return
 	if site["kind"] == "guild":
 		_guild_act(e, site, id)

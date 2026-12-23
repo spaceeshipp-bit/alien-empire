@@ -1,5 +1,5 @@
 {
- "config_hash": "2853a55abb56b6e4ea6b5148df04b6e5d3684ebed7734ff1cc80ec7d50e9eadf",
+ "config_hash": "77199ddc3c6de5ed901b2159a2bb162777f40332b36df6a620943b8c752267d9",
  "data": {
   "counters": {
    "counters": {
@@ -686,7 +686,7 @@
     "deposit_respawn_s": 1800,
     "deposits": 42,
     "guild_tiles": 16,
-    "guildmates": 6,
+    "guildmates": 7,
     "height": 240,
     "home_from_edge": 31,
     "hunts_per_tier": 8,
