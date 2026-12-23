@@ -268,6 +268,7 @@
     "ai_field_raids_per_day": 24,
     "overrun_rest_s": 21600,
     "integrity_per_hour": 10,
+    "away_loot_max_h": 6,
     "gatherer_loss_max_bp": 6000
   },
   "march": {
