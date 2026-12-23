@@ -415,7 +415,7 @@
   "lab": {
     "levels": 10,
     "lab_per_level": 2,
-    "bp_per_level": 100,
+    "bp_by_level": [ 250, 200, 150, 100, 100, 50, 50, 50, 25, 25 ],
     "time_first_s": 14400,
     "cost_first": { "alloy": 1267, "energy": 845 },
     "growth_bp": 13500,

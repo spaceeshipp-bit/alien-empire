@@ -1,5 +1,5 @@
 {
- "config_hash": "966da0251170d1e24a82750af86e9f0ae30046757ad05dcb3048b48bbb761c04",
+ "config_hash": "2ec6c346251145830f7c384a6559a531e3797bdb184b7b9215c69906b65645d7",
  "data": {
   "counters": {
    "counters": {
@@ -642,7 +642,18 @@
     "speedup_per_level_s": 200
    },
    "lab": {
-    "bp_per_level": 100,
+    "bp_by_level": [
+     250,
+     200,
+     150,
+     100,
+     100,
+     50,
+     50,
+     50,
+     25,
+     25
+    ],
     "cost_first": {
      "alloy": 1267,
      "energy": 845
