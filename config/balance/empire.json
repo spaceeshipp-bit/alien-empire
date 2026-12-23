@@ -83,6 +83,13 @@
       "build_s": 3600,
       "max_count": 1,
       "unlock_nexus": 4
+    },
+    {
+      "id": "research_lab",
+      "cost": { "alloy": 400, "energy": 300, "glass": 0 },
+      "build_s": 2000,
+      "max_count": 1,
+      "unlock_nexus": 2
     }
   ],
   "start": {
@@ -381,6 +388,44 @@
         "reward": { "alloy": 0, "energy": 0, "glass": 0 },
         "speedup_per_level_s": 900
       }
+    ]
+  },
+  "lab": {
+    "levels": 10,
+    "lab_per_level": 2,
+    "bp_per_level": 100,
+    "time_first_s": 14400,
+    "cost_first": { "alloy": 1267, "energy": 845 },
+    "growth_bp": 13500,
+    "speed_per_lab_level_bp": 200,
+    "rival_share_bp": 7000,
+    "weapons": [
+      {
+        "id": "light_weapons",
+        "units": [ "trooper_squad", "hornet_gunship" ]
+      },
+      {
+        "id": "tech_weapons",
+        "units": [ "ghost_infiltrator", "aegis_walker" ]
+      },
+      {
+        "id": "heavy_weapons",
+        "units": [ "bulwark_mech", "breacher_titan" ]
+      }
+    ],
+    "nodes": [
+      { "id": "light_weapons", "branch": "weapons" },
+      { "id": "tech_weapons", "branch": "weapons" },
+      { "id": "heavy_weapons", "branch": "weapons" },
+      { "id": "garrison", "branch": "defense" },
+      { "id": "towers", "branch": "defense" },
+      { "id": "walls", "branch": "defense" },
+      { "id": "carry", "branch": "raid" },
+      { "id": "march_speed", "branch": "raid" },
+      { "id": "field_care", "branch": "raid" },
+      { "id": "production", "branch": "economy" },
+      { "id": "build_speed", "branch": "economy" },
+      { "id": "storage", "branch": "economy" }
     ]
   },
   "wars": {

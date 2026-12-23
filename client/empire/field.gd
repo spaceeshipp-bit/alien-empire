@@ -94,14 +94,14 @@ static func fight(e: RefCounted, march: Dictionary, now: int) -> void:
 		for stack: Dictionary in stacks[i]:
 			if int(stack["left"]) < int(stack["count"]):
 				fallen[stack["id"]] = int(stack["count"]) - int(stack["left"])
-		hurt.append(e._wounded_of(fallen, e._c["fight"]["attacker_wounded_bp"]))
+		hurt.append(e._wounded_of(fallen, e._lives_bp(sides[i]["owner"], e._c["fight"]["attacker_wounded_bp"])))
 		sides[i]["army"] = e._minus(sides[i]["army"], fallen)
 		sides[i]["wounded"] = e._plus(sides[i]["wounded"], hurt[i])
 		if i == 1 and target["owner"] == HOME:
 			dead = e._minus(fallen, hurt[i])
 	var loot: Dictionary = {}
 	if result["won"]:
-		loot = e._fit(e._scale(target["load"], int(e._c["fairness"]["gatherer_loss_max_bp"]) * (e._taper("raids") if convoy else FULL) / FULL), e._carry_of(march["army"], e._owner_level(march["owner"])))
+		loot = e._fit(e._scale(target["load"], int(e._c["fairness"]["gatherer_loss_max_bp"]) * (e._taper("raids") if convoy else FULL) / FULL), e._carry_of(march["army"], e._owner_level(march["owner"]), march["owner"]))
 		target["load"] = e._minus(target["load"], loot)
 		march["load"] = e._plus(march["load"], loot)
 		if target["phase"] == "out":
