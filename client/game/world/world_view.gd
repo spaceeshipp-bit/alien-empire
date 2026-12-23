@@ -1,19 +1,11 @@
-extends Node2D
-## The sector map itself (D-048): ground, sites, and armies on the way, under one
-## camera. One finger drags, two pinch, a tap goes to pick_at(). It only shows
-## what it's handed and reports taps; scenes/world.gd holds the rules and the panels.
-
-signal tapped(at: Vector2)
-signal site_tapped(site_id: String)
-signal march_tapped(march_id: Variant)
-signal battle_tapped(report_id: String)
-signal ground_tapped(tile: Vector2i)
+extends "res://game/world/map_base.gd"
+## The old look of the map (D-048), in the Developer menu until a phone has proved the new one
+## (game/region/region_view.gd). One finger drags, two pinch, a tap goes to pick_at(). It only
+## shows what it's handed and reports taps; scenes/world.gd holds the rules and the panels.
 
 const Palette := preload("res://art/palette.gd")
 const Abyss := preload("res://game/world/abyss.gd")
 const WorldGround := preload("res://game/world/world_ground.gd")
-const WorldArt := preload("res://game/world/world_art.gd")
-const WorldText := preload("res://game/world/world_text.gd")
 const SiteMark := preload("res://game/world/site_mark.gd")
 const MarchLines := preload("res://game/world/march_lines.gd")
 const MarchMark := preload("res://game/world/march_mark.gd")
@@ -29,16 +21,9 @@ const SLIP := 18.0
 const TAP_REACH := 44.0  # how near a site or an army a tap must be, in screen pixels
 const GLIDE := 5.0  # how fast a flick dies down
 
-var config: RefCounted
 var zoom: float = ZOOM_START
 var center := Vector2.ZERO  # the middle of the screen, in map pixels
-var sites: Dictionary = {}  # id -> site
-var owners: Dictionary = {}  # site id of a base -> "yours", "guild" or "rival"
-var home_id: String = ""
-## Ids of armies on their way to attack you.
-var incoming: Array = []
 var _size := Vector2.ONE  # the map, in pixels at zoom 1
-var _marches: Array = []
 var _abyss := Abyss.new()
 var _board := Node2D.new()
 var _ground := WorldGround.new()
@@ -81,14 +66,7 @@ func setup(unit_config: RefCounted, map: Dictionary) -> void:
 
 
 func show_sites(map: Dictionary) -> void:
-	sites.clear()
-	owners.clear()
-	for site: Dictionary in map["sites"]:
-		sites[String(site["id"])] = site
-		if site["kind"] in ["home", "guild", "rival"]:
-			owners[String(site["id"])] = WorldArt.whose_site(site, owners)
-			if site["kind"] == "home":
-				home_id = site["id"]
+	_take_sites(map)
 	for id: String in _marks.keys():
 		if not sites.has(id):
 			_marks[id].queue_free()
@@ -104,21 +82,12 @@ func show_sites(map: Dictionary) -> void:
 
 ## marches: what the empire returns. now: whole seconds.
 func show_marches(marches: Array, now: int) -> void:
-	_marches = marches
-	incoming.clear()
-	var mine: Dictionary = {}  # tiles where your armies stand
-	for march: Dictionary in marches:
-		if whose_march(march) == WorldArt.YOURS and march["phase"] == "busy":
-			mine[Vector2i(int(march["to"][0]), int(march["to"][1]))] = true
+	_take_marches(marches)
 	var seen: Dictionary = {}
 	for march: Dictionary in marches:
 		var id: Variant = march["id"]
 		seen[id] = true
 		var whose: String = whose_march(march)
-		var to: String = march.get("to_site", "")
-		if whose == WorldArt.RIVAL and march["order"] == "attack" and march["phase"] == "out":
-			if to == home_id or sites.has(to) and site_owner(to) == WorldArt.YOURS or mine.has(Vector2i(int(march["to"][0]), int(march["to"][1]))):
-				incoming.append(id)
 		if not _movers.has(id):
 			_movers[id] = MarchMark.new()
 			_march_layer.add_child(_movers[id])
@@ -195,22 +164,6 @@ func _mark_fight(id: String, on: bool) -> void:
 		_marks[id].fighting = on
 
 
-func whose_march(march: Dictionary) -> String:
-	var owner_id: String = str(march["owner"])
-	return owners.get(owner_id, WorldArt.YOURS if owner_id in ["", "you", "player"] else WorldArt.RIVAL)
-
-
-func site_owner(id: String) -> String:
-	return WorldArt.whose_site(sites[id], owners) if sites.has(id) else ""
-
-
-func find_march(id: Variant) -> Dictionary:
-	for one: Dictionary in _marches:
-		if one["id"] == id:
-			return one
-	return {}
-
-
 ## Where an army is, in map pixels.
 func where(march: Dictionary, clock: float) -> Vector2:
 	if march["phase"] == "busy":
@@ -225,6 +178,11 @@ func _start(march: Dictionary) -> Vector2:
 
 func _target(march: Dictionary) -> Vector2:
 	return (Vector2(float(march["to"][0]), float(march["to"][1])) + Vector2(0.5, 0.5)) * TILE
+
+
+## The middle of a tile, in map pixels.
+func spot_at(tile: Vector2i) -> Vector2:
+	return (Vector2(tile) + Vector2(0.5, 0.5)) * TILE
 
 
 func spot_of(site_id: String) -> Vector2:
@@ -284,6 +242,11 @@ func _brackets(at: Vector2, reach: float, color: Color) -> void:
 
 func to_screen(map_px: Vector2) -> Vector2:
 	return (map_px - center) * zoom + get_viewport_rect().size / 2.0
+
+
+## Where an arrow to a spot should point.
+func sign_at(spot: Vector2) -> Vector2:
+	return to_screen(spot)
 
 
 func to_map(screen: Vector2) -> Vector2:

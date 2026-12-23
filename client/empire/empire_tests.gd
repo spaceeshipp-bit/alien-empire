@@ -34,8 +34,10 @@ static func run(expect: Callable) -> void:
 	_convoys(expect)
 	_goals(expect)
 	_guilds(expect)
+	_lab(expect)
 	_wars(expect)
 	_siege_report(expect)
+	_ambush_odds(expect)
 	_random_player(expect)
 	_world_roads(expect)
 	_gates(expect)
@@ -87,6 +89,7 @@ static func _quiet(e: RefCounted) -> void:
 			e._s["sites"][id]["next_act"] = NOW + 1000 * DAY
 	e._s["marches"] = {}
 	e._s["next_spawn"] = NOW + 1000 * DAY
+	e._c["fairness"]["away_loss_max_h"] = 1000000  # a night is tested by itself
 	e._index.rebuild(e._s)
 
 
@@ -541,7 +544,7 @@ static func _raids(expect: Callable) -> void:
 		expect.call(Empire.WHYS.has(reason["key"]), true, "a known reason: %s" % reason["key"])
 	var lost: Dictionary = report["sides"]["you"]["bulwark_mech"]
 	expect.call(int(lost["wounded"]), (int(lost["lost"]) * 8 + 5) / 10, "80% of our fallen are wounded")
-	var carry: int = e._carry_of({"bulwark_mech": 7 - int(lost["lost"])}, 4)
+	var carry: int = e._carry_of({"bulwark_mech": 7 - int(lost["lost"])}, 4, "home")
 	var loot: int = int(report["loot"].get("alloy", 0)) + int(report["loot"].get("energy", 0))
 	expect.call(loot > 0 and loot <= carry, true, "loot fits what survivors carry")
 	expect.call(e._integrity(rival, e.clock()), 60, "a Total breach costs 40 Integrity")
@@ -592,10 +595,11 @@ static func _raids(expect: Callable) -> void:
 	# All the raids of one absence take a few hours of production at most; the count starts again when the player does something.
 	e = _grown(12)
 	_quiet(e)
+	e._c["fairness"]["away_loss_max_h"] = 8
 	e._s["protected_until"] = NOW
 	for unit: String in e._units:
 		e._s["units"][unit]["home"] = 0
-	var most: int = (int(e.resources()["alloy"]["per_hour"]) + int(e.resources()["energy"]["per_hour"])) * int(e._c["fairness"]["away_loot_max_h"])
+	var most: int = (int(e.resources()["alloy"]["per_hour"]) + int(e.resources()["energy"]["per_hour"])) * int(e._c["fairness"]["away_loss_max_h"])
 	var march: Dictionary = {"owner": _site(e, "rival")["id"], "army": {"trooper_squad": 9000}}
 	e._site(march["owner"])["level"] = 12
 	for resource: String in e.RAIDED:
@@ -605,6 +609,10 @@ static func _raids(expect: Callable) -> void:
 	expect.call(taken <= most and taken >= most - 2, true, "a night's raids together take no more than that")
 	e.recall("")
 	expect.call(e._sum(e._loot(march, "home", "total", false, NOW)) >= most - 2, true, "a player who is back can lose again")
+
+	expect.call([e._spared(), e.Rivals._may_touch_player(e, e._site(march["owner"]), NOW)], [false, true], "nobody is spared while they play")
+	e._s["invasion"]["acted_at"] = NOW - 2 * HOUR
+	expect.call([e._spared(), e.Rivals._may_touch_player(e, e._site(march["owner"]), NOW)], [true, false], "but nobody new comes for one who is away and has lost that much")
 
 	# The same army fights better for a warned defender.
 	var plain: int = _defense(false)
@@ -827,7 +835,7 @@ static func _wrecks(expect: Callable) -> void:
 	var early: int = _site(e, "wreck")["stripped"]["alloy"]
 	e.advance(from + 2400)
 	var later: int = _site(e, "wreck")["stripped"]["alloy"]
-	expect.call([early > 0, later >= early * 39 / 10 or later == e._carry_of({"trooper_squad": 25}, 6)], [true, true], "twice the time pays four times as much, up to the carry")
+	expect.call([early > 0, later >= early * 39 / 10 or later == e._carry_of({"trooper_squad": 25}, 6, "home")], [true, true], "twice the time pays four times as much, up to the carry")
 	e.recall(e.marches()[0]["id"])
 	expect.call([e.marches()[0]["load"].get("alloy", 0) > 0, _site(e, "wreck")["owner"]], [true, ""], "it leaves with what it has, and the piece is free")
 	e.advance(int(hull["closes_at"]))
@@ -883,6 +891,27 @@ static func _convoys(expect: Callable) -> void:
 	expect.call([e.reports()[0]["won"], e.reports()[0]["loot"]], [true, {"alloy": 300}], "and take most of it")
 
 
+## Four branches of three, one queue without a builder, and bonuses where they count.
+static func _lab(expect: Callable) -> void:
+	var e: RefCounted = _grown(6)
+	_quiet(e)
+	expect.call([e.lab()["nodes"].size(), e.research("walls"), e.research("tea")], [12, "locked", "unknown"], "no research without a lab")
+	e._s["buildings"].append({"id": "b_lab", "type": "research_lab", "level": 2, "slot": 17, "held": 0, "starts": 0, "ends": 0})
+	for resource: String in e.RAIDED:
+		e._s["res"][resource] = 400000 * HOUR
+	var before: Dictionary = {"attack": e._attack_stacks("home", {"trooper_squad": 1}, "", 0, false)[0]["attack_x100"], "make": e._per_hour("alloy"), "store": e._store("alloy"), "carry": e._carry_of({"trooper_squad": 100}, 6, "home"), "build": e._seconds_of("barracks", 6)}
+	var alloy: int = e.resources()["alloy"]["amount"]
+	expect.call([e.research("production"), e.research("walls"), alloy - int(e.resources()["alloy"]["amount"])], ["", "queue_busy", 1267], "one at a time, for a price")
+	expect.call(e.restore(JSON.parse_string(JSON.stringify(e.save())), e.clock()), "", "saved with the queue running")
+	var events: Array = e.advance(int(e.lab()["ends"]))
+	expect.call([_kinds(events).has("researched"), e.lab()["ends"], e.research("production")], [true, 0, "lab_level"], "done, and the next level needs a better lab")
+	for node: Dictionary in e.lab()["nodes"]:
+		e._s["lab"]["levels"][node["id"]] = 5
+	expect.call([(e._per_hour("alloy") * 100 + 99) / int(before["make"]), (e._store("alloy") * 100 + 99) / int(before["store"]), (e._carry_of({"trooper_squad": 100}, 6, "home") * 100 + 99) / int(before["carry"])], [105, 105, 105], "5% each")
+	expect.call([int(e._attack_stacks("home", {"trooper_squad": 1}, "", 0, false)[0]["attack_x100"]) > int(before["attack"]), e._seconds_of("barracks", 6) < int(before["build"]), e._stand("home", "towers"), e._lives_bp("home", 5000)], [true, true, 10500, 5500], "attack, build time, defense and the hospital's share")
+	expect.call(e.Lab.bonus(e, _site(e, "rival")["id"], "towers") > 0, true, "rivals have research too")
+
+
 ## Rivals belong to guilds of equal size and leave each other alone.
 static func _guilds(expect: Callable) -> void:
 	var e: RefCounted = _game()
@@ -910,6 +939,23 @@ static func _guilds(expect: Callable) -> void:
 	expect.call([e.fortify(camp["id"]), before - int(e.resources()["alloy"]["amount"]), e.fortify_cost(camp["id"])["steps"]], ["", cost, 1], "one step")
 	e._s["res"]["alloy"] = 1000000 * HOUR
 	expect.call([e.fortify(camp["id"]), e.fortify(camp["id"]), e.fortify(camp["id"])], ["", "", "max_level"], "three at most")
+
+
+## What we know of a march says how an ambush would go.
+static func _ambush_odds(expect: Callable) -> void:
+	var e: RefCounted = _grown(6)
+	_quiet(e)
+	e._s["units"]["trooper_squad"]["home"] = 60
+	var rival: String = _site(e, "rival")["id"]
+	var theirs: Dictionary = e._depart(rival, "attack", e._spot("home"), "home", {"trooper_squad": 15}, "", {"arrives": NOW + 2 * HOUR})
+	for building: Dictionary in e._s["buildings"]:
+		if building["type"] == "watchtower":
+			building["level"] = 1
+	expect.call(e.preview("ambush", theirs["id"], {"trooper_squad": 30})["odds_bp"], -1, "nobody knows what's coming")
+	for building: Dictionary in e._s["buildings"]:
+		if building["type"] == "watchtower":
+			building["level"] = 6
+	expect.call([e.preview("ambush", theirs["id"], {"trooper_squad": 40})["odds_bp"] > 10000, e.preview("ambush", theirs["id"], {"trooper_squad": 4})["odds_bp"] < 10000], [true, true], "a good Watchtower tells")
 
 
 ## In a line with guildmates, the report has the line's losses in its rows and ours apart.

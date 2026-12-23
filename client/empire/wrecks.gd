@@ -105,7 +105,7 @@ static func pay(e: RefCounted, site: Dictionary, seconds: int) -> Dictionary:
 
 
 static func stripped(e: RefCounted, march: Dictionary, now: int) -> Dictionary:
-	var room: int = maxi(e._carry_of(march["army"], e._owner_level(march["owner"])) - e._sum(march["load"]), 0)
+	var room: int = maxi(e._carry_of(march["army"], e._owner_level(march["owner"]), march["owner"]) - e._sum(march["load"]), 0)
 	var got: Dictionary = pay(e, e._site(march["to_site"]), clampi(now - int(march["starts"]), 0, int(e._c["wrecks"]["open_s"])))
 	return e._fit(got, room)
 

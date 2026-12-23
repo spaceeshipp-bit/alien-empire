@@ -234,6 +234,8 @@ static func _end(e: RefCounted, id: String, war: Dictionary, now: int, fell: boo
 		for guild: String in war["damage"].keys():
 			war["damage"][guild] = int(war["damage"][guild]) * (FULL - int(rules["mends_bp"])) / FULL
 	_spoils(e, id, war, from, sides)
+	if e._s["war_pick"] == id:  # our guildmates go to the next war when the player says so
+		e._s["war_pick"] = ""
 	war["state"] = "quiet"
 	war["fighting"] = []
 	war["window"] = 0
@@ -327,7 +329,7 @@ static func _assault(e: RefCounted, id: String, war: Dictionary, guild: String, 
 				defenders.append(e._unit_stack(alien, war["units"][alien], power, power))
 	else:
 		for march: Dictionary in _garrison(e, id):  # no voice here: ruling doesn't help to keep it
-			var stand: int = FULL + e._pool(e._note(march["owner"], "defense_bp") + e._gates_of(march["owner"]) * int(e._c["gates"]["defense_bp_each"]))
+			var stand: int = FULL + e._pool(e._note(march["owner"], "defense_bp") + e._gates_of(march["owner"]) * int(e._c["gates"]["defense_bp_each"]) + e.Lab.bonus(e, march["owner"], "garrison"))
 			var stacks: Array = []
 			for unit: String in march["army"]:
 				stacks.append(e._unit_stack(unit, march["army"][unit], stand, FULL, e._owner_level(march["owner"])))
@@ -355,7 +357,7 @@ static func _assault(e: RefCounted, id: String, war: Dictionary, guild: String, 
 	for side: Array in [by, held]:
 		for pair: Array in side:
 			var fallen: Dictionary = _fallen(pair[1])
-			var saved: Dictionary = e._wounded_of(fallen, rules["wounded_bp"])
+			var saved: Dictionary = e._wounded_of(fallen, e._lives_bp(pair[0]["owner"], rules["wounded_bp"]))
 			pair[0]["army"] = e._minus(pair[0]["army"], fallen)
 			pair[0]["wounded"] = e._plus(pair[0]["wounded"], saved)
 			if (guild if side == by else war["ruler"]) == OURS:
@@ -507,11 +509,12 @@ static func _muster(e: RefCounted, site: Dictionary) -> void:
 			e.Rivals._hire(e, site, unit, batch * int(site["mix"][unit]) / 100 / int(e._units[unit]["supply"]))
 
 
-## Whether a rival's guild has it at a window that is open or a few hours away: then it does nothing else.
+## Whether a colony's guild has it at a window that is open or a few hours away: then it does nothing else.
 static func called(e: RefCounted, site: Dictionary, now: int) -> bool:
+	var guild: String = e.Guilds.of(e, site["owner"])
 	for id: String in CITADELS:
 		var war: Dictionary = of(e, id)
-		if war["state"] in ["announced", "between", "open"] and now >= int(war["opens_at"]) - 4 * HOUR and (war["ruler"] == site.get("guild", "") or war["fighting"].has(site.get("guild", ""))):
+		if war["state"] in ["announced", "between", "open"] and now >= int(war["opens_at"]) - 4 * HOUR and (war["ruler"] == guild or war["fighting"].has(guild) or (guild == OURS and e._s["war_pick"] == id)):
 			return true
 	return false
 

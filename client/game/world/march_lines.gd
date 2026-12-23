@@ -63,6 +63,9 @@ func _draw_line(march: Dictionary, part: PackedVector2Array) -> void:
 		"attack":
 			draw_line(a, b, color, 4.0 * px)
 			_strokes(_chevrons(a, b, along, side, 40.0, 8.0, from), color.lightened(0.35), 3.0 * px)
+		"ambush":
+			_strokes(_dashes(a, b, along, 24.0 * px, 16.0 * px, 0.0, from), color, 4.0 * px)
+			_strokes(_chevrons(a, b, along, side, 40.0, 8.0, from), color.lightened(0.35), 3.0 * px)
 		"reinforce":
 			draw_line(a + side * 4.5, b + side * 4.5, color, 3.0 * px)
 			draw_line(a - side * 4.5, b - side * 4.5, color, 3.0 * px)

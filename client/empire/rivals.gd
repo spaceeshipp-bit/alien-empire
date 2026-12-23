@@ -160,7 +160,7 @@ static func act(e: RefCounted, site: Dictionary, now: int) -> void:
 	if site["temper"] == "wildcard" and int(site["next_mood"]) <= now:
 		site["next_mood"] = now + int(rules["wildcard_switch_s"])
 		site["mood"] = _temper(e)
-	if not _march_of(e, id).is_empty() or (site["kind"] == "rival" and site["plan"] == "" and e.Wars.called(e, site, now)):
+	if not _march_of(e, id).is_empty() or (site["plan"] == "" and e.Wars.called(e, site, now)):
 		return
 	if site["kind"] == "guild":
 		_guild_act(e, site, id)
@@ -381,7 +381,7 @@ static func _raids_today(e: RefCounted, now: int, on_base: bool) -> int:
 
 ## New players are left alone, on the map as well as at home, and nobody much stronger comes.
 static func _may_touch_player(e: RefCounted, site: Dictionary, now: int) -> bool:
-	return int(e._s["protected_until"]) <= now and int(site["level"]) - e.nexus() < int(e._c["fairness"]["stronger_by_levels"])
+	return int(e._s["protected_until"]) <= now and not e._spared() and int(site["level"]) - e.nexus() < int(e._c["fairness"]["stronger_by_levels"])
 
 
 ## The rules every raid on the player follows, and the build prompt's daily limit on the computer's.

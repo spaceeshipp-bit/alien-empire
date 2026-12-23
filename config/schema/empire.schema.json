@@ -26,6 +26,7 @@
     "invasions",
     "wrecks",
     "goals",
+    "lab",
     "wars",
     "guilds",
     "walls",
@@ -818,7 +819,7 @@
         "ai_field_raids_per_day",
         "overrun_rest_s",
         "integrity_per_hour",
-        "away_loot_max_h",
+        "away_loss_max_h",
         "gatherer_loss_max_bp"
       ],
       "properties": {
@@ -880,7 +881,7 @@
           "minimum": 0,
           "maximum": 1000000
         },
-        "away_loot_max_h": {
+        "away_loss_max_h": {
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
@@ -1457,6 +1458,120 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 31536000
+              }
+            }
+          }
+        }
+      }
+    },
+    "lab": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "levels",
+        "lab_per_level",
+        "bp_per_level",
+        "time_first_s",
+        "cost_first",
+        "growth_bp",
+        "speed_per_lab_level_bp",
+        "rival_share_bp",
+        "weapons",
+        "nodes"
+      ],
+      "properties": {
+        "levels": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "lab_per_level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "bp_per_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "time_first_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
+        },
+        "cost_first": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "alloy",
+            "energy"
+          ],
+          "properties": {
+            "alloy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "energy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        },
+        "growth_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "speed_per_lab_level_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "rival_share_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
+        },
+        "weapons": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "units"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "units": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "items": {
+                  "$ref": "common.schema.json#/$defs/id"
+                }
+              }
+            }
+          }
+        },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "branch"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "branch": {
+                "$ref": "common.schema.json#/$defs/id"
               }
             }
           }

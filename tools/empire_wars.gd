@@ -1,7 +1,7 @@
 extends SceneTree
 ## The war for the two thrones without a player: who takes them, when, and how long they keep them.
 ##
-##   godot --headless --path client -s "$PWD/tools/empire_wars.gd" -- [days=60] [seeds=3] [seed=1] [verbose=0]
+##   godot --headless --path client -s "$PWD/tools/empire_wars.gd" -- [days=60] [seeds=3] [seed=1] [ours=0] [verbose=0]
 
 const Empire := preload("res://empire/empire.gd")
 const START := 1800000000
@@ -9,17 +9,18 @@ const DAY := 86400
 
 
 func _init() -> void:
-	var args: Dictionary = {"days": 60, "seeds": 3, "seed": 1, "verbose": 0}
+	var args: Dictionary = {"days": 60, "seeds": 3, "seed": 1, "ours": 0, "verbose": 0}
 	for arg: String in OS.get_cmdline_user_args():
 		var parts: PackedStringArray = arg.split("=")
 		if parts.size() == 2 and args.has(parts[0]):
 			args[parts[0]] = int(parts[1])
 	for seed: int in range(int(args["seed"]), int(args["seed"]) + int(args["seeds"])):
-		_watch(seed, args["days"], int(args["verbose"]) == 1)
+		_watch(seed, args["days"], int(args["verbose"]) == 1, int(args["ours"]) == 1)
 	quit()
 
 
-func _watch(seed: int, days: int, verbose: bool) -> void:
+## With ours, our guildmates are sent to every war, but the player does nothing else.
+func _watch(seed: int, days: int, verbose: bool, ours: bool) -> void:
 	var e: RefCounted = Empire.new()
 	e.new_game({}, seed, START)
 	var wars: int = 0
@@ -28,6 +29,10 @@ func _watch(seed: int, days: int, verbose: bool) -> void:
 	var since: Dictionary = {}
 	print("\n== seed %d ==" % seed)
 	for hour in days * 24:
+		if ours:
+			for throne: Dictionary in e.thrones():
+				if throne["state"] in ["announced", "between", "open"] and e._s["war_pick"] == "":
+					e._s["war_pick"] = throne["id"]
 		for event: Dictionary in e.advance(START + (hour + 1) * 3600):
 			var day: float = float(int(event["at"]) - START) / DAY
 			match String(event["kind"]):
@@ -44,4 +49,5 @@ func _watch(seed: int, days: int, verbose: bool) -> void:
 						print("   day %.1f: %s window %d closed, wall %d, %s" % [day, event["throne"], event["window"], event["wall"], e.thrones().filter(func(row: Dictionary) -> bool: return row["id"] == event["throne"])[0]["sides"].map(func(side: Dictionary) -> String: return "%s %d" % [side["guild"], side["damage"]])])
 		for throne: Dictionary in e.thrones():
 			ruled[throne["ruler"]] = int(ruled.get(throne["ruler"], 0)) + (1 if hour >= 21 * 24 else 0)
+	print("guilds: %s" % [e.guilds().map(func(row: Dictionary) -> String: return "%s %d colonies, supply %d" % [row["id"], row["members"], row["supply"]])])
 	print("%d wars, %d of them kept by the ruler; hours ruled from day 21 (two thrones, %d in all): %s; levels %s" % [wars, kept, 2 * (days - 21) * 24, ruled, e.guilds().map(func(row: Dictionary) -> int: return row["level"])])

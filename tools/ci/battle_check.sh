@@ -115,6 +115,10 @@ python3 -c 'import json, sys
 spec = json.load(open(sys.argv[1]))["spec"]
 used = [c for c in spec["commands"] if c["type"] == "ability"]
 sys.exit(0 if spec["rift"]["difficulty_bp"] > 10000 and used else "error: the Rift battle should have its difficulty and an ability used")' "$out/client.json"
+
+# Every order of the map by touch: scout, attack, gather, reinforce, camp, hold and recall.
+mkdir -p build/battle-check/tap_map
+touch_run 400 tap_map --shots "$root/build/battle-check/tap_map"
 echo "RESULT: PASS (${#stages[@]} stage(s), every base, and a battle and a raid played by touch: each replays to the same hash; and the empire game played by touch)"
 
 if [ -n "$video" ]; then

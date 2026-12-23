@@ -28,6 +28,8 @@ var _rift_free_at: int = 0
 var _playing_until: int = 0
 var _raids: Dictionary = {}
 var _threats: Dictionary = {}  # hostile marches seen, by id
+var _absence: int = 0  # the most one absence cost, loot and dead, in tenths of an hour of production
+var _ambushes: Array = [0, 0]  # won, lost
 var _hits: Array = []  # fights at the base: [second, fell, looted, production in an hour, strength of theirs in % of ours]
 var _met: Array = [0, 0]  # threats to the base, and to what the player has out there, while playing
 
@@ -52,6 +54,8 @@ func _play(seed: int, days: int, active: int) -> void:
 	_threats = {}
 	_met = [0, 0]
 	_hits = []
+	_absence = 0
+	_ambushes = [0, 0]
 	_rift_free_at = 300
 	_playing_until = 0
 	print("\n== seed %d ==" % seed)
@@ -115,7 +119,10 @@ func _day(day: int, sittings: Array, from: int, before: Dictionary) -> void:
 
 
 func _visit(t: int) -> void:
-	for event: Dictionary in _e.advance(START + t):
+	var events: Array = _e.advance(START + t)
+	if _e.clock() - int(_e._s["invasion"]["acted_at"]) > HOUR:
+		_absence = maxi(_absence, int(_e._s.get("lost_away", 0)) * 10 / maxi(_e._per_hour("alloy") + _e._per_hour("energy"), 1))
+	for event: Dictionary in events:
 		if event["kind"] == "built":
 			_built.append([int(event["at"]) - START, event["type"], event["level"]])
 		elif event["kind"] == "battle":
@@ -128,6 +135,8 @@ func _visit(t: int) -> void:
 						for resource: String in _e.RAIDED:
 							hour += int(_e.resources()[resource]["per_hour"])
 						_hits.append([int(event["at"]) - START, not event["won"], int(report["loot"].get("alloy", 0)) + int(report["loot"].get("energy", 0)), hour, int(report["strength"]["them"]) * 100 / maxi(int(report["strength"]["you"]), 1)])
+			if event["attacking"] and kind == "march":
+				_ambushes[0 if event["won"] else 1] += 1
 			if event["attacking"]:
 				_raids["won" if event["won"] else "lost"] += 1
 			elif kind != "home":
@@ -164,6 +173,7 @@ func _visit(t: int) -> void:
 		_did(t, "heal")
 	if not weak and _e.resources()["alloy"]["amount"] >= 250:
 		_train(t)
+	_research(t)
 	_rift(t)
 	_march(t)
 
@@ -190,6 +200,7 @@ func _base_raids(days: int, active: int) -> void:
 				night += int(hit[2]) * 10 / maxi(int(hit[3]), 1)
 		worst = maxi(worst, night)
 	print("raids on the base: alone %d, fell %d; two marches %d, fell %d; awake %d, fell %d; away %d, fell %d; the worst night took %d.%d hours of production" % (count + awake + [worst / 10, worst % 10]))
+	print("the costliest absence, troops and all: %d.%d hours; ambushes won %d, lost %d" % [_absence / 10, _absence % 10, _ambushes[0], _ambushes[1]])
 	print("    their strength in %% of ours: %s" % str(_hits.map(func(hit: Array) -> int: return hit[4])))
 
 
@@ -197,9 +208,9 @@ func _base_raids(days: int, active: int) -> void:
 func _war(t: int, army: Dictionary) -> bool:
 	var thrones: Array = _e.thrones()
 	var ours: Array = thrones.filter(func(row: Dictionary) -> bool: return row["ruler"] == "ours")
-	for row: Dictionary in thrones:
-		if not (row["state"] in ["announced", "between", "open"]) or (not ours.is_empty() and row["ruler"] != "ours"):
-			continue
+	var on: Array = thrones.filter(func(row: Dictionary) -> bool: return row["state"] in ["announced", "between", "open"] and (ours.is_empty() or row["ruler"] == "ours"))
+	on.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["picked"] and not b["picked"])  # one war at a time, to its end
+	for row: Dictionary in on.slice(0, 1):
 		if row["ruler"] != "ours" and not row["picked"] and _e.pick_war(row["id"]) == "":
 			_did(t, "pick a war")
 			return true
@@ -227,7 +238,14 @@ func _answer(t: int) -> void:
 		_threats[march["id"]] = true
 		var at_base: bool = march["to_site"] == "home"
 		_met[0 if at_base else 1] += 1
-		if _e.send("ambush", march["id"], _army(80)) == "":
+		var army: Dictionary = {}
+		var best: int = 12000  # win with a fifth of the army left, or don't go
+		for other: Dictionary in [_army(80)] + _single(80):
+			var odds: int = _e.preview("ambush", march["id"], other)["odds_bp"]
+			if odds >= best:
+				best = odds + 1
+				army = other
+		if not army.is_empty() and _e.send("ambush", march["id"], army) == "":
 			_did(t, "ambush")
 		elif not at_base and int(march["at_stake"]["alloy"]) + int(march["at_stake"]["energy"]) > 200:
 			for mine: Dictionary in _e.marches():
@@ -387,6 +405,25 @@ func _army(share: int) -> Dictionary:
 			out[option["unit"]] = n
 			left -= n * int(option["supply"])
 	return out
+
+
+## The same share of each kind of troops alone: one may be the answer to what's coming.
+func _single(share: int) -> Array:
+	var out: Array = []
+	var all: Dictionary = _army(share)
+	for unit: String in all:
+		out.append({unit: all[unit]})
+	return out
+
+
+## The lowest node it can afford, so all four branches grow together.
+func _research(t: int) -> void:
+	var best: Dictionary = {}
+	for node: Dictionary in _e.lab()["nodes"]:
+		if node["blocked"] == "" and (best.is_empty() or int(node["level"]) < int(best["level"])):
+			best = node
+	if not best.is_empty() and _e.research(best["id"]) == "":
+		_did(t, "research")
 
 
 func _wins(army: Dictionary, site: Dictionary) -> bool:

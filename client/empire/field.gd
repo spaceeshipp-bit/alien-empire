@@ -66,6 +66,14 @@ static func at_stake(e: RefCounted, march: Dictionary) -> Dictionary:
 	return {"alloy": int(load.get("alloy", 0)), "energy": int(load.get("energy", 0)), "glass": int(load.get("glass", 0)), "troops": e._supply_of(target["army"]), "site": target["phase"] == "busy"}
 
 
+## The fight an ambush would be, by empire.gd's _odds(), or -1 when we don't know what that march is made of.
+static func odds(e: RefCounted, target: Dictionary, army: Dictionary, commander: String) -> int:
+	if target.is_empty() or army.is_empty() or not e._army_known(target):
+		return -1
+	return e._odds(e._attack_stacks(HOME, army, commander if e._s["commanders"].has(commander) else "", 0, e._grudge(HOME, target["owner"])),
+		e._attack_stacks(target["owner"], target["army"], target["commander"], 0, e._grudge(target["owner"], HOME)))
+
+
 ## They meet. The loser of a fight for cargo gives most of it up; an attack that is beaten turns home; one that wins goes on.
 static func fight(e: RefCounted, march: Dictionary, now: int) -> void:
 	var target: Dictionary = e._march(march["to_march"])
@@ -80,23 +88,28 @@ static func fight(e: RefCounted, march: Dictionary, now: int) -> void:
 		strength.append(maxi(e.Fight.strength(stacks[i]), 1))
 	var result: Dictionary = e.Fight.resolve(e._c["fight"], stacks[0], stacks[1])
 	var hurt: Array = []
+	var dead: Dictionary = {}
 	for i in 2:
 		var fallen: Dictionary = {}
 		for stack: Dictionary in stacks[i]:
 			if int(stack["left"]) < int(stack["count"]):
 				fallen[stack["id"]] = int(stack["count"]) - int(stack["left"])
-		hurt.append(e._wounded_of(fallen, e._c["fight"]["attacker_wounded_bp"]))
+		hurt.append(e._wounded_of(fallen, e._lives_bp(sides[i]["owner"], e._c["fight"]["attacker_wounded_bp"])))
 		sides[i]["army"] = e._minus(sides[i]["army"], fallen)
 		sides[i]["wounded"] = e._plus(sides[i]["wounded"], hurt[i])
+		if i == 1 and target["owner"] == HOME:
+			dead = e._minus(fallen, hurt[i])
 	var loot: Dictionary = {}
 	if result["won"]:
-		loot = e._fit(e._scale(target["load"], int(e._c["fairness"]["gatherer_loss_max_bp"]) * (e._taper("raids") if convoy else FULL) / FULL), e._carry_of(march["army"], e._owner_level(march["owner"])))
+		loot = e._fit(e._scale(target["load"], int(e._c["fairness"]["gatherer_loss_max_bp"]) * (e._taper("raids") if convoy else FULL) / FULL), e._carry_of(march["army"], e._owner_level(march["owner"]), march["owner"]))
 		target["load"] = e._minus(target["load"], loot)
 		march["load"] = e._plus(march["load"], loot)
 		if target["phase"] == "out":
 			target["to"] = place.duplicate()
 			target["to_site"] = ""
 			e._go_home(target)
+	if target["owner"] == HOME:
+		e._bleed(dead, e._sum(loot))
 	for i in 2:
 		if sides[1 - i]["owner"] != HOME and e._site(sides[1 - i]["owner"]).has("grudges"):
 			var grudges: Dictionary = e._site(sides[1 - i]["owner"])["grudges"]
