@@ -274,8 +274,8 @@
   "march": {
     "early_travel_bp": [ 5000, 5000, 7500 ],
     "base_s": 20,
-    "per_tile_s": 22,
-    "far_from_tiles": 10,
+    "per_tile_s": 14,
+    "far_from_tiles": 16,
     "per_far_tile_s": 12,
     "min_s": 60,
     "max_s": 7200,
@@ -286,7 +286,7 @@
     "watchtower_levels_per_scout": 4,
     "scout_energy": 15,
     "report_stale_s": 1800,
-    "camp_reach_tiles": 6,
+    "camp_reach_tiles": 8,
     "camp_speed_bp": 15000,
     "camp_s": 43200,
     "reinforce_s": 14400,
@@ -383,6 +383,54 @@
       }
     ]
   },
+  "wars": {
+    "first_s": 1814400,
+    "every_s": 604800,
+    "apart_s": 259200,
+    "windows": 3,
+    "open_s": 10800,
+    "muster_s": 1800,
+    "round_s": 900,
+    "prepare_s": 86400,
+    "tick_s": 3600,
+    "chorus_supply": 600,
+    "chorus_mends_bp": 3000,
+    "garrison_supply": 600,
+    "garrison_s": 86400,
+    "wall": 10000,
+    "window_cap_bp": 4000,
+    "wall_per_supply_x10": 14,
+    "mends_bp": 5000,
+    "new_wall_bp": 8000,
+    "gate_bp": 1000,
+    "rams": { "most": 6, "bp": 500, "cost_h": 3 },
+    "mend": { "most": 3, "bp": 500, "cost_h": 4 },
+    "reign_wall_bp": 1000,
+    "reign_wall_least_bp": 6000,
+    "reign_upkeep_bp": 2500,
+    "reign_upkeep_most_bp": 20000,
+    "garrison_upkeep_bp": 1000,
+    "fades_bp": 2000,
+    "wounded_bp": 5000,
+    "eager_bp": 6500,
+    "eager_per_reign_bp": 1500,
+    "sends_supply_bp": 6000,
+    "leaves_supply_bp": 3000,
+    "most_guilds": 3,
+    "least_guilds": 2,
+    "points": { "round": 10, "damage_most": 3, "work": 10 },
+    "ruler_spoils_bp": 15000,
+    "spoils": [
+      { "points": 40, "glass": 6, "xp_bp": 500, "speedup_per_level_s": 300 },
+      { "points": 100, "glass": 15, "xp_bp": 1500, "speedup_per_level_s": 900 },
+      { "points": 200, "glass": 40, "xp_bp": 4000, "speedup_per_level_s": 2400 }
+    ]
+  },
+  "guilds": {
+    "size": 8,
+    "names": [ "The Ashen Pact", "Cold Meridian", "The Red Tithe", "Order of Glass", "The Long Watch", "Iron Covenant", "The Hollow Kin" ]
+  },
+  "walls": { "steps": 3, "defense_bp": 1000, "cost_h": 2 },
   "prowl": { "from_nexus": 4, "around_s": 1800, "tiles": 24, "per_hour": 3, "site_bp": 6000, "march_bp": 4000, "army_percent": 70, "notice_s": 75 },
   "speedups": {
     "per_level_s": { "monster": 90, "nest": 120, "rival": 240, "gate": 450 }
@@ -421,13 +469,13 @@
         "id": "war_voice",
         "x": 80,
         "y": 120,
-        "bonus": { "attack_bp": 1000, "defense_bp": 0, "march_speed_bp": 1500, "heal_time_bp": 0, "gather_bp": 0 }
+        "bonus": { "attack_bp": 1000, "defense_bp": 0, "march_speed_bp": 1000, "heal_time_bp": 0, "gather_bp": 0 }
       },
       {
         "id": "ward_voice",
         "x": 160,
         "y": 120,
-        "bonus": { "attack_bp": 0, "defense_bp": 1000, "march_speed_bp": 0, "heal_time_bp": 2500, "gather_bp": 2500 }
+        "bonus": { "attack_bp": 0, "defense_bp": 1000, "march_speed_bp": 0, "heal_time_bp": 1000, "gather_bp": 1000 }
       }
     ],
     "regions": [
@@ -439,12 +487,15 @@
       { "id": "crater_fields", "x": 184, "y": 184 },
       { "id": "no_mans_land", "x": 120, "y": 120 }
     ],
-    "home_from_edge": 20,
-    "near_tiles": 7,
-    "base_apart_tiles": 6,
+    "home_from_edge": 31,
+    "near_tiles": 12,
+    "base_apart_tiles": 8,
+    "base_clear_tiles": 5,
+    "clear_tiles": 4,
+    "citadel_clear_tiles": 13,
     "clusters": 25,
-    "cluster_tiles": 8,
-    "cluster_apart": 22,
+    "cluster_tiles": 14,
+    "cluster_apart": 30,
     "guild_tiles": 16,
     "rivals": 42,
     "guildmates": 6,
@@ -496,12 +547,12 @@
     "reckless_odds_bp": 7500,
     "musters": 3,
     "dare_odds_bp": 10300,
-    "joint_bp": 9000,
+    "joint_bp": 5500,
     "joint_gap_s": 30,
     "joint_supply_bp": 11500,
     "look_again_s": 900,
     "memory_s": 21600,
-    "raid_tiles": 40,
+    "raid_tiles": 50,
     "grudge_per_hit": 10,
     "grudge_max": 30,
     "help_bp": 2000,

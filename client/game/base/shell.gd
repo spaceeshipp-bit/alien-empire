@@ -22,6 +22,8 @@ const Panel_ := preload("res://game/base/panel.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
 const Art := preload("res://game/art.gd")
 const Threats := preload("res://game/base/threats.gd")
+const GuildPanel := preload("res://game/base/guild_panel.gd")
+const Chances := preload("res://game/base/chances.gd")
 const Swarm := preload("res://game/base/swarm.gd")
 const Advice := preload("res://game/base/advice.gd")
 const Guide := preload("res://game/base/guide.gd")
@@ -35,6 +37,7 @@ const PANELS := {
 	"ranks": "res://game/base/ranks_panel.gd",
 	"lost": "res://game/base/lost_panel.gd",
 	"alarm": "res://game/base/alarm_panel.gd",
+	"chances": "res://game/base/chances_panel.gd",
 	"more": "res://game/base/more_panel.gd",
 }
 
@@ -70,6 +73,8 @@ var _alarm_ms: int = 0  # when it last turned to another threat: a tap meant for
 var _alarm_stake: HBoxContainer
 var _alarm_more: Label
 var _others: VBoxContainer  # the next ones, a slim row each
+var _chances: VBoxContainer  # what opened out there, on the base while nothing threatens
+var _chances_key: Array = []
 var _alarm: Button
 var _alarm_text: Label
 var _alarm_icon: TextureRect
@@ -178,7 +183,7 @@ func _process(delta: float) -> void:
 func beat() -> void:
 	var events: Array = EmpireRun.tick()
 	refresh()
-	if _panel != null and _panel_name == "alarm" and _panel.outdated():
+	if _panel != null and _panel_name in ["alarm", "chances"] and _panel.outdated():
 		_stale = true  # built again as soon as no finger is on it
 	if not events.is_empty():
 		_tell(events)
@@ -232,13 +237,23 @@ func _tell(events: Array) -> void:
 			"scouted", "scouted_by":
 				toast(S.t(key, [e.get("from_name", "")]))
 			"gate_taken":
-				toast(S.t(key, [Threats.owner_name(str(e["by"])), e["name"]]))
+				toast(S.t(key, [Threats.owner_name(str(e["by"])), e["name"] if not str(e["name"]).is_empty() else S.t("news.gate")]))
 			"guild_attacked":
 				toast(S.t(key, [e["name"]]))
 			"march_home":
 				var died: int = Advice.count(e.get("died", {}))
 				if died > 0:
 					toast(S.t("news.no_bed", [died]))
+			"wreck_down", "wreck_open":  # the base shows them; a word elsewhere, and none about one waved off
+				if current != "base" and not Chances.dismissed.has(str(e["site"])):
+					toast(S.t(key, [S.t("chance." + str(e["piece"]))]))
+			"wreck_closed":
+				pass
+			"wreck_taken":
+				if not Chances.dismissed.has(str(e["site"])):
+					toast(S.t(key + (".you" if str(e["by"]) == EmpireRun.HOME else ""), [S.t("chance." + str(e["piece"])), e["name"]]))
+			"goal_done":
+				toast(S.t(key, [GuildPanel.reward_words(e)]))
 			"march_arrived", "attack_incoming", "boost_started":
 				pass  # the map and the alarm show these
 			_:
@@ -375,6 +390,41 @@ func _make_alarm() -> void:
 	_others.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(_others)
 	stack.visible = false
+
+
+## What opened out there: calm, a line each, gone with one tap. Never beside an alarm, and only on the base: the map shows the places themselves.
+func _show_chances() -> void:
+	if _chances == null:
+		_chances = Look.column(6)
+		_chances.name = "Chances"
+		_chances.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		_chances.offset_left = 12
+		_chances.offset_right = -12
+		_chances.offset_top = TOP + 10
+		_chances.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_chances)
+		move_child(_chances, _alarm.get_parent().get_index())
+	_chances.visible = current == "base" and threats.is_empty() and not (quiet or covered())
+	if not _chances.visible:
+		return
+	var open_now: Array = Chances.open().slice(0, SLIM)
+	var key: Array = Chances.key(open_now)
+	if key != _chances_key and not _finger:
+		_chances_key = key
+		_clear(_chances)
+		for c: Dictionary in open_now:
+			var id: String = c["id"]
+			var row: HBoxContainer = Look.row(6)
+			_chances.add_child(row)
+			row.add_child(Chances.strip(c, func() -> void: open("chances", id)))
+			var skip: Button = Look.button("×", func() -> void:
+				Chances.dismissed[id] = true
+				refresh.call_deferred(), Palette.MUTED)
+			skip.name = "Skip_" + id
+			skip.custom_minimum_size.x = 64
+			row.add_child(skip)
+	for row: Node in _chances.get_children():
+		(row.get_child(0).get_meta("tick") as Callable).call()
 
 
 static func _inside(button: Button, pad: int) -> HBoxContainer:
@@ -595,6 +645,7 @@ func refresh() -> void:
 		var on: bool = id == (_panel_name if _nav.has(_panel_name) else current)
 		(_nav[id] as Button).modulate = Color.WHITE if on else Color(0.62, 0.70, 0.82, 0.85)
 	_show_alarm()
+	_show_chances()
 	_guide.refresh()
 
 
@@ -618,6 +669,8 @@ func site_name(id: String, tile: Variant = null) -> String:
 
 
 static func site_title(site: Dictionary) -> String:
+	if site.has("piece"):
+		return S.t("chance." + str(site["piece"]))
 	var given: String = str(site.get("name", ""))
 	return given if not given.is_empty() else S.t("site." + str(site["kind"]))
 

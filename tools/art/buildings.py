@@ -1058,9 +1058,27 @@ def _i_letgo(d):
     d.path("M-6 6 L6 -6", stroke="#9db0c8", sw=2.4)
 
 
+def _i_hull(d):
+    d.flat([(-12, 3), (-6, -6), (6, -8), (12, -1), (7, 6), (-7, 8)], fill="#7d6bb8", stroke=INK, sw=1)
+    d.flat([(-6, -6), (6, -8), (2, -1), (-7, 1)], fill="#b9a8ee")
+    d.path("M3 -1 L7 6 M-4 1 L-2 7", stroke=INK, sw=1.6)
+
+
+def _i_core(d):
+    d.oval(0, 0, 0, 10, fill="#2b2350", stroke="#b9a8ee", sw=2, squash=1.0)
+    d.flat([(0, -7), (4, -1), (2, 6), (-2, 6), (-4, -1)], fill=GLASS, stroke=INK, sw=0.8)
+
+
+def _i_convoy(d):
+    d.flat([(-11, -6), (3, -6), (3, 5), (-11, 5)], fill="#dbe7f5", stroke=INK, sw=1)
+    d.flat([(3, -2), (8, -2), (11, 2), (11, 5), (3, 5)], fill="#8ea5c2", stroke=INK, sw=1)
+    for x in (-7, 6):
+        d.oval(x, 6, 0, 3, fill=INK, stroke="#dbe7f5", sw=1.4, squash=1.0)
+
+
 ICONS = {"alloy": _i_alloy, "energy": _i_energy, "xenite": _i_xenite, "glass": _i_glass, "base": _i_base, "map": _i_map,
          "reports": _i_reports, "guild": _i_guild, "army": _i_army, "clock": _i_clock, "builder": _i_builder, "alert": _i_alert,
-         "up": _i_up, "shelter": _i_shelter, "strike": _i_strike, "ranks": _i_ranks, "recall": _i_recall, "gear": _i_gear, "gate": _i_gate, "letgo": _i_letgo}
+         "up": _i_up, "shelter": _i_shelter, "strike": _i_strike, "ranks": _i_ranks, "recall": _i_recall, "gear": _i_gear, "gate": _i_gate, "letgo": _i_letgo, "hull": _i_hull, "core": _i_core, "convoy": _i_convoy}
 
 
 def files() -> dict[str, str]:

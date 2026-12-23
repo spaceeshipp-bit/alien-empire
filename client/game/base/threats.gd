@@ -3,6 +3,7 @@ extends RefCounted
 ## team or a gate, on a march under way, and the Chorus. What the alarm shows, and in which order.
 
 const EmpireRun := preload("res://game/empire_run.gd")
+const Chances := preload("res://game/base/chances.gd")
 const Swarm := preload("res://game/base/swarm.gd")
 const Look := preload("res://game/base/look.gd")
 const Plan := preload("res://game/base/plan.gd")
@@ -26,7 +27,7 @@ static var _names: Dictionary = {}  # site id -> name, which never changes in on
 static var _names_of: int = 0
 
 
-## [{"id", "kind" (home, swarm, camp, deposit, gate, march), "by" [owner ids], "arrives", "departs", "site", "mine" (your march there, or {}),
+## [{"id", "kind" (home, swarm, camp, deposit, gate, wreck, march), "by" [owner ids], "arrives", "departs", "site", "mine" (your march there, or {}),
 ## "marches" (theirs: two that march together are one threat), "stake" {"loot" {resource: n}, "troops": n, "wins" {resource: n}}, "worth"}]:
 ## what lands within SOON_S first, then by worth.
 static func all() -> Array:
@@ -83,6 +84,8 @@ static func _kind(m: Dictionary, after: String, mine: Dictionary) -> String:
 		return "home"
 	if not after.is_empty():
 		return "march"
+	if str(mine.get("order", "")) == "hold" and Chances.wrecks().any(func(w: Dictionary) -> bool: return str(w["id"]) == str(m["to_site"])):
+		return "wreck"
 	return {"gather": "deposit", "hold": "gate"}.get(str(mine.get("order", "")), "camp")
 
 
@@ -101,7 +104,7 @@ static func _at_home(e: RefCounted) -> Dictionary:
 
 ## What they'd take of the load by then, as the rules tell it, and who is there.
 static func _held_by(mine: Dictionary, at_stake: Dictionary) -> Dictionary:
-	return {"loot": {"alloy": int(at_stake.get("alloy", 0)), "energy": int(at_stake.get("energy", 0))}, "troops": _count(mine.get("army", {})), "supply": _supply(mine.get("army", {})), "wins": {}}
+	return {"loot": {"alloy": int(at_stake.get("alloy", 0)), "energy": int(at_stake.get("energy", 0)), "glass": int(at_stake.get("glass", 0))}, "troops": _count(mine.get("army", {})), "supply": _supply(mine.get("army", {})), "wins": {}}
 
 
 static func _worth(t: Dictionary) -> int:
@@ -169,6 +172,8 @@ static func picture(t: Dictionary) -> Texture2D:
 			return Plan.icon("base")
 		"gate":
 			return Plan.icon("gate")
+		"wreck":
+			return Plan.icon("hull")
 	return Art.texture("res://art/world/icons/%s.svg" % {"camp": "camp", "deposit": "gather", "march": "march"}[t["kind"]])
 
 
@@ -225,7 +230,7 @@ static func _sending(out: Array, t: Dictionary, order: String, target: String) -
 	out.append({"id": order, "icon": "army" if order == "reinforce" else "strike", "blocked": "too_late" if late else str(sent["blocked"]), "s": int(sent["seconds"])})
 
 
-## The strongest army at home, sent there: {"army", "seconds", "blocked"}, or {} if that order can't be given for such a target.
+## The strongest army at home, sent there: {"army", "seconds", "blocked", "carry", "odds_bp"}, or {} if that order can't be given for such a target.
 static func relief(order: String, target: String) -> Dictionary:
 	var e: RefCounted = EmpireRun.current()
 	if not (e.ORDERS as Array).has(order):
@@ -250,7 +255,7 @@ static func relief(order: String, target: String) -> Dictionary:
 		seen = e.preview(order, target, army)
 	if str(seen["blocked"]) in ["bad_target", "unknown"]:
 		return {}
-	return {"army": army, "seconds": int(seen["seconds"]), "blocked": "no_troops" if army.is_empty() else str(seen["blocked"])}
+	return {"army": army, "seconds": int(seen["seconds"]), "blocked": "no_troops" if army.is_empty() else str(seen["blocked"]), "carry": int(seen["carry"]), "odds_bp": int(seen["odds_bp"])}
 
 
 static func _most(unit: String) -> int:

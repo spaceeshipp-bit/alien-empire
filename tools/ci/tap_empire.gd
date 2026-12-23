@@ -11,6 +11,8 @@ extends "tap_player.gd"
 const EmpireRun := preload("res://game/empire_run.gd")
 const SaveFile := preload("res://game/save_file.gd")
 const AbilityText := preload("res://game/ability_text.gd")
+const Advice := preload("res://game/base/advice.gd")
+const Chances := preload("res://game/base/chances.gd")
 const Threats := preload("res://game/base/threats.gd")
 const Look := preload("res://game/base/look.gd")
 const S := preload("res://game/strings.gd")
@@ -24,7 +26,7 @@ func _run() -> void:
 	_shots = _arg("--shots")
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await _open("Base")
-	for section: String in ["_at_home", "_on_the_map", "_reports", "_rift", "_come_back", "_under_attack", "_many_threats", "_together", "_out_there", "_lost_camp", "_others_first", "_lose_to_a_swarm", "_lose_a_raid", "_breached", "_bad_night", "_developer"]:
+	for section: String in ["_at_home", "_on_the_map", "_reports", "_rift", "_come_back", "_under_attack", "_many_threats", "_together", "_out_there", "_lost_camp", "_others_first", "_guild_goal", "_wreck", "_convoy", "_lose_to_a_swarm", "_lose_a_raid", "_breached", "_bad_night", "_developer"]:
 		await call(section)
 		_expect(_ended.has(section), "%s ran to its end" % section.trim_prefix("_"))
 	_done()
@@ -63,6 +65,8 @@ func _touch(at: Vector2) -> void:
 ## the button, so it's looked for again after every wait.
 func _press_node(node_name: String, inside: Node = null) -> void:
 	await _until(func() -> bool: return not _shell.locked())
+	await process_frame  # what was just built has its place only after this
+	await process_frame
 	var button: Button = _find(node_name, inside)
 	var box: ScrollContainer = _shell._scroll
 	for i in 5:
@@ -291,6 +295,7 @@ func _reports() -> void:
 
 ## Everything at work and nothing to spend: the base points at the Rift, once.
 func _nothing_else_to_do() -> void:
+	_expect(await _later(_all_home, 30, 60), "every army is home")
 	var state: Dictionary = _empire()._s
 	var stock: Dictionary = (state["res"] as Dictionary).duplicate(true)
 	var units: Dictionary = (state["units"] as Dictionary).duplicate(true)
@@ -311,9 +316,40 @@ func _nothing_else_to_do() -> void:
 	await _press_node("Close")
 	await _press_node("CloseGuide")
 	_expect(not _shell._guide.visible, "told no, it stops")
-	state["res"] = stock
 	state["units"] = units
+	await _a_long_wait()
+	state["res"] = stock
 	_shell.beat()
+
+
+## In the first half hour the Rift is offered as soon as nothing can be started for a while, with the army still at home.
+func _a_long_wait() -> void:
+	var state: Dictionary = _empire()._s
+	var started: int = state["started"]
+	var rested: int = _shell._guide._rift_after
+	state["started"] = _empire().clock()
+	_shell._guide._rift_after = 0
+	var wounded: Dictionary = {}
+	for unit: String in state["units"]:
+		wounded[unit] = state["units"][unit]["wounded"]
+		state["units"][unit]["wounded"] = 0
+	_expect(not Advice.all_waits(_shell), "the army could still go out")
+	_shell._guide.refresh()
+	_expect(_shell._guide.visible and _shell._guide._step == "rift" and _says(_shell._guide, S.t("guide.wait")), "a new player who has to wait is offered the Rift anyway")
+	await _shot("rift_wait")
+	state["res"]["alloy"] = 2000000  # in thousandths
+	state["res"]["energy"] = 2000000
+	_shell._guide.refresh()
+	_expect(_shell._guide._step != "rift", "not when there is something to build")
+	state["res"]["alloy"] = 0
+	state["res"]["energy"] = 0
+	state["started"] = _empire().clock() - 3600
+	_shell._guide.refresh()
+	_expect(_shell._guide._step != "rift", "nor after the first half hour")
+	for unit: String in wounded:
+		state["units"][unit]["wounded"] = wounded[unit]
+	state["started"] = started
+	_shell._guide._rift_after = rested
 
 
 func _rift() -> void:
@@ -852,6 +888,164 @@ func _others_first() -> void:
 	_empire()._s["buildings"] = kept
 	_shell.beat()
 	_ended["_others_first"] = true
+
+
+## The base at Nexus 5, where wrecks and guild goals start. Returns the buildings as they were.
+func _grown_up() -> Array:
+	var kept: Array = _empire()._s["buildings"].duplicate(true)
+	for b: Dictionary in _empire()._s["buildings"]:
+		b["ends"] = 0
+		b["level"] = 5
+	_empire()._s["wrecks"] = {"next_at": _empire().clock() + 900000, "waits": 0}
+	_shell.beat()
+	return kept
+
+
+func _young_again(kept: Array) -> void:
+	_empire()._s["buildings"] = kept
+	Chances.dismissed.clear()
+	_shell.beat()
+
+
+## The guide points at the guild's goal, one is picked, the card shows whose part is whose, and picking another asks first.
+func _guild_goal() -> void:
+	await _fresh(40)
+	var kept: Array = _grown_up()
+	var e: RefCounted = _empire()
+	_expect(_shell._guide.visible and _shell._guide._step == "goal", "the base points at the guild goal: " + _shell._guide._step)
+	await _shot("goal_guide")
+	await _press_node("ShowMe")
+	await _shot("goal_pick")
+	await _press_node("Pick_hunt")
+	_expect(str(e.guild_goal()["id"]) == "hunt", "a goal is picked with one tap")
+	e.Goals.count(e, "hunt", 3, "home")
+	e.Goals.count(e, "hunt", 1, str(e.guild()[0]["id"]))
+	_shell.reopen()
+	_expect(_says(_shell, S.t("goal.yours", [3, 1])), "your part and the guild's")
+	await _shot("goal")
+	await _press_node("ChangeGoal")
+	await _press_node("Pick_raid")
+	_expect(str(e.guild_goal()["id"]) == "hunt" and _says(_shell, S.t("goal.sure", [S.t("goal.raid"), 4])), "another one asks first, since it loses what's done")
+	await _shot("goal_sure")
+	await _press_node("Pick_raid")
+	_expect(str(e.guild_goal()["id"]) == "raid" and int(e.guild_goal()["done"]) == 0, "a second tap picks it")
+	await _press_node("Close")
+	e.Goals.start(e, e.clock())
+	_shell._guide._goal_after = e.clock() + 900000
+	_young_again(kept)
+	_ended["_guild_goal"] = true
+
+
+## A ship comes down in two pieces: one is waved off, the other taken, fought for and brought home.
+func _wreck() -> void:
+	await _fresh(100)
+	var kept: Array = _grown_up()
+	var e: RefCounted = _empire()
+	var contest: int = e._c["wrecks"]["contest_bp"]
+	e._c["wrecks"]["contest_bp"] = 0  # who else comes is up to this check
+	e._s["wrecks"]["next_at"] = e.clock() + 30
+	e._s["invasion"]["acted_at"] = e.clock()
+	_expect(await _later(func() -> bool: return Chances.wrecks().size() == 2, 20, 20), "two pieces come down")
+	e._s["wrecks"]["next_at"] = e.clock() + 900000
+	var hull: String = ""
+	var core: String = ""
+	for site: Dictionary in Chances.wrecks():
+		e._s["sites"][site["id"]]["units"] = {"swarmer": 3}
+		if site["piece"] == "hull":
+			hull = site["id"]
+		else:
+			core = site["id"]
+	_shell.beat()
+	_expect(_shell._chances.visible and _shell._chances.get_child_count() == 2 and not _shell._alarm.is_visible_in_tree(), "both are on the base, and it's no alarm")
+	await _shot("wreck_down")
+	await _press_node("Skip_" + core)
+	_expect(await _until(func() -> bool: return _shell._chances.get_child_count() == 1), "one tap and one is gone")
+	await _press_node("Chance_" + hull)
+	var card: Callable = func() -> Node: return _shell._panel.find_child("Card_" + hull, true, false)
+	_expect(_find("Go", card.call()).disabled and _says(_shell, S.t("reason.not_open")), "nobody can go before it opens")
+	_expect(_shell._panel.find_child("Card_" + core, true, false) != null, "the one waved off is still in the list")
+	await _shot("wreck_waits")
+	await _press_node("Close")
+	_expect(await _later(func() -> bool: return Chances.clock(Chances.open()[0]).ends_with("left"), 60, 40), "it opens")
+	var rival: String = _rivals()[0]["id"]
+	_only_our_raids()
+	var after: Dictionary = e._depart(rival, "attack", e._spot(hull), hull, {"trooper_squad": 5})
+	_lands_in(after, 3600)
+	_shell.beat()
+	_shell._guide.refresh()
+	_expect(str(_shell._guide._free_chance().get("id", "")) == hull, "it's what a free army could do next, and the one waved off isn't")
+	await _press_node("Chance_" + hull)
+	_expect(_says(_shell, S.t("chance.after", [Threats.owner_name(rival)])), "it says who else is after it")
+	var trip: Dictionary = Chances.trip(Chances.open()[0])
+	_expect(int(trip["pays"]["alloy"]) > 0 and int(trip["pays"]["alloy"]) < int(Chances.open()[0]["pays"]["alloy"]), "and what going now would bring: %s" % [trip["pays"]])
+	_expect(_says(_shell, S.t("chance.away").get_slice("{0}", 0)), "and how long it takes")
+	await _shot("wreck_open")
+	await _press_node("Go", card.call())
+	_expect(_shell.own_marches().size() == 1, "an army sets out")
+	await _press_node("Close")
+	_expect(await _later(func() -> bool: return Chances.all().any(func(c: Dictionary) -> bool: return c["by"] == "home"), 30, 60), "and takes it")
+	_shell.beat()
+	_expect(await _alarm_is("wreck"), "the rival after it is in the alarm now")
+	await _shot("wreck_threatened")
+	_expect(await _later(func() -> bool: return _shell.threats.is_empty(), 60, 80), "they land")
+	_expect(_reports_of("battle")[0]["won"] and str(_reports_of("battle")[0]["site_kind"]) == "wreck", "and are beaten")
+	await _press_node("Chance_" + hull)
+	await _shot("wreck_held")
+	var had: int = _amount("energy")
+	await _press_node("Bring", card.call())
+	await _press_node("Close")
+	_expect(await _later(_all_home, 60, 60), "the army comes home")
+	_expect(_amount("energy") > had, "with what it stripped")
+	for id: String in [hull, core]:
+		e._s["sites"].erase(id)
+	e._index.rebuild(e._s)
+	e._c["wrecks"]["contest_bp"] = contest
+	_young_again(kept)
+	_ended["_wreck"] = true
+
+
+## A scout finds a rival's team at work: the report says what it has and when it leaves. On its way home it's a chance, and is ambushed.
+func _convoy() -> void:
+	await _fresh(60)
+	var e: RefCounted = _empire()
+	var since: int = e.clock()
+	var home: Array = e._spot("home")
+	var deposits: Array = e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "deposit" and str(site["owner"]).is_empty() and int(site["respawns"]) == 0)
+	deposits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Vector2(a["x"] - home[0], a["y"] - home[1]).length() < Vector2(b["x"] - home[0], b["y"] - home[1]).length())
+	var deposit: String = deposits[0]["id"]
+	var rival: String = ""
+	for site: Dictionary in _rivals():
+		if rival.is_empty() and int(site["level"]) >= e.nexus():
+			rival = site["id"]
+	var team: Dictionary = e._depart(rival, "gather", e._spot(deposit), deposit, {"trooper_squad": 6})
+	team["arrives"] = e.clock()
+	e._start_gathering(team, e.clock())
+	team["ends"] = e.clock() + 7200
+	e._index.march(team["id"])
+	_expect(EmpireRun.command("send", ["scout", deposit, {}]) == "", "a scout goes to look")
+	var seen: Callable = func() -> Array: return _reports_of("scout").filter(func(r: Dictionary) -> bool: return str(r["site"]) == deposit and int(r["at"]) >= since)
+	_expect(await _later(func() -> bool: return not seen.call().is_empty(), 20, 60), "it reports")
+	await _nav("reports")
+	await _press_node("Report_" + str(seen.call()[0]["id"]))
+	_expect(_says(_shell, S.t("report.working", [Threats.owner_name(rival)])) and _says(_shell, S.t("report.meet").get_slice("{0}", 0)), "who works there, and that they can be met on the way home")
+	await _shot("convoy_scouted")
+	await _press_node("Close")
+	EmpireRun.skip(1200)
+	_shell.beat()
+	e._leave(team)
+	_lands_in(team, 3000)
+	_shell.beat()
+	await _until(func() -> bool: return _shell._chances.visible and _shell._chances.get_child_count() == 1)
+	await _press_node("Chance_" + str(team["id"]))
+	_expect(_says(_shell, S.t("chance.belongs", [Threats.owner_name(rival)])), "their march is a chance now")
+	await _shot("convoy")
+	await _press_node("Go")
+	await _press_node("Close")
+	_expect(await _later(func() -> bool: return not _fights("march", since).is_empty(), 30, 100), "the ambush meets them")
+	var met: Dictionary = _fights("march", since)[0]
+	_expect(met["won"] and not (met["loot"] as Dictionary).is_empty(), "and takes its share")
+	_expect(await _later(_all_home, 60, 60), "and brings it home")
+	_ended["_convoy"] = true
 
 
 ## A raid on a far stronger colony, unscouted, with the Hospital already full.
