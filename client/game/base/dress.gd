@@ -1,22 +1,27 @@
 extends RefCounted
 ## Everything about the base's buildings that depends on how they are drawn, so
-## new art needs changes here and nowhere else. A building is one image per look:
-## client/art/buildings/<type>_<look>, as .webp, .png or .svg (the first found).
-## It is scaled to WIDE units across, whatever its size in pixels, and stood with
-## its footprint's middle DROP units below the image's middle.
+## new art needs changes here and nowhere else. A building is one image per look,
+## with a shadow, a light and moving parts of their own if there are pictures of
+## them (Plan.layer). An image is scaled to WIDE units across times its size here,
+## whatever its pixels, with its foot where the stand-in's is: a taller picture grows
+## upward. With a painted picture in place, the lights and moving parts
+## below, made for the stand-ins, are left out.
 ## Layout, taps, names and bubbles use only half() and top().
 
 const Info := preload("res://art/buildings/info.gd")
 const Palette := preload("res://art/palette.gd")
 const KZ := 0.74  # how much of a height the slant shows, as in tools/art/buildings.py
 
-## False with new art until its lights and moving parts are placed: plain images then, and all else works.
-const MOVING := true
+## How much bigger than drawn: the Nexus stands far over everything, the Rift Gate second.
+const BIG := {"command_nexus": 1.75, "rift_gate": 1.75}
+const USUAL := 1.2
 ## Half a building's footprint across, in the base's units.
 const HALF := {"command_nexus": 128.0, "rift_gate": 134.0, "resonance_chamber": 126.0, "watchtower": 84.0}
 ## How tall it stands, for what floats over it.
-const TALL := {"command_nexus": 128.0, "rift_gate": 170.0, "resonance_chamber": 130.0, "watchtower": 150.0, "relay_hall": 150.0, "research_lab": 128.0,
+const TALL := {"command_nexus": 190.0, "rift_gate": 170.0, "resonance_chamber": 130.0, "watchtower": 150.0, "relay_hall": 150.0, "research_lab": 128.0,
 		"fusion_reactor": 92.0, "vehicle_factory": 112.0, "airfield": 110.0, "alloy_extractor": 108.0}
+## The Nexus's beam, seen from anywhere in the base: its foot, width and height.
+const BEAM := [Vector2(0, -70), 0.5, 5.4]
 ## Lights that breathe: where (from the footprint's middle), size, color, pace.
 const LIGHTS := {
 	"command_nexus": [[Vector2(0, -62), 1.1, Palette.YOU, 1.1]],
@@ -31,16 +36,31 @@ const LIGHTS := {
 
 
 static func half(type: String) -> float:
-	return HALF.get(type, 108.0)
+	return HALF.get(type, 108.0) * size(type)
+
+
+static func size(type: String) -> float:
+	return BIG.get(type, USUAL)
 
 
 ## The y of a building's top at this step of its looks (0 to 3), from its footprint's middle.
 static func top(type: String, step: int) -> float:
-	return -float(TALL.get(type, 96.0)) - 4.0 * step
+	return (-float(TALL.get(type, 96.0)) - 4.0 * step) * size(type)
+
+
+## The y of a picture's middle: its foot stays on the ground however tall it is.
+static func middle(type: String, image: Texture2D) -> float:
+	var wide: float = float(Info.WIDE[type]) * size(type)
+	return -float(Info.DROP[type]) * size(type) + wide / 2.0 - image.get_height() * scale(type, image) / 2.0
+
+
+## The y of a painted picture's top, a little inside its empty edge.
+static func top_of(type: String, image: Texture2D) -> float:
+	return middle(type, image) - image.get_height() * scale(type, image) * 0.45
 
 
 static func scale(type: String, image: Texture2D) -> float:
-	return float(Info.WIDE[type]) / image.get_width()
+	return float(Info.WIDE[type]) / image.get_width() * size(type)
 
 
 ## The first corner of the Warehouse yard's stock, the step to the next resource, and to the next

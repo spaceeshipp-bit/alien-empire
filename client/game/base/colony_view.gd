@@ -14,20 +14,22 @@ const Rampart := preload("res://game/base/rampart.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
+const Dress := preload("res://game/base/dress.gd")
 const Detail := preload("res://game/detail.gd")
 const S := preload("res://game/strings.gd")
 
-const ZOOM := [0.68, 1.5]
-const START_ZOOM := 0.75  # the whole width
+const ZOOM := [0.33, 1.6]  # from the whole width to one building
+const START_ZOOM := 0.6  # the Nexus with what stands around it
+const CLOSE := 0.75  # near enough to look at one building
+const FAST := 260.0  # base pixels a second: a finger put down on a faster slide stops it, and taps nothing
 const SLIP := 14.0  # how far a finger may move and still be tapping
-const FOOTROOM := 150.0
-const FIGHT_FOOTROOM := 230.0
-const HAULERS := 5
-const HAULER_SPEED := 52.0
+const ROOM := Vector2(130, 150)  # how much of the abyss shows beyond the base
+const HAULERS := 9
+const HAULER_SPEED := 64.0
 
 var views: Dictionary = {}  # building id -> BuildingView
 var zoom: float = START_ZOOM
-var middle: Vector2 = Vector2(480, 640)  # the base pixel in the middle of the open area
+var middle: Vector2 = Plan.NEXUS  # the base pixel in the middle of the open area
 
 var rampart := Rampart.new()
 
@@ -41,16 +43,20 @@ var _touches: Dictionary = {}
 var _moved: float = 0.0
 var _speed := Vector2.ZERO
 var _glide_to: Variant = null
-var _footroom: float = FOOTROOM  # how much of the abyss shows below the near wall
+var _glide_zoom: float = 0.0  # 0: the zoom stays
+var _at := Vector2.INF  # the middle a frame ago, while gliding
 var _time: float = 0.0
 
 
 func _init() -> void:
 	var ground := Ground.new()
 	add_child(ground)
-	rampart.setup(ground.edge)
+	rampart.setup(ground.walls())
 	add_child(rampart)
 	_stage.y_sort_enabled = true
+	_stage.z_index = 2  # the shadows of its buildings lie one below, over the ground and under everything else
+	rampart.z_index = 2
+	_air.z_index = 2
 	add_child(_stage)
 	add_child(_air)
 	_add_life()
@@ -118,18 +124,20 @@ func _make_plot(type: String) -> Node2D:
 		var color: Color = Palette.YOU if ready else Palette.MUTED
 		var shape := PackedVector2Array()
 		for i in 8:
-			shape.append(Vector2.from_angle(TAU * (i + 0.5) / 8) * Vector2(98, 78))
+			shape.append(Vector2.from_angle(TAU * (i + 0.5) / 8) * Vector2(98, 78) * Dress.USUAL)
 		pad.draw_colored_polygon(shape, Color(0.03, 0.06, 0.12, 0.55))
 		shape.append(shape[0])
 		for i in 8:
 			pad.draw_dashed_line(shape[i], shape[i + 1], Color(color, 0.9 if ready else 0.5), 3.0, 12.0)
-		pad.draw_texture_rect(Plan.sprite(type, 1), Rect2(-78, -86, 156, 156), false, Color(0.5, 0.85, 1.0, 0.34 if ready else 0.18))
+		pad.draw_texture_rect(Plan.sprite(type, 1), Rect2(-94, -103, 188, 188), false, Color(0.5, 0.85, 1.0, 0.34 if ready else 0.18))
 		if ready:
 			pad.draw_circle(Vector2(0, 0), 27, Palette.YOU)
 			pad.draw_circle(Vector2(0, 0), 24, Color(0.05, 0.10, 0.19))
 			pad.draw_line(Vector2(-11, 0), Vector2(11, 0), Palette.YOU, 5)
 			pad.draw_line(Vector2(0, -11), Vector2(0, 11), Palette.YOU, 5)
-		pad.draw_set_transform(Vector2(0, 80), 0.0, Vector2.ONE / zoom)
+		if zoom < BuildingView.NAMES_FROM:
+			return
+		pad.draw_set_transform(Vector2(0, 96), 0.0, Vector2.ONE / zoom)
 		pad.draw_string_outline(ThemeDB.fallback_font, Vector2(-150, 22), S.t("building." + type), HORIZONTAL_ALIGNMENT_CENTER, 300, BuildingView.NAME_TEXT, 8, Color(0.02, 0.05, 0.1, 0.95))
 		pad.draw_string(ThemeDB.fallback_font, Vector2(-150, 22), S.t("building." + type), HORIZONTAL_ALIGNMENT_CENTER, 300, BuildingView.NAME_TEXT, Color(color, 1.0))
 	)
@@ -148,15 +156,29 @@ func to_screen(at: Vector2) -> Vector2:
 
 
 ## Glides so that a place in the base sits at this share of the open area's height.
-func look_at_place(at: Vector2, share: float = 0.5, jump: bool = false) -> void:
-	var target: Vector2 = at + Vector2(0, (0.5 - share) * _area.size.y / zoom)
+## near: the zoom to be at then, or 0 for the one there is.
+func look_at_place(at: Vector2, share: float = 0.5, jump: bool = false, near: float = 0.0) -> void:
+	_glide_zoom = near
+	var target: Vector2 = at + Vector2(0, (0.5 - share) * _area.size.y / (near if near > 0.0 else zoom))
 	_speed = Vector2.ZERO
 	if jump or Detail.low:
+		zoom = near if near > 0.0 else zoom
+		_glide_zoom = 0.0
 		middle = target
 		_glide_to = null
 		_place()
 	else:
 		_glide_to = target
+
+
+## The same, from near enough to see it well.
+func look_closely(at: Vector2, share: float = 0.5, jump: bool = false) -> void:
+	look_at_place(at, share, jump, maxf(zoom, CLOSE))
+
+
+## The part of the base on the screen.
+func shown() -> Rect2:
+	return Rect2(to_base(_area.position), _area.size / zoom)
 
 
 func _place() -> void:
@@ -167,9 +189,8 @@ func _place() -> void:
 		for plot: Node2D in _plots.values():
 			(plot.get_child(0) as CanvasItem).queue_redraw()
 	var half: Vector2 = _area.size / 2.0 / zoom
-	# Over the edge a little, so the abyss shows, but the colony never leaves.
-	var least := Vector2(half.x - 60.0, half.y - 90.0)
-	var most: Vector2 = Plan.SIZE - half + Vector2(60.0, _footroom)
+	var least: Vector2 = half - ROOM
+	var most: Vector2 = Plan.SIZE - half + ROOM
 	middle.x = clampf(middle.x, least.x, most.x) if least.x < most.x else Plan.SIZE.x / 2.0
 	middle.y = clampf(middle.y, least.y, most.y) if least.y < most.y else Plan.SIZE.y / 2.0
 	position = (_area.get_center() - middle * zoom).round()
@@ -181,7 +202,7 @@ func touch(event: InputEvent) -> void:
 		var t: InputEventScreenTouch = event
 		if t.pressed:
 			if _touches.is_empty():
-				_moved = 0.0
+				_moved = 0.0 if _speed.length() < FAST else 1000.0
 			else:
 				_moved = 1000.0  # two fingers never tap
 			_touches[t.index] = t.position
@@ -210,6 +231,8 @@ func touch(event: InputEvent) -> void:
 			var is_now: float = (_touches[keys[0]] as Vector2).distance_to(_touches[keys[1]])
 			zoom_at(((_touches[keys[0]] as Vector2) + _touches[keys[1]]) / 2.0, is_now / maxf(was, 1.0))
 		_place()
+	elif event is InputEventMagnifyGesture:
+		zoom_at((event as InputEventMagnifyGesture).position, (event as InputEventMagnifyGesture).factor)
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		zoom_at(event.position, 1.1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.1)
 
@@ -234,7 +257,7 @@ func _tap(at: Vector2) -> void:
 		picked.emit(best)
 		return
 	for type: String in _plots:
-		if ((at - (_plots[type] as Node2D).position) / Vector2(108, 96)).length() < 1.0:
+		if ((at - (_plots[type] as Node2D).position) / (Vector2(108, 96) * Dress.USUAL)).length() < 1.0:
 			plot.emit(type)
 			return
 
@@ -247,34 +270,33 @@ func flash(view: BuildingView, color: Color) -> void:
 		var light: Sprite2D = Art.light_sprite(cell)
 		light.position = view.position + Vector2(0, -20)
 		light.modulate = color
-		light.scale = Vector2.ONE * 0.3
+		light.scale = Vector2.ONE * 0.4
 		_air.add_child(light)
 		var tween: Tween = light.create_tween().set_parallel()
-		tween.tween_property(light, "scale", Vector2(2.6, 2.1), 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tween.tween_property(light, "scale", Vector2(3.4, 2.7), 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 		tween.tween_property(light, "modulate:a", 0.0, 0.6)
 		tween.chain().tween_callback(light.queue_free)
 
 
 ## An invasion's fight at the wall, from its report. Returns the show, which says when it's over.
 func show_fight(report: Dictionary) -> WallFight:
-	_footroom = FIGHT_FOOTROOM  # the fight is outside the wall, clear of the bar below
-	look_at_place(Vector2(480, Plan.SIZE.y + 300.0), 0.5)
+	var was: Array = [middle, zoom]
+	look_at_place(Plan.GATE + Vector2(0, 40), 0.5, false, CLOSE)
 	var show := WallFight.new()
+	show.z_index = 2
 	add_child(show)
-	show.start(report, rampart.wall(), rampart.gun_spots())
+	show.start(report, rampart.front(), rampart.gun_spots())
 	show.over.connect(func() -> void:
-		var back: Tween = create_tween()
-		back.tween_method(func(room: float) -> void:
-			_footroom = room
-			_place(), FIGHT_FOOTROOM, FOOTROOM, 0.5).set_trans(Tween.TRANS_SINE))
+		if _touches.is_empty():  # back to where the player was, unless they're looking around
+			look_at_place(was[0], 0.5, false, was[1]))
 	return show
 
 
 # --- Small life --------------------------------------------------------------------
 
 func _add_life() -> void:
-	var roads: Array = Ground.roads()
-	for i in HAULERS:  # up one side of the ring road, down the other
+	var round_trip: PackedVector2Array = Ground.rounds()
+	for i in HAULERS:
 		var body := Sprite2D.new()
 		body.texture = Plan.part(["container_alloy", "container_energy", "container_xenite"][i % 3])
 		body.scale = Vector2.ONE * 0.36
@@ -284,8 +306,7 @@ func _add_life() -> void:
 		light.show_behind_parent = true
 		body.add_child(light)
 		add_child(body)
-		move_child(body, 1)
-		_haulers.append([body, roads[0], float(i) / HAULERS])
+		_haulers.append([body, round_trip, float(i) / HAULERS])
 	for i in 3:
 		var drone := Sprite2D.new()
 		drone.texture = Plan.part("drone")
@@ -302,16 +323,29 @@ func _add_life() -> void:
 		spark.position = Vector2(0, 40)
 		spark.scale = Vector2.ONE * 0.7
 		drone.add_child(spark)
-		_drones.append({"drone": drone, "shade": shade, "spark": spark, "at": Vector2(480, 560 + i * 60)})
+		_drones.append({"drone": drone, "shade": shade, "spark": spark, "at": Plan.NEXUS + Vector2(0, i * 60)})
 
 
 func _process(delta: float) -> void:
 	if _glide_to != null:
-		middle = middle.lerp(_glide_to, 1.0 - exp(-delta * 9.0))
+		var share: float = 1.0 - exp(-delta * 9.0)
+		middle = middle.lerp(_glide_to, share)
+		if _glide_zoom > 0.0:
+			zoom = lerpf(zoom, _glide_zoom, share)
 		var there: bool = middle.distance_to(_glide_to) < 1.0
+		if there and _glide_zoom > 0.0:
+			zoom = _glide_zoom
+		var aimed: Vector2 = middle
 		_place()
-		if there:
+		var held: bool = _at == middle and aimed != middle
+		_at = middle
+		if there or held:  # there, or held back by the base's edge
 			_glide_to = null
+			_at = Vector2.INF
+			if _glide_zoom > 0.0:
+				zoom = _glide_zoom
+				_glide_zoom = 0.0
+				_place()
 	elif _touches.is_empty() and _speed.length() > 12.0:
 		middle += _speed * delta
 		_speed *= exp(-delta * 4.5)
@@ -342,7 +376,7 @@ func _fly(delta: float) -> void:
 			var site: BuildingView = sites[i % sites.size()]
 			target = site.position + Vector2(cos(phase * 1.3), sin(phase * 1.3) * 0.7) * site.half() * 0.8 + Vector2(0, -50)
 		else:
-			target = Vector2(480 + sin(phase * 0.21) * 330.0, 850 + cos(phase * 0.13 + i) * 600.0)
+			target = Plan.NEXUS + Vector2(sin(phase * 0.21) * 620.0, 300.0 + cos(phase * 0.13 + i) * 900.0)
 		d["at"] = (d["at"] as Vector2).lerp(target, 1.0 - exp(-delta * 1.6))
 		var drone: Sprite2D = d["drone"]
 		drone.position = d["at"] + Vector2(0, sin(phase * 5.0) * 3.0)

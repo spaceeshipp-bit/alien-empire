@@ -27,7 +27,7 @@ func _run() -> void:
 	_shots = _arg("--shots")
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await _open("Base")
-	for section: String in ["_at_home", "_on_the_map", "_reports", "_rift", "_come_back", "_under_attack", "_many_threats", "_together", "_out_there", "_lost_camp", "_others_first", "_guild_goal", "_lab", "_wreck", "_convoy", "_lose_to_a_swarm", "_lose_a_raid", "_breached", "_bad_night", "_developer", "_trials", "_thrones"]:
+	for section: String in ["_at_home", "_look_around", "_on_the_map", "_reports", "_rift", "_come_back", "_under_attack", "_many_threats", "_together", "_out_there", "_lost_camp", "_others_first", "_guild_goal", "_lab", "_wreck", "_convoy", "_lose_to_a_swarm", "_lose_a_raid", "_breached", "_bad_night", "_developer", "_trials", "_thrones"]:
 		if not _arg("--only").is_empty() and not _arg("--only").split(",").has(section):
 			continue
 		await call(section)
@@ -144,6 +144,7 @@ func _at_home() -> void:
 	_shell.beat()
 	_expect(int(_building("command_nexus")["level"]) == 2, "an hour later the Nexus is level 2")
 	_expect(int(_empire().troops()["trooper_squad"]["home"]) > 16, "and there are more Troopers")
+	_base.colony.look_at_place(_base.colony.plot_at("hospital"), 0.5, true)
 	await _touch(_base.colony.to_screen(_base.colony.plot_at("hospital")))
 	_expect(_shell.open_name() == "plot", "an empty plot shows what could stand there")
 	await _shot("plot")
@@ -153,6 +154,71 @@ func _at_home() -> void:
 	await _wait(0.8)
 	await _shot("building_site")
 	_ended["_at_home"] = true
+
+
+## Drags, a pinch, a finger on a slide, and the mark at the edge for a job done out of sight.
+func _look_around() -> void:
+	var colony: Node2D = _base.colony
+	var nexus: Vector2 = colony.view_of("command_nexus").position
+	colony.look_at_place(nexus, 0.5, true)
+	var middle: Vector2 = colony.middle
+	var from: Vector2 = colony.to_screen(nexus)
+	await _finger_down(0, from)
+	await _finger_to(0, from, from + Vector2(-160, 120))
+	await _finger_up(0, from + Vector2(-160, 120))
+	_expect(colony.middle.distance_to(middle) > 100.0, "a drag moves the base")
+	_expect(not _shell.covered(), "and opens nothing, though it began on the Nexus")
+	colony._speed = Vector2(900, 0)  # still sliding
+	await _touch(colony.to_screen(nexus))
+	_expect(not _shell.covered() and colony._speed.length() < 1.0, "a finger on a sliding base stops it, and opens nothing")
+	colony.look_at_place(nexus, 0.5, true)
+	var zoom: float = colony.zoom
+	from = colony.to_screen(nexus)
+	await _finger_down(0, from + Vector2(-60, 0))
+	await _finger_down(1, from + Vector2(60, 0))
+	await _finger_to(1, from + Vector2(60, 0), from + Vector2(180, 0))
+	_expect(colony.zoom > zoom * 1.5, "two fingers apart bring it nearer")
+	await _finger_to(1, from + Vector2(180, 0), from + Vector2(20, 0))
+	_expect(colony.zoom < zoom, "and together, farther")
+	await _finger_up(1, from + Vector2(20, 0))
+	await _finger_up(0, from + Vector2(-60, 0))
+	_expect(not _shell.covered(), "and a pinch opens nothing")
+	await _shot("base_far")
+	var hospital: String = _building("hospital")["id"]
+	colony.look_at_place(colony.view_of("rift_gate").position, 0.5, true, 0.75)
+	_expect(await _later(func() -> bool: return int(_building("hospital")["upgrade_ends"]) == 0), "the Hospital is done")
+	if _shell.covered():
+		await _press_node("Close")
+	_expect(await _until(func() -> bool: return _base.marks.showing().has(hospital)), "a mark at the edge says so")
+	await _shot("edge_mark")
+	await _press_node("Mark_" + hospital)
+	_expect(await _until(func() -> bool: return colony.shown().has_point(colony.view_of("hospital").position)), "a tap goes there")
+	_expect(await _until(func() -> bool: return not _base.marks.has(hospital)), "seen, the mark is gone")
+	_expect(not _shell.covered(), "and nothing opened under the finger")
+	_ended["_look_around"] = true
+
+
+func _finger_down(index: int, at: Vector2, down: bool = true) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.pressed = down
+	event.position = at
+	root.push_input(event, true)
+	await process_frame
+
+
+func _finger_up(index: int, at: Vector2) -> void:
+	await _finger_down(index, at, false)
+
+
+func _finger_to(index: int, from: Vector2, to: Vector2) -> void:
+	for i in 8:
+		var event := InputEventScreenDrag.new()
+		event.index = index
+		event.position = from.lerp(to, (i + 1) / 8.0)
+		event.relative = (to - from) / 8.0
+		root.push_input(event, true)
+		await process_frame
 
 
 func _nexus() -> void:
@@ -589,6 +655,11 @@ func _under_attack() -> void:
 	if _shell.covered():
 		await _press_node("Close")
 	await _shot("alarm")
+	_base.colony.look_at_place(_base.Plan.NEXUS, 0.5, true, 0.75)
+	_expect(await _until(func() -> bool: return _base.marks.showing().has("alarm")), "a red mark points to the gate")
+	await _press_node("Mark_alarm")
+	_expect(await _until(func() -> bool: return _base.colony.shown().has_point(_base.Plan.GATE) and not _base.marks.showing().has("alarm")), "a tap shows the gate")
+	await _shot("gate_alarm")
 	await _press_node("Alarm")
 	await _wait(0.4)
 	await _shot("alarm_sheet")

@@ -8,6 +8,7 @@ signal over
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 const Detail := preload("res://game/detail.gd")
+const Plan := preload("res://game/base/plan.gd")
 const FxLayer := preload("res://game/fx_layer.gd")
 
 const MOST := 18
@@ -39,15 +40,12 @@ func start(report: Dictionary, wall: PackedVector2Array, guns: PackedVector2Arra
 		fell += int(side[id]["lost"])
 	var shown: int = mini(sent, MOST_LOW if Detail.low else MOST)
 	var dying: int = shown if _won else shown * fell / maxi(1, sent)
-	# The near side of the wall: the first guns stand there, and the camera looks there.
-	var posts: Array = Array(wall)
-	posts.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y > b.y)
-	posts = posts.slice(0, maxi(4, posts.size() / 4))
+	var posts: Array = Array(wall)  # the wall by the gate: the first guns stand there, and the camera looks there
 	posts.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
 	for i in shown:
 		var id: String = _type_at(side, float(i) / shown * sent)
 		var post: Vector2 = posts[(i * 7 + 3) % posts.size()]
-		var out := Vector2(0, 1).rotated(-clampf((post.x - 480.0) / 480.0, -1.0, 1.0) * 0.5)
+		var out := Vector2(0, 1).rotated(-clampf((post.x - Plan.GATE.x) / 480.0, -1.0, 1.0) * 0.5)
 		var body := Sprite2D.new()
 		body.texture = Art.alien(id)
 		body.scale = Vector2.ONE * SIDE * (1.0 + Art.alien_units(id) / 200.0) / maxf(1.0, body.texture.get_size().x)

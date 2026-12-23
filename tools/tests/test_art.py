@@ -74,11 +74,12 @@ def test_sprite_uses_only_what_godot_draws(path):
 @pytest.mark.parametrize("path", sprite_paths(), ids=lambda p: p.relative_to(ART).as_posix())
 def test_sprite_imports_at_the_agreed_scale(path):
     """Two texture pixels per unit (200 px a tile), three for the small icons,
-    so sprites stay sharp on 1080-px-wide phones, where a tile is 120 px."""
+    so sprites stay sharp on 1080-px-wide phones, where a tile is 120 px. A building's
+    shadow is soft: half a pixel per unit does, at a sixteenth of the memory."""
     imp = path.with_name(path.name + ".import")
     assert imp.exists(), f"commit {imp.relative_to(REPO)} (import the client in Godot)"
     params = dict(line.split("=", 1) for line in imp.read_text(encoding="utf-8").splitlines() if "=" in line and not line.startswith("["))
-    want = "3.0" if path.parent.name == "icons" else "2.0"
+    want = "3.0" if path.parent.name == "icons" else "0.5" if path.stem.endswith("_shadow") else "2.0"
     assert params.get("svg/scale") == want
     assert params.get("mipmaps/generate") == "true"
     assert params.get("compress/mode") == "0"  # lossless

@@ -8,6 +8,7 @@ const EmpireRun := preload("res://game/empire_run.gd")
 const Shell := preload("res://game/base/shell.gd")
 const ColonyView := preload("res://game/base/colony_view.gd")
 const BuildingView := preload("res://game/base/building_view.gd")
+const EdgeMarks := preload("res://game/base/edge_marks.gd")
 const Swarm := preload("res://game/base/swarm.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Look := preload("res://game/base/look.gd")
@@ -17,6 +18,7 @@ const S := preload("res://game/strings.gd")
 const Ui := preload("res://ui/ui_kit.gd")
 const Detail := preload("res://game/detail.gd")
 
+const NEWS_ROW := 74.0  # short news shows here above the navigation, and would cover a mark
 ## Away longer than this, and the base says what happened meanwhile.
 const AWAY_S := 300
 ## A bubble turns loud when the store is this full.
@@ -26,6 +28,7 @@ const NEARLY_FULL := 0.75
 
 var colony: ColonyView
 var shell: Shell
+var marks: EdgeMarks
 
 var _redraw_in: float = 0.0
 var _fight: Node = null  # the invasion being shown at the wall
@@ -50,10 +53,13 @@ func _ready() -> void:
 	colony.picked.connect(func(view: BuildingView) -> void: _open_building(view))
 	colony.bubble.connect(_on_bubble)
 	colony.plot.connect(func(type: String) -> void:
-		colony.look_at_place(colony.plot_at(type), 0.2)
+		colony.look_closely(colony.plot_at(type), 0.2)
 		shell.open("plot", type))
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	marks = EdgeMarks.new()  # under the sheets
+	marks.go.connect(_go_to_mark)
+	layer.add_child(marks)
 	shell = Shell.new()
 	shell.current = "base"
 	layer.add_child(shell)
@@ -63,7 +69,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	redraw()
-	colony.look_at_place(Vector2(480, 640), 0.5, true)
+	colony.look_at_place(Plan.NEXUS, 0.5, true)
+	_mark_done(EmpireRun.away_events if not EmpireRun.away_told else [])
 	_open_first()
 
 
@@ -104,6 +111,11 @@ func _process(delta: float) -> void:
 	_redraw_in -= delta
 	if _redraw_in <= 0.0:
 		redraw()
+	marks.visible = not shell.covered() and _fight == null
+	if marks.visible:
+		var free: Rect2 = shell.area()
+		var top: float = shell.busy_top()
+		marks.follow(colony, Rect2(free.position.x, top, free.size.x, shell.size.y - shell.low() - NEWS_ROW - top), delta, shell.holds())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -130,6 +142,11 @@ func redraw() -> void:
 		full[id] = float(have[id]["amount"]) / maxf(1.0, float(have[id]["cap"]))
 	colony.rampart.show_towers(status["towers"])
 	colony.rampart.alarm(shell.under_attack() or shell.swarm_nears() or _fight != null, Palette.DANGER if shell.under_attack() else Palette.HIVE)
+	if shell.under_attack() or shell.swarm_nears():
+		if not marks.has("alarm"):
+			marks.add({"id": "alarm", "at": Plan.GATE, "icon": "alert", "color": Palette.DANGER, "stays": true})
+	else:
+		marks.remove("alarm")
 	var note: String = ""
 	for boost: Dictionary in empire.boosts():
 		if bool(boost["active"]):
@@ -251,6 +268,7 @@ func _show_fight(report: Dictionary) -> void:
 
 func _on_news(events: Array) -> void:
 	redraw()
+	_mark_done(events)
 	for e: Dictionary in events:
 		var report: Dictionary = Swarm.report_of(e)
 		if not report.is_empty():
@@ -261,6 +279,38 @@ func _on_news(events: Array) -> void:
 					colony.flash(view, Palette.HEAT)
 
 
+## A mark for every job these events say is done, on the building it was done in.
+func _mark_done(events: Array) -> void:
+	for e: Dictionary in events:
+		var view: BuildingView = null
+		var icon: String = "up"
+		match str(e["kind"]):
+			"built":
+				view = colony.views.get(str(e["building"]))
+			"trained":
+				view = colony.view_of(_trained_in(e["unit"]))
+				icon = "army"
+			"healed":
+				view = colony.view_of("hospital")
+				icon = "army"
+			"researched":
+				view = colony.view_of("research_lab")
+				icon = "lab"
+		if view != null:
+			marks.add({"id": view.id, "at": view.position, "icon": icon, "color": Palette.HEAT})
+
+
+static func _trained_in(unit: String) -> String:
+	for u: Dictionary in EmpireRun.rules()["units"]:
+		if str(u["id"]) == unit:
+			return u["building"]
+	return ""
+
+
+func _go_to_mark(mark: Dictionary) -> void:
+	colony.look_closely(mark["at"], 0.5)
+
+
 func show_type(type: String) -> void:
 	_show(colony.view_of(type))
 
@@ -268,4 +318,4 @@ func show_type(type: String) -> void:
 ## Glides to a building, high enough that its sheet doesn't cover it.
 func _show(view: BuildingView) -> void:
 	if view != null:
-		colony.look_at_place(view.position, 0.2)
+		colony.look_closely(view.position, 0.2)

@@ -134,12 +134,20 @@ To rebuild the art: `pip install bpy scipy pillow`, then in `tools/art/region/` 
 
 ### The base
 
-The base (`client/scenes/base.gd`, `client/game/base/`, D-053) is a fortress on a plate in the abyss, seen from above at a slant. Its look is a stand-in until the owner picks a direction, so everything is built to be swapped.
+The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city of raised terraces over the violet abyss, joined by bridges, seen from above at a slant: 2300 by 4400 units, about two screens wide and nearly three tall where it opens, on the Nexus. The player drags and pinches to look around. Its look is a stand-in until the owner picks between [`base_terrace_city.jpg`](art/concept/base_terrace_city.jpg) and [`base_walled_city.jpg`](art/concept/base_walled_city.jpg), so everything is built to be swapped.
 
-- **Buildings** (`client/art/buildings/`, drawn by `tools/art/buildings.py`): twelve, each told apart by its outline, with a new look at levels 1, 5, 10 and 15.
-- **To replace the art:** put `<building>_<look>.webp` or `.png` next to the `.svg`, at any size; it's used instead. Everything that depends on how a building is drawn (size, height, lights, moving parts) is in `client/game/base/dress.gd`. Set `MOVING` to false there and plain images are enough. Widths and footprints are in `client/art/buildings/info.gd`, from `tools/art/buildings.py`.
-- **Where things stand** is in `client/game/base/plan.gd`. The ground, roads and bunkers are one still mesh (`colony_ground.gd`).
-- **The wall** (`rampart.gd`) carries the towers the base really has, drawn small. At rest its light is a dim cyan. While an attack is on its way it turns red, the guns sweep and beacons turn. It swells slowly and never flashes.
+- **Buildings** (`client/art/buildings/`, drawn by `tools/art/buildings.py`): thirteen, each told apart by its outline, with a new look at levels 1, 5, 10 and 15.
+- **To replace a building's art**, put pictures next to the `.svg` ones, as `.webp` or `.png`, at any size. They're used instead, with no change to code:
+  - `<building>_<look>`: the building, without its shadow on the ground. It can be taller than the stand-in and grows upward from the same foot;
+  - `<building>_<look>_shadow`: its shadow, under every building;
+  - `<building>_<look>_light`: its lights, added over it and breathing slowly;
+  - `<building>_<look>_anim`: its moving parts, as frames side by side, 12 a second.
+
+  The last three are drawn on the building's own canvas. Without the look in the name (`warehouse_shadow`), one serves all four looks. A painted building drops the stand-in's code-drawn lights and moving parts. Sizes, heights and those parts are in `client/game/base/dress.gd`.
+- **To replace the ground**, add `ground_<terrace>` for one terrace or all of them: its top and its cliff, on the canvas `Plan.canvas()` gives.
+- **Where things stand** is data in `client/game/base/plan.gd`: the terraces, the bridges, the gate, every building's lot, and six lots kept free for buildings to come. One big terrace and no bridges makes one walled city. A test checks that every lot fits on its terrace with open ground around it.
+- **The wall** (`rampart.gd`) follows every edge that faces outward, open at the bridges and the gate, and carries the towers the base really has, the first ones by the gate. At rest its light is a dim cyan. While an attack is on its way it turns red, the guns sweep and beacons swell. It never flashes.
+- **Marks at the screen's edge** (`edge_marks.gd`) point to an attack at the gate and to buildings where a job is done, when they're out of sight. A tap goes there, and a job's mark goes once its building has been seen.
 - **Text and touch:** the build prompt gives no sizes, so Android's are used, at 2 px to 1 dp on the 720 px layout. Text is at least 22 px (11 sp), and building names stay 24 px on screen at any zoom. Buttons are at least 96 px (48 dp) tall, except in the top bar and the ranking rows, which are a little shorter (`look.gd`).
 - **What it costs now**, measured on the builder's machine, which has no graphics chip. The milliseconds only compare screens with each other; draws and memory are the same everywhere.
 
@@ -153,7 +161,7 @@ The base (`client/scenes/base.gd`, `client/game/base/`, D-053) is a fortress on 
 - **Proposed budget for the new look**, to confirm on a low-end phone (the Performance test now has a base case):
   - at most 200 draws, 64 MB of video memory and no more than today's frame cost;
   - one 512 px image per building and look (1.4 MB in memory each), 768 px for the Nexus, the Rift Gate and the Resonance Chamber (3.1 MB each);
-  - one painted ground of about 1440 by 2670 px (15 to 20 MB). It can replace the ground mesh, and nothing else may cover the whole screen.
+  - painted ground in one picture a terrace, together at most 20 MB in memory; nothing else may cover the whole screen.
 - **What you see is true:** the Warehouse yard fills with the stock, the note playing colors the Resonance Chamber, and a bubble over a building always means something to do there. A yellow one is full or urgent.
 
 ### Keeping it cheap
