@@ -156,7 +156,13 @@ static func _tick(e: RefCounted, id: String, war: Dictionary, now: int) -> void:
 	if war["state"] == "quiet":
 		return
 	_move(e, id, war, now)
-	war["next_at"] = mini(now + int(e._c["wars"]["round_s"]), war["closes_at"]) if war["state"] == "open" else mini(now + int(e._c["wars"]["tick_s"]), war["opens_at"])
+	if war["state"] == "open":
+		war["next_at"] = mini(now + int(e._c["wars"]["round_s"]), war["closes_at"])
+		return
+	war["next_at"] = mini(now + int(e._c["wars"]["tick_s"]), war["opens_at"])
+	var muster: int = int(war["opens_at"]) - int(e._c["wars"]["muster_s"])
+	if muster > now:  # those who live near set out when the lines form, so every guild's whole line is there for the first round
+		war["next_at"] = mini(war["next_at"], muster)
 
 
 ## A day before the first window. The guilds decide who goes for it.

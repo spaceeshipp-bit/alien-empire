@@ -1,5 +1,5 @@
 {
- "config_hash": "e4845138609fdc1087d522f8086e3a8c380c364b0fa412673594c5df2e7a766b",
+ "config_hash": "27a32470dafdb92aa43535cba233f99c924c5b07a1797654b99858c3d34687dc",
  "data": {
   "counters": {
    "counters": {
@@ -1225,9 +1225,9 @@
     "least_guilds": 2,
     "leaves_supply_bp": 3000,
     "mend": {
-     "bp": 500,
+     "bp": 300,
      "cost_h": 4,
-     "most": 3
+     "most": 6
     },
     "mends_bp": 5000,
     "most_guilds": 3,
@@ -1241,7 +1241,7 @@
     },
     "prepare_s": 86400,
     "rams": {
-     "bp": 500,
+     "bp": 800,
      "cost_h": 3,
      "most": 6
     },
@@ -1274,7 +1274,7 @@
     ],
     "tick_s": 3600,
     "wall": 10000,
-    "wall_per_supply_x10": 14,
+    "wall_per_supply_x10": 5,
     "window_cap_bp": 4000,
     "windows": 3,
     "wounded_bp": 5000
