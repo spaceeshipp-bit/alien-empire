@@ -767,7 +767,7 @@ Every design or technical decision, with its date, the options considered and th
 
 Provisional: the owner has seen none of these numbers. The rules are in `docs/milestones/EMPIRE.md`.
 
-- **A throne takes three days at least.** Each has a war every week with three windows of 3 hours, and at most 40% of its wall can fall in one. The guild that broke most of the wall rules, whoever struck last. A guild rules at most one.
+- **A throne takes three days at least.** Each has a war every week with three windows of 3 hours, and at most 40% of its wall can fall in each of the first two. The third has no limit: with one, a ruler who bought every step of wall could never lose, and the pace tool's player never did. The guild that broke most of the wall rules, whoever struck last. A guild rules at most one.
 - **Harder to keep, never easier.** Each war survived takes 10% off the ruler's wall (down to half), makes the garrison dearer (up to double) and brings more of the other guilds.
 - **Computer guilds** want the thrones with or without the player. In 2 worlds of 80 days without one, both thrones had fallen by day 33, a ruler survived about 38% of its wars, and all six guilds ruled at some time.
 - **Late alloy and energy** go into rams, walls and garrisons. Each step costs more than the last, so nobody can afford every war in full.

@@ -201,11 +201,17 @@ static func _chorus(e: RefCounted, war: Dictionary) -> void:
 static func _open(e: RefCounted, id: String, war: Dictionary) -> void:
 	war["state"] = "open"
 	war["window"] = int(war["window"]) + 1
-	war["left"] = war["cap"]
+	war["left"] = _most(e, war, war["window"])
 	war["report"] = ""
 	for alien: String in war["units_max"] if int(war["window"]) > 1 else {}:
 		war["units"][alien] = mini(int(war["units"].get(alien, 0)) + int(war["units_max"][alien]) * int(e._c["wars"]["chorus_mends_bp"]) / FULL, war["units_max"][alien])
 	e._emit("war_open", {"throne": id, "window": war["window"], "closes_at": war["closes_at"]})
+
+
+## The most of the wall that can break in a window: a limit in all but the last, so a throne takes three days, and none then,
+## so works alone can't save it.
+static func _most(e: RefCounted, war: Dictionary, window: int) -> int:
+	return int(war["wall"]) if window >= int(e._c["wars"]["windows"]) else mini(war["cap"], war["wall"])
 
 
 static func _close(e: RefCounted, id: String, war: Dictionary, now: int) -> void:
@@ -605,7 +611,10 @@ static func work(e: RefCounted, id: String) -> String:
 	war["works"][OURS] = int(step["steps"]) + 1
 	war["points"] = int(war["points"]) + int(e._c["wars"]["points"]["work"])
 	if war["ruler"] == OURS:
-		war["wall"] = mini(int(war["wall"]) + int(war["wall_max"]) * int(e._c["wars"]["mend"]["bp"]) / FULL, war["wall_max"])
+		var before: int = war["wall"]
+		war["wall"] = mini(before + int(war["wall_max"]) * int(e._c["wars"]["mend"]["bp"]) / FULL, war["wall_max"])
+		if war["state"] == "open" and int(war["window"]) >= int(e._c["wars"]["windows"]):
+			war["left"] = int(war["left"]) + int(war["wall"]) - before
 	return ""
 
 
@@ -640,7 +649,7 @@ static func status(e: RefCounted) -> Array:
 				next = tier["points"]
 				break
 		out.append({"id": id, "ruler": war["ruler"], "ruler_name": e.Guilds.name_of(e, war["ruler"]), "since": war["since"], "reign": war["reign"], "voice_bp": war["voice_bp"], "bonus": _bonus(e, id).duplicate(),
-			"wall": war["wall"], "wall_max": war["wall_max"], "window_left": war["left"] if war["state"] == "open" else war["cap"], "garrison": garrison, "gates": gates(e, id), "state": war["state"], "window": war["window"], "opens_at": war["opens_at"],
+			"wall": war["wall"], "wall_max": war["wall_max"], "window_left": war["left"] if war["state"] == "open" else _most(e, war, int(war["window"]) + 1), "garrison": garrison, "gates": gates(e, id), "state": war["state"], "window": war["window"], "opens_at": war["opens_at"],
 			"closes_at": war["closes_at"], "next_round": war["next_at"] if war["state"] == "open" else 0, "sides": _sides(e, id, war), "points": war["points"], "yours": war["yours"], "last": war["last"].duplicate(true), "next_spoils": next, "work": _work(e, id),
 			"picked": e._s["war_pick"] == id, "blocked": siege_blocked(e, HOME, id)})
 	return out
