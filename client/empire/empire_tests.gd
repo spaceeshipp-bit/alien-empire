@@ -990,6 +990,7 @@ static func _wars(expect: Callable) -> void:
 	var e: RefCounted = _grown(12)
 	_quiet(e)
 	e._c["wars"]["eager_bp"] = 0
+	e._c["wars"]["wall_per_supply_x10"] = 14
 	e._c["wars"]["least_guilds"] = 0
 	e._s["protected_until"] = NOW
 	var war: Dictionary = e.Wars.of(e, "war_voice")
