@@ -7,10 +7,12 @@ const Threats := preload("res://game/base/threats.gd")
 const Advice := preload("res://game/base/advice.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
 
-## The shell gives this sheet the whole screen.
-const TALL := true
-
 var _shown: Array = []
+
+
+## The shell gives this sheet the whole screen.
+func tall() -> bool:
+	return true
 
 
 func title() -> String:
@@ -110,7 +112,7 @@ func _next(t: Dictionary) -> void:
 			text.text = Thrones.step(now)["text"])
 	if not (step["army"] as Dictionary).is_empty():
 		box.add_child(BuildingPanel.units_strip(step["army"], 46))
-		note(S.t("throne.there_in", [Clock.short(int(step["seconds"]))]), Palette.MUTED, box)
+		note(S.t("throne.there_in", [Clock.short(int(step["seconds"])), _supply(step["army"]), int(empire().status()["army_supply"])]), Palette.MUTED, box)
 	if str(step["do"]) == "work":
 		box.add_child(Look.price(t["work"]["cost"], empire().resources(), 23))
 	if not str(step["do"]).is_empty():
@@ -118,6 +120,13 @@ func _next(t: Dictionary) -> void:
 		go.name = "ThroneGo"
 		go.icon = Plan.icon({"gate": "gate", "work": "builder"}.get(step["do"], "army"))
 		box.add_child(go)
+
+
+static func _supply(army: Dictionary) -> int:
+	var out: int = 0
+	for unit: String in army:
+		out += int(army[unit]) * EmpireRun.supply(unit)
+	return out
 
 
 func _do(step: Dictionary) -> void:

@@ -237,6 +237,8 @@ func _tell(events: Array) -> void:
 		match str(e["kind"]):
 			"built":
 				toast(S.t(key, [S.t("building." + str(e.get("type", ""))), e.get("level", 1)]))
+			"researched":
+				toast(S.t(key, [S.t("research." + str(e["node"])), int(e["level"])]))
 			"trained":
 				toast(S.t(key, [e.get("count", 1), S.t("unit.%s.short" % e.get("unit", ""))]))
 			"battle":
@@ -660,10 +662,13 @@ func _show_toast(text: String) -> void:
 
 
 ## Above the navigation while the base or the map is clear; at the top, on the dimmed
-## part, while a sheet or the map's own card is open: never over a panel's words.
+## part, while a sheet or the map's own card is open; over the resources when the sheet
+## reaches up there. Never over a panel's title, words or close button.
 func _place_toast() -> void:
 	_toast.reset_size()
 	var y: float = TOP + 14.0 if covered() or quiet else size.y - low() - 16.0 - _toast.size.y
+	if covered() and _sheet.position.y < y + _toast.size.y:
+		y = maxf(6.0, (TOP - _toast.size.y) / 2.0)
 	_toast.position = Vector2((size.x - _toast.size.x) / 2.0, y).round()
 
 
@@ -788,7 +793,7 @@ func open(what: String, arg: String = "") -> void:
 	_panel.shell = self
 	_panel.arg = arg
 	_panel_name = what
-	var tall: bool = "TALL" in _panel
+	var tall: bool = _panel.tall()
 	_sheet.anchor_top = 0.0 if tall else 0.36
 	_sheet.offset_top = TOP if tall else 0.0
 	_scroll.add_child(_panel)

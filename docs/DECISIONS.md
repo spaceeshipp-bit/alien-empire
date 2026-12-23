@@ -781,6 +781,13 @@ Provisional: the owner has seen none of these numbers. The rules are in `docs/mi
 - **A war's line on the base** is the only thing shown beside an alarm. One tap waves it off until the war's next stage.
 - **Try day 7 and day 21** (developer menu) load colonies that the pace tool's player built, in a save of their own. The settings button turns yellow and has the way back; closing the app also ends it. Run `tools/empire_trials.gd` again when the save's version or the numbers change: a client test fails when they no longer load.
 
+### D-061 · 2026-12-23 · The Research Lab on screen
+
+- **Its place** is the middle of the base, below the Relay Hall. The base is 180 units longer, and the third Extractor and Reactor stand in the side columns like the others. Its look is a stand-in, in the same slots as the others (`client/art/buildings/research_lab_<look>`).
+- **Its sheet** takes the whole height: what's running, four branches, and three cards each with what it improves, now, next, time, cost and what it needs. When only a higher Lab opens more, its own upgrade comes first. A flask over the building says the Lab is idle and something can start.
+- **Ambush odds** stand under the threat's buttons and on a loaded march's card, or it says their strength can't be seen.
+- **Messages** never cover a sheet's title or close button: over a sheet that takes the whole height they stand on the resource bar.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

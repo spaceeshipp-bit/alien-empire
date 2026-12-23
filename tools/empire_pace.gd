@@ -173,6 +173,7 @@ func _visit(t: int) -> void:
 		_did(t, "heal")
 	if not weak and _e.resources()["alloy"]["amount"] >= 250:
 		_train(t)
+	_research(t)
 	_rift(t)
 	_march(t)
 
@@ -413,6 +414,16 @@ func _single(share: int) -> Array:
 	for unit: String in all:
 		out.append({unit: all[unit]})
 	return out
+
+
+## The lowest node it can afford, so all four branches grow together.
+func _research(t: int) -> void:
+	var best: Dictionary = {}
+	for node: Dictionary in _e.lab()["nodes"]:
+		if node["blocked"] == "" and (best.is_empty() or int(node["level"]) < int(best["level"])):
+			best = node
+	if not best.is_empty() and _e.research(best["id"]) == "":
+		_did(t, "research")
 
 
 func _wins(army: Dictionary, site: Dictionary) -> bool:

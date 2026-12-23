@@ -1,5 +1,5 @@
 {
- "config_hash": "2853a55abb56b6e4ea6b5148df04b6e5d3684ebed7734ff1cc80ec7d50e9eadf",
+ "config_hash": "e4845138609fdc1087d522f8086e3a8c380c364b0fa412673594c5df2e7a766b",
  "data": {
   "counters": {
    "counters": {
@@ -325,6 +325,17 @@
      "id": "resonance_chamber",
      "max_count": 1,
      "unlock_nexus": 4
+    },
+    {
+     "build_s": 2000,
+     "cost": {
+      "alloy": 400,
+      "energy": 300,
+      "glass": 0
+     },
+     "id": "research_lab",
+     "max_count": 1,
+     "unlock_nexus": 2
     }
    ],
    "commanders": {
@@ -612,6 +623,92 @@
     "share_bp": 12500,
     "speedup_per_level_s": 200
    },
+   "lab": {
+    "bp_per_level": 100,
+    "cost_first": {
+     "alloy": 1267,
+     "energy": 845
+    },
+    "growth_bp": 13500,
+    "lab_per_level": 2,
+    "levels": 10,
+    "nodes": [
+     {
+      "branch": "weapons",
+      "id": "light_weapons"
+     },
+     {
+      "branch": "weapons",
+      "id": "tech_weapons"
+     },
+     {
+      "branch": "weapons",
+      "id": "heavy_weapons"
+     },
+     {
+      "branch": "defense",
+      "id": "garrison"
+     },
+     {
+      "branch": "defense",
+      "id": "towers"
+     },
+     {
+      "branch": "defense",
+      "id": "walls"
+     },
+     {
+      "branch": "raid",
+      "id": "carry"
+     },
+     {
+      "branch": "raid",
+      "id": "march_speed"
+     },
+     {
+      "branch": "raid",
+      "id": "field_care"
+     },
+     {
+      "branch": "economy",
+      "id": "production"
+     },
+     {
+      "branch": "economy",
+      "id": "build_speed"
+     },
+     {
+      "branch": "economy",
+      "id": "storage"
+     }
+    ],
+    "rival_share_bp": 7000,
+    "speed_per_lab_level_bp": 200,
+    "time_first_s": 14400,
+    "weapons": [
+     {
+      "id": "light_weapons",
+      "units": [
+       "trooper_squad",
+       "hornet_gunship"
+      ]
+     },
+     {
+      "id": "tech_weapons",
+      "units": [
+       "ghost_infiltrator",
+       "aegis_walker"
+      ]
+     },
+     {
+      "id": "heavy_weapons",
+      "units": [
+       "bulwark_mech",
+       "breacher_titan"
+      ]
+     }
+    ]
+   },
    "map": {
     "alien_growth_bp": 10500,
     "base_apart_tiles": 8,
@@ -686,7 +783,7 @@
     "deposit_respawn_s": 1800,
     "deposits": 42,
     "guild_tiles": 16,
-    "guildmates": 6,
+    "guildmates": 7,
     "height": 240,
     "home_from_edge": 31,
     "hunts_per_tier": 8,

@@ -29,6 +29,8 @@ func build() -> void:
 				_line("builder", S.t("news.built", [S.t("building." + str(e.get("type", ""))), int(e.get("level", 1))]), Palette.HEAT)
 			"trained":
 				trained[e["unit"]] = int(trained.get(e["unit"], 0)) + int(e.get("count", 1))
+			"researched":
+				_line("lab", S.t("news.researched", [S.t("research." + str(e["node"])), int(e["level"])]), Palette.ION)
 			"healed":
 				_line("army", S.t("news.healed"), Palette.CLAN)
 			"boost_ended":

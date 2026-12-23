@@ -34,6 +34,7 @@ static func run(expect: Callable) -> void:
 	_convoys(expect)
 	_goals(expect)
 	_guilds(expect)
+	_lab(expect)
 	_wars(expect)
 	_siege_report(expect)
 	_ambush_odds(expect)
@@ -543,7 +544,7 @@ static func _raids(expect: Callable) -> void:
 		expect.call(Empire.WHYS.has(reason["key"]), true, "a known reason: %s" % reason["key"])
 	var lost: Dictionary = report["sides"]["you"]["bulwark_mech"]
 	expect.call(int(lost["wounded"]), (int(lost["lost"]) * 8 + 5) / 10, "80% of our fallen are wounded")
-	var carry: int = e._carry_of({"bulwark_mech": 7 - int(lost["lost"])}, 4)
+	var carry: int = e._carry_of({"bulwark_mech": 7 - int(lost["lost"])}, 4, "home")
 	var loot: int = int(report["loot"].get("alloy", 0)) + int(report["loot"].get("energy", 0))
 	expect.call(loot > 0 and loot <= carry, true, "loot fits what survivors carry")
 	expect.call(e._integrity(rival, e.clock()), 60, "a Total breach costs 40 Integrity")
@@ -834,7 +835,7 @@ static func _wrecks(expect: Callable) -> void:
 	var early: int = _site(e, "wreck")["stripped"]["alloy"]
 	e.advance(from + 2400)
 	var later: int = _site(e, "wreck")["stripped"]["alloy"]
-	expect.call([early > 0, later >= early * 39 / 10 or later == e._carry_of({"trooper_squad": 25}, 6)], [true, true], "twice the time pays four times as much, up to the carry")
+	expect.call([early > 0, later >= early * 39 / 10 or later == e._carry_of({"trooper_squad": 25}, 6, "home")], [true, true], "twice the time pays four times as much, up to the carry")
 	e.recall(e.marches()[0]["id"])
 	expect.call([e.marches()[0]["load"].get("alloy", 0) > 0, _site(e, "wreck")["owner"]], [true, ""], "it leaves with what it has, and the piece is free")
 	e.advance(int(hull["closes_at"]))
@@ -888,6 +889,27 @@ static func _convoys(expect: Callable) -> void:
 	expect.call(e.send("ambush", march["id"], {"trooper_squad": 25}), "", "so we go")
 	e.advance(int(e.marches()[1]["arrives"]))
 	expect.call([e.reports()[0]["won"], e.reports()[0]["loot"]], [true, {"alloy": 300}], "and take most of it")
+
+
+## Four branches of three, one queue without a builder, and bonuses where they count.
+static func _lab(expect: Callable) -> void:
+	var e: RefCounted = _grown(6)
+	_quiet(e)
+	expect.call([e.lab()["nodes"].size(), e.research("walls"), e.research("tea")], [12, "locked", "unknown"], "no research without a lab")
+	e._s["buildings"].append({"id": "b_lab", "type": "research_lab", "level": 2, "slot": 17, "held": 0, "starts": 0, "ends": 0})
+	for resource: String in e.RAIDED:
+		e._s["res"][resource] = 400000 * HOUR
+	var before: Dictionary = {"attack": e._attack_stacks("home", {"trooper_squad": 1}, "", 0, false)[0]["attack_x100"], "make": e._per_hour("alloy"), "store": e._store("alloy"), "carry": e._carry_of({"trooper_squad": 100}, 6, "home"), "build": e._seconds_of("barracks", 6)}
+	var alloy: int = e.resources()["alloy"]["amount"]
+	expect.call([e.research("production"), e.research("walls"), alloy - int(e.resources()["alloy"]["amount"])], ["", "queue_busy", 1267], "one at a time, for a price")
+	expect.call(e.restore(JSON.parse_string(JSON.stringify(e.save())), e.clock()), "", "saved with the queue running")
+	var events: Array = e.advance(int(e.lab()["ends"]))
+	expect.call([_kinds(events).has("researched"), e.lab()["ends"], e.research("production")], [true, 0, "lab_level"], "done, and the next level needs a better lab")
+	for node: Dictionary in e.lab()["nodes"]:
+		e._s["lab"]["levels"][node["id"]] = 5
+	expect.call([(e._per_hour("alloy") * 100 + 99) / int(before["make"]), (e._store("alloy") * 100 + 99) / int(before["store"]), (e._carry_of({"trooper_squad": 100}, 6, "home") * 100 + 99) / int(before["carry"])], [105, 105, 105], "5% each")
+	expect.call([int(e._attack_stacks("home", {"trooper_squad": 1}, "", 0, false)[0]["attack_x100"]) > int(before["attack"]), e._seconds_of("barracks", 6) < int(before["build"]), e._stand("home", "towers"), e._lives_bp("home", 5000)], [true, true, 10500, 5500], "attack, build time, defense and the hospital's share")
+	expect.call(e.Lab.bonus(e, _site(e, "rival")["id"], "towers") > 0, true, "rivals have research too")
 
 
 ## Rivals belong to guilds of equal size and leave each other alone.

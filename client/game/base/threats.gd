@@ -227,7 +227,7 @@ static func _sending(out: Array, t: Dictionary, order: String, target: String) -
 	if sent.is_empty():
 		return
 	var late: bool = str(sent["blocked"]).is_empty() and int(sent["seconds"]) >= int(t["arrives"]) - EmpireRun.now()
-	out.append({"id": order, "icon": "army" if order == "reinforce" else "strike", "blocked": "too_late" if late else str(sent["blocked"]), "s": int(sent["seconds"])})
+	out.append({"id": order, "icon": "army" if order == "reinforce" else "strike", "blocked": "too_late" if late else str(sent["blocked"]), "s": int(sent["seconds"]), "odds_bp": int(sent["odds_bp"]) if order == "ambush" else -1})
 
 
 ## The strongest army at home, sent there: {"army", "seconds", "blocked", "carry", "odds_bp"}, or {} if that order can't be given for such a target.
@@ -323,6 +323,17 @@ static func add_answers(row: HBoxContainer, t: Dictionary, done: Callable) -> vo
 			column.add_child(text)
 		row.add_child(b)
 	freshen(row, t)
+
+
+## What an ambush now would be up against: [text, color], or [] when it can't be sent.
+static func ambush_odds(t: Dictionary) -> Array:
+	for a: Dictionary in answers(t):
+		if a["id"] == "ambush" and str(a["blocked"]).is_empty():
+			var odds: int = int(a["odds_bp"])
+			if odds < 0:
+				return [S.t("answer.ambush_blind"), Palette.MUTED]
+			return [S.t("answer.ambush_odds", [odds / 100]), Palette.CLAN if odds >= 10000 else Palette.RIVAL]
+	return []
 
 
 ## Which of the buttons work now, and what they say.

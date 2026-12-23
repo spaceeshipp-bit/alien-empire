@@ -17,6 +17,7 @@ const WIDE := {
 	"watchtower": 300,
 	"relay_hall": 300,
 	"resonance_chamber": 320,
+	"research_lab": 280,
 	"rift_gate": 380,
 }
 
@@ -33,5 +34,6 @@ const DROP := {
 	"watchtower": 74,
 	"relay_hall": 54,
 	"resonance_chamber": 44,
+	"research_lab": 44,
 	"rift_gate": 60,
 }

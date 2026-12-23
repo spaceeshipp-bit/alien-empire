@@ -6,10 +6,12 @@ const AbilityText := preload("res://game/ability_text.gd")
 const AbilityButton := preload("res://game/ability_button.gd")
 const Advice := preload("res://game/base/advice.gd")
 const Stepper := preload("res://game/base/stepper.gd")
+const Research := preload("res://game/base/research.gd")
 const Campaign := preload("res://game/campaign.gd")
 
 var _picked: String = ""  # the commander for the Rift
 var _spelled_out: bool = false  # the Rift's numbers, in words too
+var branch: String = ""  # the Lab's, as picked
 var _counts: Dictionary = {}  # unit id -> how many the player set
 
 
@@ -23,6 +25,10 @@ func building() -> Dictionary:
 		if str(b["id"]) == arg:
 			return b
 	return {}
+
+
+func tall() -> bool:
+	return str(building().get("type", "")) == "research_lab" and int(building()["level"]) > 0
 
 
 func build() -> void:
@@ -60,6 +66,13 @@ func build() -> void:
 		"relay_hall":
 			add_child(Look.button(S.t("relay.open"), func() -> void: shell.open("guild"), Palette.CLAN))
 			_upgrade(b)
+		"research_lab":
+			var first: bool = Research.needs_level(empire().lab())  # then its own level is what to go for
+			if first:
+				_upgrade(b)
+			Research.show(self)
+			if not first:
+				_upgrade(b)
 		"resonance_chamber":
 			_notes()
 			_upgrade(b)
