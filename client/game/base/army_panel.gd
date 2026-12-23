@@ -1,6 +1,7 @@
 extends "res://game/base/panel.gd"
 ## All your troops: at home, away, wounded, in the shelter; and every march with its recall.
 
+const Chances := preload("res://game/base/chances.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
 
 
@@ -33,6 +34,14 @@ func build() -> void:
 		note(" · ".join(parts), Palette.MUTED, box)
 	if not any:
 		note(S.t("army.none"))
+	var chances: Array = Chances.all()
+	if not chances.is_empty():
+		heading(S.t("chance.title"))
+	for c: Dictionary in chances:
+		var id: String = c["id"]
+		var line: Button = Chances.strip(c, func() -> void: shell.open("chances", id))
+		live(line.get_meta("tick"))
+		add_child(line)
 	var marches: Array = shell.own_marches()
 	heading(S.t("army.marches", [marches.size()]))
 	var upkeep: int = int(empire().resources()["alloy"]["upkeep"])

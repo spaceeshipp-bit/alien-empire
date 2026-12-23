@@ -752,6 +752,15 @@ Every design or technical decision, with its date, the options considered and th
 - **The Rift Gate** shows picture and number for the aliens, the towers and the ability; a tap spells them out.
 - **Client tests** fail on any script error too.
 
+### D-058 · 2026-12-22 · Chances are calm, and a wait offers the Rift
+
+- **On the base** wrecks and loaded marches your scouts have seen get a thin blue line each, two at most: what it is, what it pays, how long it lasts. They're never red, never beside an alarm, and one tap waves one off for good. It stays in the list in Army, and nothing speaks of it again.
+- **The list** says who holds it, who is on the way, which army goes, how long it's away and what going now would bring, counting the time left and what the army can carry.
+- **A wreck you hold** can be attacked, and only then is it in the alarm.
+- **The guild goal** splits what's done into your part and your guildmates'. Picking another names what is lost and takes a second tap.
+- **The guide** points at the goal when there is none. When everything is at work it points at an open chance a free army can reach, otherwise at the Rift.
+- **In the first 30 minutes** the Rift is offered as soon as nothing worth doing can start within 90 seconds, even with the army at home. It isn't when a swarm lands within 4 minutes: a level takes about that long.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |
