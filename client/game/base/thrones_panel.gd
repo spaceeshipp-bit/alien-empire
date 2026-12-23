@@ -124,6 +124,8 @@ func _do(step: Dictionary) -> void:
 	match str(step["do"]):
 		"gate":
 			shell.show_site(step["to"])
+		"heal", "train":
+			shell.open_type(step["to"])
 		"work":
 			order("war_work", [arg], S.t("throne.paid"))
 		"siege", "garrison":

@@ -138,6 +138,8 @@ static func step(t: Dictionary) -> Dictionary:
 		var guard: Dictionary = Threats.relief("reinforce", str(t["id"]))
 		if not guard.is_empty() and str(guard["blocked"]).is_empty():
 			return _step("garrison", [], "garrison", S.t("throne.send_garrison"), "", guard)
+		if str(guard.get("blocked", "")) == "no_troops" and int(t["garrison"]) == 0:
+			return _nobody()
 		if can_work:
 			return _step("mend", [], pay[0], pay[1])
 		return _step("cant", [S.t("reason." + str(guard.get("blocked", "unknown")))])
@@ -154,6 +156,8 @@ static func step(t: Dictionary) -> Dictionary:
 		var why: String = str(line.get("blocked", "unknown"))
 		if why.is_empty() and now + int(line["seconds"]) > int(t["closes_at"]) - int(rules().get("round_s", 900)):
 			return _step("too_far", [Clock.short(int(line["seconds"]))], "work" if can_work else "", pay[1] if can_work else "")
+		if why == "no_troops":
+			return _nobody()
 		if why.is_empty():
 			return _step("siege", [], "siege", S.t("throne.join"), "", line)
 		return _step("cant", [S.t("reason." + why)], "work" if can_work else "", pay[1] if can_work else "")
@@ -161,6 +165,14 @@ static func step(t: Dictionary) -> Dictionary:
 	if can_work:
 		return _step("pay_rams", [forms], pay[0], pay[1])
 	return _step("forms", [forms, Clock.short(int(line.get("seconds", 0)))])
+
+
+## No army without troops: heal the wounded, or train.
+static func _nobody() -> Dictionary:
+	var hurt: int = int(EmpireRun.current().hospital()["wounded"])
+	if hurt > 0:
+		return _step("heal", [hurt], "heal", S.t("throne.heal"), "hospital")
+	return _step("train", [], "train", S.t("throne.train"), "barracks")
 
 
 static func _step(key: String, args: Array = [], what: String = "", button: String = "", to: String = "", sent: Dictionary = {}) -> Dictionary:

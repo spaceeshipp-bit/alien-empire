@@ -1271,11 +1271,12 @@ func _to_the_lines() -> void:
 	await _press_node("trial_to_war")
 	_calm_world()
 	await _until(func() -> bool: return not _shell.covered())
+	_expect(int(_empire()._s["units"]["trooper_squad"]["home"]) > 0, "the army is still there for the war")
 
 
 func _join() -> void:
 	await _press_node("Throne_war_voice" if _shell.open_name() == "guild" else "War_war_voice")
-	_expect(str(Thrones.step(Thrones.of("war_voice"))["key"]) == "siege", "the lines can be joined: " + str(Thrones.step(Thrones.of("war_voice"))["key"]))
+	_expect(str(Thrones.step(Thrones.of("war_voice"))["key"]) == "siege", "the lines can be joined: %s" % Thrones.step(Thrones.of("war_voice")))
 	await _press_node("ThroneGo")
 	var mine: Dictionary = Thrones.yours(Thrones.of("war_voice"))
 	_expect(not mine.is_empty() and str(mine["order"]) == "siege", "an army sets out for the lines")
@@ -1284,8 +1285,26 @@ func _join() -> void:
 			_lands_in(m, 600)
 
 
+## With everybody hurt, the throne leads to the Hospital.
+func _nobody_fit() -> void:
+	var squad: Dictionary = _empire()._s["units"]["trooper_squad"]
+	var before: Dictionary = _empire()._s["units"].duplicate(true)
+	for unit: String in before:
+		_empire()._s["units"][unit]["home"] = 0
+	squad["wounded"] = 5
+	await _press_node("War_war_voice")
+	_expect(_says(_shell, S.t("throne.step.heal", [5])), "nobody is fit to fight, and it says so")
+	await _shot("throne_nobody")
+	await _press_node("ThroneGo")
+	_expect(await _until(func() -> bool: return _shell.open_name() == "building"), "and leads to the Hospital")
+	for unit: String in before:
+		_empire()._s["units"][unit].merge(before[unit], true)
+	await _press_node("Close")
+
+
 func _lose_a_siege() -> void:
 	await _to_the_lines()
+	await _nobody_fit()
 	await _join()
 	await _shot("throne_siege_out")
 	await _press_node("Close")
@@ -1349,16 +1368,18 @@ func _lose_the_throne() -> void:
 	for m: Dictionary in e._s["marches"].values():
 		if str(m["to_site"]) == "war_voice" and str(m["phase"]) != "back":
 			e._leave(m)
+	_expect(await _later(func() -> bool: return e.clock() >= int(war["opens_at"]) - 600, 60, 130), "the window is near")
+	_calm_world()
 	war["wall"] = 5
 	var guild: String = e.guilds().filter(func(g: Dictionary) -> bool: return str(g["id"]) != "ours")[0]["id"]
 	var members: Array = e.Guilds.members(e)[guild]
 	var gate: String = Thrones.of("war_voice")["gates"][1]
-	var hold: Dictionary = e._depart(members[0], "attack", e._spot(gate), gate, {"trooper_squad": 20})
+	var hold: Dictionary = e._depart(members[0], "attack", e._spot(gate), gate, {"trooper_squad": 600})  # so late that no other guild can take it back
 	e._s["sites"][gate]["units"] = {}
 	_lands_in(hold, 30)
 	_expect(await _later(func() -> bool: return str(e._holder(gate).get("owner", "")) == str(members[0]), 20, 20), "a rival takes a gate")
 	var siege: Dictionary = e._depart(members[1], "siege", e._spot("war_voice"), "war_voice", {"trooper_squad": 600})
-	_lands_in(siege, int(war["opens_at"]) - e.clock() - 300)
+	_lands_in(siege, 60)
 	_expect(await _later(func() -> bool: return _shell._moment != null, 120, 100), "they break the wall")
 	_expect(_moment("throne_taken") and str(war["ruler"]) == guild, "and the throne is theirs")
 	await _until(func() -> bool: return _shell._moment != null and not _shell._moment.locked() and _shell._moment.modulate.a == 1.0)
