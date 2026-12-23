@@ -167,6 +167,20 @@ func low() -> float:
 	return BOTTOM + (_guide.size.y + 24.0 if _guide != null and _guide.visible else 0.0)
 
 
+## Where the open part of the screen starts now: under the bar, an alarm and what opened out there.
+func busy_top() -> float:
+	var out: float = TOP
+	for stack: Control in [_alarm.get_parent(), _chances]:
+		if stack != null and stack.visible:
+			out = maxf(out, stack.position.y + stack.get_combined_minimum_size().y + 6.0)
+	return out
+
+
+## Whether a finger is on something that opens or does things.
+func holds() -> bool:
+	return _finger
+
+
 func _process(delta: float) -> void:
 	if _stale and not _finger:
 		_stale = false

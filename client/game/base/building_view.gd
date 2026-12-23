@@ -15,13 +15,18 @@ const Clock := preload("res://game/base/clock.gd")
 const NOTE_COLORS := {"war_note": Color(1.0, 0.42, 0.30), "ward_note": Color(0.45, 0.95, 1.0), "": Color(0.78, 0.68, 1.0)}
 
 const NAME_TEXT := 24  # on the screen: 12 sp
+const NAMES_FROM := 0.5
+const FRAMES_S := 12.0
 
 var id: String = ""
 var type: String = ""
 var level: int = 0
 var data: Dictionary = {}
 
+var _shadow := Sprite2D.new()  # under every building, whichever stands in front
 var _body := Sprite2D.new()
+var _light := Sprite2D.new()
+var _anim := Sprite2D.new()
 var _extras := Node2D.new()
 var _work := Node2D.new()
 var _tag := Label.new()
@@ -31,15 +36,20 @@ var _lights: Array = []
 var _time: float = 0.0
 var _radar: Sprite2D
 var _glass: Sprite2D
+var _beam: Sprite2D
 var _rings: Array = []
 var _rift: Array = []
 var _stock: Array = []
 var _bar: Node2D
 var _upgrade_from: int = 0
+var _zoom: float = 1.0
 
 
 func _init() -> void:
-	add_child(_body)
+	_shadow.z_index = -1
+	_light.material = Art.additive()
+	for layer: Sprite2D in [_shadow, _body, _anim, _light]:
+		add_child(layer)
 	add_child(_extras)
 	add_child(_work)
 	_tag.add_theme_font_size_override("font_size", NAME_TEXT)
@@ -63,16 +73,42 @@ func show_building(b: Dictionary) -> void:
 	if grew:
 		_body.texture = Plan.sprite(type, level)
 		_body.scale = Vector2.ONE * Dress.scale(type, _body.texture)
-		_body.position.y = -float(Info.DROP[type])
+		_body.position.y = Dress.middle(type, _body.texture)
+		_lay(_shadow, "shadow")
+		_lay(_light, "light")
+		_lay(_anim, "anim")
 		_make_extras()
 	_tag.text = S.t("base.tag", [S.t("building." + type), level]) if level > 0 else S.t("building." + type)
 	_tag.position = Vector2(-150, half() * 0.8 - 8.0)
 	_show_work(int(b.get("upgrade_ends", 0)))
 
 
-## Names keep their size on the screen, however far out the player zooms.
+## Names and bubbles keep their size on the screen, however far out the player zooms;
+## from very far the names would run into each other, and go.
 func show_zoom(zoom: float) -> void:
+	_zoom = zoom
 	_tag.scale = Vector2.ONE / zoom
+	_tag.visible = zoom >= NAMES_FROM
+	if _bubble != null:
+		_bubble.scale = Vector2.ONE * _bubble_size()
+
+
+func _bubble_size() -> float:
+	return clampf(0.85 / _zoom, 1.0, 1.9)
+
+
+## Puts the picture of a layer over the body, on the same canvas.
+func _lay(layer: Sprite2D, name: String) -> void:
+	layer.texture = Plan.layer(type, level, name)
+	layer.visible = layer.texture != null
+	if not layer.visible:
+		return
+	layer.hframes = 1
+	if name == "anim":  # as many frames as fit beside each other
+		layer.hframes = maxi(1, roundi(layer.texture.get_size().aspect() / _body.texture.get_size().aspect()))
+	layer.frame = 0
+	layer.position = _body.position
+	layer.scale = Vector2.ONE * float(Info.WIDE[type]) * Dress.size(type) * layer.hframes / layer.texture.get_width()
 
 
 func half() -> float:
@@ -80,7 +116,7 @@ func half() -> float:
 
 
 func top() -> float:
-	return Dress.top(type, _step())
+	return Dress.top(type, _step()) if Plan.stands_in(type, level) else Dress.top_of(type, _body.texture)
 
 
 func _step() -> int:
@@ -107,8 +143,10 @@ func _make_extras() -> void:
 	_stock.clear()
 	_radar = null
 	_glass = null
-	if not Dress.MOVING:
+	_beam = null
+	if not Plan.stands_in(type, level):
 		return
+	_extras.scale = Vector2.ONE * Dress.size(type)
 	var step: int = _step()
 	for l: Array in Dress.LIGHTS.get(type, []):
 		var glow: Sprite2D = Art.light_sprite(Art.GLOW)
@@ -118,6 +156,13 @@ func _make_extras() -> void:
 		_extras.add_child(glow)
 		_lights.append([glow, float(l[3]), glow.scale.x])
 	match type:
+		"command_nexus":
+			var beam: Sprite2D = Art.light_sprite(Art.GLOW)
+			beam.scale = Vector2(Dress.BEAM[1], Dress.BEAM[2])
+			beam.position = Dress.BEAM[0] - Vector2(0, 100.0 * float(Dress.BEAM[2]) * 0.8)
+			beam.modulate = Color(Palette.YOU, 0.8)
+			_extras.add_child(beam)
+			_beam = beam
 		"watchtower":
 			_radar = Sprite2D.new()
 			_radar.texture = Plan.part("radar")
@@ -168,6 +213,12 @@ func _move(delta: float) -> void:
 		var beat: float = sin(_time * float(l[1]))
 		(l[0] as Sprite2D).modulate.a = 0.34 + 0.16 * beat
 		(l[0] as Sprite2D).scale = Vector2.ONE * float(l[2]) * (1.0 + 0.06 * beat)
+	if _light.visible:
+		_light.modulate.a = 0.8 + 0.2 * sin(_time * 1.3)
+	if _anim.visible:
+		_anim.frame = int(_time * FRAMES_S) % _anim.hframes
+	if _beam != null:
+		_beam.modulate.a = 0.62 + 0.14 * sin(_time * 1.1)
 	if _radar != null:
 		_radar.scale.x = cos(_time * 0.9) / Art.PX_PER_UNIT
 	if _glass != null:
@@ -182,7 +233,7 @@ func _move(delta: float) -> void:
 		tear.rotation = _time * (0.25 if i == 0 else -0.4)
 		tear.scale = Vector2(0.30, 0.33) * (1.0 + 0.05 * sin(_time * 1.9 + i))
 	if _bubble != null:
-		_bubble.position.y = top() - 34.0 + sin(_time * 2.4) * 4.0
+		_bubble.position.y = _bubble_y() + sin(_time * 2.4) * 4.0
 
 
 ## Colors the Resonance Chamber's glass by the note that plays ("" for none).
@@ -199,7 +250,7 @@ func show_note(note: String) -> void:
 
 ## Stacks containers in the Warehouse yard: kinds is {resource: 0.0 to 1.0 full}.
 func show_stock(full: Dictionary) -> void:
-	if type != "warehouse" or not Dress.MOVING:
+	if type != "warehouse" or not Plan.stands_in(type, level):
 		return
 	var want: Array = []
 	var column: int = 0
@@ -282,7 +333,8 @@ func show_bubble(icon: String, loud: bool = false) -> void:
 	if icon.is_empty():
 		return
 	_bubble = Node2D.new()
-	_bubble.position.y = top() - 34.0
+	_bubble.position.y = _bubble_y()
+	_bubble.scale = Vector2.ONE * _bubble_size()
 	var bubble: Node2D = _bubble  # its own: the one before may still be drawn once more
 	bubble.draw.connect(func() -> void:
 		var edge: Color = Palette.EYE if loud else Palette.YOU
@@ -296,5 +348,9 @@ func show_bubble(icon: String, loud: bool = false) -> void:
 	add_child(_bubble)
 
 
+func _bubble_y() -> float:
+	return top() - 34.0 * _bubble_size()
+
+
 func hit_bubble(at: Vector2) -> bool:
-	return _bubble != null and (at - position - _bubble.position).length() < 46.0
+	return _bubble != null and (at - position - _bubble.position).length() < 46.0 * _bubble_size()

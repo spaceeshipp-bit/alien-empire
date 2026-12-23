@@ -44,6 +44,7 @@ def test_the_shipped_config_is_fine():
     (lambda p: p["map"]["citadels"].pop(), "war_voice and ward_voice"),
     (lambda p: p["commanders"]["list"][0]["passive"].update(max_bp=1500), "14% limit"),
     (lambda p: p["rift"].update(boss_stage="nowhere"), "unknown stage nowhere"),
+    (lambda p: p["lab"]["bp_by_level"].pop(), "one entry a level"),
     (lambda p: p["veterans"].update(ranks=26), "marathon_strength_bp"),
     (lambda p: p["honors"].update(day_pays_bp=[4000, 6000, 10000]), "never rise"),
 ])

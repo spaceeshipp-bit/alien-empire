@@ -15,10 +15,18 @@ static func fresh() -> Dictionary:
 static func bonus(e: RefCounted, owner: String, node: String) -> int:
 	var rules: Dictionary = e._c["lab"]
 	if owner == HOME:
-		return int(e._s["lab"]["levels"].get(node, 0)) * int(rules["bp_per_level"])
+		return worth(e, int(e._s["lab"]["levels"].get(node, 0)))
 	if owner == "":
 		return 0
-	return mini(e._owner_level(owner) / int(rules["lab_per_level"]), rules["levels"]) * int(rules["bp_per_level"]) * int(rules["rival_share_bp"]) / FULL
+	return worth(e, mini(e._owner_level(owner) / int(rules["lab_per_level"]), rules["levels"])) * int(rules["rival_share_bp"]) / FULL
+
+
+## What a node at this level gives in all: the first levels are worth the most.
+static func worth(e: RefCounted, level: int) -> int:
+	var out: int = 0
+	for i in level:
+		out += int(e._c["lab"]["bp_by_level"][i])
+	return out
 
 
 ## The Weapons bonus of one kind of unit.
@@ -92,6 +100,6 @@ static func status(e: RefCounted) -> Dictionary:
 		for weapon_row: Dictionary in rules["weapons"]:
 			if weapon_row["id"] == row["id"]:
 				units = weapon_row["units"].duplicate()
-		nodes.append({"id": row["id"], "branch": row["branch"], "units": units, "level": level, "most": rules["levels"], "bonus_bp": level * int(rules["bp_per_level"]), "step_bp": rules["bp_per_level"],
+		nodes.append({"id": row["id"], "branch": row["branch"], "units": units, "level": level, "most": rules["levels"], "bonus_bp": worth(e, level), "step_bp": 0 if top else int(rules["bp_by_level"][level]),
 			"cost": {} if top else _cost(e, level + 1), "seconds": 0 if top else _seconds(e, level + 1), "needs_lab": 0 if top else (level + 1) * int(rules["lab_per_level"]), "blocked": blocked(e, row["id"])})
 	return {"level": e._level_of("research_lab"), "node": lab["node"], "starts": lab["starts"], "ends": lab["ends"], "nodes": nodes}

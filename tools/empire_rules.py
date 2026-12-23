@@ -53,6 +53,9 @@ def check_empire(part: dict[str, Any], raids: dict[str, Any], towers: set[str], 
     if sorted(armed) != sorted(u["id"] for u in part["units"]) or not {w["id"] for w in part["lab"]["weapons"]} <= set(nodes):
         errors.append("empire: every unit needs exactly one weapons node")
 
+    steps = part["lab"]["bp_by_level"]
+    if len(steps) != part["lab"]["levels"] or steps != sorted(steps, reverse=True) or sum(steps) > 1000:
+        errors.append("empire: lab.bp_by_level needs one entry a level, never rising, 10% in all at most")
     veterans, honors = part["veterans"], part["honors"]
     if 10000 + veterans["ranks"] * veterans["bp_per_rank"] > part["fairness"]["marathon_strength_bp"]:
         errors.append("empire: veteran ranks add more than fairness.marathon_strength_bp allows")

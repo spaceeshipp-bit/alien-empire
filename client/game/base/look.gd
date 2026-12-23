@@ -116,8 +116,9 @@ static func seconds(s: int, size: int = 21) -> HBoxContainer:
 
 
 ## 1550 as "15.5", 1500 as "15".
-static func percent(bp: int) -> String:
-	return ("%.1f" % (bp / 100.0)).trim_suffix(".0")
+## places: 2 where quarters of a percent matter.
+static func percent(bp: int, places: int = 1) -> String:
+	return ("%.*f" % [places, bp / 100.0]).rstrip("0").trim_suffix(".")
 
 
 ## "120 Alloy, 40 Energy", for sentences.
