@@ -703,6 +703,31 @@ static func _the_region(host: Node, expect: Callable) -> void:
 		await host.get_tree().process_frame
 		view.pick_at(view.to_screen(spot))
 	expect.call(taps, [near["id"], "raid", "home"], "a rival, an army on its way and your base")
+	# Pictures of places never cover each other, from close up to far out
+	var over: Array = []
+	for zoom: float in [1.1, 0.7, 0.52, 0.42, 0.3]:
+		for at: String in ["home", near["id"], "war_voice"]:
+			view.look_at_land(view.spot_of(at), zoom)
+			await host.get_tree().process_frame
+			var boxes: Array = []
+			for i in view.places.shown.size():
+				var sprite: Sprite2D = view.places._sprites[i]
+				if sprite.visible:
+					var size: Vector2 = sprite.texture.get_size() * sprite.scale * 0.99
+					var box := Rect2(sprite.position - size / 2.0, size)
+					for k in boxes.size():
+						if (boxes[k] as Rect2).intersects(box):
+							over.append([zoom, view.places.shown[i]["id"], view.places.shown[k]["id"], box, boxes[k]])
+					boxes.append(box)
+	expect.call(over, [], "no two places cover each other")
+	# The first look: the canyon close ahead and both thrones on the horizon
+	view.look_at_land(view.spot_of("home"), RegionView.START)
+	await host.get_tree().process_frame
+	var torn: PackedVector3Array = view.land.plan.lines(Rect2(view.spot_of("home") + Vector2(-700, -1700), Vector2(1400, 1300)))
+	expect.call(torn.is_empty(), false, "torn land right before your base")
+	for id: String in ["war_voice", "ward_voice"]:
+		expect.call(host.get_viewport().get_visible_rect().encloses(view.places.on_horizon[id]), true, "%s stands whole on the horizon, at %s" % [id, view.places.on_horizon[id]])
+	_a_throne_fought_for(view, empire, expect)
 	view.look_at_land(view.spot_of("home"), 0.42)
 	for i in 3:
 		await host.get_tree().process_frame
@@ -716,6 +741,21 @@ static func _the_region(host: Node, expect: Callable) -> void:
 	expect.call(covered, [], "no sign covers another")
 	view.free()
 	EmpireRun.close(EMPIRE_SAVE)
+
+
+## What the map says and shows of a war: how much of the wall is gone, who rules, and who stands before it.
+static func _a_throne_fought_for(view: Node, empire: RefCounted, expect: Callable) -> void:
+	var row: Dictionary = empire.thrones()[0]
+	expect.call(row["state"], "sealed", "no war yet")
+	view.show_thrones([row], 0)
+	expect.call([view.marks.notes, view.places.sites["war_voice"]["time"]], [[], "Sealed"], "and the map says so")
+	row.merge({"state": "open", "wall": 5000, "wall_max": 10000, "ruler": "g2", "ruler_name": "Cold Meridian", "next_round": 500,
+		"sides": [{"guild": "ours", "name": "Vanguard", "supply": 200}, {"guild": "g1", "name": "Order of Glass", "supply": 0}]}, true)
+	view.show_thrones([row], 440)
+	expect.call(view.places.sites["war_voice"]["time"], "Wall 50%  Next round 1:00", "the wall and the next round")
+	expect.call(view.marks.notes.map(func(note: Array) -> String: return note[1]), ["Ruled by Cold Meridian", "Vanguard  200"], "the ruler, and only the lines where someone stands")
+	var War: GDScript = view.war.get_script()
+	expect.call(range(War.PIECES).filter(func(k: int) -> bool: return War._is_broken(row, k)).size(), War.PIECES / 2, "half the wall lies broken")
 
 
 static func _fields(form: RefCounted, view: Node, at: Vector2i, known: Dictionary) -> Dictionary:

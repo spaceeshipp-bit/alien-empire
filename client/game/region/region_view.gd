@@ -14,6 +14,7 @@ const Places := preload("res://game/region/places.gd")
 const Columns := preload("res://game/region/columns.gd")
 const Paths := preload("res://game/region/paths.gd")
 const Marks := preload("res://game/region/marks.gd")
+const ThroneWar := preload("res://game/region/throne_war.gd")
 const WorldPicture := preload("res://game/region/world_picture.gd")
 const BattleShow := preload("res://game/world/battle_show.gd")
 const Palette := preload("res://art/palette.gd")
@@ -45,6 +46,7 @@ var land := Land.new()
 var places := Places.new()
 var paths := Paths.new()
 var columns := Columns.new()
+var war := ThroneWar.new()
 var marks := Marks.new()
 var whole := WorldPicture.new()
 var zoom: float = START:
@@ -69,11 +71,12 @@ func _init() -> void:
 	lens = land.lens
 	lens.set_zoom(START)
 	add_child(land)
-	for one: Node2D in [places.ground, paths, columns, places, _fight_layer, marks, whole]:
+	for one: Node2D in [places.ground, paths, columns, places, war, _fight_layer, marks, whole]:
 		add_child(one)
-	for one: Node in [places, paths, columns, marks]:
+	for one: Node in [places, paths, columns, war, marks]:
 		one.set("lens", lens)
 	marks.places = places
+	war.places = places
 	places.citadels = land.citadels
 
 
@@ -127,7 +130,9 @@ func _roadside(around: Rect2) -> Array:
 ## Open ground, wherever something stands or drives.
 func _busy(around: Rect2) -> PackedVector3Array:
 	var out: PackedVector3Array = land.roads.busy(around)
-	for site: Dictionary in places.within(around.grow(300.0)):
+	for site: Dictionary in places.within(around.grow(1700.0)):
+		if not around.grow(Places.room(site)).has_point(site["at"]):
+			continue
 		out.append(Vector3(site["at"].x, site["at"].y, Places.room(site)))
 	return out
 
@@ -156,6 +161,12 @@ func show_sites(map: Dictionary) -> void:
 		var holder: String = map["bridges"][i]["owner"]
 		if not holder.is_empty():
 			paths.bars.append(land.plan.bridges[i] + [owners.get(holder, WorldArt.RIVAL)])
+
+
+## rows: what the empire's thrones() returns, after show_sites().
+func show_thrones(rows: Array, now: int) -> void:
+	war.show_thrones(rows, now)
+	marks.notes = war.notes
 
 
 ## marches: what the empire returns. now: whole seconds.
@@ -422,7 +433,7 @@ func _process(delta: float) -> void:
 	var above: float = 1.0 - smoothstep(WHOLE.y, WHOLE.x, lens.zoom)  # how far out we are
 	whole.modulate.a = above
 	whole.visible = above > 0.0
-	for one: Node in [land, places.ground, paths, columns, places, marks, _fight_layer]:
+	for one: Node in [land, places.ground, paths, columns, places, war, marks, _fight_layer]:
 		one.set("visible", above < 1.0)
 	if above > 0.0:
 		whole.queue_redraw()
@@ -431,6 +442,8 @@ func _process(delta: float) -> void:
 	land.see(window, Time.get_ticks_msec() / 1000.0)
 	_stands = _stands or land.ready_to_show()
 	places.see(Rect2(Vector2.ZERO, window))
+	for id: String in ["war_voice", "ward_voice"]:
+		places.on_horizon[id] = land.horizon.get(id.trim_suffix("_voice"), Rect2())
 	_place_fights()
 	marks.fights = _fights.values().map(func(show: BattleShow) -> Rect2: return show.plate())
 	marks.fights.append_array(covered)

@@ -19,6 +19,7 @@ const BRIDGE := 470.0  # half a bridge's length, banks and all
 ## They stay where they are, so chasms keep clear of them.
 const FIXED: Array = ["home", "rival", "guild", "deposit", "gate", "citadel", "nest", "rift"]
 
+var home := Vector2.INF  # your base
 var middle := Vector2.ZERO  # of the round land
 var radius: float = INF
 var canyons: Array = []  # [middle, radius]
@@ -30,6 +31,8 @@ var _turned: bool = false
 var _size := Vector2.ONE
 var _rings: Dictionary = {}  # piece -> PackedVector3Array: pairs of points, z: how much narrower there
 var _gullies: Array = []  # [root, tip]
+var _grid := Vector2.ZERO  # where the cells start: the land right before your base is the middle of one
+var _front: Vector2i
 var _spots: Dictionary = {}  # cell -> PackedVector2Array of what stands there
 var _chasms: Dictionary = {}  # cell -> {"lines", "walls"} or {}
 
@@ -40,6 +43,9 @@ func _init(map: Dictionary) -> void:
 	for site: Dictionary in map["sites"]:
 		if site["kind"] == "home":
 			_turned = float(site["y"]) < float(map["height"]) * 0.42
+			home = spot(Vector2(site["x"], site["y"]))
+			_grid = (home + Vector2(0, -1150) - Vector2.ONE * CELL / 2.0).posmod(CELL)
+			_front = cell_of(home + Vector2(0, -1150))
 	middle = spot(Vector2(float(map["width"]), float(map["height"])) / 2.0)
 	radius = (float(map.get("land_radius", map["width"])) + 1.0) * TILE
 	for one: Dictionary in map.get("canyons", []):
@@ -54,7 +60,7 @@ func _init(map: Dictionary) -> void:
 		var at: Vector2 = spot(Vector2(site["x"], site["y"]))
 		if site["kind"] == "citadel":
 			halls.append(at)
-		var cell := Vector2i((at / CELL).floor())
+		var cell: Vector2i = cell_of(at)
 		var list: PackedVector2Array = _spots.get(cell, PackedVector2Array())
 		list.append(at)
 		_spots[cell] = list
@@ -70,6 +76,10 @@ func spot(tile: Vector2) -> Vector2:
 
 func tile_at(at: Vector2) -> Vector2i:
 	return Vector2i(((_size - at if _turned else at) / TILE).floor())
+
+
+func cell_of(at: Vector2) -> Vector2i:
+	return Vector2i(((at - _grid) / CELL).floor())
 
 
 func _ring_at(at: Vector2) -> int:
@@ -93,7 +103,7 @@ func _lay_ring(which: int) -> void:
 		var calm: float = smoothstep(300.0, 1000.0, bridge_near(at))
 		var sway: float = (luck.randf_range(-70, 70) + 130.0 * sin(i * 0.43 + 2.0 * sin(i * 0.17) + which)) * calm
 		var p: Vector2 = from + (at - from) * (1.0 + sway / far)
-		line.append(Vector3(p.x, p.y, -luck.randf_range(0, 80) * calm))
+		line.append(Vector3(p.x, p.y, -(luck.randf_range(0, 80) + 90.0 * smoothstep(2600.0, 1300.0, at.distance_to(home))) * calm))
 		if calm >= 1.0 and luck.randf() < 0.36:  # a gully runs into the land the canyon goes around
 			var tip: Vector2 = p + (from - p).normalized().rotated(luck.randf_range(-0.7, 0.7)) * luck.randf_range(360, 620)
 			var bend: Vector2 = (p + tip) / 2.0 + (tip - p).orthogonal() * luck.randf_range(-0.2, 0.2)
@@ -122,7 +132,7 @@ func bridge_near(at: Vector2) -> float:
 ## How far it is from a spot to the nearest thing that stands there, looking no farther than most (up to a cell).
 func clearance(at: Vector2, most: float) -> float:
 	var out: float = most
-	var cell := Vector2i((at / CELL).floor())
+	var cell: Vector2i = cell_of(at)
 	for y in range(-1, 2):
 		for x in range(-1, 2):
 			for other: Vector2 in _spots.get(cell + Vector2i(x, y), PackedVector2Array()):
@@ -141,10 +151,10 @@ func mood(at: Vector2) -> Vector3:
 	return out / whole if whole > 0.0 else Vector3(0.75, 0.5, 0.1)
 
 
-func _roomy(at: Vector2, cell: Vector2i) -> bool:
-	if not Rect2(Vector2(cell) * CELL, Vector2.ONE * CELL).grow(-KEEP).has_point(at):
+func _roomy(at: Vector2, cell: Vector2i, room: float = 520.0) -> bool:
+	if not Rect2(Vector2(cell) * CELL + _grid, Vector2.ONE * CELL).grow(-KEEP).has_point(at):
 		return false
-	if clearance(at, 600.0) < 520.0 or at.distance_to(middle) > radius - 700.0:
+	if clearance(at, 600.0) < room or at.distance_to(middle) > radius - 700.0:
 		return false
 	if halls.any(func(hall: Vector2) -> bool: return at.distance_to(hall) < 1300.0):
 		return false
@@ -161,13 +171,21 @@ func chasm(cell: Vector2i) -> Dictionary:
 	var at := Vector2.ZERO
 	var way := Vector2.RIGHT
 	var half: float = 0.0
-	var torn: float = mood((Vector2(cell) + Vector2(0.5, 0.5)) * CELL).x
+	var torn: float = mood((Vector2(cell) + Vector2(0.5, 0.5)) * CELL + _grid).x
+	if cell == _front:  # the first thing anyone sees of the world is how deep it's torn
+		luck.seed = hash(_spots.size())
+		torn = 1.0
 	# The longest one that finds room between the places
-	for i in 40 if luck.randf() < 0.45 + 0.75 * torn else 0:
-		var here: Vector2 = (Vector2(cell) + Vector2(luck.randf(), luck.randf())) * CELL
+	for i in 400 if cell == _front else 40 if luck.randf() < 0.45 + 0.75 * torn else 0:
+		var here: Vector2 = (Vector2(cell) + Vector2(luck.randf(), luck.randf())) * CELL + _grid
 		var turn: Vector2 = Vector2.from_angle(luck.randf() * TAU)
+		var room: float = 520.0
+		if cell == _front:  # across the view, near enough to look into
+			here = (Vector2(cell) + Vector2(luck.randf_range(0.36, 0.64), luck.randf_range(0.2, 0.72))) * CELL + _grid
+			turn = Vector2.from_angle(luck.randf_range(-0.6, 0.6))
+			room = 430.0
 		var far: float = 0.0
-		while far < lerpf(800.0, 1300.0, torn) and _roomy(here + turn * far, cell) and _roomy(here - turn * far, cell):
+		while far < lerpf(800.0, 1300.0, torn) and _roomy(here + turn * far, cell, room) and _roomy(here - turn * far, cell, room):
 			far += 150.0
 		if far - 150.0 > half:
 			half = far - 150.0
@@ -220,10 +238,12 @@ func lines(around: Rect2) -> PackedVector3Array:
 	return out
 
 
-static func _cells(around: Rect2) -> Array:
+func _cells(around: Rect2) -> Array:
 	var out: Array = []
-	for y in range(floori(around.position.y / CELL), floori(around.end.y / CELL) + 1):
-		for x in range(floori(around.position.x / CELL), floori(around.end.x / CELL) + 1):
+	var from: Vector2i = cell_of(around.position)
+	var to: Vector2i = cell_of(around.end)
+	for y in range(from.y, to.y + 1):
+		for x in range(from.x, to.x + 1):
 			out.append(Vector2i(x, y))
 	return out
 

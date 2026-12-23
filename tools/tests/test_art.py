@@ -196,8 +196,9 @@ def test_the_regions_pictures_are_there_and_logged():
     """Every AI-made picture of the region has its prompt, and the asset log names them."""
     made = json.loads((REPO / "tools/art/region/prompts.json").read_text())["pictures"]
     folder = REPO / "client/art/region"
+    sheet = json.loads((folder / "places.json").read_text())
     for name in made:
-        assert (folder / f"{name}.webp").is_file() or (folder / f"places/{name}.webp").is_file(), name
+        assert (folder / f"{name}.webp").is_file() or (folder / f"places/{name}.webp").is_file() or name in sheet, name
     log = (REPO / "docs/ASSET_LOG.md").read_text()
-    for name in ("places/", "ground.webp", "cliff.webp", "rocks.webp", "sky.webp", "vehicles.webp"):
+    for name in ("places/", "places.webp", "ground.webp", "cliff.webp", "rocks.webp", "sky.webp", "vehicles.webp"):
         assert f"client/art/region/{name}" in log, name

@@ -19,10 +19,11 @@ var _chip := FastNoiseLite.new()
 var _hill := FastNoiseLite.new()
 var _swell := FastNoiseLite.new()
 var _knob := FastNoiseLite.new()
+var _lift := FastNoiseLite.new()
 
 
 func _init() -> void:
-	for one: Array in [[_wide, 900.0, 3], [_hill, 1050.0, 5], [_swell, 420.0, 8], [_knob, 470.0, 21]]:
+	for one: Array in [[_wide, 900.0, 3], [_hill, 1050.0, 5], [_swell, 420.0, 8], [_knob, 470.0, 21], [_lift, 2400.0, 34]]:
 		one[0].noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 		one[0].frequency = 1.0 / one[1]
 		one[0].fractal_octaves = 2
@@ -81,7 +82,13 @@ func build(at: Vector2i, cells: int, near: Dictionary) -> Dictionary:
 		var above: PackedFloat32Array = crown if part[0] == "mesa" else peak
 		for k in count:
 			light[k] = 1.10 - (0.4 * smoothstep(-52.0, -20.0, above[k]) if part[0] != "peak" else 0.0)
-		_layer(out, shared, high, light, part[1], float(part[1]) - float(part[2]) + 4.0, rim, 1e9)
+		var first: int = (out["points"] as PackedVector3Array).size()
+		_layer(out, shared, high, light, part[1], float(part[1]) - float(part[2]) + 8.0, rim, 1e8)
+		# No two are as high: a low broad table here, a towering one there, and all a little aslant
+		var points: PackedVector3Array = out["points"]
+		for k in range(first, points.size()):
+			var rise: float = _lift.get_noise_2d(points[k].x, points[k].z)
+			points[k].y *= 1.0 + (1.2 if rise > 0.0 else 0.7) * rise
 	_scatter(out, shared, at, rim, mesa, worn, near["craters"])
 	return out
 
@@ -116,6 +123,7 @@ func fields(at: Vector2i, cells: int, near: Dictionary) -> Dictionary:
 	var moods: Array = near["mood"]
 	var middle: Vector2 = near["middle"]
 	var radius: float = near["radius"]
+	var view: Vector2 = (near["home"] as Vector2) - Vector2(0, 640)  # nothing tall stands between your base and the canyon
 	var i: int = 0
 	var highest: float = -1.0
 	for y in across:
@@ -143,6 +151,7 @@ func fields(at: Vector2i, cells: int, near: Dictionary) -> Dictionary:
 			# Broad mesas, and here and there a lone butte
 			var tall: float = maxf((hill - 0.40 + 0.26 * high) * 640.0, (_knob.get_noise_2dv(p) - 0.74 + 0.16 * high) * 520.0) + blocks * 0.9
 			tall = minf(minf(tall, inside - 60.0), room - 60.0 + blocks * 0.9)
+			tall = minf(tall, ((p - view) * Vector2(0.55, 1.0)).length() - 520.0 + blocks)
 			rim[i] = inside
 			mesa[i] = tall
 			# The upper steps sit off the middle, so that one side drops sheer and another has a wide shelf
@@ -176,7 +185,7 @@ func _layer(out: Dictionary, shared: Dictionary, inside: PackedFloat32Array, lig
 	var done := PackedByteArray()
 	done.resize(across * across)
 	# Open even ground needs no small cells: the biggest squares that look the same come first
-	var big: int = 8 if hidden > 1e6 else 1
+	var big: int = 8 if hidden > 1e8 else 4 if hidden > 1e6 else 1
 	while big > 1:
 		for y in range(BACK, BACK + cells - big + 1, big):
 			for x in range(BACK, BACK + cells - big + 1, big):

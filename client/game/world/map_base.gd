@@ -66,6 +66,11 @@ func site_owner(id: String) -> String:
 	return WorldArt.whose_site(sites[id], owners) if sites.has(id) else ""
 
 
+## The wars for the thrones, where the map draws them.
+func show_thrones(_rows: Array, _now: int) -> void:
+	pass
+
+
 func find_march(id: Variant) -> Dictionary:
 	for one: Dictionary in _marches:
 		if one["id"] == id:

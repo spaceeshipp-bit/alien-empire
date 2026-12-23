@@ -142,6 +142,7 @@ func _on_news(events: Array) -> void:
 func _refresh() -> void:
 	var now: int = EmpireRun.now()
 	_view.show_sites(_empire.world())
+	_view.show_thrones(_empire.thrones(), now)
 	_view.show_marches(_on_the_way(), now)
 	var entries: Array = []
 	for march: Dictionary in _empire.marches():
@@ -331,8 +332,10 @@ func _risks(said: Dictionary) -> Array:
 		elif WorldHud._is_stale(known, now):
 			out.append([S.t("world.stale", [(now - int(known["at"])) / 60]), Palette.RIVAL])
 		if odds >= 0:
-			var grade: int = 0 if odds >= 13000 else 1 if odds >= 10000 else 2 if odds >= 5000 else 3
-			out.append([S.t("world.odds." + ["strong", "even", "against", "crushed"][grade]), [Palette.YOU, Palette.TEXT, Palette.RIVAL, Palette.DANGER][grade]])
+			out.append(_odds(odds))
+	elif _order == "ambush":
+		var odds: int = int(said.get("odds_bp", -1))
+		out.append(_odds(odds) if odds >= 0 else [S.t("world.risk.unseen"), Palette.RIVAL])
 	var left: int = 0
 	var troops: Dictionary = _empire.troops()
 	for id: String in _config.unit_ids():
@@ -351,6 +354,12 @@ func _risks(said: Dictionary) -> Array:
 	else:
 		out.append([S.t("world.risk.home", [left]), Palette.MUTED])
 	return out
+
+
+## What an army's strength against theirs (10000 is even) comes to, in words.
+static func _odds(odds: int) -> Array:
+	var grade: int = 0 if odds >= 13000 else 1 if odds >= 10000 else 2 if odds >= 5000 else 3
+	return [S.t("world.odds." + ["strong", "even", "against", "crushed"][grade]), [Palette.YOU, Palette.TEXT, Palette.RIVAL, Palette.DANGER][grade]]
 
 
 func _send(army: Dictionary) -> void:
