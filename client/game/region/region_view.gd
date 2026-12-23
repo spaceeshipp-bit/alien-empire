@@ -22,7 +22,7 @@ const S := preload("res://game/strings.gd")
 const Clock := preload("res://game/world/clock.gd")
 const EmpireRun := preload("res://game/empire_run.gd")
 
-const CLOSEST := 1.15
+const CLOSEST := 1.6
 const FARTHEST := 0.19
 const WHOLE := Vector2(0.28, 0.20)  # the whole world fades in between these zooms
 const START := 0.52

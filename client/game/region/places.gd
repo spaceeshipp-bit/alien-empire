@@ -22,15 +22,15 @@ const SMALL := 24.0  # pixels: what matters less isn't drawn when it's smaller
 const SHINE := Color(0.48, 0.20, 0.80, 0.34)
 ## kind: [[where, from its spot, in widths, size in widths, color, how unsteady]]
 const LAMPS: Dictionary = {
-	"home": [[Vector2(0.0, -0.10), 0.36, Color(0.12, 0.60, 0.80), 0.12], [Vector2(0.0, 0.03), 0.50, Color(0.06, 0.34, 0.46), 0.2]],
-	"rival": [[Vector2(-0.02, 0.0), 0.44, Color(0.70, 0.26, 0.06), 0.45], [Vector2(0.14, -0.27), 0.16, Color(0.8, 0.36, 0.12), 0.55]],
-	"guild": [[Vector2(0.0, 0.0), 0.40, Color(0.08, 0.50, 0.20), 0.15]],
-	"deposit": [[Vector2(-0.2, -0.08), 0.12, Color(0.8, 0.5, 0.2), 0.9], [Vector2(-0.1, 0.1), 0.10, Color(0.8, 0.5, 0.2), 0.9]],
-	"nest": [[Vector2(0.0, -0.02), 0.34, Color(0.8, 0.36, 0.14), 0.22], [Vector2(0.0, -0.12), 0.9, Color(0.20, 0.08, 0.42), 0.1]],
-	"wreck": [[Vector2(0.03, 0.0), 0.4, Color(0.8, 0.32, 0.12), 0.35]],
-	"rift": [[Vector2(0.0, 0.0), 0.7, Color(0.34, 0.10, 0.52), 0.3]], "monster": [], "citadel": [],
-	"camp": [[Vector2(0.08, 0.05), 0.2, Color(1.0, 0.7, 0.4), 0.3]],
-	"gate": [[Vector2(0.0, -0.26), 0.7, Color(0.75, 0.50, 0.18), 0.15]],
+	"home": [[Vector2(0.0, -0.10), 0.34, Color(0.07, 0.36, 0.48), 0.12], [Vector2(0.0, 0.03), 0.62, Color(0.03, 0.16, 0.22), 0.2]],
+	"rival": [[Vector2(-0.02, 0.06), 0.40, Color(0.40, 0.14, 0.03), 0.45], [Vector2(0.10, -0.24), 0.14, Color(0.5, 0.22, 0.07), 0.55]],
+	"guild": [[Vector2(0.0, 0.0), 0.36, Color(0.03, 0.22, 0.09), 0.15]],
+	"deposit": [[Vector2(-0.2, -0.08), 0.12, Color(0.5, 0.32, 0.13), 0.9], [Vector2(-0.1, 0.1), 0.10, Color(0.5, 0.32, 0.13), 0.9]],
+	"nest": [[Vector2(0.0, 0.03), 0.16, Color(0.55, 0.20, 0.12), 0.22], [Vector2(0.0, -0.12), 0.8, Color(0.08, 0.03, 0.18), 0.1]],
+	"wreck": [[Vector2(0.03, 0.0), 0.26, Color(0.5, 0.2, 0.07), 0.35]],
+	"rift": [[Vector2(0.0, 0.0), 0.6, Color(0.16, 0.05, 0.28), 0.3]], "monster": [], "citadel": [],
+	"camp": [[Vector2(0.08, 0.05), 0.2, Color(0.5, 0.35, 0.2), 0.3]],
+	"gate": [[Vector2(0.0, -0.26), 0.6, Color(0.36, 0.22, 0.07), 0.15]],
 }
 ## Sprites pass how clear the air is in their color's red.
 const SHADER := """
@@ -218,7 +218,7 @@ func see(window: Rect2) -> void:
 	shown = _make_room(all)
 	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"].y < b["at"].y)
 	forts.stand(shown.filter(func(site: Dictionary) -> bool: return Forts.MODELS.has(site["kind"])).map(func(site: Dictionary) -> Array:
-		return [site["kind"], site["at"], wide(site) / (lens.zoom * lens.nearness(site["at"])), wide(site), float(hash(site["id"]) % 97) / 97.0]))
+		return [site["kind"], site["at"], wide(site) / (lens.zoom * lens.nearness(site["at"])), wide(site), float(hash(site["id"]) % 97) / 97.0, int(site["level"])]))
 	while _sprites.size() < shown.size():
 		var sprite := Sprite2D.new()
 		sprite.material = _paint
