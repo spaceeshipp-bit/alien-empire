@@ -508,6 +508,9 @@ func _place_sky(window: Vector2) -> void:
 		var tower: MeshInstance3D = _towers[i]
 		var ahead: float = lens.horizon / lens.zoom - (float(citadels[i][1].y) - lens.eye.y) * Lens.SQUASH
 		var foot: Vector2 = (citadels[i][1] - lens.eye) * Vector2(1, Lens.SQUASH)
+		# On the horizon one that would stand past the screen's edge stands at it, on its own side
+		var edge: float = window.x * 0.36 * ahead / lens.horizon
+		foot.x = lerpf(foot.x, edge * tanh(foot.x / edge), smoothstep(5000.0, 9000.0, ahead))
 		tower.visible = ahead > 1000.0
 		var size := Vector2(citadels[i][2], float(citadels[i][2]) * 1.3333)
 		tower.scale = Vector3(size.x, size.y, 1)

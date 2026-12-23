@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pip6pu1wbscf"
-path.s3tc="res://.godot/imported/rift.webp-7c36429b3b22ec8ff8ba753523ee5e55.s3tc.ctex"
-path.etc2="res://.godot/imported/rift.webp-7c36429b3b22ec8ff8ba753523ee5e55.etc2.ctex"
+uid="uid://bcro25j1hb8li"
+path.s3tc="res://.godot/imported/places.webp-d91e94dbb328f20a8f278d3fba72301c.s3tc.ctex"
+path.etc2="res://.godot/imported/places.webp-d91e94dbb328f20a8f278d3fba72301c.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://art/region/places/rift.webp"
-dest_files=["res://.godot/imported/rift.webp-7c36429b3b22ec8ff8ba753523ee5e55.s3tc.ctex", "res://.godot/imported/rift.webp-7c36429b3b22ec8ff8ba753523ee5e55.etc2.ctex"]
+source_file="res://art/region/places.webp"
+dest_files=["res://.godot/imported/places.webp-d91e94dbb328f20a8f278d3fba72301c.s3tc.ctex", "res://.godot/imported/places.webp-d91e94dbb328f20a8f278d3fba72301c.etc2.ctex"]
 
 [params]
 

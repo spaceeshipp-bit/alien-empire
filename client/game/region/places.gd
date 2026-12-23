@@ -6,6 +6,7 @@ const Lens := preload("res://game/region/lens.gd")
 const Land := preload("res://game/region/land.gd")
 const Art := preload("res://game/art.gd")
 const Detail := preload("res://game/detail.gd")
+const JsonFile := preload("res://sim/core/json_file.gd")
 
 ## kind: [picture, width in land units, how far its picture's middle stands above its spot, as a share of its width]
 const LOOKS: Dictionary = {"home": ["home", 420.0, 0.0], "rival": ["rival", 340.0, 0.12], "guild": ["guild", 330.0, 0.10], "deposit": ["mine", 235.0, 0.0],
@@ -16,6 +17,7 @@ const OTHER: Dictionary = {"rival": "rival_b"}
 ## Colonies grow with their level, up to this one.
 const GROWN := 20.0
 const CELL := 4096.0
+const TALL := 0.86  # how tall the tallest pictures are, as a share of their width
 const SMALL := 24.0  # pixels: what matters less isn't drawn when it's smaller
 ## Side: the light it throws on the land around it.
 const SHINE: Dictionary = {"yours": Color(0.20, 0.55, 0.75), "guild": Color(0.14, 0.62, 0.30), "rival": Color(0.85, 0.36, 0.10), "chorus": Color(0.48, 0.20, 0.80), "": Color(0.62, 0.48, 0.30)}
@@ -53,7 +55,10 @@ var _cells: Dictionary = {}  # cell of land -> ids
 var _sprites: Array = []  # as many as were ever in sight at once
 var _glow := Node2D.new()
 var _paint := ShaderMaterial.new()
+var _sheet: Texture2D = load(Land.DIR + "places.webp")
+var _spots: Dictionary = JsonFile.read_dict(Land.DIR + "places.json")["data"]
 var _pictures: Dictionary = {}
+var _fits: Dictionary = {}  # id -> how big it may be drawn before it touches a neighbor
 
 
 func _init() -> void:
@@ -92,6 +97,8 @@ func show_sites(now: Array) -> Array:
 		_take_away(left[id])
 		changed.append([left[id]["at"], room(left[id])])
 		sites.erase(id)
+	if not changed.is_empty():
+		_fits.clear()
 	return changed
 
 
@@ -124,7 +131,19 @@ static func room(site: Dictionary) -> float:
 ## How wide a site looks now, in pixels. In the distance it's drawn bigger than it is, to stay a landmark.
 func wide(site: Dictionary) -> float:
 	var near: float = lens.nearness(site["at"])
-	return width(site) * lens.zoom * near * (1.1 + 0.75 * smoothstep(0.85, 0.45, near))
+	return width(site) * lens.zoom * near * minf(1.1 + 0.75 * smoothstep(0.85, 0.45, near), _fit(site))
+
+
+## No two pictures ever cover each other: neighbors share the room between them.
+func _fit(site: Dictionary) -> float:
+	if not _fits.has(site["id"]):
+		var most: float = 2.0
+		for other: Dictionary in within(Rect2(site["at"], Vector2.ZERO).grow(1100.0)):
+			if other["id"] != site["id"] and other["kind"] != "citadel":
+				var off: Vector2 = ((other["at"] - site["at"]) as Vector2).abs() / ((width(site) + width(other)) / 2.0)
+				most = minf(most, maxf(off.x, off.y * Lens.SQUASH / TALL))
+		_fits[site["id"]] = maxf(most * 0.96, 0.3)
+	return _fits[site["id"]]
 
 
 func _picture(site: Dictionary) -> Texture2D:
@@ -134,7 +153,11 @@ func _picture(site: Dictionary) -> Texture2D:
 	if site.get("piece", "") == "core":
 		name = "wreck_core"
 	if not _pictures.has(name):
-		_pictures[name] = load(Land.DIR + "places/%s.webp" % name)
+		var part := AtlasTexture.new()
+		part.atlas = _sheet
+		var spot: Array = _spots[name]
+		part.region = Rect2(spot[0], spot[1], spot[2], spot[3])
+		_pictures[name] = part
 	return _pictures[name]
 
 

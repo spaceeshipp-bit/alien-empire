@@ -4,13 +4,16 @@ python tools/art/region/finish.py <folder of pictures> <vehicles.png> <world pic
 """
 
 import sys
+import json
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageFilter
 
 OUT = Path(__file__).resolve().parents[3] / "client/art/region"
-PLACES = {"home": 768, "rival": 640, "guild": 640, "mine": 640, "nest": 448, "camp": 448, "gate": 448, "rival_b": 640, "rift": 512, "stray": 320, "wreck_hull": 576, "wreck_core": 448}
+# About one and a half times as wide as each is ever drawn on a 720 px screen
+PLACES = {"home": 768, "rival": 576, "guild": 576, "mine": 416, "nest": 352, "camp": 304, "gate": 416, "rival_b": 576, "rift": 416, "stray": 240, "wreck_hull": 480, "wreck_core": 448}
+GAP = 16  # between pictures on the sheet, so that small versions of it don't run together
 
 
 def noise(size: int, cells: int, octaves: int, rng) -> np.ndarray:
@@ -80,6 +83,24 @@ def from_orbit(shot: Image.Image, rng) -> Image.Image:
     return Image.fromarray((out.clip(0, 1) ** 0.95 * 255).astype(np.uint8))
 
 
+def sheet(pictures: dict[str, Image.Image]) -> None:
+    """All places in one picture, so any number of them is one draw call, and where each is on it."""
+    side = 2048
+    tops = np.zeros(side, int)  # how far down each column is taken
+    spots = {}
+    for name in sorted(pictures, key=lambda n: -pictures[n].height):
+        w, h = pictures[name].width + GAP, pictures[name].height + GAP
+        x = min(range(0, side - w + 1, 8), key=lambda at: (tops[at:at + w].max(), at))
+        y = int(tops[x:x + w].max())
+        tops[x:x + w] = y + h
+        spots[name] = [x, y, w - GAP, h - GAP]
+    out = Image.new("RGBA", (side, -(-int(tops.max()) // 16) * 16))
+    for name, (x, y, _w, _h) in spots.items():
+        out.paste(pictures[name], (x, y))
+    out.save(OUT / "places.webp", quality=92, method=6)
+    (OUT / "places.json").write_text(json.dumps(spots, indent=1) + "\n", encoding="utf-8")
+
+
 def main(places: Path, vehicles: Path, world: Path) -> None:
     rng = np.random.default_rng(8)
     (OUT / "places").mkdir(parents=True, exist_ok=True)
@@ -88,6 +109,7 @@ def main(places: Path, vehicles: Path, world: Path) -> None:
     for name in ("war", "ward"):
         Image.open(places / f"{name}.png").convert("RGBA").resize((576, 768), Image.LANCZOS).save(OUT / "places" / f"{name}.webp", quality=92, method=6)
     Image.open(places / "rocks.png").convert("RGBA").save(OUT / "rocks.webp", quality=92, method=6)
+    pictures = {}
     for name, size in PLACES.items():
         picture = Image.open(places / f"{name}.png").convert("RGBA")
         rgba = np.array(picture, float)
@@ -105,7 +127,8 @@ def main(places: Path, vehicles: Path, world: Path) -> None:
         alpha *= 1 - low * (1 - np.clip((soft - 0.45) / 0.5, 0, 1))
         rgb = rgba[..., :3] * 0.92
         picture = Image.fromarray(np.dstack([rgb, alpha * 255]).clip(0, 255).astype(np.uint8))
-        picture.crop(picture.getbbox()).resize((size, round(size * picture.crop(picture.getbbox()).height / picture.crop(picture.getbbox()).width)), Image.LANCZOS).save(OUT / "places" / f"{name}.webp", quality=92, method=6, exact=False)
+        pictures[name] = picture.crop(picture.getbbox()).resize((size, round(size * picture.crop(picture.getbbox()).height / picture.crop(picture.getbbox()).width)), Image.LANCZOS)
+    sheet(pictures)
     Image.open(places / "sky.png").convert("RGB").resize((1536, 658), Image.LANCZOS).save(OUT / "sky.webp", quality=90, method=6)
     cars = np.asarray(Image.open(vehicles).convert("RGBA"), float)
     cars[:288, :, :3] *= 0.72  # battle-worn, not showroom

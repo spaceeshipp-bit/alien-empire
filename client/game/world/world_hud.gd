@@ -79,8 +79,10 @@ func _ready() -> void:
 	_arrows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_arrows.draw.connect(_draw_arrows)
 	add_child(_arrows)
-	_armies.position = Vector2(EDGE, TOP + 14.0)
-	_armies.add_theme_constant_override("separation", 8)
+	_armies.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)  # out of the sky, where the thrones stand
+	_armies.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_armies.offset_left = EDGE
+	_armies.add_theme_constant_override("separation", 6)
 	_armies.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_armies)
 	var sides := VBoxContainer.new()
@@ -110,7 +112,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	(get_node("sides") as Control).offset_bottom = -low - 16.0
-	_armies.position.y = top + 14.0
+	_armies.offset_bottom = -low - 16.0
+	_armies.visible = _card == null
 	if _alarm.visible:
 		_alarm_t += delta * _alarm_beat
 		_alarm.modulate.a = 0.55 + 0.45 * sin(_alarm_t)  # a slow swell, never a flash
@@ -692,10 +695,10 @@ func show_armies(entries: Array, slots: String) -> void:
 		seen[entry[0]] = true
 		if not _army_buttons.has(entry[0]):
 			var button := _button("", func() -> void: march_chosen.emit(entry[0]))
-			button.custom_minimum_size = Vector2(138, 52)
-			button.add_theme_font_size_override("font_size", 21)
+			button.custom_minimum_size = Vector2(112, 48)
+			button.add_theme_font_size_override("font_size", 19)
 			button.expand_icon = true
-			button.add_theme_constant_override("icon_max_width", 24)
+			button.add_theme_constant_override("icon_max_width", 20)
 			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			_compact(button)
 			var solid := button.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
