@@ -22,6 +22,7 @@ static func acted(e: RefCounted) -> void:
 	if _waits(e):
 		mine["next_at"] = maxi(int(mine["next_at"]), int(e._s["clock"]) + int(e._c["invasions"]["back_s"]))
 	mine["acted_at"] = e._s["clock"]
+	e._s["lost_away"] = 0
 	e.Wrecks.acted(e)
 
 
