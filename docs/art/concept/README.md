@@ -62,9 +62,9 @@ Made on 2026-12-22, after the owner saw the first sector map in the game and cal
 | File | What it shows |
 | --- | --- |
 | [`base_fortress.jpg`](base_fortress.jpg) | A proposed target for the home base, with the first version's twelve buildings. Not approved yet. Its trucks and containers look too much like Earth's. |
-| [`base_terrace_city.jpg`](base_terrace_city.jpg) | The home base fully built, version 1 (recommended): terraces over the chasm, joined by bridges. Waiting for the owner's choice. |
-| [`base_walled_city.jpg`](base_walled_city.jpg) | The home base fully built, version 2: three rings of walls, more room. Waiting for the owner's choice. |
-| [`map_base_mountain.jpg`](map_base_mountain.jpg), [`map_base_chasm.jpg`](map_base_chasm.jpg), [`map_base_crater.jpg`](map_base_crater.jpg) | Three ideas for bases that grow out of the land on the map, after the owner found the live ones pasted on. Waiting for the owner's choice. |
+| [`base_terrace_city.jpg`](base_terrace_city.jpg) | The home base fully built, version 1 : terraces over the chasm, joined by bridges. The owner's pick (D-065). |
+| [`base_walled_city.jpg`](base_walled_city.jpg) | The home base fully built, version 2: three rings of walls, more room. Not chosen (D-065). |
+| [`map_base_mountain.jpg`](map_base_mountain.jpg), [`map_base_chasm.jpg`](map_base_chasm.jpg), [`map_base_crater.jpg`](map_base_crater.jpg) | Three ideas for bases that grow out of the land on the map, after the owner found the live ones pasted on. The owner's pick is the crater (D-065). |
 | [`world_full.jpg`](world_full.jpg) | **The current world** at its full size (D-052). The model drew four relic gates; two more were copied in with code. |
 | [`world_full_3000_bases.jpg`](world_full_3000_bases.jpg) | The same, labeled, with 3,000 bases placed by code at true spacing: a world 600 tiles across, none closer than 6 tiles. |
 | [`world_two_thrones.jpg`](world_two_thrones.jpg) | An earlier, smaller world, still the best look at the two citadels: bigger than the first, with six regions, six relic gates and two rival citadels. |
