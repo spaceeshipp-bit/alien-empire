@@ -39,7 +39,7 @@ func _initialize() -> void:
 			land.add_child(body)
 	for y in across / 4 + 1:
 		for x in across / 4 + 1:
-			land._lay_roads(Vector2i(x, y), 130.0, 420.0)
+			land._lay_roads(Vector2i(x, y), 2.4)
 	var wide: float = float(map["width"]) * 128.0
 	var eye := Camera3D.new()
 	eye.projection = Camera3D.PROJECTION_ORTHOGONAL

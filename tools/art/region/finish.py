@@ -27,20 +27,6 @@ def noise(size: int, cells: int, octaves: int, rng) -> np.ndarray:
     return (total - total.min()) / (total.max() - total.min())
 
 
-def road(rng) -> Image.Image:
-    """A dusty track, running left to right, that fades out at its sides."""
-    wide, tall = 1024, 256
-    n = noise(1024, 8, 8, rng)
-    fine = noise(1024, 96, 3, rng)[:tall]
-    a, b = n[:tall], n[400 : 400 + tall]
-    y = np.abs(np.linspace(-1, 1, tall))[:, None] + (a - 0.5) * 0.55
-    alpha = np.clip((0.92 - y) / 0.55, 0, 1) ** 1.2 * (0.55 + 0.45 * b)
-    ruts = sum(np.exp(-(((np.linspace(-1, 1, tall)[:, None] - at + (n[300 : 300 + tall] - 0.5) * 0.06) / 0.045) ** 2)) for at in (-0.36, -0.13, 0.13, 0.36))
-    light = 0.62 + 0.42 * b + 0.42 * fine - 0.40 * ruts * (0.35 + 0.65 * a)
-    rgb = np.array([146, 120, 96])[None, None] * light[..., None]
-    return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha * 235]).astype(np.uint8))
-
-
 def repeats(picture: Image.Image, size: int, keep: float) -> Image.Image:
     """Evens out the light of a texture and makes it repeat without a seam, by fading in its own other half at the edges."""
     a = np.asarray(picture.convert("RGB").resize((size, size), Image.LANCZOS), float)
@@ -137,7 +123,6 @@ def main(places: Path, vehicles: Path, world: Path) -> None:
     cars = np.asarray(Image.open(vehicles).convert("RGBA"), float)
     cars[:288, :, :3] *= 0.72  # battle-worn, not showroom
     Image.fromarray(cars.astype(np.uint8)).save(OUT / "vehicles.webp", quality=92, method=6)
-    road(rng).save(OUT / "road.webp", quality=92, method=6)
     Image.fromarray((noise(256, 3, 6, rng) * 255).astype(np.uint8)).save(OUT / "mist.webp", quality=92, method=6)
     beast = np.asarray(Image.open(places / "swarm.png").convert("RGB"), float)  # it came on white
     clear = np.clip((beast.min(axis=2) - 150) / 90, 0, 1)
