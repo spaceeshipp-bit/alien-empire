@@ -1235,6 +1235,8 @@ func _breached() -> void:
 ## daily limit, so nothing else lands on the base or changes what the checks look at.
 func _only_our_raids() -> void:
 	var e: RefCounted = _empire()
+	e._s["fell_at"] = 0  # the rest after a fall is over and the player was back since, or the armies a check sends would turn back
+	e._s["fell_away"] = 0
 	e._s["protected_until"] = 0
 	e._s["raids"] = []
 	for i in 50:
@@ -1249,9 +1251,9 @@ func _stands_at(integrity: int) -> void:
 	_empire()._s["integrity_at"] = _empire().clock()
 
 
-## Three raids while the app was closed, the last one the end of the base.
+## Three raids while the app was closed on a worn base: the first is its end, and the others turn back.
 func _bad_night() -> void:
-	_stands_at(60)
+	_stands_at(30)
 	for i in 3:
 		_attacked_by("trooper_squad", 4000)
 	EmpireRun.save()
@@ -1351,8 +1353,9 @@ func _thrones() -> void:
 	await _take_a_gate()
 	await _press_node("War_war_voice")
 	_expect(str(Thrones.step(Thrones.of("war_voice"))["key"]) == "pay_rams", "with a gate, rams come next")
+	var war: Dictionary = Thrones.of("war_voice")  # the colony may have paid for some already
 	await _press_node("ThroneGo")
-	_expect(int(Thrones.of("war_voice")["points"]) > 0 and int(Thrones.of("war_voice")["work"]["steps"]) == 1, "paid, and it counts")
+	_expect(int(Thrones.of("war_voice")["points"]) > int(war["points"]) and int(Thrones.of("war_voice")["work"]["steps"]) == int(war["work"]["steps"]) + 1, "paid, and it counts")
 	await _press_node("Close")
 	await _lose_a_siege()
 	await _win_the_throne()

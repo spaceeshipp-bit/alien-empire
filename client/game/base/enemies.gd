@@ -32,7 +32,8 @@ static func standing(site: Dictionary, made: Dictionary) -> Array:
 		return []
 	var lasts: String = Clock.short(int(site["enemy_until"]) - EmpireRun.now() + 59)
 	if is_now == 2:
-		return [S.t("enemy.sworn", [lasts, int(EmpireRun.rules()["rivals"]["sworn_supply"])]), Palette.DANGER]
+		var empire: RefCounted = EmpireRun.current()
+		return [S.t("enemy.sworn", [lasts, empire.Rivals.sworn_supply(empire, str(site["id"]))]), Palette.DANGER]
 	var more: int = int(made.get("sworn_after", 0))
 	return [(S.t("enemy.is", [lasts]) + (" " + _more(more) if more > 0 else "")), Palette.RIVAL]
 

@@ -1119,7 +1119,7 @@
     "garrison.gate": "the relic gate",
     "garrison.mark": "leaves {0}",
     "news.gate_ending": "Your garrison leaves {0} in {1}",
-    "throne.truce": "Your troops are in the war for a throne, so nobody sets out for your base. Raids already on their way still come.",
+    "throne.truce": "At least half your army is in the war for a throne, so nobody sets out for your base. Raids already on their way still come.",
     "world.wounded": "{0} wounded",
     "world.leader": "Led by {0}, level {1}",
     "world.no_leader": "Nobody leads. Tap to choose.",

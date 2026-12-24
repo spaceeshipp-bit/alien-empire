@@ -1102,6 +1102,9 @@ static func _enemies_and_garrisons(host: Node, expect: Callable) -> void:
 		expect.call(said.contains(warned), true, "said before attack %d" % (hit + 1))
 		expect.call(warned.contains(S.t("enemy.sworn_now", [rival["name"], supply])), hit == hits - 1, "the one that makes it sworn says so")
 		empire._resent(id, "home", empire.clock())
+	scene._refresh()
+	scene.open_site(id)
+	expect.call(words.call(scene._hud).contains("bring %d more supply" % (supply + 1)), true, "the card counts what the extra attack added")
 
 	# A gate of ours: in a war it stays, else it is said an hour before the end
 	var gate: String = empire.Wars.gates(empire, "war_voice")[0]
