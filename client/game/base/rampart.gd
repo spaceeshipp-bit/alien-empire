@@ -128,13 +128,16 @@ func show_towers(towers: Dictionary) -> void:
 	for gun: Array in _guns:
 		(gun[0] as Node2D).get_parent().queue_free()
 	_guns.clear()
+	var left: Dictionary = towers.duplicate()
 	var post: int = 0
-	for id: String in towers:
-		for i in int(towers[id]):
-			if post >= POSTS.size():
-				return
-			_add_gun(id, _post(post))
-			post += 1
+	while post < POSTS.size() and not left.is_empty():  # one of each kind in turn, so that every kind stands near the gate
+		for id: String in left.keys():
+			if int(left[id]) <= 0:
+				left.erase(id)
+			elif post < POSTS.size():
+				left[id] = int(left[id]) - 1
+				_add_gun(id, _post(post))
+				post += 1
 
 
 func _post(i: int) -> Vector2:
