@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bfv3thk8cdjem"
-path="res://.godot/imported/vehicles.webp-fee9abb75e6ef9e475f8b84c6a41c2bf.ctex"
+path.s3tc="res://.godot/imported/vehicles.webp-fee9abb75e6ef9e475f8b84c6a41c2bf.s3tc.ctex"
+path.etc2="res://.godot/imported/vehicles.webp-fee9abb75e6ef9e475f8b84c6a41c2bf.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/region/vehicles.webp"
-dest_files=["res://.godot/imported/vehicles.webp-fee9abb75e6ef9e475f8b84c6a41c2bf.ctex"]
+dest_files=["res://.godot/imported/vehicles.webp-fee9abb75e6ef9e475f8b84c6a41c2bf.s3tc.ctex", "res://.godot/imported/vehicles.webp-fee9abb75e6ef9e475f8b84c6a41c2bf.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

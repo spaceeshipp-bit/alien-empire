@@ -321,7 +321,8 @@ func _winding(path: PackedVector2Array, loose: bool) -> PackedVector2Array:
 			torn = lines(known.grow(KEEP + 200.0))
 		var far: float = KEEP + 200.0
 		for k in range(0, torn.size(), 2):
-			far = minf(far, p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(torn[k].x, torn[k].y), Vector2(torn[k + 1].x, torn[k + 1].y))) + (torn[k].z + torn[k + 1].z) / 2.0)
+			var near: Vector2 = Geometry2D.get_closest_point_to_segment(p, Vector2(torn[k].x, torn[k].y), Vector2(torn[k + 1].x, torn[k + 1].y))
+			far = minf(far, p.distance_to(near) + _narrow(near, torn[k], torn[k + 1]))
 		path[i] = p + (share * (Vector2(_bends.get_noise_2dv(p), _bends.get_noise_2dv(p + Vector2(7000, 3000))) * 150.0
 				+ Vector2(_sweeps.get_noise_2dv(p), _sweeps.get_noise_2dv(p + Vector2(4000, 9000))) * 230.0)).limit_length(maxf(0.0, far - KEEP))
 	return path
@@ -457,31 +458,40 @@ func edge_near(at: Vector2, most: float) -> Array:
 	return _edge(at, most, lines(Rect2(at, Vector2.ZERO).grow(most + HALF + 25.0)))
 
 
+## How much narrower than usual a canyon or a chasm is at a spot on its middle line: they taper from end to end.
+static func _narrow(at: Vector2, from: Vector3, to: Vector3) -> float:
+	return lerpf(from.z, to.z, at.distance_to(Vector2(from.x, from.y)) / maxf(1.0, Vector2(to.x - from.x, to.y - from.y).length()))
+
+
 static func _edge(at: Vector2, most: float, all: PackedVector3Array) -> Array:
 	var best: Array = [0.0, most]
 	for k in range(0, all.size(), 2):
 		var near: Vector2 = Geometry2D.get_closest_point_to_segment(at, Vector2(all[k].x, all[k].y), Vector2(all[k + 1].x, all[k + 1].y))
-		var far: float = at.distance_to(near) - HALF - 25.0 + (all[k].z + all[k + 1].z) / 2.0
+		var far: float = at.distance_to(near) - HALF - 25.0 + _narrow(near, all[k], all[k + 1])
 		if far < best[1]:
 			best = [(near - at).angle(), far]
 	return best
 
 
-## The spot nearest to this one that is so far off every rim, or the best there is close by.
-func off_edge(at: Vector2, room: float) -> Vector2:
-	const FARTHEST := 280.0
-	var all: PackedVector3Array = lines(Rect2(at, Vector2.ZERO).grow(FARTHEST + room + HALF + 25.0))
+## The spot nearest to this one that suits (Callable(Vector2, how far off every rim it is, up to room) -> 1 where it's fine), or the best there is close by.
+func off_edge(at: Vector2, suits: Callable, room: float, reach: float) -> Vector2:
+	var all: PackedVector3Array = lines(Rect2(at, Vector2.ZERO).grow(reach + room + HALF + 25.0))
 	var out: Vector2 = at
-	var best: float = _edge(at, room, all)[1]
-	for i in 48:
-		if best >= room:
+	var best: float = suits.call(at, _edge(at, room, all)[1])
+	for i in 96:
+		if best >= 1.0:
 			break
-		var there: Vector2 = at + Vector2.from_angle(TAU * (i % 12) / 12.0) * FARTHEST * (i / 12 + 1) / 4.0
-		var far: float = _edge(there, room, all)[1]
-		if far > best:
-			best = far
+		var there: Vector2 = at + Vector2.from_angle(TAU * (i % 16) / 16.0) * reach * (i / 16 + 1) / 6.0
+		var free: float = suits.call(there, _edge(there, room, all)[1]) if _same_side(at, there) else -INF
+		if free > best:
+			best = free
 			out = there
 	return out
+
+
+## Whether two spots lie on the same side of every canyon, as the rules have those.
+func _same_side(a: Vector2, b: Vector2) -> bool:
+	return canyons.all(func(canyon: Array) -> bool: return (a.distance_to(canyon[0]) > canyon[1]) == (b.distance_to(canyon[0]) > canyon[1]))
 
 
 ## Where someone who tapped into a chasm most likely meant: the nearest rim.
@@ -491,7 +501,7 @@ func ashore(at: Vector2) -> Vector2:
 			var torn: PackedVector3Array = chasm(cell).get("lines", PackedVector3Array())
 			for k in range(0, torn.size(), 2):
 				var from: Vector2 = Geometry2D.get_closest_point_to_segment(at, Vector2(torn[k].x, torn[k].y), Vector2(torn[k + 1].x, torn[k + 1].y))
-				var wide: float = HALF + 60.0 - (torn[k].z + torn[k + 1].z) / 2.0
+				var wide: float = HALF + 60.0 - _narrow(from, torn[k], torn[k + 1])
 				if at.distance_to(from) < wide:
 					at = from + ((at - from).normalized() if at.distance_to(from) > 1.0 else Vector2.DOWN) * wide
 	return at

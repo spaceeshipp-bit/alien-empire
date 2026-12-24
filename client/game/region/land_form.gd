@@ -184,7 +184,7 @@ func inside(p: Vector2, far: float) -> float:
 
 ## High ground stands back from every rim, so there is a way along it.
 static func off_the_rim(within: float) -> float:
-	return within * 2.1 - 330.0
+	return within * 2.1 - 380.0
 
 
 ## Nothing tall stands between your base and the canyon: below 0 there.

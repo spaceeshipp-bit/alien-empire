@@ -18,7 +18,7 @@ signal card_closed
 
 const RaidLog := preload("res://game/raid_log.gd")
 const Matchups := preload("res://game/matchups.gd")
-const UnitPicture := preload("res://game/unit_picture.gd")
+const UnitPortrait := preload("res://game/unit_portrait.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
 const WorldText := preload("res://game/world/world_text.gd")
 const Clock := preload("res://game/world/clock.gd")
@@ -432,8 +432,7 @@ func _army_chips(there: Dictionary, whose: String) -> Control:
 			var chip := HBoxContainer.new()
 			chip.mouse_filter = Control.MOUSE_FILTER_STOP
 			LongPress.attach(chip, func() -> void: unit_info_pressed.emit(id))
-			var picture: Control = UnitPicture.make(id, 46)
-			picture.material = WorldArt.material(whose)
+			var picture: Control = UnitPortrait.make(id, 46, whose)
 			chip.add_child(picture)
 			chip.add_child(_label("×%d" % int(there[id]), 22))
 			row.add_child(chip)
@@ -657,7 +656,7 @@ func _unit_row(id: String) -> Control:
 	about.add_theme_constant_override("separation", 10)
 	about.mouse_filter = Control.MOUSE_FILTER_STOP
 	LongPress.attach(about, func() -> void: unit_info_pressed.emit(id))
-	about.add_child(UnitPicture.make(id, ROW))
+	about.add_child(UnitPortrait.make(id, ROW))
 	about.add_child(_icon(Art.icon(config.unit(id).unit_class), 24))
 	var words := VBoxContainer.new()
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -758,12 +757,15 @@ func point_to(spots: Array) -> void:
 		_arrows.queue_redraw()
 
 
-## The nearest place above or below that no arrow has taken and that can be seen. When there are more
-## arrows than room, the last ones share.
+## The nearest place along its edge that no arrow has taken and that can be seen: beside it at the top and
+## the bottom, above or below it at the sides. Never further in, where it would take the taps meant for what
+## you look at. When there are more arrows than room, the last ones share.
 func _free_place(at: Vector2, inside: Rect2) -> Vector2:
-	var toward: float = 1.0 if at.y < inside.get_center().y else -1.0
+	var middle: Vector2 = inside.get_center()
+	var along: Vector2 = Vector2.DOWN if absf(at.x - middle.x) > inside.size.x / 2.0 - ARROW - 24.0 else Vector2.RIGHT
+	var toward: float = 1.0 if (at - middle).dot(along) < 0.0 else -1.0
 	for i in 2 * _places.size() + 13:
-		var here: Vector2 = at + Vector2(0, ARROW * 2.7 * ceilf(i / 2.0) * (toward if i % 2 == 1 else -toward))
+		var here: Vector2 = at + along * ARROW * 2.7 * ceilf(i / 2.0) * (toward if i % 2 == 1 else -toward)
 		if not _crowded(here) and (i == 0 or inside.has_point(here)):
 			return here
 	return at

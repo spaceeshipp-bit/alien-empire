@@ -35,15 +35,13 @@ const SLIP := 14.0  # a finger that moved less than this, in pixels, meant to ta
 const TAP_REACH := 40.0
 const ROADSIDE: Array = ["home", "rival", "guild", "deposit", "gate", "citadel"]
 const CITADEL_WIDE := 2100.0
+const BRINK := 125.0  # closer than this to a rim or a great road, a nest looks wrong
 const OFF_EDGE := 190.0  # a nest is drawn at least this far from a canyon's rim, in land units
 ## How torn, how high, how many craters, and the shade of the rock.
 const REGIONS: Dictionary = {
 	"pale_waste": [0.45, 0.35, 0.1, Color(1.16, 1.12, 1.08)], "maze": [1.0, 0.75, 0.0, Color(0.92, 0.94, 1.0)], "glasswood": [0.65, 0.6, 0.0, Color(0.90, 1.0, 1.04)],
 	"wound": [0.95, 0.5, 0.1, Color(1.02, 0.94, 0.94)], "ash_plains": [0.35, 0.25, 0.1, Color(0.86, 0.85, 0.86)], "crater_fields": [0.5, 0.35, 0.6, Color(1.04, 1.0, 0.92)],
 	"no_mans_land": [0.75, 0.7, 0.3, Color(0.96, 0.92, 0.98)]}
-## What drives in an army, by the class of its troops: tank 0, carrier 1, truck 2.
-const TRUCKS := [2, 2, 1]
-const COLUMN := [0, 0, 1, 0, 2]
 
 var lens: Lens
 var land := Land.new()
@@ -58,7 +56,9 @@ var zoom: float = START:
 		return lens.zoom
 var _armies: Dictionary = {}  # march id -> its row for columns, paths and marks
 var _size := Vector2.ONE  # of the world, in land units
-var _aside: Dictionary = {}  # spot of a nest by the rules -> where it's drawn, off a canyon's edge
+var _bare: RoadNet  # the roads as they would run without nests
+var _aside: Dictionary = {}  # spot of a nest or a stray pack by the rules -> where it's drawn, off a canyon's edge
+var _lairs: Dictionary = {}  # the nests' part of it
 var _fights: Dictionary = {}  # site id -> BattleShow
 var _fight_layer := Node2D.new()
 var _fingers: Dictionary = {}
@@ -77,7 +77,7 @@ func _init() -> void:
 	lens = land.lens
 	lens.set_zoom(START)
 	add_child(land)
-	for one: Node2D in [places.ground, paths, columns, places, war, _fight_layer, marks, whole]:
+	for one: Node2D in [paths, columns, places, war, _fight_layer, marks, whole]:
 		add_child(one)
 	for one: Node in [places, paths, columns, war, marks]:
 		one.set("lens", lens)
@@ -119,6 +119,7 @@ func setup(unit_config: RefCounted, map: Dictionary) -> void:
 		colors.append([at, look[3]])
 		marks.regions.append([at, S.t("region." + String(region["id"]))])
 	var roads := RoadNet.new(plan, _roadside, _nests)
+	_bare = RoadNet.new(plan, _roadside)
 	_detour = Detour.new(plan, _busy)
 	land.set_land(plan, roads, _busy, colors)
 	show_sites(map)
@@ -137,7 +138,7 @@ func _roadside(around: Rect2) -> Array:
 
 ## Where nests are drawn, cleared ones too: the Chorus comes back to them.
 func _nests(around: Rect2) -> Array:
-	return _aside.values().filter(func(spot: Vector2) -> bool: return around.has_point(spot))
+	return _lairs.values().filter(func(spot: Vector2) -> bool: return around.has_point(spot))
 
 
 ## Open ground, wherever something stands or drives.
@@ -160,8 +161,8 @@ func show_sites(map: Dictionary) -> void:
 	for id: String in sites:
 		var site: Dictionary = sites[id]
 		var side: String = site_owner(id)
-		if site["kind"] == "nest":
-			_step_aside(land.plan.spot(Vector2(site["x"], site["y"])))
+		if site["kind"] in ["nest", "monster"]:
+			_step_aside(land.plan.spot(Vector2(site["x"], site["y"])), site["kind"] == "nest")
 		if site["kind"] in ["gate", "citadel"] and side == WorldArt.CHORUS:
 			side = ""
 		if int(site.get("respawns", 0)) > 0 and site["kind"] in ["nest", "monster"]:
@@ -186,11 +187,21 @@ func show_sites(map: Dictionary) -> void:
 			paths.bars.append(land.plan.bridges[i] + [owners.get(holder, WorldArt.RIVAL)])
 
 
-## The rules know nothing of how the canyons wander. A nest of theirs on a brink is drawn beside it, and so is whatever comes there.
-func _step_aside(spot: Vector2) -> void:
-	if _aside.has(spot):
+## The rules know nothing of how the canyons wander. A nest of theirs on a brink or on a great road is drawn beside it, and so is whatever comes there.
+func _step_aside(spot: Vector2, nest: bool) -> void:
+	if (_lairs if nest else _aside).has(spot):
 		return
-	_aside[spot] = land.plan.off_edge(spot, OFF_EDGE)
+	if not nest:  # a stray pack: roads are nothing to it, but it can't stand in a chasm
+		_aside[spot] = land.plan.off_edge(spot, func(_at: Vector2, edge: float) -> float: return edge / BRINK, BRINK, 420.0)
+		return
+	# In a tight spot the rim comes first, for the road can swing past too
+	_aside[spot] = land.plan.off_edge(spot, func(at: Vector2, edge: float) -> float:
+		var free: float = edge / OFF_EDGE if edge > BRINK else 0.3 * edge / BRINK
+		if free <= 0.3:
+			return free
+		var road: float = _bare.off_trunks(at, RoadNet.NEST)
+		return minf(free, road / RoadNet.NEST if road > BRINK else 0.3 + 0.35 * road / BRINK), OFF_EDGE, 280.0)
+	_lairs[spot] = _aside[spot]
 
 
 ## rows: what the empire's thrones() returns, after show_sites().
@@ -228,7 +239,9 @@ func show_marches(marches: Array, now: int) -> void:
 		row["danger"] = incoming.has(id)
 		row["swarm"] = whose == WorldArt.CHORUS
 		row["count"] = _vehicles(march)
-		row["mix"] = [1] if march["order"] == "scout" else TRUCKS if march["order"] == "gather" else COLUMN
+		row["leader"] = "" if whose == WorldArt.CHORUS else WorldArt.leader(config, march.get("army", {}))
+		row["mix"] = [Columns.ROWS["hornet_gunship"]] if march["order"] == "scout" else Columns.machines(_supply(march), row["count"], march["order"] == "gather", march.get("army", {}))
+		row["count"] = mini(row["count"], row["mix"].size()) if not _supply(march).is_empty() else row["count"]
 		row["due"] = WorldText.due(march)
 		row["words"] = "" if whose == WorldArt.CHORUS else S.t("world.march." + ("back" if row["back"] else String(march["order"]) + (".wreck" if row["busy"] and sites.get(march["to_site"], {}).get("kind", "") == "wreck" and march["order"] == "hold" else ".busy" if row["busy"] else "")))
 	for id: Variant in left:
@@ -252,10 +265,18 @@ func _vehicles(march: Dictionary) -> int:
 	if march["order"] == "scout":
 		return 1
 	var supply: int = 0
-	for unit: String in march.get("army", {}):
-		if config != null and config.unit_ids().has(unit):
-			supply += int(march["army"][unit]) * int(config.unit(unit).supply)
+	for part: int in _supply(march).values():
+		supply += part
 	return 4 if supply == 0 else clampi(2 + supply / 12, 2, Columns.MOST)
+
+
+## What each kind of unit in an army weighs, of those anyone knows.
+func _supply(march: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for unit: String in march.get("army", {}):
+		if config != null and config.unit_ids().has(unit) and int(march["army"][unit]) > 0:
+			out[unit] = int(march["army"][unit]) * int(config.unit(unit).supply)
+	return out
 
 
 static func _thousandths(tile: Array) -> Array:
@@ -475,7 +496,7 @@ func _process(delta: float) -> void:
 	var above: float = 1.0 - smoothstep(WHOLE.y, WHOLE.x, lens.zoom)  # how far out we are
 	whole.modulate.a = above
 	whole.visible = above > 0.0
-	for one: Node in [land, places.ground, paths, columns, places, war, marks, _fight_layer]:
+	for one: Node in [land, paths, columns, places, war, marks, _fight_layer]:
 		one.set("visible", above < 1.0)
 	if above > 0.0:
 		whole.queue_redraw()
@@ -488,7 +509,9 @@ func _process(delta: float) -> void:
 		places.on_horizon[id] = land.horizon.get(id.trim_suffix("_voice"), Rect2())
 	_place_fights()
 	marks.fights = _fights.values().map(func(show: BattleShow) -> Rect2: return show.plate())
+	marks.fights.append_array(_fights.values().map(func(show: BattleShow) -> Rect2: return show.field()))
 	marks.fights.append_array(covered)
+	columns.shine = places.shine()
 	for one: Node2D in [paths, columns, marks]:
 		one.queue_redraw()
 
