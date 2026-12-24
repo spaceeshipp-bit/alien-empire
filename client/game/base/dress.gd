@@ -14,7 +14,7 @@ const KZ := 0.74  # how much of a height the slant shows, as in tools/art/buildi
 
 ## How much bigger than drawn: the Nexus stands far over everything, the Rift Gate second.
 const BIG := {"command_nexus": 1.75, "rift_gate": 1.75}
-const USUAL := 1.2
+const USUAL := 1.34
 ## Half a building's footprint across, in the base's units.
 const HALF := {"command_nexus": 128.0, "rift_gate": 134.0, "resonance_chamber": 126.0, "watchtower": 84.0}
 ## How tall it stands, for what floats over it.
@@ -35,15 +35,26 @@ const LIGHTS := {
 }
 
 
-## What moves and shines on the painted buildings, each at a share of the picture's width and height:
-## "beam" and "pulse" are light over it, "rift" is the tear behind the Rift Gate's ring. Then the
-## size in units, the color and the pace. "spill" is the light it throws on the ground around it.
+## The color each painted building is known by from afar: what it throws on the ground, and what
+## moves in its light. "glow" is how wide the breathing light over its brightest place is
+## (art/base/glows.gd says where), in units. As in tools/art/base/prompts.json.
 const PAINTED := {
-	"command_nexus": {"spill": [Color(0.25, 0.85, 1.0, 0.42), 2.7], "moves": [["beam", Vector2(0.5, 0.55), 620.0, Palette.YOU, 1.1], ["pulse", Vector2(0.5, 0.555), 150.0, Color(0.55, 0.97, 1.0), 1.5]]},
-	"rift_gate": {"spill": [Color(0.62, 0.20, 1.0, 0.55), 3.0], "moves": [["rift", Vector2(0.5, 0.47), 205.0, Color.WHITE, 0.10], ["pulse", Vector2(0.5, 0.47), 250.0, Palette.HIVE, 1.2]]},
-	"alloy_extractor": {"spill": [Color(1.0, 0.42, 0.10, 0.40), 2.1], "moves": [["pulse", Vector2(0.5, 0.70), 150.0, Color(1.0, 0.45, 0.12), 2.1]]},
-	"barracks": {"spill": [Color(0.30, 0.85, 1.0, 0.22), 1.9], "moves": [["pulse", Vector2(0.5, 0.82), 70.0, Palette.YOU, 0.9]]},
+	"command_nexus": {"color": Color(0.25, 0.90, 1.0), "glow": 170.0, "beam": 620.0},
+	"rift_gate": {"color": Color(0.65, 0.25, 1.0), "glow": 0.0},
+	"alloy_extractor": {"color": Color(1.0, 0.45, 0.12), "glow": 170.0},
+	"fusion_reactor": {"color": Color(0.20, 0.60, 1.0), "glow": 130.0},
+	"warehouse": {"color": Color(1.0, 0.75, 0.20), "glow": 60.0},
+	"barracks": {"color": Color(1.0, 0.20, 0.16), "glow": 80.0},
+	"vehicle_factory": {"color": Color(1.0, 0.62, 0.15), "glow": 110.0},
+	"airfield": {"color": Color(0.60, 0.55, 1.0), "glow": 0.0},
+	"hospital": {"color": Color(0.35, 1.0, 0.75), "glow": 80.0},
+	"watchtower": {"color": Color(0.80, 0.93, 1.0), "glow": 90.0},
+	"relay_hall": {"color": Color(0.15, 1.0, 0.55), "glow": 110.0},
+	"resonance_chamber": {"color": Color(1.0, 0.40, 0.85), "glow": 110.0},
+	"research_lab": {"color": Color(0.60, 1.0, 0.20), "glow": 90.0},
 }
+## The tear in the Rift Gate's ring for each look: its middle and its width, in units.
+const TEAR := {1: [Vector2(0, -26), 120.0], 5: [Vector2(0, -44), 165.0], 10: [Vector2(2, -66), 215.0], 15: [Vector2(4, -74), 225.0]}
 
 
 static func half(type: String) -> float:

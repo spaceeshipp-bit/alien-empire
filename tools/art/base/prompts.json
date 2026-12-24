@@ -2,24 +2,110 @@
  "about": "What made the painted pictures of the base, so they can be made again or replaced. Higgsfield, Nano Banana 3 (Google). Every picture had docs/art/concept/base_terrace_city.jpg, or a cut of it, as the style reference, and the grey blocks of angle.png for the camera and the light.",
  "buildings": {
   "command_nexus": {
-   "units": 290,
-   "depth": 0.72,
-   "px": 900
+   "units": 300,
+   "color": [
+    0.25,
+    0.9,
+    1
+   ],
+   "px": 2.4
   },
   "rift_gate": {
-   "units": 300,
-   "depth": 0.3,
-   "px": 800
+   "units": 330,
+   "color": [
+    0.65,
+    0.25,
+    1
+   ],
+   "px": 2.4
   },
   "alloy_extractor": {
-   "units": 236,
-   "depth": 0.92,
-   "px": 520
+   "units": 250,
+   "color": [
+    1,
+    0.45,
+    0.12
+   ]
+  },
+  "fusion_reactor": {
+   "units": 250,
+   "color": [
+    0.2,
+    0.6,
+    1
+   ]
+  },
+  "warehouse": {
+   "units": 250,
+   "color": [
+    1,
+    0.75,
+    0.2
+   ]
   },
   "barracks": {
-   "units": 276,
-   "depth": 0.62,
-   "px": 560
+   "units": 264,
+   "color": [
+    1,
+    0.2,
+    0.16
+   ]
+  },
+  "vehicle_factory": {
+   "units": 250,
+   "color": [
+    1,
+    0.62,
+    0.15
+   ]
+  },
+  "airfield": {
+   "units": 268,
+   "color": [
+    0.6,
+    0.55,
+    1
+   ]
+  },
+  "hospital": {
+   "units": 250,
+   "color": [
+    0.35,
+    1,
+    0.75
+   ]
+  },
+  "watchtower": {
+   "units": 236,
+   "color": [
+    0.8,
+    0.93,
+    1
+   ]
+  },
+  "relay_hall": {
+   "units": 252,
+   "color": [
+    0.15,
+    1,
+    0.55
+   ]
+  },
+  "resonance_chamber": {
+   "units": 296,
+   "color": [
+    1,
+    0.4,
+    0.85
+   ]
+  },
+  "research_lab": {
+   "units": 264,
+   "color": [
+    0.6,
+    1,
+    0.2
+   ]
   }
  },
  "pictures": {

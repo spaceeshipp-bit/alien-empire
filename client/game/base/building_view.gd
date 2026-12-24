@@ -3,7 +3,8 @@ extends Node2D
 ## scaffold while it's being upgraded, its name and level, and the bubble over it.
 ## Position is the middle of its footprint.
 
-const Sketch := preload("res://game/sketch.gd")
+const Glows := preload("res://art/base/glows.gd")
+const Alive := preload("res://game/base/alive.gd")
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 const Info := preload("res://art/buildings/info.gd")
@@ -24,7 +25,6 @@ var type: String = ""
 var level: int = 0
 var data: Dictionary = {}
 
-var _spill: Sprite2D = Art.light_sprite(Art.GLOW)  # its light on the ground
 var _behind := Node2D.new()
 var _shadow := Sprite2D.new()  # under every building, whichever stands in front
 var _body := Sprite2D.new()
@@ -40,7 +40,6 @@ var _time: float = 0.0
 var _radar: Sprite2D
 var _glass: Sprite2D
 var _beam: Sprite2D
-var _sweep: MeshInstance2D
 var _moves: Array = []  # [kind, sprite, strength, pace, scale]
 var _rings: Array = []
 var _rift: Array = []
@@ -51,10 +50,7 @@ var _zoom: float = 1.0
 
 
 func _init() -> void:
-	_spill.z_index = -1
-	_spill.visible = false
 	add_child(_shadow)
-	add_child(_spill)
 	add_child(_behind)
 	_shadow.z_index = -1
 	_light.material = Art.additive()
@@ -70,6 +66,8 @@ func _init() -> void:
 	_tag.size = Vector2(300, 32)
 	_tag.pivot_offset = Vector2(150, 0)
 	add_child(_tag)
+	_extras.z_index = 1  # over every building, so that the renderer can take them together
+	_tag.z_index = 1
 	_time = randf() * 10.0
 
 
@@ -85,12 +83,15 @@ func show_building(b: Dictionary) -> void:
 		_body.scale = Vector2.ONE * Dress.scale(type, _body.texture)
 		_body.position.y = Dress.middle(type, _body.texture)
 		_lay(_shadow, "shadow")
+		if not Plan.stands_in(type, level) and _shadow.visible and _shadow.texture.resource_path.get_extension() == "svg":
+			_shadow.visible = false  # drawn for the stand-in: colony_view.gd shades painted ones
 		_lay(_light, "light")
 		_lay(_anim, "anim")
 		_make_extras()
 	_tag.text = S.t("base.tag", [S.t("building." + type), level]) if level > 0 else S.t("building." + type)
 	_tag.position = Vector2(-150, half() * 0.8 - 8.0)
 	_show_work(int(b.get("upgrade_ends", 0)))
+	_body.material = null if Detail.low or Plan.stands_in(type, level) else Alive.material(upgrading())
 
 
 ## Names and bubbles keep their size on the screen, however far out the player zooms;
@@ -157,7 +158,6 @@ func _make_extras() -> void:
 	_moves.clear()
 	for child in _behind.get_children():
 		child.queue_free()
-	_spill.visible = false
 	if not Plan.stands_in(type, level):
 		_make_painted()
 		return
@@ -217,52 +217,49 @@ func _make_extras() -> void:
 	_move(0.0)
 
 
-## The light and the motion over a painted building.
+## The light and the motion over a painted building. Its shadow and the light it throws on the
+## ground are the colony's (colony_view.gd), all in one.
 func _make_painted() -> void:
 	_extras.scale = Vector2.ONE
 	var how: Dictionary = Dress.PAINTED.get(type, {})
 	if how.is_empty():
 		return
-	_spill.visible = true
-	_spill.modulate = how["spill"][0]
-	_spill.scale = Vector2(1.0, 0.72) * half() * float(how["spill"][1]) / 100.0
-	_spill.position = Vector2(0, half() * 0.12)
-	_moves.append(["spill", _spill, (how["spill"][0] as Color).a, 1.2, _spill.scale])
-	var canvas: Vector2 = _body.texture.get_size() * _body.scale
-	for m: Array in how["moves"]:
-		var at: Vector2 = _body.position + ((m[1] as Vector2) - Vector2(0.5, 0.5)) * canvas
-		var side: float = float(m[2]) * Dress.size(type)
-		match m[0]:
-			"beam":
-				for wide: float in [0.10, 0.028]:
-					var beam: Sprite2D = Art.light_sprite(Art.GLOW)
-					beam.scale = Vector2(wide, 1.0) * side * 2.0 / 200.0
-					beam.position = at - Vector2(0, side * 0.42)
-					beam.modulate = Color(m[3], 0.5) if wide > 0.05 else Color(0.85, 1.0, 1.0, 0.95)
-					_behind.add_child(beam)
-					_moves.append(["beam", beam, beam.modulate.a, float(m[4]), beam.scale])
-			"pulse":
-				var glow: Sprite2D = Art.light_sprite(Art.GLOW)
-				glow.scale = Vector2.ONE * side / 200.0
-				glow.position = at
-				glow.modulate = m[3]
-				_extras.add_child(glow)
-				_moves.append(["pulse", glow, 0.42, float(m[4]), glow.scale])
-			"rift":
-				var dark: Sprite2D = Art.light_sprite(Art.GLOW)
-				dark.material = null
-				dark.modulate = Color(0.10, 0.02, 0.20, 0.95)
-				dark.scale = Vector2.ONE * side * 1.35 / 200.0
-				dark.position = at
-				_behind.add_child(dark)
-				for i in 2:
-					var tear := Sprite2D.new()
-					tear.texture = Art.texture("res://art/base/rift.webp")
-					tear.material = Art.additive()
-					tear.position = at
-					tear.scale = Vector2.ONE * side * 1.18 / tear.texture.get_width()
-					_behind.add_child(tear)
-					_moves.append(["still" if i == 0 else "turn", tear, 1.0, float(m[4]), tear.scale])
+	var big: float = Dress.size(type)
+	var key: String = _body.texture.resource_path.get_file().get_basename()
+	var at: Vector2 = (Glows.AT.get(key, Vector2.ZERO) as Vector2) * big
+	if float(how["glow"]) > 0.0:
+		var glow: Sprite2D = Art.light_sprite(Art.GLOW)
+		glow.scale = Vector2.ONE * float(how["glow"]) * big / 200.0
+		glow.position = at
+		glow.modulate = how["color"]
+		_extras.add_child(glow)
+		_moves.append(["pulse", glow, 0.40, 1.3, glow.scale])
+	if how.has("beam"):
+		var side: float = float(how["beam"]) * big
+		for wide: float in [0.10, 0.028]:
+			var beam: Sprite2D = Art.light_sprite(Art.GLOW)
+			beam.scale = Vector2(wide, 1.0) * side * 2.0 / 200.0
+			beam.position = at - Vector2(0, side * 0.42)
+			beam.modulate = Color(how["color"], 0.5) if wide > 0.05 else Color(0.85, 1.0, 1.0, 0.95)
+			_behind.add_child(beam)
+			_moves.append(["beam", beam, beam.modulate.a, 1.1, beam.scale])
+	if type == "rift_gate":
+		var tear_at: Array = Dress.TEAR.get(int(key.get_slice("_", 2)), Dress.TEAR[15])
+		var side: float = float(tear_at[1]) * big
+		var dark: Sprite2D = Art.light_sprite(Art.GLOW)
+		dark.material = null
+		dark.modulate = Color(0.10, 0.02, 0.20, 0.95)
+		dark.scale = Vector2.ONE * side * 1.25 / 200.0
+		dark.position = (tear_at[0] as Vector2) * big
+		_behind.add_child(dark)
+		for i in 2:
+			var tear := Sprite2D.new()
+			tear.texture = Art.texture("res://art/base/rift.webp")
+			tear.material = Art.additive()
+			tear.position = dark.position
+			tear.scale = Vector2.ONE * side * 1.12 / tear.texture.get_width()
+			_behind.add_child(tear)
+			_moves.append(["still" if i == 0 else "turn", tear, 1.0, 0.10, tear.scale])
 	_move(0.0)
 
 
@@ -297,8 +294,6 @@ func _move(delta: float) -> void:
 		(l[0] as Sprite2D).modulate.a = 0.34 + 0.16 * beat
 		(l[0] as Sprite2D).scale = Vector2.ONE * float(l[2]) * (1.0 + 0.06 * beat)
 	_move_painted()
-	if _sweep != null:
-		_sweep.position.y = -half() * (0.55 + 0.55 * sin(_time * 1.3))
 	if _light.visible:
 		_light.modulate.a = 0.8 + 0.2 * sin(_time * 1.3)
 	if _anim.visible:
@@ -367,7 +362,6 @@ func _show_work(ends: int) -> void:
 		for child in _work.get_children():
 			child.queue_free()
 		_bar = null
-		_sweep = null
 		return
 	if _bar == null:
 		var scaffold := Sprite2D.new()
@@ -379,38 +373,12 @@ func _show_work(ends: int) -> void:
 			_work.add_child(scaffold)
 		else:
 			scaffold.free()
-			_add_sweep()
 		_bar = Node2D.new()
 		_bar.draw.connect(_draw_bar)
 		_bar.position = Vector2(0, -8)
 		_bar.z_index = 2
 		_work.add_child(_bar)
 	_upgrade_from = ends - int(data.get("upgrade_s", 1))
-
-
-## A painted building is rebuilt in light: a frame of it stands on the ground around the
-## building, and one passes up and down through it.
-func _add_sweep() -> void:
-	var frame: PackedVector2Array = Sketch.oval(Vector2.ZERO, Vector2(half(), half() * 0.8) * 1.02, PI / 8, 8)
-	var near := PackedVector2Array()  # the half in front of the building
-	for i in 8:
-		if frame[i].y > 0.0:
-			near.append(frame[i])
-	var ground := Sketch.new()
-	ground.line(frame, 9.0, Color(Palette.HEAT, 0.10), true, 16.0)
-	ground.line(frame, 2.4, Color(Palette.HEAT, 0.9), true, 1.5)
-	var foot := MeshInstance2D.new()
-	foot.mesh = ground.mesh()
-	foot.z_index = -1
-	_work.add_child(foot)
-	var light := Sketch.new()
-	for i in near.size() - 1:
-		light.quad(near[i], near[i + 1], near[i + 1] + Vector2(0, 46), near[i] + Vector2(0, 46), Color(Palette.HEAT, 0.34), Color(Palette.HEAT, 0.34), Color(Palette.HEAT, 0.0), Color(Palette.HEAT, 0.0))
-	light.line(near, 2.6, Color(1.0, 0.80, 0.52, 0.95), false, 2.0)
-	_sweep = MeshInstance2D.new()
-	_sweep.mesh = light.mesh()
-	_sweep.material = Art.additive()
-	_work.add_child(_sweep)
 
 
 ## Called each second while it's being upgraded.
