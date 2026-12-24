@@ -379,9 +379,9 @@ static func _raids_today(e: RefCounted, now: int, on_base: bool) -> int:
 	return n
 
 
-## New players are left alone, on the map as well as at home, and nobody much stronger comes.
+## New players are left alone, on the map as well as at home, and nobody comes who is too far above them.
 static func _may_touch_player(e: RefCounted, site: Dictionary, now: int) -> bool:
-	return int(e._s["protected_until"]) <= now and not e._spared() and int(site["level"]) - e.nexus() < int(e._c["fairness"]["stronger_by_levels"])
+	return int(e._s["protected_until"]) <= now and not e._spared() and int(site["level"]) - e.nexus() <= int(e._c["fairness"]["raider_levels_above_most"])
 
 
 ## The rules every raid on the player follows, and the build prompt's daily limit on the computer's.
@@ -470,12 +470,12 @@ static func _raid_plan(e: RefCounted, site: Dictionary) -> Array:
 	return []
 
 
-## A rival of the same guild who is free to raid the player too, or {}.
+## A rival of the same guild who is free to raid the player too, or {}. Nobody above the player gangs up on them.
 static func _ally(e: RefCounted, site: Dictionary) -> Dictionary:
 	var guild: String = site.get("guild", "")
 	var able: Array = e._index.around(e._spot(HOME), e._c["rivals"]["raid_tiles"]).filter(func(id: String) -> bool:
 		var other: Dictionary = e._s["sites"][id]
-		return other["kind"] == "rival" and id != site["owner"] and other.get("guild", "") == guild and _march_of(e, id).is_empty() \
+		return other["kind"] == "rival" and id != site["owner"] and int(other["level"]) <= e.nexus() and other.get("guild", "") == guild and _march_of(e, id).is_empty() \
 			and _may_raid_player(e, other, id, e._s["clock"]))
 	return e._s["sites"][_pick(e, able)] if not able.is_empty() else {}
 

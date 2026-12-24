@@ -395,7 +395,11 @@ func _march(t: int) -> void:
 			_did(t, "recall")
 			return
 	if t > 300 and int(slots["scouts_used"]) < int(slots["scouts_max"]):
+		var sight: int = int(_e._c["march"]["scout_sight_tiles"]) ** 2
+		var looks: Array = _e.marches().filter(func(march: Dictionary) -> bool: return march["owner"] == "home" and march["order"] == "scout" and march["phase"] == "out").map(func(march: Dictionary) -> Dictionary: return {"x": march["to"][0], "y": march["to"][1]})
 		for site: Dictionary in sites.slice(0, 60 if _e.veteran()["blocked"] == "" else 25):
+			if looks.any(func(look: Dictionary) -> bool: return _far(site, look) <= sight):  # a scout on its way there will see this place too
+				continue
 			var wanted: bool = site["kind"] == "rival" and int(site["level"]) <= int(_e.nexus()) + 1 and int(site["level"]) >= int(_e.nexus()) - 3 and (site["known"].is_empty() or _e.clock() - int(site["known"]["at"]) > HOUR)
 			wanted = wanted or (site["kind"] == "deposit" and String(site["owner"]).begins_with("rival") and int(site["level"]) >= int(_e.nexus()) - 1 and not _fresh(site))
 			if wanted and _e.send("scout", site["id"], {}) == "":
