@@ -1623,14 +1623,16 @@ func preview(order: String, target: Variant, army: Dictionary, commander: String
 		var met: Dictionary = Field.meeting(self, HOME, _march(String(target)), known) if typeof(target) == TYPE_STRING and not known.is_empty() else {}
 		return {"seconds": int(met["at"]) - int(_s["clock"]) if not met.is_empty() else 0, "path": met["way"]["path"] if not met.is_empty() else [], "supply": _supply_of(known),
 			"supply_limit": supply_limit(nexus()), "carry": _carry_of(known, nexus(), HOME), "blocked": why, "odds_bp": Field.odds(self, _march(target), known, commander) if not met.is_empty() else -1,
-			"honors": Veterans.stake(self, Field.sides(self, _march(target), known, commander), _supply_of(known), String(_march(target)["owner"])) if not met.is_empty() else {}}
+			"honors": Veterans.stake(self, Field.sides(self, _march(target), known, commander), _supply_of(known), String(_march(target)["owner"])) if not met.is_empty() else {},
+			"makes_enemy": _makes_enemy(String(_march(target).get("owner", "")))}
 	var place: Array = _place(target)
 	var way: Dictionary = _way(HOME, order, _spot(HOME), place) if not place.is_empty() else {}
 	var sides: Array = _known_sides(target, known, commander) if order == "attack" and typeof(target) == TYPE_STRING and not place.is_empty() else []
 	var stake: Dictionary = Veterans.stake(self, sides, _supply_of(known), _rival_at(target)) if not sides.is_empty() else {}  # before the odds: they play the fight
 	return {"seconds": _travel_s(HOME, order, _spot(HOME), place, known, way["length"]) if not way.is_empty() else 0, "path": way.get("path", []), "supply": _supply_of(known), "supply_limit": supply_limit(nexus()),
 		"carry": _carry_of(known, nexus(), HOME), "blocked": _order_blocked(order, target, army, commander),
-		"odds_bp": _odds(sides[0], sides[1]) if not sides.is_empty() else -1, "honors": stake}
+		"odds_bp": _odds(sides[0], sides[1]) if not sides.is_empty() else -1, "honors": stake,
+		"makes_enemy": _makes_enemy(String(target) if _kind(String(target)) == "rival" else String(_holder(String(target)).get("owner", ""))) if order == "attack" and typeof(target) == TYPE_STRING and not place.is_empty() else {}}
 
 
 ## What can still be taken from the player before they do something again: loot, and what the troops they lose cost.
@@ -2307,7 +2309,9 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 		if result["won"]:
 			var winner: Dictionary = _s if owner == HOME else _site(owner)
 			winner["raids_won"] = int(winner["raids_won"]) + 1
-	elif result["won"]:
+	elif owner == HOME:
+		_resent(other, HOME, now)
+	if not is_base and result["won"]:
 		match kind:
 			"nest", "monster":
 				var reward: Dictionary = _reward(site)
@@ -2505,6 +2509,24 @@ static func _fit(what: Dictionary, carry: int) -> Dictionary:
 	for id: String in what:
 		out[id] = int(what[id]) if id == "glass" or sum <= carry else int(what[id]) * carry / sum
 	return _clean(out)
+
+
+## A rival remembers who came for its base, camp, gatherers, wreck or convoy, not whom it went for itself.
+func _resent(who: String, by: String, now: int) -> void:
+	if who != "" and who != HOME and _site(who).has("grudges"):
+		_site(who)["grudges"][by] = {"at": now, "hits": int(_site(who)["grudges"][by]["hits"]) + 1 if _grudge(who, by) else 1}
+
+
+## Until when a rival counts the player as an enemy, or 0.
+func _enemy_until(id: String) -> int:
+	return int(_site(id)["grudges"][HOME]["at"]) + int(_c["modifiers"]["revenge_s"]) if _kind(id) == "rival" and _grudge(id, HOME) else 0
+
+
+## Which rival an attack on this one's troops or ground would make an enemy, for the screen that sends it: {} for nobody.
+func _makes_enemy(owner: String) -> Dictionary:
+	if _kind(owner) != "rival":
+		return {}
+	return {"id": owner, "name": _site(owner)["name"], "level": int(_site(owner)["level"]), "already": _enemy_until(owner) > 0, "until": int(_s["clock"]) + int(_c["modifiers"]["revenge_s"])}
 
 
 ## Whether `who` was hit by `by` in the last 72 hours.

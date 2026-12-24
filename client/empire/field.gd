@@ -119,10 +119,7 @@ static func fight(e: RefCounted, march: Dictionary, now: int) -> void:
 			e._go_home(target)
 	if target["owner"] == HOME:
 		e._bleed(dead, e._sum(loot))
-	for i in 2:
-		if sides[1 - i]["owner"] != HOME and e._site(sides[1 - i]["owner"]).has("grudges"):
-			var grudges: Dictionary = e._site(sides[1 - i]["owner"])["grudges"]
-			grudges[sides[i]["owner"]] = {"at": now, "hits": int(grudges.get(sides[i]["owner"], {}).get("hits", 0)) + 1}
+	e._resent(target["owner"], march["owner"], now)
 	var me: int = 0 if march["owner"] == HOME else 1
 	if sides[me]["owner"] != HOME:
 		return

@@ -134,7 +134,7 @@ func _visit(t: int) -> void:
 						var hour: int = 0
 						for resource: String in _e.RAIDED:
 							hour += int(_e.resources()[resource]["per_hour"])
-						_hits.append([int(event["at"]) - START, not event["won"], int(report["loot"].get("alloy", 0)) + int(report["loot"].get("energy", 0)), hour, int(report["strength"]["them"]) * 100 / maxi(int(report["strength"]["you"]), 1)])
+						_hits.append([int(event["at"]) - START, not event["won"], int(report["loot"].get("alloy", 0)) + int(report["loot"].get("energy", 0)), hour, int(report["strength"]["them"]) * 100 / maxi(int(report["strength"]["you"]), 1), int(report["them"]["level"]) - int(_e.nexus()), int(_e._site(String(report["them"]["site"]))["grudges"].get("home", {}).get("hits", 0)) if _e._enemy_until(String(report["them"]["site"])) > 0 else 0])
 			if event["attacking"] and kind == "march":
 				_ambushes[0 if event["won"] else 1] += 1
 			if event["attacking"]:
@@ -203,6 +203,12 @@ func _base_raids(days: int, active: int) -> void:
 			if int(hit[0]) >= day * DAY + 11 * HOUR + active / 2 and int(hit[0]) < (day + 1) * DAY:
 				night += int(hit[2]) * 10 / maxi(int(hit[3]), 1)
 		worst = maxi(worst, night)
+	for part: Array in [[0, 3], [3, 7], [7, 14], [14, 21], [3, 21], [21, 60]]:
+		var line: String = ""
+		for who: Array in [["all", -9, 9, -1], ["hit once or twice", -9, 9, 1], ["sworn", -9, 9, 3], ["others", -9, 9, 0], ["2 above", 2, 9, -1], ["1 above", 1, 1, -1], ["level", 0, 0, -1], ["below", -9, -1, -1]]:
+			var some: Array = _hits.filter(func(hit: Array) -> bool: return int(hit[0]) >= int(part[0]) * DAY and int(hit[0]) < int(part[1]) * DAY and int(hit[5]) >= int(who[1]) and int(hit[5]) <= int(who[2]) and int(who[3]) in [-1, 0 if int(hit[6]) == 0 else (1 if int(hit[6]) < 3 else 3)])
+			line += "  %s %d/%d" % [who[0], some.filter(func(hit: Array) -> bool: return hit[1]).size(), some.size()]
+		print("    raiding armies that broke in, days %d-%d:%s" % [int(part[0]) + 1, part[1], line])
 	print("raids on the base: alone %d, fell %d; two marches %d, fell %d; awake %d, fell %d; away %d, fell %d; the worst night took %d.%d hours of production" % (count + awake + [worst / 10, worst % 10]))
 	print("the costliest absence, troops and all: %d.%d hours; ambushes won %d, lost %d" % [_absence / 10, _absence % 10, _ambushes[0], _ambushes[1]])
 	print("    their strength in %% of ours: %s" % str(_hits.map(func(hit: Array) -> int: return hit[4])))
