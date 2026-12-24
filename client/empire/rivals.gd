@@ -475,9 +475,10 @@ static func _sworn(e: RefCounted, id: String) -> bool:
 	return e._enemy_until(id) > 0 and int(e._site(id)["grudges"][HOME]["hits"]) >= int(e._c["rivals"]["sworn_hits"])
 
 
-## How large an army it brings against the player, as a share of its supply limit: a sworn enemy calls up a few more.
+## How large an army it brings against the player, as a share of its supply limit: a sworn enemy calls up a few more. A base left for more than an hour faces a smaller one.
 static func _brings_bp(e: RefCounted, id: String) -> int:
-	return FULL + int(e._c["rivals"]["sworn_supply"]) * FULL / e.supply_limit(e._site(id)["level"]) if _sworn(e, id) else FULL
+	var bp: int = FULL + int(e._c["rivals"]["sworn_supply"]) * FULL / e.supply_limit(e._site(id)["level"]) if _sworn(e, id) else FULL
+	return bp * int(e._c["fairness"]["away_army_bp"]) / FULL if e._away() else bp
 
 
 ## A rival of the same guild who is free to raid the player too, or {}. Only for an enemy does one above the player join in.

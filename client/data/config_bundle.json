@@ -1,5 +1,5 @@
 {
- "config_hash": "82905661efab1d7ff72384157127a7fab2e02e1f3a663893da1574764c63b328",
+ "config_hash": "c56a8fac1046d1f3b0fab11a10b1c5ada906edd285aeafe539e3e8fec968607c",
  "data": {
   "counters": {
    "counters": {
@@ -427,6 +427,7 @@
    "fairness": {
     "ai_field_raids_per_day": 24,
     "ai_raids_per_day": 2,
+    "away_army_bp": 7500,
     "away_loss_max_h": 8,
     "falls_away_most": 1,
     "gatherer_loss_max_bp": 6000,
