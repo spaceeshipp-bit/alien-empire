@@ -162,7 +162,7 @@ The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city 
 
 - **The ground is one painted place** (`client/art/base/ground_0..7.webp`): `tools/art/base/terraces.py` models the terraces, walls, bridges, foundations and cliffs at the places `plan.gd` gives, a painter works over three renders of it, and `stand.py ground` joins them, sinks the depths in fog and cuts the tiles. **To move a lot or change a wall, change the model and paint its frame again.** `terraces.py walls` writes where the walls run and turrets may stand (`walls.gd`). Over the painting move only drifting fog and thin rain (both off at low detail), and the light each building throws (`painted_ground.gd`).
 - **Painted buildings have no ground of their own.** `stand.py buildings` cuts them out and writes `feet.gd`: where each one's foot is, its glow, its height and its width.
-- **Names are never covered.** In the town the tall buildings stand in the back row. Names lie over everything, also over what flies, and the bubbles of the front row stay below the names of the row behind.
+- **Names are never covered.** Squads, walkers, barges and craft keep to ways clear of them; a client test walks and flies all of those ways. In the town the tall buildings stand in the back row. Names lie over everything, also over what flies, and the bubbles of the front row stay below the names of the row behind.
 
 - **Buildings** (`client/art/buildings/`, drawn by `tools/art/buildings.py`): thirteen, each told apart by its outline, with a new look at levels 1, 5, 10 and 15.
 - **To replace a building's art**, put pictures next to the `.svg` ones, as `.webp` or `.png`, at any size. They're used instead, with no change to code:
@@ -187,7 +187,7 @@ The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city 
   | Sector map (opened after the base, whose textures were still loaded) | 155 ms | 147 | 61 MB | |
 
 - **Budget:** at most 200 draws and 64 MB of video memory on a phone's 720 px layout. All painted textures are compressed (`compress/mode=2`): the ground takes about 13 MB, a building 0.3 to 1.6 MB. They add about 18 MB to the download.
-- **What you see is true:** the note playing colors the Resonance Chamber, the turrets on the wall are as many as the towers owned, and a bubble over a building always means something to do there. A yellow one is full or urgent.
+- **What you see is true:** the note playing colors the Resonance Chamber; the turrets on the wall are the towers owned, each kind with its own outline and light, one of each in turn from the gate outward, up to 15; the Warehouse's glass columns rise with the resource closest to its limit, dark when empty and all bright yellow when something is full (`Dress.GAUGE`); and a bubble over a building always means something to do there. A yellow one is full or urgent.
 
 ### Keeping it cheap
 

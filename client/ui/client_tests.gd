@@ -1191,6 +1191,34 @@ static func _veterans_on_screen(host: Node, expect: Callable) -> void:
 	EmpireRun.close()
 
 
+## Who walks and flies over the painted base stays off the names, all of them shown, on the opening zoom.
+static func _names_stay_clear(host: Node, expect: Callable) -> void:
+	var names: Dictionary = {}
+	for type: String in Plan.SPOTS:
+		for at: Vector2 in Plan.SPOTS[type]:
+			var view := BuildingView.new()
+			host.add_child(view)
+			view.show_building({"id": "n", "type": type, "level": 15})
+			var wide: float = ThemeDB.fallback_font.get_string_size(view._tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, BuildingView.NAME_TEXT).x / 0.6
+			names[Rect2(at + Vector2(-wide / 2.0, view._tag.position.y), Vector2(wide, 32.0 / 0.6))] = type
+			view.queue_free()
+	var kit: Dictionary = (load("res://art/base/kit.gd") as GDScript).get_script_constant_map()["CELLS"]
+	for id: String in ["pulse_turret", "plasma_torch", "railgun", "ion_disruptor", "flak_battery", "sensor_beacon"]:
+		expect.call(kit.has(id), true, "the painted wall has a picture of %s" % id)
+	var life: Node2D = (load("res://game/base/life.gd") as GDScript).new()
+	var crossed: Dictionary = {}
+	for step in 700:
+		for t: Array in life.walking(step * 0.5) + life.flying(step * 0.5):
+			var cell: Rect2 = kit[t[1]]
+			var size := Vector2(t[2], float(t[2]) * cell.size.y / cell.size.x)
+			var body := Rect2(t[0] - Vector2(size.x / 2.0, size.y), size)
+			for name: Rect2 in names:
+				if name.intersects(body):
+					crossed["%s over %s near %s" % [t[1], names[name], (t[0] as Vector2).snapped(Vector2(50, 50))]] = true
+	life.free()
+	expect.call(crossed.keys(), [], "nobody stands on a building's name")
+
+
 ## The ground holds every lot with space around it, and painted pictures drop into a building's slots.
 static func _the_ground(host: Node, expect: Callable) -> void:
 	var ground := ColonyGround.new()
@@ -1247,6 +1275,7 @@ static func _the_base(host: Node, expect: Callable) -> void:
 		expect.call(S.has("building." + type) and S.has("building.%s.about" % type), true, "words for " + type)
 		expect.call(Plan.SPOTS.has(type) and (Plan.SPOTS[type] as Array).size() >= int(what["max"]), true, "room for every " + type)
 	_the_ground(host, expect)
+	_names_stay_clear(host, expect)
 	EmpireRun.close(EMPIRE_SAVE)
 	expect.call(EmpireRun.current().buildings(), empire.buildings(), "the base comes back from the save")
 	expect.call(Guide.step(), "collect", "the guide starts with collecting")

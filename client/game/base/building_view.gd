@@ -3,6 +3,7 @@ extends Node2D
 ## scaffold while it's being upgraded, its name and level, and the bubble over it.
 ## Position is the middle of its footprint.
 
+const Kit := preload("res://art/base/kit.gd")
 const Feet := preload("res://art/base/feet.gd")
 const Alive := preload("res://game/base/alive.gd")
 const Art := preload("res://game/art.gd")
@@ -44,6 +45,8 @@ var _moves: Array = []  # [kind, sprite, strength, pace, scale]
 var _rings: Array = []
 var _rift: Array = []
 var _stock: Array = []
+var _gauge := Node2D.new()  # the painted Warehouse's lit columns
+var _full: float = 0.0
 var _bar: Node2D
 var _upgrade_from: int = 0
 var _zoom: float = 1.0
@@ -56,6 +59,8 @@ func _init() -> void:
 	_light.material = Art.additive()
 	for layer: Sprite2D in [_body, _anim, _light]:
 		add_child(layer)
+	_gauge.draw.connect(_draw_gauge)
+	add_child(_gauge)
 	add_child(_extras)
 	add_child(_work)
 	_tag.add_theme_font_size_override("font_size", NAME_TEXT)
@@ -88,6 +93,7 @@ func show_building(b: Dictionary) -> void:
 		_lay(_light, "light")
 		_lay(_anim, "anim")
 		_make_extras()
+		_gauge.queue_redraw()
 	_tag.text = S.t("base.tag", [named(type), level]) if level > 0 else named(type)
 	_tag.position = Vector2(-150, half() * 0.8 - 8.0)
 	_show_work(int(b.get("upgrade_ends", 0)))
@@ -348,9 +354,54 @@ func show_note(note: String) -> void:
 		(l[0] as Sprite2D).modulate = Color(color, (l[0] as Sprite2D).modulate.a)
 
 
+## How full the Warehouse is, by the resource closest to its limit: columns of light that rise, a dark
+## glass with its marks when empty, and all of it bright yellow when something is full.
+func _draw_gauge() -> void:
+	if type != "warehouse" or Plan.stands_in(type, level):
+		return
+	var stand: Rect2 = Dress.stand(type, _body.texture)
+	if not stand.has_area():
+		return
+	var full: bool = _full >= 0.995
+	var hot: Color = Palette.EYE if full else Color(1.0, 0.66, 0.20)
+	var columns: Array = Dress.GAUGE[Plan.look(level)]
+	for c: Array in columns:
+		var foot: Vector2 = stand.position + Vector2(c[0], c[1]) / Feet.PX
+		var size: Vector2 = Vector2(c[2], c[3]) / Feet.PX
+		var lit: float = size.y * _full
+		_bar_of(Rect2(foot - Vector2(size.x / 2.0 + 2.5, size.y + 2.5), size + Vector2(5, 5)), Color(0.30, 0.35, 0.44))
+		_bar_of(Rect2(foot - Vector2(size.x / 2.0, size.y), size), Color(0.035, 0.035, 0.05))
+		if lit > 1.0:
+			var box := Rect2(foot - Vector2(size.x / 2.0, lit), Vector2(size.x, lit))
+			_bar_of(box, hot)
+			_bar_of(Rect2(foot - Vector2(size.x * 0.22, lit), Vector2(size.x * 0.30, lit)), Color(1.0, 0.95, 0.75, 0.75))
+			if not full:
+				_bar_of(Rect2(box.position - Vector2(2.0, 1.5), Vector2(size.x + 4.0, 4.0)), Color(1.0, 0.97, 0.85))
+		for i in 3:  # quarters
+			_bar_of(Rect2(foot - Vector2(size.x / 2.0, size.y * (i + 1) / 4.0), Vector2(size.x, 1.6)), Color(0.02, 0.02, 0.03, 0.8) if lit > size.y * (i + 1) / 4.0 else Color(0.55, 0.42, 0.22, 0.9))
+	for c: Array in columns:  # what it throws on the metal around it
+		if _full > 0.02:
+			var foot: Vector2 = stand.position + Vector2(c[0], c[1]) / Feet.PX
+			var size: Vector2 = Vector2(c[2] * (7.0 if full else 5.0), c[3] * _full + 40.0) / Feet.PX
+			_gauge.draw_texture_rect_region(Art.texture("res://art/base/kit.webp"), Rect2(foot - Vector2(size.x / 2.0, size.y - 16.0), size), Kit.CELLS["light"], Color(hot, 0.42 if full else 0.24))
+
+
+## A plain box, from the same sheet as its light, so that the whole gauge is one draw call.
+func _bar_of(box: Rect2, color: Color) -> void:
+	_gauge.draw_texture_rect_region(Art.texture("res://art/base/kit.webp"), box, Rect2((Kit.CELLS["light"] as Rect2).get_center() - Vector2.ONE, Vector2(2, 2)), color)
+
+
 ## Stacks containers in the Warehouse yard: kinds is {resource: 0.0 to 1.0 full}.
 func show_stock(full: Dictionary) -> void:
-	if type != "warehouse" or not Plan.stands_in(type, level):
+	if type != "warehouse":
+		return
+	if not Plan.stands_in(type, level):
+		var most: float = 0.0  # what is full first is lost first
+		for resource: String in full:
+			most = maxf(most, clampf(float(full[resource]), 0.0, 1.0))
+		if absf(most - _full) >= 0.01 or (most == 1.0) != (_full == 1.0):
+			_full = most
+			_gauge.queue_redraw()
 		return
 	var want: Array = []
 	var column: int = 0

@@ -143,6 +143,13 @@
       "size": "1k",
       "shape": "1:1",
       "prompt": "Visual effect picture on a pure black background, to be added over a game scene: only the torn violet rift energy from inside the ring of the reference picture, without the ring. A jagged vertical tear in reality with a near-black violet heart, white-hot violet edges, and branching violet lightning reaching out from it in every direction to an invisible circle, thin violet mist between the bolts, fading smoothly to pure black before the borders of the picture. Round overall shape, centered, seen from the front. No ring, no metal, no crystals, no ground, no text."
+    },
+    "turrets": {
+      "model": "Seedream 5.5",
+      "size": "4k",
+      "shape": "3:2",
+      "references": "the turret of \"parts\", then the terrace city",
+      "prompt": "Isolated game sprites on a fully transparent background: a sheet of six different defense turrets of one alien fortress, in an even grid of three columns and two rows, each alone in the middle of its cell, with wide empty space between them, nothing touching. All six have the style, materials, camera and size of the turret in image 1 (seen from above at a slant, facing down and to the right) and stand on the same low round armored base of dark metal, but the weapon on top is big, at least as tall as the base, and each has a completely different outline that can be told apart even when very small. Cool light from the upper left, bright worn edges on the weapon. Light and materials as in image 2. Top row, left to right: 1. pulse turret: a round armored dome with two short thick parallel barrels, bright cyan glowing muzzles. 2. flak battery: a broad square launcher box pointing up at a slant with four wide open dark tubes in a row, thick orange stripes and orange warning lights. 3. railgun: one very long thin barrel, far longer than the base is wide, made of two open rails with bright white-cyan rings along it, raised at an angle. Bottom row, left to right: 4. ion disruptor: a tall upright coil mast with a big glowing electric blue sphere on top, small blue arcs around it, no barrel. 5. plasma torch: a squat fat cauldron nozzle, very wide mouth full of glowing molten red-orange plasma, two round fuel tanks at its sides. 6. sensor beacon: no weapon, a large open radar dish on a thin mast, with a glowing mint green antenna tip. No ground, no shadow on the ground, no text, no frame, no lines between the cells."
     }
   },
   "ground": {
