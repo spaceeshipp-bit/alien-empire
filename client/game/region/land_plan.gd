@@ -482,11 +482,16 @@ func off_edge(at: Vector2, suits: Callable, room: float, reach: float) -> Vector
 		if best >= 1.0:
 			break
 		var there: Vector2 = at + Vector2.from_angle(TAU * (i % 16) / 16.0) * reach * (i / 16 + 1) / 6.0
-		var free: float = suits.call(there, _edge(there, room, all)[1])
+		var free: float = suits.call(there, _edge(there, room, all)[1]) if _same_side(at, there) else -INF
 		if free > best:
 			best = free
 			out = there
 	return out
+
+
+## Whether two spots lie on the same side of every canyon, as the rules have those.
+func _same_side(a: Vector2, b: Vector2) -> bool:
+	return canyons.all(func(canyon: Array) -> bool: return (a.distance_to(canyon[0]) > canyon[1]) == (b.distance_to(canyon[0]) > canyon[1]))
 
 
 ## Where someone who tapped into a chasm most likely meant: the nearest rim.
