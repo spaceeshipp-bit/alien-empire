@@ -27,6 +27,8 @@ var halls: Array = []  # where the citadels stand, which need wide open ground
 var bridges: Array = []  # [middle, direction across the canyon]
 ## [middle, how torn, how high its mesas, how many craters], each 0..1
 var regions: Array = []
+var _bends := FastNoiseLite.new()  # how ways wind: close ones, and long ones
+var _sweeps := FastNoiseLite.new()
 var _turned: bool = false
 var _size := Vector2.ONE
 var _rings: Dictionary = {}  # piece -> PackedVector3Array: pairs of points, z: how much narrower there
@@ -47,6 +49,11 @@ func _init(map: Dictionary) -> void:
 			_grid = (home + Vector2(0, -1150) - Vector2.ONE * CELL / 2.0).posmod(CELL)
 			_front = cell_of(home + Vector2(0, -1150))
 	middle = spot(Vector2(float(map["width"]), float(map["height"])) / 2.0)
+	for one: Array in [[_bends, 520.0, 41], [_sweeps, 1500.0, 42]]:
+		one[0].noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		one[0].fractal_type = FastNoiseLite.FRACTAL_NONE
+		one[0].frequency = 1.0 / one[1]
+		one[0].seed = one[2]
 	radius = (float(map.get("land_radius", map["width"])) + 1.0) * TILE
 	for one: Dictionary in map.get("canyons", []):
 		canyons.append([spot(Vector2(one["x"], one["y"])), float(one["radius"]) * TILE])
@@ -261,8 +268,9 @@ func crosses(a: Vector2, b: Vector2) -> bool:
 
 
 ## The way through these points as it's driven: over the middle of the bridges, beside the canyons,
-## around chasms, off the rims, and smooth. Points about every 40 units.
-func way(points: PackedVector2Array) -> PackedVector2Array:
+## around chasms, off the rims, smooth, and winding as the land does. Points about every 40 units.
+## loose: its ends wander with it, so that what goes on from there still meets it.
+func way(points: PackedVector2Array, loose: bool = false) -> PackedVector2Array:
 	var beside := PackedVector2Array()
 	for i in points.size():
 		var p: Vector2 = points[i]
@@ -291,7 +299,32 @@ func way(points: PackedVector2Array) -> PackedVector2Array:
 				next = i
 		taut.append(around[next])
 		at = next
-	return _off_the_rims(smooth(taut))
+	return _off_the_rims(_winding(smooth(taut), loose))
+
+
+## Nobody drives straight over broken land: each spot of it shifts whoever passes, always the same way, so ways
+## side by side stay so. Straight only over bridges, and calm where a rim is close.
+func _winding(path: PackedVector2Array, loose: bool) -> PackedVector2Array:
+	var from: Vector2 = path[0]
+	var to: Vector2 = path[-1]
+	var torn := PackedVector3Array()
+	var known := Rect2()
+	for i in path.size():
+		var p: Vector2 = path[i]
+		var share: float = smoothstep(BRIDGE + 40.0, BRIDGE + 640.0, bridge_near(p))
+		if not loose:
+			share *= smoothstep(0.0, 420.0, minf(p.distance_to(from), p.distance_to(to)))
+		if share <= 0.0:
+			continue
+		if not known.has_point(p):  # a stretch at a time
+			known = Rect2(p - Vector2.ONE * 700.0, Vector2.ONE * 1400.0)
+			torn = lines(known.grow(KEEP + 200.0))
+		var far: float = KEEP + 200.0
+		for k in range(0, torn.size(), 2):
+			far = minf(far, p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(torn[k].x, torn[k].y), Vector2(torn[k + 1].x, torn[k + 1].y))) + (torn[k].z + torn[k + 1].z) / 2.0)
+		path[i] = p + (share * (Vector2(_bends.get_noise_2dv(p), _bends.get_noise_2dv(p + Vector2(7000, 3000))) * 150.0
+				+ Vector2(_sweeps.get_noise_2dv(p), _sweeps.get_noise_2dv(p + Vector2(4000, 9000))) * 230.0)).limit_length(maxf(0.0, far - KEEP))
+	return path
 
 
 ## The rules let a march skim a canyon's circle, but the canyon wanders about it: stay on this side of it.
@@ -421,14 +454,34 @@ static func smooth(points: PackedVector2Array) -> PackedVector2Array:
 
 ## Where the nearest canyon or chasm is, looking about this far: [its direction in radians, how far off its rim is].
 func edge_near(at: Vector2, most: float) -> Array:
+	return _edge(at, most, lines(Rect2(at, Vector2.ZERO).grow(most + HALF + 25.0)))
+
+
+static func _edge(at: Vector2, most: float, all: PackedVector3Array) -> Array:
 	var best: Array = [0.0, most]
-	var all: PackedVector3Array = lines(Rect2(at, Vector2.ZERO).grow(most))
 	for k in range(0, all.size(), 2):
 		var near: Vector2 = Geometry2D.get_closest_point_to_segment(at, Vector2(all[k].x, all[k].y), Vector2(all[k + 1].x, all[k + 1].y))
 		var far: float = at.distance_to(near) - HALF - 25.0 + (all[k].z + all[k + 1].z) / 2.0
 		if far < best[1]:
 			best = [(near - at).angle(), far]
 	return best
+
+
+## The spot nearest to this one that is so far off every rim, or the best there is close by.
+func off_edge(at: Vector2, room: float) -> Vector2:
+	const FARTHEST := 280.0
+	var all: PackedVector3Array = lines(Rect2(at, Vector2.ZERO).grow(FARTHEST + room + HALF + 25.0))
+	var out: Vector2 = at
+	var best: float = _edge(at, room, all)[1]
+	for i in 48:
+		if best >= room:
+			break
+		var there: Vector2 = at + Vector2.from_angle(TAU * (i % 12) / 12.0) * FARTHEST * (i / 12 + 1) / 4.0
+		var far: float = _edge(there, room, all)[1]
+		if far > best:
+			best = far
+			out = there
+	return out
 
 
 ## Where someone who tapped into a chasm most likely meant: the nearest rim.

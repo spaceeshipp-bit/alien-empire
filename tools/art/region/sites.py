@@ -461,13 +461,11 @@ def guild(seat_kind: str = "crater") -> None:
             x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
             if gap(math.atan2(y, x), GATES) < 0.36 / r:
                 continue
-            STAGE[0] = 0 if i in (3, 4, 5) else 1
             s = Spot(x, y, 0.0, turn, 1.0)
             long = math.dist(a, b) / 8
             s.hull([(-0.12, 0.0), (-0.07, 0.42), (0.07, 0.42), (0.10, 0.0)], -long * 0.48, long * 0.48, "olive")
             s.box(0, -0.075, 0.40, long * 0.98, 0.05, 0.085, "trim")
             s.box(0, -0.115, 0.10, 0.05, 0.05, 0.28, "trim", 0.8)
-        STAGE[0] = 0 if i in (3, 4, 5, 0) else 1
         s = Spot(*a, 0.0, math.tau * i / 6, 1.0)
         s.drum(0, 0, -0.1, 0.22, 0.62, "olive", 6, 0.84)
         s.drum(0, 0, 0.52, 0.205, 0.05, "trim", 6)

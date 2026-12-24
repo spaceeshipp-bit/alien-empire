@@ -1378,6 +1378,8 @@ func _take_a_gate() -> void:
 	_expect(await _later(func() -> bool: return Thrones.gates(Thrones.of("war_voice")).any(func(g: Dictionary) -> bool: return g["yours"]), 30, 30), "and holds it")
 	var holder: Dictionary = e._holder(gate)
 	holder["army"] = {"trooper_squad": 60}  # enough that no rival takes it back before the siege
+	holder["ends"] = int(holder["ends"]) + 3 * 86400  # a garrison goes home after a day, and this check lays siege on two
+	e._index.march(holder["id"])
 	e._s["units"]["trooper_squad"]["home"] += 40
 	_shell.beat()
 
@@ -1448,7 +1450,7 @@ func _lose_a_siege() -> void:
 
 
 func _win_the_throne() -> void:
-	_expect(await _later(_all_home, 60, 100), "the army comes home")
+	_expect(await _later(func() -> bool: return Thrones.yours(Thrones.of("war_voice")).is_empty() and not _empire().marches().any(func(m: Dictionary) -> bool: return str(m["owner"]) == "home" and str(m["order"]) != "hold"), 60, 100), "the army comes home, and the garrison stays at the gate")
 	_empire()._s["units"]["trooper_squad"]["home"] += 40
 	_war()["units"] = {}
 	_war()["units_max"] = {}

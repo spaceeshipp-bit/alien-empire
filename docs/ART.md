@@ -120,7 +120,13 @@ The live map (`client/game/region/region_view.gd`, D-050 to D-052). The flat loo
 - **Real height.** `land_form.gd` shapes plateaus, mesas in steps, ledges, craters, bridges and sheer walls: a light 3D mesh for each piece of 8 by 8 tiles, made on worker threads, coarser far away and with flat ground in big tiles. Light and shadow are worked out once, so the phone does no lighting.
 - **The first look.** Nothing tall stands between a base and the canyon before it, the canyon is wider there, and a citadel past the edge of the screen stands at it, on its own side.
 - **Regions differ** in how torn they are, how high their mesas stand, their craters and their tint (`REGIONS` in `region_view.gd`).
-- **Roads** (`road_net.gd`) ring the canyons, cross the bridges, reach the citadels and tie each cluster of places to them.
+- **Roads** (`road_net.gd`) ring the canyons, cross the bridges, reach the citadels and tie each cluster of places to them. They are worn dirt tracks, never strips laid on the land:
+  - Every spot of the land shifts whoever passes it, always the same way (`_winding()` in `land_plan.gd`), so roads and marches wind alike, side by side, the same for everyone. Straight only over bridges, calm near a rim.
+  - They fork, and run into each other at a slant; none crosses square. They set out from a gate the way it faces, and spread there.
+  - Their color is the ground's own, a little lighter. Edges, ruts and bare stretches hang on the spot in the land, so nothing repeats, and the ground's cracks stay visible.
+- **Color:** dark gray-brown rock in gray haze; violet only in the depths and at what the Chorus owns.
+- **High ground crumbles:** bays and spurs in its sides, a broken upper edge, and rubble at its foot.
+- **Nests keep off the brink.** One the rules put at a canyon's edge is drawn a little beside it, and armies go to where it's drawn (`_step_aside()` in `region_view.gd`). The rules know nothing of it.
 - **One eye, one sun.** `lens.gd` looks down at 45 degrees and sets the 3D camera from the same numbers, so flat pictures (armies, strays, signs) stand exactly on the ground. The sun is in the upper left.
 - **Air:** haze, banks of mist between near and far land, violet light in the depths, dust behind every column, a sea of cloud past the world's edge.
 - **Signs** (`marks.gd`) are thin: a shape and a color for each side, a level, a name and a rule under them. Hexagon: you. Shield: guild. Star: rival. Shard: Chorus. Ring: gate. Red triangle: an attack on you. No sign covers another, a button or a battle; the least important gives way.
