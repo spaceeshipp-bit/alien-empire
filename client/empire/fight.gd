@@ -172,7 +172,7 @@ static func reasons(attackers: Array, defenders: Array, won: bool) -> Array:
 			"weight": weight + (1000000 if attacker_helped == won else 0)})
 	var ratio: int = strength(attackers) * FULL / maxi(strength(defenders), 1)
 	if absi(ratio - FULL) >= 1000:
-		add.call("numbers", ratio > FULL, mini(ratio, 100000), mini(_away(ratio), 40000))
+		add.call("numbers", ratio > FULL, ratio, mini(_away(ratio), 40000))
 	var match_bp: int = _rating(attackers) * FULL / maxi(_rating(defenders), 1)
 	if absi(match_bp - FULL) >= 1500:
 		add.call("matchups", match_bp > FULL, match_bp, _away(match_bp) * 2)

@@ -854,10 +854,12 @@ func help() -> Dictionary:
 
 
 ## The next attack on the base: a rival's march, or the Chorus's swarm.
+## The next attack on the base that will come to a fight, or {}: an army that arrives while the base rests after a fall turns back.
 func _attack_on_home() -> Dictionary:
 	var next: Dictionary = Invasion.as_march(self)
+	var rest: int = _repairs_until()
 	for march: Dictionary in _index.marches_to(HOME):
-		if _hostile(march) and (next.is_empty() or int(march["arrives"]) < int(next["arrives"])):
+		if _hostile(march) and int(march["arrives"]) >= rest and (next.is_empty() or int(march["arrives"]) < int(next["arrives"])):
 			next = march
 	return next
 
@@ -2491,8 +2493,8 @@ static func _why(reasons: Array, attacking: bool) -> Array:
 		if reason["key"] in ["numbers", "matchups", "boosts"] and not attacking:
 			percent = 10000 / maxi(percent, 1)
 		match String(reason["key"]):
-			"numbers":
-				out.append({"key": "more_strength" if good else "less_strength", "args": [percent]})
+			"numbers":  # ten times as strong says enough, but how little the weaker side had is told as it was
+				out.append({"key": "more_strength", "args": [mini(percent, 1000)]} if good else {"key": "less_strength", "args": [percent]})
 			"matchups":
 				out.append({"key": "good_matchups" if good else "bad_matchups", "args": [percent]})
 			"boosts":

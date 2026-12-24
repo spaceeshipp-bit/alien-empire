@@ -21,6 +21,7 @@ const S := preload("res://game/strings.gd")
 const Panel_ := preload("res://game/base/panel.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
 const Art := preload("res://game/art.gd")
+const Raids := preload("res://game/base/raids.gd")
 const Threats := preload("res://game/base/threats.gd")
 const GuildPanel := preload("res://game/base/guild_panel.gd")
 const Chances := preload("res://game/base/chances.gd")
@@ -489,10 +490,13 @@ func _show_chances() -> void:
 	var open_now: Array = Chances.open().slice(0, SLIM) if threats.is_empty() and on_base else []
 	var alarm: Control = _alarm.get_parent()
 	_chances.offset_top = TOP + 10 if threats.is_empty() else alarm.position.y + alarm.get_combined_minimum_size().y + 8  # a war shows under an alarm too
-	var key: Array = leaving + wars.map(Thrones.strip_key) + Chances.key(open_now)
+	var rests: bool = on_base and threats.is_empty() and Raids.shows_strip()
+	var key: Array = [rests] + leaving + wars.map(Thrones.strip_key) + Chances.key(open_now)
 	if key != _chances_key and not _finger:
 		_chances_key = key
 		_clear(_chances)
+		if rests:
+			_add_strip(Raids.strip(func() -> void: open_type("watchtower")), "repairs", Raids.wave_off)
 		for g: Dictionary in leaving:
 			_add_strip(Garrison.strip(g, func() -> void: show_site(g["gate"])), g["gate"], func() -> void: Garrison.wave_off(g))
 		for t: Dictionary in wars:
@@ -743,9 +747,10 @@ func refresh() -> void:
 	_guide.refresh()
 
 
-## Enemy marches on their way to you, soonest first.
+## Enemy marches on their way to you, soonest first, without those that turn back at a base just broken into.
 func attacks() -> Array:
-	var out: Array = EmpireRun.current().marches().filter(func(m: Dictionary) -> bool: return bool(m.get("hostile", false)))
+	var rest: int = Raids.rest_until()
+	var out: Array = EmpireRun.current().marches().filter(func(m: Dictionary) -> bool: return bool(m.get("hostile", false)) and not Raids.turns_back(m, rest))
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["arrives"]) < int(b["arrives"]))
 	return out
 

@@ -5,6 +5,7 @@ extends "res://game/base/panel.gd"
 const Threats := preload("res://game/base/threats.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
 const Swarm := preload("res://game/base/swarm.gd")
+const Raids := preload("res://game/base/raids.gd")
 const Advice := preload("res://game/base/advice.gd")
 const Thrones := preload("res://game/base/thrones.gd")
 const Moment := preload("res://game/base/throne_moment.gd")
@@ -288,6 +289,10 @@ func _toll(r: Dictionary) -> void:
 		note(S.t("report.camp_taken", [str(r["them"]["name"]), int(EmpireRun.rules()["march"]["camp_s"]) / 3600]), Palette.DANGER)
 	elif not r["attacking"] and str(r["site_kind"]) == "home" and not r["won"] and r.has("integrity"):
 		note(S.t("report.integrity", [int(r["integrity"])]), Palette.DANGER)
+	if Raids.rests_after(r):
+		_said("Rest", Raids.rest, Palette.CLAN)
+	if Raids.raid(r):
+		_said("RaidSize", Raids.size, Palette.TEXT)
 
 
 ## The way back at whoever did it, or why there's none now.

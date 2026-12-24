@@ -4,6 +4,8 @@ extends "res://game/base/panel.gd"
 const Art := preload("res://game/art.gd")
 const AbilityText := preload("res://game/ability_text.gd")
 const AbilityButton := preload("res://game/ability_button.gd")
+const Raids := preload("res://game/base/raids.gd")
+const Threats := preload("res://game/base/threats.gd")
 const Advice := preload("res://game/base/advice.gd")
 const Stepper := preload("res://game/base/stepper.gd")
 const Research := preload("res://game/base/research.gd")
@@ -277,10 +279,15 @@ func _heal() -> void:
 
 func _watch() -> void:
 	var coming: Array = shell.attacks()
-	if coming.is_empty():
+	var turning: int = Threats.all().filter(func(t: Dictionary) -> bool: return t["turns"]).size()
+	if turning > 0:
+		note(S.t("raids.turning", [turning]), Palette.CLAN)
+	elif coming.is_empty():
 		note(S.t("watch.quiet"), Palette.CLAN)
-	else:
+	if not coming.is_empty():
 		add_child(Look.button(S.t("watch.coming", [coming.size()]), func() -> void: shell.open("alarm"), Palette.DANGER))
+	_said("Rest", func() -> String: return Raids.rest("raids.rest.about"), Palette.CLAN)
+	_said("RaidSize", Raids.size, Palette.TEXT)
 	_calls()
 	var status: Dictionary = empire().status()
 	if int(status["protected_until"]) > 0:

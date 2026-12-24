@@ -16,6 +16,7 @@ const WorldHud := preload("res://game/world/world_hud.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
 const WorldText := preload("res://game/world/world_text.gd")
 const Swarm := preload("res://game/base/swarm.gd")
+const Raids := preload("res://game/base/raids.gd")
 const Clock := preload("res://game/world/clock.gd")
 const Detour := preload("res://game/world/detour.gd")
 const Rank := preload("res://game/base/rank.gd")
@@ -177,6 +178,9 @@ func _state(id: String) -> Array:
 ## Every army, and the Chorus's swarm if one is coming for the base.
 func _on_the_way() -> Array:
 	var out: Array = _empire.marches()
+	var rest: int = Raids.rest_until()
+	for march: Dictionary in out:  # no alarm for an army that gets to a base just broken into: it turns back there
+		march["turns"] = bool(march.get("hostile", false)) and Raids.turns_back(march, rest)
 	var swarm: Dictionary = Swarm.coming()
 	if not swarm.is_empty() and _view.sites.has(_view.home_id):
 		var home: Dictionary = _view.sites[_view.home_id]

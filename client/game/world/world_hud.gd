@@ -283,8 +283,10 @@ func show_march(march: Dictionary, whose: String, danger: bool, from: String, to
 	var accent: Color = Palette.DANGER if danger else WorldArt.color(whose)
 	var at_wreck: bool = site.get("kind", "") == "wreck" and march["phase"] == "busy"
 	var key: String = "world.march." + ("back" if march["phase"] == "back" else String(march["order"]) + (".wreck" if at_wreck else ".busy" if march["phase"] == "busy" else ""))
-	var title: String = S.t("world.march.at_you") if danger else S.t(key)
+	var title: String = S.t("world.march.at_you") if danger else S.t("raids.turning.title") if march.get("turns", false) else S.t(key)
 	var column: VBoxContainer = _open_card(WorldArt.icon("danger" if danger else "return" if march["phase"] == "back" else march["order"]), title, S.t("world.march.way", [from, to]), accent)
+	if march.get("turns", false):
+		column.add_child(_wrapped(S.t("raids.turns"), 21, Palette.CLAN))
 	var known: Dictionary = march.get("army", {})
 	if not known.is_empty():
 		column.add_child(_army_chips(known, whose))

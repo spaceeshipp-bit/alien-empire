@@ -475,6 +475,8 @@ static func _fights(expect: Callable) -> void:
 	why = _trial(e, {"trooper_squad": 12}, {"trooper_squad": 4}, 12, {"plasma_torch": 5})["reasons"]
 	expect.call(why.any(func(reason: Dictionary) -> bool: return reason["key"] == "towers" and reason["helped"] == "defender"), true, "lost to towers")
 	expect.call(e._why([{"key": "numbers", "helped": "attacker", "value_bp": 20000, "unit": "", "against": ""}], false), [{"key": "less_strength", "args": [50]}], "told from the defender's side")
+	why = _trial(e, {"trooper_squad": 900}, {"trooper_squad": 9})["reasons"].filter(func(reason: Dictionary) -> bool: return reason["key"] == "numbers")
+	expect.call([e._why(why, true), e._why(why, false)[0]["args"][0] < 10], [[{"key": "more_strength", "args": [1000]}], true], "a hopeless fight isn't told as one in ten")
 
 
 ## Scouting pays: the right mix beats an equal-cost wrong one, and no one-type army is the best choice.

@@ -43,7 +43,7 @@ func _take_marches(marches: Array) -> void:
 			mine[Vector2i(int(march["to"][0]), int(march["to"][1]))] = true
 	for march: Dictionary in marches:
 		var to: String = march.get("to_site", "")
-		if march["phase"] != "out" or whose_march(march) not in [WorldArt.RIVAL, WorldArt.CHORUS]:
+		if march["phase"] != "out" or march.get("turns", false) or whose_march(march) not in [WorldArt.RIVAL, WorldArt.CHORUS]:
 			continue
 		if march["order"] == "ambush":
 			if whose_march(find_march(march.get("to_march"))) == WorldArt.YOURS:
