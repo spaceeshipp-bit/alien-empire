@@ -70,8 +70,16 @@ static func at_stake(e: RefCounted, march: Dictionary) -> Dictionary:
 static func odds(e: RefCounted, target: Dictionary, army: Dictionary, commander: String) -> int:
 	if target.is_empty() or army.is_empty() or not e._army_known(target):
 		return -1
-	return e._odds(e._attack_stacks(HOME, army, commander if e._s["commanders"].has(commander) else "", 0, e._grudge(HOME, target["owner"])),
-		e._attack_stacks(target["owner"], target["army"], target["commander"], 0, e._grudge(target["owner"], HOME)))
+	var both: Array = sides(e, target, army, commander)
+	return e._odds(both[0], both[1])
+
+
+## Both sides of that fight, or [] when we don't know what the march is made of.
+static func sides(e: RefCounted, target: Dictionary, army: Dictionary, commander: String) -> Array:
+	if target.is_empty() or army.is_empty() or not e._army_known(target):
+		return []
+	return [e._attack_stacks(HOME, army, commander if e._s["commanders"].has(commander) else "", 0, e._grudge(HOME, target["owner"])),
+		e._attack_stacks(target["owner"], target["army"], target["commander"], 0, e._grudge(target["owner"], HOME))]
 
 
 ## They meet. The loser of a fight for cargo gives most of it up; an attack that is beaten turns home; one that wins goes on.
@@ -86,6 +94,7 @@ static func fight(e: RefCounted, march: Dictionary, now: int) -> void:
 		var other: String = sides[1 - i]["owner"]
 		stacks.append(e._attack_stacks(sides[i]["owner"], sides[i]["army"], sides[i]["commander"], 0, e._grudge(sides[i]["owner"], other)))
 		strength.append(maxi(e.Fight.strength(stacks[i]), 1))
+	var worthy: bool = march["owner"] == HOME and e._kind(target["owner"]) == "rival" and e.Veterans.worthy(e, strength[0], strength[1], e._supply_of(march["army"]), e._owner_level(target["owner"]))
 	var result: Dictionary = e.Fight.resolve(e._c["fight"], stacks[0], stacks[1])
 	var hurt: Array = []
 	var dead: Dictionary = {}
@@ -125,6 +134,7 @@ static func fight(e: RefCounted, march: Dictionary, now: int) -> void:
 		"commander": sides[me]["commander"], "sides": {"you": e._side(stacks[me], hurt[me]), "them": e._side(stacks[1 - me], hurt[1 - me])},
 		"strength": {"you": strength[me], "them": strength[1 - me]}, "towers": {}, "breach": "none", "base_damage_bp": 0, "loot": loot, "loot_waiting": {}, "speedup_s": 0,
 		"no_bed": {}, "scouted": false, "overrun": false, "revenge": e._grudge(HOME, them["owner"]), "why": e._why(result["reasons"], me == 0),
+		"honors": e.Veterans.settle(e, won) if worthy else 0, "ranks": {"you": e.Veterans.rank(e, HOME), "them": e.Veterans.rank(e, them["owner"])},
 	})
 	sides[me]["report"] = filed
 	if won:

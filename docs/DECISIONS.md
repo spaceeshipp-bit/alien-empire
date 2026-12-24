@@ -767,10 +767,10 @@ Every design or technical decision, with its date, the options considered and th
 
 Provisional: the owner has seen none of these numbers. The rules are in `docs/milestones/EMPIRE.md`.
 
-- **A throne takes three days at least.** Each has a war every week with three windows of 3 hours, and at most 40% of its wall can fall in one. The guild that broke most of the wall rules, whoever struck last. A guild rules at most one.
-- **Harder to keep, never easier.** Each war survived takes 10% off the ruler's wall (down to 60%), makes the garrison dearer (up to double) and brings more of the other guilds.
-- **Computer guilds** want the thrones with or without the player. In 8 worlds of 100 days without one, the first throne fell on day 23 to 26, a ruler survived about half of its wars, and no guild had more than 38% of the time on both thrones together. A guild that keeps one throne throughout would have 50%.
-- **Late alloy and energy** go into rams, walls and garrisons. Each step costs more than the last, so nobody can afford every war in full.
+- **A throne takes three days at least.** Each has a war every week with three windows of 3 hours, and at most 40% of its wall can fall in each of the first two. The third has no limit: with one, a ruler who bought every step of wall could never lose, and the pace tool's player never did. The guild that broke most of the wall rules, whoever struck last. A guild rules at most one.
+- **Harder to keep, never easier.** Each war survived takes 10% off the ruler's wall (down to half), makes the garrison dearer (up to double) and brings more of the other guilds.
+- **Computer guilds** want the thrones with or without the player. In 2 worlds of 80 days without one, both thrones had fallen by day 33, a ruler survived about 38% of its wars, and all six guilds ruled at some time. With a player who plays 4 hours a day (2 worlds, 60 days, final rules), the guild won its first throne on day 30, lost it on day 44 and day 51, and won another in the last ten days; each world saw six changes of ruler in 60 days.
+- **Late alloy and energy** go into rams, walls and garrisons. There are ten steps, not six, and rams for a throne's next war can be made ready any time from Nexus 8: a 12-hour player's stores were full on 36 of 60 evenings before, and on 6 and 9 of 60 in the final runs. Each step costs more than the last, so nobody can afford every war in full.
 - **Everyone's part:** points come from fighting in rounds, hardly from strength.
 - **A night's losses stop** at about 8 hours of production, loot and dead troops together (`fairness.away_loss_max_h`). This departs from the build prompt, where an army's carry is the last limit: without it, a 12-hour player lost up to 29.8 hours of production in one night. The owner should confirm it.
 
@@ -787,6 +787,21 @@ Provisional: the owner has seen none of these numbers. The rules are in `docs/mi
 - **Its sheet** takes the whole height: what's running, four branches, and three cards each with what it improves, now, next, time, cost and what it needs. When only a higher Lab opens more, its own upgrade comes first. A flask over the building says the Lab is idle and something can start.
 - **Ambush odds** stand under the threat's buttons and on a loaded march's card, or it says their strength can't be seen.
 - **Messages** never cover a sheet's title or close button: over a sheet that takes the whole height they stand on the resource bar.
+
+### D-062 · 2026-12-23 · Veteran rank, paid with honors, and the Research Lab
+
+- **Decision (owner, as passed on by the coordinating session):** veteran troops are in, as the balance work specified them (`docs/BALANCE.md`, 0d). Honors come only from beating worthy rivals, pay less as the day goes on, and can't be bought. The numbers are provisional.
+- **Rank** adds 2% attack and health to the player's own troops, outside the soft-capped pool. This departs from the build prompt's "power compression": inside the pool, 12 hours a day could be worth at most about 5% over 4 hours.
+- **The limit** is one number: `fairness.marathon_strength_bp`, 15000, so the top rank of 25 is +50%. The config check refuses ranks that add more.
+- **What the rules add to the specification:** the player must have started the fight; the foe is at most 3 Nexus levels below; the army is at least a fifth of the supply limit, so tiny armies can't farm tiny camps; and a lost round of a siege costs nothing, because a siege is many rounds.
+- **What the runs changed:** the specification paid 10 honors a win and counted on 8 worthy wins in a 4-hour day. The pace tool's player finds about 2 in 4 hours and 9 in 12. So a win pays 50, the day's third to fifth 25 and later ones 12, which keeps the approved pace of ranks. In the final 60-day runs a 1-hour player is rank 8 on day 60, a 4-hour one rank 12 to 15 and a 12-hour one rank 16 to 17: at most 10% more attack for 12 hours than for 4.
+- **Rivals** have about rank 8 on day 60, 2 up or down by temperament. At a 4-hour player's own rank they broke in with 28% to 40% of their raids, against about 25% before, and a 1-hour player lost most of them.
+- **Raids on the base** by computer rivals: once the base has fallen while the player is away, no rival comes again until they are back (`fairness.falls_away_most` 1), and nobody more than one Nexus level above the player comes at all (`fairness.raider_levels_above_most`; it was two). A rival above the player never joins another's raid. Sixty percent misjudge their chances and come at poor odds (`rivals.reckless_bp` 6000). In the final runs 37% of raids broke in at 1 hour a day (79 of 213, 4 worlds), 26% at 4 hours (50 of 193, 2 worlds) and 19% at 12 hours (43 of 221, 2 worlds). Before, 1-hour players lost 62% to 77% of them.
+- **Scouting:** a scout also sees every colony, deposit, camp, gate and wreck within 25 tiles of its target, and a report stays fresh for an hour instead of half of one. Before, 61% to 69% of choices on day 60 were scouts; with a player who doesn't send two scouts to one area it is 16% to 47% over the last five days.
+- **A rival's rank** is worked out when needed and isn't in the save.
+- **The Research Lab** is the build prompt's: 12 nodes, 10 levels, one queue of its own. It gives idle stores a use and slows the Nexus, because both want the same alloy and energy. The first levels of a node are worth the most (2% down to 0.5%, still 10% at level 10), so early research is felt. Provisional: the build prompt doesn't say what a level is worth. Shorter times for the first levels would depart from the prompt and wait for the owner.
+- **Rivals' levels** now rise at the pace of a 4-hour player with a Lab (`rivals.level_up_growth_bp` 13500, was 12500). Before, every rival was 1 to 3 levels ahead of the player by day 21, and hardly any base was worth attacking.
+- **Odds above even now always mean a win.** The forecast used to show a likely win for an army that dies at the walls after breaking much of them; rivals planned their raids by the same number.
 
 ### D-063 · 2026-12-23 · A base three screens tall, on terraces
 
