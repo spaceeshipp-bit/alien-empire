@@ -6,6 +6,7 @@ const CELLS := {
 	"barge": Rect2(208, 0, 250, 204),
 	"craft": Rect2(466, 0, 210, 164),
 	"craft_away": Rect2(684, 0, 210, 158),
+	"drone": Rect2(636, 242, 70, 75),
 	"light": Rect2(420, 242, 96, 96),
 	"shade": Rect2(316, 242, 96, 96),
 	"trooper": Rect2(524, 242, 48, 94),

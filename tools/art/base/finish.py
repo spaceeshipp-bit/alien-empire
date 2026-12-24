@@ -72,7 +72,7 @@ def prop(picture: Image.Image, wide: int, middle: float = 0.3, thick: int = 1) -
 KIT = {
     "barge": ("craft", 3, 1, 2, 250, -0.06, 0), "craft": ("craft", 3, 1, 0, 210), "craft_away": ("craft", 3, 1, 1, 210, 0, -0.06),
     "turret": ("parts", 2, 2, 0, 200),
-    "trooper": ("life", 4, 2, 0, 48), "trooper_away": ("life", 4, 2, 1, 48), "walker": ("life", 4, 2, 2, 150), "walker_away": ("life", 4, 2, 3, 150),
+    "trooper": ("life", 4, 2, 0, 48), "trooper_away": ("life", 4, 2, 1, 48), "walker": ("life", 4, 2, 2, 150), "walker_away": ("life", 4, 2, 3, 150), "drone": ("life", 4, 2, 7, 70),
 }
 
 
