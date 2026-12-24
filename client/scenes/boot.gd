@@ -29,16 +29,17 @@ func _ready() -> void:
 	column.add_child(Ui.button("Performance test", func() -> void:
 		get_tree().change_scene_to_file("res://scenes/perf.tscn")
 	))
-	for look: Array in [["Map, new look", false], ["Map, old look", true]]:  # until a phone has proved the new one
-		column.add_child(Ui.button(look[0], func() -> void:
-			(load("res://scenes/world.gd") as GDScript).set("old_look", look[1])
-			get_tree().change_scene_to_file(EmpireRun.WORLD_SCENE)
-		))
-	for look: Array in [["Base, new look", false], ["Base, old look", true]]:
-		column.add_child(Ui.button(look[0], func() -> void:
-			(load("res://game/base/plan.gd") as GDScript).set("old_look", look[1])
-			get_tree().change_scene_to_file(EmpireRun.BASE_SCENE)
-		))
+	var looks: Array = [["Map", "res://scenes/world.gd", EmpireRun.WORLD_SCENE], ["Base", "res://game/base/plan.gd", EmpireRun.BASE_SCENE]]
+	for place: Array in looks:  # the old look stays until a phone has proved the new one
+		var row := HBoxContainer.new()
+		for old: bool in [false, true]:
+			var button: Button = Ui.button("%s, %s look" % [place[0], "old" if old else "new"], func() -> void:
+				(load(place[1]) as GDScript).set("old_look", old)
+				get_tree().change_scene_to_file(place[2])
+			)
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(button)
+		column.add_child(row)
 	column.add_child(Ui.button("Sim tests", func() -> void:
 		get_tree().change_scene_to_file("res://scenes/sim_tests.tscn")
 	))
