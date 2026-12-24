@@ -1233,6 +1233,8 @@ func _breached() -> void:
 ## daily limit, so nothing else lands on the base or changes what the checks look at.
 func _only_our_raids() -> void:
 	var e: RefCounted = _empire()
+	e._s["fell_at"] = 0  # the rest after a fall is over and the player was back since, or the armies a check sends would turn back
+	e._s["fell_away"] = 0
 	e._s["protected_until"] = 0
 	e._s["raids"] = []
 	for i in 50:
@@ -1247,9 +1249,9 @@ func _stands_at(integrity: int) -> void:
 	_empire()._s["integrity_at"] = _empire().clock()
 
 
-## Three raids while the app was closed, the last one the end of the base.
+## Three raids while the app was closed on a worn base: the first is its end, and the others turn back.
 func _bad_night() -> void:
-	_stands_at(60)
+	_stands_at(30)
 	for i in 3:
 		_attacked_by("trooper_squad", 4000)
 	EmpireRun.save()
