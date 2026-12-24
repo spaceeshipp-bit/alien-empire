@@ -816,20 +816,24 @@ Provisional: the owner has seen none of these numbers. The rules are in `docs/mi
 
 Provisional numbers. The balance work found that raids on a 4-hour player hardly ever succeeded in the first three weeks, and then a third of them did.
 
-- **Enemies are the player's choice.** A rival the player attacks is an enemy for 72 hours; one that attacked first isn't. After three attacks it's a sworn enemy: 12 more supply in a raid, fewer misjudged ones, and stronger guildmates may join. The map and the attack preview say so beforehand. At 4 hours a day about three quarters of the raiding armies are sworn enemies' in days 4 to 21, at 1 hour about a fifth. Nothing looks at hours played.
+- **Enemies are the player's choice.** A rival the player attacks is an enemy for 72 hours; one that attacked first isn't. After three attacks it's a sworn enemy: 16 more supply in a raid and one more for each further attack (24 at most), fewer misjudged raids, and stronger guildmates may join. The map and the attack preview say so beforehand. At 4 hours a day about three quarters of the raiding armies are sworn enemies' in days 4 to 21, at 1 hour under a third. Nothing looks at hours played.
 - **Tried and dropped:** letting an enemy come from two Nexus levels above. No such rival ever came for a 4-hour player, and those that came for a 1-hour player broke in half the time.
-- **What decides a raid is who is at home.** With at least 80% of the army limit there, about 4% of raiding armies broke in; with less, 54% (1 and 4 hours a day, 6 worlds). After day 21 the throne wars empty the base. So nobody sets out for a base whose troops stand in a throne's open window, and a base left for more than an hour faces 75% of an army.
-- **A garrison at a throne's gate** stays until an hour after that war's last window, for every guild. Elsewhere it's still 24 hours, with an event an hour before. Gates don't get stuck: the thrones changed ruler 5 to 7 times in 60 days in the 4-hour and 1-hour worlds, as before.
+- **What decides a raid is who is at home.** With at least 80% of the army limit there, 7% of raiding armies broke in; with less, 50% (1 and 4 hours a day, 8 worlds). After day 21 the throne wars empty the base. So nobody sets out for a base while at least half an army was sent to a throne's open window and stands there. One squad doesn't count, nor does an army still on its way. A base left for more than an hour faces 75% of an army.
+- **The first weeks rise instead of peaking.** On days 4 to 7, 58% of raiding armies broke in at 4 hours and 48% at 1, for two reasons. The limit of one fall per absence began to count only an hour after the player left, so several raids at log-off took the same base: 14 of 39 falls hit a base that was already empty. And the armies came at full size against Nexus 5 and 6. Now:
+  - one fall ends the raids of an absence from its first minute, and nobody comes for 6 hours after any fall;
+  - the second army of a pair turns back when the first broke in;
+  - raiding armies start at 84% of their size and grow to all of it by day 11.
+- **A garrison at a throne's gate** stays until an hour after that war's last window, for every guild. Elsewhere it's still 24 hours, with an event an hour before. Gates don't get stuck: the thrones changed ruler 5 to 8 times in 60 days in all ten worlds, as before.
 - **Rivals' levels** rise a little slower late (13800), because they reached Nexus 11 and 12 before a 4-hour player.
-- **Raiding armies that broke in, final rules:**
+- **Raiding armies that broke in, final rules, 60 days:**
 
-  | Hours a day | Worlds | Days 4 to 21 | Days 22 to 60 |
-  | --- | --- | --- | --- |
-  | 1 | 4 | 29% (35 of 119) | 38% (71 of 184) |
-  | 4 | 2 | 22% (23 of 101) | 26% (42 of 157) |
-  | 12 | 2 | 6% (12 of 181) | 20% (70 of 345) |
+  | Hours a day | Worlds | Days 4 to 7 | Days 8 to 14 | Days 15 to 21 | Days 22 to 60 |
+  | --- | --- | --- | --- | --- | --- |
+  | 1 | 4 | 21% (5 of 23) | 14% (6 of 41) | 28% (12 of 42) | 24% (43 of 175) |
+  | 4 | 4 | 20% (8 of 39) | 20% (15 of 75) | 22% (18 of 79) | 29% (92 of 313) |
+  | 12 | 2 | 25% (6 of 24) | 15% (7 of 44) | 23% (9 of 39) | 26% (58 of 219) |
 
-- **Still open:** within those weeks it's uneven. Days 4 to 7, right after the protection, are the hardest (58% at 4 hours, 48% at 1, few raids each), and days 15 to 21 are quiet at 4 hours (7%). A 12-hour player is hardly in danger in the first three weeks.
+- **Small samples mislead:** under the same rules, worlds 1 and 2 gave 27% for days 22 to 60 at 4 hours, and worlds 3 and 4 gave 35%. Raid rates need at least four.
 
 ### D-065 · 2026-12-24 · The owner's picks: a terrace city, and bases as craters
 
