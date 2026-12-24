@@ -195,11 +195,26 @@ def test_color_vision_simulation_keeps_greys_grey():
 
 def test_the_regions_pictures_are_there_and_logged():
     """Every AI-made picture of the region has its prompt, and the asset log names them."""
-    made = json.loads((REPO / "tools/art/region/prompts.json").read_text())["pictures"]
+    prompts = json.loads((REPO / "tools/art/region/prompts.json").read_text())
+    made = prompts["pictures"]
     folder = REPO / "client/art/region"
     sheet = json.loads((folder / "places.json").read_text())
     for name in made:
         assert (folder / f"{name}.webp").is_file() or (folder / f"places/{name}.webp").is_file() or name in sheet, name
+    painted = {file.stem for file in (REPO / "tools/art/region/paint").glob("*.webp")}
+    assert painted == set(prompts["paint"]) == {file.stem.split("_")[0] for file in (folder / "forts").glob("*.obj")}
     log = (REPO / "docs/ASSET_LOG.md").read_text()
-    for name in ("places/", "places.webp", "ground.webp", "cliff.webp", "rocks.webp", "sky.webp", "vehicles.webp"):
+    assert "tools/art/region/paint/" in log
+    for name in ("places/", "places.webp", "ground.webp", "cliff.webp", "rocks.webp", "sky.webp", "vehicles.webp", "forts/", "forts.webp", "forts_ground.webp"):
         assert f"client/art/region/{name}" in log, name
+
+
+def test_the_map_and_its_builder_agree_on_bases():
+    """Gates and stages of growth are in the game and in the script that builds the models."""
+    game = (REPO / "client/game/region/forts.gd").read_text()
+    builder = (REPO / "tools/art/region/sites.py").read_text()
+    grows = [re.search(r"GROWS[^=]*= [\[(]([\d, ]+)", text)[1] for text in (game, builder)]
+    assert grows[0] == grows[1]
+    ways = [float(a) for a in re.search(r"GATES: Array = \[([^]]+)", game)[1].split(",")]
+    built = [float(a) for a in re.search(r"for a in \(([^)]+)\)\]  # the breaches", builder)[1].split(",")]
+    assert ways == [-a for a in built]

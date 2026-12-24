@@ -8,16 +8,22 @@ extends "empire_pace.gd"
 ## The times in the files are far in the future, so loading one moves them back to the phone's clock.
 
 const LATER := 2200000000
+const TRIES := 6
 const OUT := "res://data/trial_day_%d.json"
 
 
 func _init() -> void:
-	_make(7, 7 * DAY + 60)
-	_make(21, 0)
+	for day: int in [7, 21]:
+		var which: int = 1  # the first colony worth showing: far enough along, with its army at home
+		while which <= TRIES and not _make(day, 7 * DAY + 60 if day == 7 else 0, which):
+			which += 1
+		if which > TRIES:
+			push_error("day %d: no colony of %d was fit to show" % [day, TRIES])
 
 
-func _make(day: int, until: int) -> void:
-	_play(1, day - 1 if until == 0 else day, 4 * HOUR)
+## Plays colony number `which` and writes it if it's worth showing.
+func _make(day: int, until: int, which: int) -> bool:
+	_play(which, day - 1 if until == 0 else day, 4 * HOUR)
 	if until == 0:  # the evening before, then to the minute before the war is announced
 		until = 1 << 40
 		for war: String in _e._s["wars"]:
@@ -28,6 +34,12 @@ func _make(day: int, until: int) -> void:
 		_e._s["units"][unit]["home"] += int(_e._s["units"][unit]["wounded"]) + int(_e._s["healing"]["units"].get(unit, 0))
 		_e._s["units"][unit]["wounded"] = 0
 	_e._s["healing"] = {"units": {}, "ends": 0}
+	var ready: int = 0
+	for unit: String in _e.troops():
+		ready += int(_e.troops()[unit]["home"]) * int(_e._units[unit]["supply"])
+	print("day %d, colony %d: nexus %d, %d supply at home of %d" % [day, which, _e.nexus(), ready, _e.status()["army_limit"]])
+	if _e.nexus() < mini(day, 9) or ready * 10 < int(_e.status()["army_limit"]) * 8:
+		return false
 	for report: Dictionary in _e._s["reports"]:
 		report["read"] = true
 	_e._shift(_e._s, LATER)
@@ -35,6 +47,7 @@ func _make(day: int, until: int) -> void:
 	file.store_string(JSON.stringify(_e.save(), "", true) + "\n")
 	file.close()
 	print("day %d: nexus %d, army %d of %d, %d KB" % [day, _e.nexus(), _e.status()["army_supply"], _e.status()["army_limit"], FileAccess.get_file_as_string(OUT % day).length() / 1024])
+	return true
 
 
 ## Done as soon as the files are written.
