@@ -3,6 +3,8 @@ extends Node2D
 ## scaffold while it's being upgraded, its name and level, and the bubble over it.
 ## Position is the middle of its footprint.
 
+const Feet := preload("res://art/base/feet.gd")
+const Alive := preload("res://game/base/alive.gd")
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 const Info := preload("res://art/buildings/info.gd")
@@ -23,6 +25,7 @@ var type: String = ""
 var level: int = 0
 var data: Dictionary = {}
 
+var _behind := Node2D.new()
 var _shadow := Sprite2D.new()  # under every building, whichever stands in front
 var _body := Sprite2D.new()
 var _light := Sprite2D.new()
@@ -37,6 +40,7 @@ var _time: float = 0.0
 var _radar: Sprite2D
 var _glass: Sprite2D
 var _beam: Sprite2D
+var _moves: Array = []  # [kind, sprite, strength, pace, scale]
 var _rings: Array = []
 var _rift: Array = []
 var _stock: Array = []
@@ -46,9 +50,11 @@ var _zoom: float = 1.0
 
 
 func _init() -> void:
+	add_child(_shadow)
+	add_child(_behind)
 	_shadow.z_index = -1
 	_light.material = Art.additive()
-	for layer: Sprite2D in [_shadow, _body, _anim, _light]:
+	for layer: Sprite2D in [_body, _anim, _light]:
 		add_child(layer)
 	add_child(_extras)
 	add_child(_work)
@@ -60,6 +66,8 @@ func _init() -> void:
 	_tag.size = Vector2(300, 32)
 	_tag.pivot_offset = Vector2(150, 0)
 	add_child(_tag)
+	_extras.z_index = 1  # over every building, so that the renderer can take them together
+	_tag.z_index = 2  # nothing covers a name, not even what flies
 	_time = randf() * 10.0
 
 
@@ -75,12 +83,20 @@ func show_building(b: Dictionary) -> void:
 		_body.scale = Vector2.ONE * Dress.scale(type, _body.texture)
 		_body.position.y = Dress.middle(type, _body.texture)
 		_lay(_shadow, "shadow")
+		if not Plan.stands_in(type, level) and _shadow.visible and _shadow.texture.resource_path.get_extension() == "svg":
+			_shadow.visible = false  # drawn for the stand-in: colony_view.gd shades painted ones
 		_lay(_light, "light")
 		_lay(_anim, "anim")
 		_make_extras()
-	_tag.text = S.t("base.tag", [S.t("building." + type), level]) if level > 0 else S.t("building." + type)
+	_tag.text = S.t("base.tag", [named(type), level]) if level > 0 else named(type)
 	_tag.position = Vector2(-150, half() * 0.8 - 8.0)
 	_show_work(int(b.get("upgrade_ends", 0)))
+	_body.material = null if Detail.low or Plan.stands_in(type, level) else Alive.material(upgrading())
+
+
+## Its name on the ground: short where three stand close together.
+static func named(what: String) -> String:
+	return S.t("base.short." + what) if Plan.PRODUCES.has(what) else S.t("building." + what)
 
 
 ## Names and bubbles keep their size on the screen, however far out the player zooms;
@@ -144,7 +160,11 @@ func _make_extras() -> void:
 	_radar = null
 	_glass = null
 	_beam = null
+	_moves.clear()
+	for child in _behind.get_children():
+		child.queue_free()
 	if not Plan.stands_in(type, level):
+		_make_painted()
 		return
 	_extras.scale = Vector2.ONE * Dress.size(type)
 	var step: int = _step()
@@ -202,6 +222,81 @@ func _make_extras() -> void:
 	_move(0.0)
 
 
+## The Nexus's beam: a thin white core in a soft halo, thinning out upward.
+const BEAM := """shader_type canvas_item;
+render_mode blend_add, unshaded;
+float bell(float x) { return exp(-min(x * x, 20.0)); }
+void fragment() {
+	float up = clamp(1.0 - UV.y, 0.0, 1.0);
+	float off = abs(UV.x - 0.5 + 0.004 * sin(up * 40.0 - TIME * 7.0) + 0.003 * sin(up * 93.0 + TIME * 11.0)) * 2.0;
+	float core = bell(off / 0.034);
+	float halo = bell(off / 0.14) * 0.50 + bell(off / 0.42) * 0.13;
+	float edge = clamp((1.0 - off) * 4.0, 0.0, 1.0);
+	float fade = UV.y * min(up * 30.0, 1.0) * edge * (0.90 + 0.10 * sin(TIME * 2.6));
+	COLOR = vec4((vec3(0.80, 1.0, 1.0) * core + vec3(0.10, 0.72, 0.92) * halo) * fade, 1.0);
+}"""
+
+
+func _add_beam(foot: Vector2, tall: float) -> void:
+	var white: Image = Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
+	white.fill(Color.WHITE)
+	var beam := Sprite2D.new()
+	beam.texture = ImageTexture.create_from_image(white)
+	beam.scale = Vector2(190, tall) / 4.0
+	beam.position = foot - Vector2(0, tall / 2.0)
+	beam.material = Alive.made(BEAM)
+	_extras.add_child(beam)
+
+
+## The light and the motion over a painted building. Its shadow and the light it throws on the
+## ground are the colony's (colony_view.gd), all in one.
+func _make_painted() -> void:
+	_extras.scale = Vector2.ONE
+	var key: String = _body.texture.resource_path.get_file().get_basename()
+	if not Feet.AT.has(key):
+		return
+	if type == "command_nexus":
+		_add_beam(Feet.AT[key][1], 520.0 + float(Feet.AT[key][2]) * 0.75)
+	if type == "resonance_chamber":  # its heart takes the color of the note that plays
+		var heart: Sprite2D = Art.light_sprite(Art.GLOW)
+		heart.position = Feet.AT[key][1]
+		heart.visible = false
+		_extras.add_child(heart)
+		_moves.append(["note", heart, 1.0, 1.7, Vector2.ONE * 1.3])
+	if type == "rift_gate":
+		var tear_at: Array = Dress.TEAR.get(int(key.get_slice("_", 2)), Dress.TEAR[15])
+		var side: float = float(tear_at[1])
+		var dark: Sprite2D = Art.light_sprite(Art.GLOW)
+		dark.material = null
+		dark.modulate = Color(0.10, 0.02, 0.20, 0.95)
+		dark.scale = Vector2.ONE * side * 1.25 / 200.0
+		dark.position = tear_at[0]
+		_behind.add_child(dark)
+		for i in 2:
+			var tear := Sprite2D.new()
+			tear.texture = Art.texture("res://art/base/rift.webp")
+			tear.material = Art.additive()
+			tear.position = dark.position
+			tear.scale = Vector2.ONE * side * 1.12 / tear.texture.get_width()
+			_behind.add_child(tear)
+			_moves.append(["still" if i == 0 else "turn", tear, 1.0, 0.10, tear.scale])
+	_move(0.0)
+
+
+func _move_painted() -> void:
+	for m: Array in _moves:
+		var shown: Sprite2D = m[1]
+		match m[0]:
+			"still":
+				shown.scale = (m[4] as Vector2) * (1.0 + 0.03 * sin(_time * 1.9))
+				shown.modulate.a = 0.85 + 0.15 * sin(_time * 3.1)
+			"note":
+				shown.scale = (m[4] as Vector2) * (1.0 + 0.14 * sin(_time * float(m[3])))
+			"turn":  # slower lightning behind the first
+				shown.rotation = _time * float(m[3])
+				shown.modulate.a = 0.35 + 0.2 * sin(_time * 1.7)
+
+
 func _process(delta: float) -> void:
 	if not Detail.low:
 		_move(delta)
@@ -213,6 +308,7 @@ func _move(delta: float) -> void:
 		var beat: float = sin(_time * float(l[1]))
 		(l[0] as Sprite2D).modulate.a = 0.34 + 0.16 * beat
 		(l[0] as Sprite2D).scale = Vector2.ONE * float(l[2]) * (1.0 + 0.06 * beat)
+	_move_painted()
 	if _light.visible:
 		_light.modulate.a = 0.8 + 0.2 * sin(_time * 1.3)
 	if _anim.visible:
@@ -238,6 +334,10 @@ func _move(delta: float) -> void:
 
 ## Colors the Resonance Chamber's glass by the note that plays ("" for none).
 func show_note(note: String) -> void:
+	for m: Array in _moves:
+		if m[0] == "note":
+			(m[1] as Sprite2D).visible = not note.is_empty()
+			(m[1] as Sprite2D).modulate = NOTE_COLORS.get(note, NOTE_COLORS[""])
 	if _glass == null:
 		return
 	var color: Color = NOTE_COLORS.get(note, NOTE_COLORS[""])
@@ -288,11 +388,14 @@ func _show_work(ends: int) -> void:
 		var wide: float = half() / 108.0
 		scaffold.scale = Vector2.ONE * wide / Art.PX_PER_UNIT
 		scaffold.position.y = -24.0 * wide
-		_work.add_child(scaffold)
+		if Plan.stands_in(type, level):
+			_work.add_child(scaffold)
+		else:
+			scaffold.free()
 		_bar = Node2D.new()
 		_bar.draw.connect(_draw_bar)
 		_bar.position = Vector2(0, -8)
-		_bar.z_index = 2
+		_bar.z_index = 3
 		_work.add_child(_bar)
 	_upgrade_from = ends - int(data.get("upgrade_s", 1))
 
@@ -333,6 +436,7 @@ func show_bubble(icon: String, loud: bool = false) -> void:
 	if icon.is_empty():
 		return
 	_bubble = Node2D.new()
+	_bubble.z_index = 2
 	_bubble.position.y = _bubble_y()
 	_bubble.scale = Vector2.ONE * _bubble_size()
 	var bubble: Node2D = _bubble  # its own: the one before may still be drawn once more
@@ -349,7 +453,11 @@ func show_bubble(icon: String, loud: bool = false) -> void:
 
 
 func _bubble_y() -> float:
-	return top() - 34.0 * _bubble_size()
+	var size: float = _bubble_size()
+	var y: float = top() - 34.0 * size
+	if _tag.visible and position.y > Plan.TOWN_FRONT and position.y < Plan.TOWN_END:  # below the names of the row behind
+		y = maxf(y, Plan.TOWN_FRONT + 30.0 / _zoom + 32.0 * size - position.y)
+	return y
 
 
 func hit_bubble(at: Vector2) -> bool:
