@@ -24,11 +24,17 @@ void fragment() {
 static var _made: Dictionary = {}
 
 
+## The code has to be in the shader before the material gets it, or the material stays blank.
+static func made(code: String) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = code
+	var out := ShaderMaterial.new()
+	out.shader = shader
+	return out
+
+
 static func material(work: bool) -> ShaderMaterial:
 	if not _made.has(work):
-		var made := ShaderMaterial.new()
-		made.shader = Shader.new()
-		made.shader.code = CODE
-		made.set_shader_parameter("work", work)
-		_made[work] = made
+		_made[work] = made(CODE)
+		(_made[work] as ShaderMaterial).set_shader_parameter("work", work)
 	return _made[work]

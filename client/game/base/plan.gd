@@ -61,6 +61,8 @@ const TRAINS := ["barracks", "vehicle_factory", "airfield"]
 
 ## The Developer menu's way back to the drawn stand-ins, until the app restarts.
 static var old_look: bool = false
+## The terraces painted whole, being tried on the Nexus and the town (built_ground.gd).
+static var built: bool = false
 ## Pictures a test puts in the slots: {"warehouse_1_light": Texture2D}.
 static var swapped: Dictionary = {}
 

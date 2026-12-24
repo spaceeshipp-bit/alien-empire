@@ -3,6 +3,7 @@ extends Node2D
 ## scaffold while it's being upgraded, its name and level, and the bubble over it.
 ## Position is the middle of its footprint.
 
+const Feet := preload("res://art/base/built/feet.gd")
 const Glows := preload("res://art/base/glows.gd")
 const Alive := preload("res://game/base/alive.gd")
 const Art := preload("res://game/art.gd")
@@ -82,6 +83,8 @@ func show_building(b: Dictionary) -> void:
 		_body.texture = Plan.sprite(type, level)
 		_body.scale = Vector2.ONE * Dress.scale(type, _body.texture)
 		_body.position.y = Dress.middle(type, _body.texture)
+		if Plan.built:
+			_stand()
 		_lay(_shadow, "shadow")
 		if not Plan.stands_in(type, level) and _shadow.visible and _shadow.texture.resource_path.get_extension() == "svg":
 			_shadow.visible = false  # drawn for the stand-in: colony_view.gd shades painted ones
@@ -217,6 +220,43 @@ func _make_extras() -> void:
 	_move(0.0)
 
 
+## Its picture without the old slab under it, with its shadow, on the plate of a painted terrace.
+func _stand() -> void:
+	var key: String = "%s_%d" % [type, Plan.look(level)]
+	if not Feet.AT.has(key):
+		return
+	_body.texture = Art.texture("res://art/base/built/%s.webp" % key)
+	_body.scale = Vector2.ONE / Feet.PX
+	_body.position = (_body.texture.get_size() / 2.0 - Feet.AT[key]) / Feet.PX
+
+
+## The Nexus's beam: a thin white core in a soft halo, thinning out upward.
+const CORE := {"command_nexus_15": -152.0, "command_nexus_10": -152.0}  # how far above its foot the core hangs
+const BEAM := """shader_type canvas_item;
+render_mode blend_add, unshaded;
+float bell(float x) { return exp(-min(x * x, 20.0)); }
+void fragment() {
+	float up = clamp(1.0 - UV.y, 0.0, 1.0);
+	float off = abs(UV.x - 0.5 + 0.004 * sin(up * 40.0 - TIME * 7.0) + 0.003 * sin(up * 93.0 + TIME * 11.0)) * 2.0;
+	float core = bell(off / 0.034);
+	float halo = bell(off / 0.14) * 0.50 + bell(off / 0.42) * 0.13;
+	float edge = clamp((1.0 - off) * 4.0, 0.0, 1.0);
+	float fade = UV.y * min(up * 30.0, 1.0) * edge * (0.90 + 0.10 * sin(TIME * 2.6));
+	COLOR = vec4((vec3(0.80, 1.0, 1.0) * core + vec3(0.10, 0.72, 0.92) * halo) * fade, 1.0);
+}"""
+
+
+func _add_beam(foot: Vector2) -> void:
+	var white: Image = Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
+	white.fill(Color.WHITE)
+	var beam := Sprite2D.new()
+	beam.texture = ImageTexture.create_from_image(white)
+	beam.scale = Vector2(190, 1050) / 4.0
+	beam.position = foot - Vector2(0, 525)
+	beam.material = Alive.made(BEAM)
+	_extras.add_child(beam)
+
+
 ## The light and the motion over a painted building. Its shadow and the light it throws on the
 ## ground are the colony's (colony_view.gd), all in one.
 func _make_painted() -> void:
@@ -227,6 +267,10 @@ func _make_painted() -> void:
 	var big: float = Dress.size(type)
 	var key: String = _body.texture.resource_path.get_file().get_basename()
 	var at: Vector2 = (Glows.AT.get(key, Vector2.ZERO) as Vector2) * big
+	if Plan.built and how.has("beam"):
+		_add_beam(Vector2(0, CORE.get(key, -150.0)))
+	if Plan.built:
+		return
 	if float(how["glow"]) > 0.0:
 		var glow: Sprite2D = Art.light_sprite(Art.GLOW)
 		glow.scale = Vector2.ONE * float(how["glow"]) * big / 200.0

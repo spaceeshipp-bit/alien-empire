@@ -4,6 +4,7 @@ extends "res://game/base/colony_ground.gd"
 ## buildings: a circle on it is 0.6 times as tall as wide. The deck is wet, and the light of
 ## the Nexus, the rift and the abyss falls on it, so everything stands in one place.
 
+const Alive := preload("res://game/base/alive.gd")
 const Painted := preload("res://game/base/skin.gd")
 
 const LOW := 0.6  # how much the painted camera squeezes the ground
@@ -64,9 +65,7 @@ func _build() -> void:
 	for i: int in order:
 		_paint_deck(deck, edge, i)
 	var shown: MeshInstance2D = deck.node(art("deck"))
-	shown.material = ShaderMaterial.new()
-	(shown.material as ShaderMaterial).shader = Shader.new()
-	(shown.material as ShaderMaterial).shader.code = WET
+	shown.material = Alive.made(WET)
 	add_child(shown)
 	for path: PackedVector2Array in paths():
 		_draw_path(edge, path)

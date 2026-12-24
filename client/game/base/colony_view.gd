@@ -12,6 +12,7 @@ const PaintedGround := preload("res://game/base/painted_ground.gd")
 const PaintedRampart := preload("res://game/base/painted_rampart.gd")
 const BuildingView := preload("res://game/base/building_view.gd")
 const WallFight := preload("res://game/base/wall_fight.gd")
+const BuiltGround := preload("res://game/base/built_ground.gd")
 const Life := preload("res://game/base/life.gd")
 const Rampart := preload("res://game/base/rampart.gd")
 const Plan := preload("res://game/base/plan.gd")
@@ -55,7 +56,7 @@ var _time: float = 0.0
 
 
 func _init() -> void:
-	var ground: Ground = Ground.new() if Plan.old_look else PaintedGround.new()
+	var ground: Ground = Ground.new() if Plan.old_look else (BuiltGround.new() if Plan.built else PaintedGround.new())
 	add_child(ground)
 	rampart.setup(ground.walls())
 	add_child(rampart)
@@ -63,10 +64,16 @@ func _init() -> void:
 	_stage.z_index = 2  # the shadows of its buildings lie one below, over the ground and under everything else
 	rampart.z_index = 2
 	_air.z_index = 2
+	if Plan.built:
+		rampart.visible = false  # painted with its terrace
 	if not Plan.old_look:
 		_spills.material = Art.additive()
-		_shades.draw.connect(_draw_shades)
-		_spills.draw.connect(_draw_spills)
+		if Plan.built:
+			_spills.material = BuiltGround.pools()
+			_spills.draw.connect(_draw_pools)
+		else:
+			_shades.draw.connect(_draw_shades)
+			_spills.draw.connect(_draw_spills)
 		for under: Node2D in [_shades, _spills, Life.new()]:
 			under.z_index = 1
 			add_child(under)
@@ -137,6 +144,16 @@ func _draw_shades() -> void:
 		for s: Array in [[Vector2(0, 0.02), Vector2(3.5, 2.3), 1.0], [Vector2(0.22, 0.12), Vector2(3.7, 2.3), 0.85]]:
 			var size: Vector2 = (s[1] as Vector2) * h
 			_shades.draw_texture_rect_region(kit, Rect2(view.position + (s[0] as Vector2) * h - size / 2.0, size), Life.Kit.CELLS["shade"], Color(1, 1, 1, s[2]))
+
+
+## The light of its lamps on the ground around it: soft, flat, and strongest where the lamp is.
+func _draw_pools() -> void:
+	var kit: Texture2D = Art.texture("res://art/base/kit.webp")
+	for view: BuildingView in views.values():
+		var color: Color = (Dress.PAINTED.get(view.type, {"color": Palette.YOU}) as Dictionary)["color"]
+		for p: Array in BuiltGround.POOLS.get(view.type, []):
+			var size := Vector2(p[1], float(p[1]) * 0.6) * 2.0
+			_spills.draw_texture_rect_region(kit, Rect2(view.position + (p[0] as Vector2) - size / 2.0, size), Life.Kit.CELLS["light"], Color(color, p[2]))
 
 
 ## Its light on the plates around it, and its reflection in the wet ones before it.
