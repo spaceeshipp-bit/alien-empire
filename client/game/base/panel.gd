@@ -74,6 +74,17 @@ func note(text: String, color: Color = Palette.MUTED, into: Control = null) -> L
 	return out
 
 
+## A note that keeps saying what words() does, and goes when that is "".
+func _said(id: String, words: Callable, color: Color, into: Control = null) -> void:
+	if str(words.call()).is_empty():
+		return
+	var line: Label = note("", color, into)
+	line.name = id
+	live(func() -> void:
+		line.text = words.call()
+		line.visible = not line.text.is_empty())
+
+
 ## Speed-ups won in fights, spent on work that is running. Shown only when there are any.
 func hurry(what: String, id: String, ends: int, into: Control) -> void:
 	var held: int = int(empire().speedups()["seconds"])

@@ -210,6 +210,7 @@ static func run(host: Node) -> PackedStringArray:
 	await _veterans_on_screen(host, expect)
 	await _enemies_and_garrisons(host, expect)
 	_the_base_at_war(host, expect)
+	_what_holds_raids_back(host, expect)
 	_the_thrones(expect)
 	await _a_crowded_wave(host, config, expect)
 	_a_cathedral(host, bundle, expect)
@@ -892,6 +893,104 @@ static func _ground(form: RefCounted, view: Node, spot: Vector2, known: Dictiona
 
 
 ## Arrows to many threats on one side stand beside each other, and end somewhere even without room.
+## The rest after a break-in, the smaller armies of the first days and the end of an absence's raids are said
+## where the player looks, with the time left, and only while they apply.
+static func _what_holds_raids_back(host: Node, expect: Callable) -> void:
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.reset()
+	var e: RefCounted = _new_world()
+	var shell := Shell.new()
+	host.add_child(shell)
+	var tower: String = ""
+	for b: Dictionary in e.buildings():
+		tower = str(b["id"]) if str(b["type"]) == "watchtower" else tower
+	if tower.is_empty():  # not built yet in a new colony
+		tower = "watch"
+		e._s["buildings"].append((e._s["buildings"][0] as Dictionary).merged({"id": tower, "type": "watchtower", "level": 1, "slot": 0, "ends": 0}, true))
+	var said: Callable = func(id: String) -> String:
+		var line: Label = shell._panel.find_child(id, true, false)
+		return line.text if line != null and line.visible else ""
+	var strip: Callable = func() -> bool: return shell._chances.find_child("Repairs", true, false) != null
+	var hour: int = 3600
+	var rest: int = int(EmpireRun.rules()["fairness"]["fell_rest_s"])
+	e._s["protected_until"] = 0
+
+	# A young base, then a grown one.
+	shell.open("building", tower)
+	expect.call([str(said.call("RaidSize")).contains("84%"), said.call("Rest")], [true, ""], "a young base is told how big raids are, and nothing of a rest")
+	e._s["started"] -= 5 * 86400
+	shell.reopen()
+	expect.call(str(said.call("RaidSize")).contains("%d%%" % (int(e.status()["raiders_bp"]) / 100)) and int(e.status()["raiders_bp"]) > 8400, true, "days later they are bigger, and it says so")
+	e._s["started"] -= 6 * 86400
+	shell._panel.tick()
+	expect.call(said.call("RaidSize"), "", "and nothing once they come at full size, even on the open sheet")
+	shell.close()
+
+	# Rivals broke in: a line on the base, the Watchtower, and no alarm for an army that will turn back.
+	shell.refresh()
+	expect.call(strip.call(), false, "no rest without a break-in")
+	e._s["fell_at"] = e.clock() - hour
+	var rival: String = str(e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")[0]["id"])
+	e._depart(rival, "attack", e._spot("home"), "home", {"trooper_squad": 60})
+	var march: Dictionary = e._s["marches"].values().back()
+	march["arrives"] = e.clock() + hour
+	shell.refresh()
+	expect.call([strip.call(), shell.under_attack(), shell._alarm.is_visible_in_tree(), shell.attacks().size()], [true, false, false, 0], "the base says no rival raids it, and an army that turns back is no alarm")
+	shell.open("building", tower)
+	expect.call(str(said.call("Rest")).contains(Shell.Clock.short(e.status()["repairs_until"] - EmpireRun.now())), true, "the Watchtower says for how long")
+	shell.open("alarm")
+	expect.call([shell._panel.title(), shell._panel.find_child("Answer_shelter", true, false) == null], [S.t("raids.turning.title"), true], "the list says it turns back, with nothing to answer")
+	shell.close()
+	march["arrives"] = int(e.status()["repairs_until"]) + 60
+	shell.refresh()
+	expect.call([shell.under_attack(), strip.call()], [true, false], "one that lands after the rest is an alarm, and takes the line's place")
+	march["phase"] = "back"
+	shell.refresh()
+	expect.call(strip.call(), true, "the line is back when it's gone")
+	Shell.Raids.wave_off()
+	shell.refresh()
+	expect.call(strip.call(), false, "and one tap waves it off")
+	Shell.Raids.dismissed = 0
+
+	# Back after an absence: what was lost at the base and out there, and what ended it.
+	var lost: Callable = func(id: String, at: int, kind: String, won: bool) -> Dictionary:
+		return {"id": id, "kind": "battle", "at": at, "attacking": false, "won": won, "site": "home" if kind == "home" else "c1", "site_kind": kind, "place": "", "level": 5, "overrun": false, "integrity": 60, "loot": {"alloy": 500}, "loot_waiting": {},
+			"them": {"name": "Ashfall", "site": rival, "level": 5}, "sides": {"you": {}, "them": {}}, "why": [], "strength": {"you": 90, "them": 100}, "honors": 0, "ranks": {}, "no_bed": {}, "speedup_s": 0, "revenge": false, "scouted": false, "invasion": false, "read": 0}
+	var kept: Array = e._s["reports"]
+	EmpireRun.away_seconds = 8 * hour
+	e._s["reports"] = [lost.call("t1", e.clock() - 3 * hour, "camp", false)]
+	shell.open("away")
+	expect.call([_shows(shell, S.t("away.lost_out")), _shows(shell, S.t("away.raided")), said.call("Ended")], [true, false, ""], "a camp lost is not the base broken into")
+	e._s["reports"].append(lost.call("t2", e.clock() - 2 * hour, "home", false))
+	e._s["fell_at"] = e.clock() - 2 * hour
+	shell.reopen()
+	expect.call([_shows(shell, S.t("away.raided")), said.call("Ended"), str(said.call("Rest")).contains(Shell.Clock.short(rest - 2 * hour))], [true, S.t("raids.ended"), true], "one break-in ended the raids, and how long the base still rests")
+	e._s["fell_at"] = e.clock() - 7 * hour
+	e._s["reports"][1]["at"] = e._s["fell_at"]
+	shell.reopen()
+	expect.call(said.call("Rest"), S.t("raids.again"), "a rest that is over promises nothing")
+
+	# The report of the break-in itself, and of an older one.
+	e._s["started"] += 11 * 86400
+	shell.open("reports", "t2")
+	expect.call([said.call("Rest"), str(said.call("RaidSize")).contains("84%")], ["", true], "an old report says nothing of a rest, and how big raids are still")
+	e._s["fell_at"] = e.clock() - hour
+	e._s["reports"][1]["at"] = e._s["fell_at"]
+	shell.reopen()
+	expect.call(said.call("Rest").is_empty(), false, "the report of the break-in does")
+	e._s["reports"][1]["won"] = true
+	shell.reopen()
+	expect.call(said.call("Rest"), "", "but not one that was held")
+	e._s["reports"] = kept
+	shell.queue_free()
+	EmpireRun.reset()
+	EmpireRun.close()
+
+
+static func _shows(under: Node, text: String) -> bool:
+	return under.find_children("*", "Label", true, false).any(func(line: Label) -> bool: return line.text == text)
+
+
 static func _many_threats_at_once(host: Node, expect: Callable) -> void:
 	var hud := WorldHud.new()
 	host.add_child(hud)

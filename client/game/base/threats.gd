@@ -3,6 +3,7 @@ extends RefCounted
 ## team or a gate, on a march under way, and the Chorus. What the alarm shows, and in which order.
 
 const EmpireRun := preload("res://game/empire_run.gd")
+const Raids := preload("res://game/base/raids.gd")
 const Chances := preload("res://game/base/chances.gd")
 const Swarm := preload("res://game/base/swarm.gd")
 const Look := preload("res://game/base/look.gd")
@@ -28,8 +29,8 @@ static var _names_of: int = 0
 
 
 ## [{"id", "kind" (home, swarm, camp, deposit, gate, wreck, march), "by" [owner ids], "arrives", "departs", "site", "mine" (your march there, or {}),
-## "marches" (theirs: two that march together are one threat), "stake" {"loot" {resource: n}, "troops": n, "wins" {resource: n}}, "worth"}]:
-## what lands within SOON_S first, then by worth.
+## "marches" (theirs: two that march together are one threat), "stake" {"loot" {resource: n}, "troops": n, "wins" {resource: n}}, "worth",
+## "turns" (it turns back at the base, which has just been broken into)}]: what lands within SOON_S first, then by worth, and last who turns back.
 static func all() -> Array:
 	return of(EmpireRun.current().marches())
 
@@ -61,10 +62,14 @@ static func of(marches: Array) -> Array:
 	if not swarm.is_empty():
 		out.append({"id": "swarm%d" % int(swarm["arrives"]), "kind": "swarm", "by": [], "arrives": int(swarm["arrives"]), "departs": int(swarm["departs"]), "site": EmpireRun.HOME,
 			"mine": {}, "marches": [], "stake": {"loot": {}, "troops": 0, "supply": 0, "wins": swarm["reward"]}})
+	var rest: int = Raids.rest_until()
 	for t: Dictionary in out:
 		t["worth"] = _worth(t)
+		t["turns"] = t["kind"] == "home" and (t["marches"] as Array).all(func(m: Dictionary) -> bool: return Raids.turns_back(m, rest))
 	var soon: int = EmpireRun.now() + SOON_S
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a["turns"] != b["turns"]:
+			return b["turns"]
 		var first: bool = int(a["arrives"]) <= soon
 		if first != (int(b["arrives"]) <= soon):
 			return first
@@ -74,9 +79,9 @@ static func of(marches: Array) -> Array:
 	return out
 
 
-## Those the player hasn't let go.
+## Those that will come to a fight and that the player hasn't let go.
 static func open() -> Array:
-	return all().filter(func(t: Dictionary) -> bool: return not let_go.has(t["id"]))
+	return all().filter(func(t: Dictionary) -> bool: return not t["turns"] and not let_go.has(t["id"]))
 
 
 static func _kind(m: Dictionary, after: String, mine: Dictionary) -> String:

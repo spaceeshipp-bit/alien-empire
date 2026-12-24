@@ -12,6 +12,9 @@ var _shown: Array = []  # the ids, as built
 
 func title() -> String:
 	var all: Array = Threats.all()
+	if not all.is_empty() and all[0]["turns"]:  # those come last
+		return S.t("raids.turning.title")
+	all = all.filter(func(t: Dictionary) -> bool: return not t["turns"])
 	if all.size() > 1:
 		return S.t("alarm.title_more", [all.size()])
 	return S.t("alarm.title" if all.is_empty() or all[0]["kind"] != "swarm" else "swarm.title")
@@ -46,13 +49,13 @@ func build() -> void:
 			_ready_for(Swarm.coming())
 		else:
 			_answers(t, self)
-	if all.any(func(t: Dictionary) -> bool: return t["kind"] == "home"):
+	if all.any(func(t: Dictionary) -> bool: return t["kind"] == "home" and not t["turns"]):
 		_before_a_raid()
 
 
 func _threat(t: Dictionary) -> void:
 	var color: Color = Threats.color(t)
-	var gone: bool = Threats.let_go.has(t["id"])
+	var gone: bool = Threats.let_go.has(t["id"]) or t["turns"]
 	var card: PanelContainer = Look.card(Color(color, 0.05 if gone else 0.12), Color(color, 0.3 if gone else 0.7))
 	card.name = "Threat_" + str(t["id"])
 	add_child(card)
@@ -67,6 +70,10 @@ func _threat(t: Dictionary) -> void:
 	words.add_child(Look.label(Threats.title(t), 24, Palette.TEXT, true))
 	if (t["by"] as Array).size() > 1:
 		words.add_child(Look.label(S.t("threat.both", t["by"].map(Threats.owner_name)), 20, Palette.TEXT))
+	if t["turns"]:
+		progress(int(t["arrives"]), int(t["arrives"]) - int(t["departs"]), Palette.CLAN, box)
+		note(S.t("raids.turns"), Palette.CLAN, box)
+		return
 	var stake: HBoxContainer = Look.row(8)
 	stake.add_child(Look.label(S.t("threat.stake"), 19, Palette.MUTED))
 	stake.add_child(Threats.stake_row(t, 21, 4))
