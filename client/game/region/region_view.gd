@@ -42,9 +42,6 @@ const REGIONS: Dictionary = {
 	"pale_waste": [0.45, 0.35, 0.1, Color(1.16, 1.12, 1.08)], "maze": [1.0, 0.75, 0.0, Color(0.92, 0.94, 1.0)], "glasswood": [0.65, 0.6, 0.0, Color(0.90, 1.0, 1.04)],
 	"wound": [0.95, 0.5, 0.1, Color(1.02, 0.94, 0.94)], "ash_plains": [0.35, 0.25, 0.1, Color(0.86, 0.85, 0.86)], "crater_fields": [0.5, 0.35, 0.6, Color(1.04, 1.0, 0.92)],
 	"no_mans_land": [0.75, 0.7, 0.3, Color(0.96, 0.92, 0.98)]}
-## What drives in an army, by the class of its troops: tank 0, carrier 1, truck 2.
-const TRUCKS := [2, 2, 1]
-const COLUMN := [0, 0, 1, 0, 2]
 
 var lens: Lens
 var land := Land.new()
@@ -80,7 +77,7 @@ func _init() -> void:
 	lens = land.lens
 	lens.set_zoom(START)
 	add_child(land)
-	for one: Node2D in [places.ground, paths, columns, places, war, _fight_layer, marks, whole]:
+	for one: Node2D in [paths, columns, places, war, _fight_layer, marks, whole]:
 		add_child(one)
 	for one: Node in [places, paths, columns, war, marks]:
 		one.set("lens", lens)
@@ -242,7 +239,8 @@ func show_marches(marches: Array, now: int) -> void:
 		row["danger"] = incoming.has(id)
 		row["swarm"] = whose == WorldArt.CHORUS
 		row["count"] = _vehicles(march)
-		row["mix"] = [1] if march["order"] == "scout" else TRUCKS if march["order"] == "gather" else COLUMN
+		row["leader"] = "" if whose == WorldArt.CHORUS else WorldArt.leader(config, march.get("army", {}))
+		row["mix"] = [Columns.ROWS["hornet_gunship"]] if march["order"] == "scout" else Columns.machines(_supply(march), row["count"], march["order"] == "gather")
 		row["due"] = WorldText.due(march)
 		row["words"] = "" if whose == WorldArt.CHORUS else S.t("world.march." + ("back" if row["back"] else String(march["order"]) + (".wreck" if row["busy"] and sites.get(march["to_site"], {}).get("kind", "") == "wreck" and march["order"] == "hold" else ".busy" if row["busy"] else "")))
 	for id: Variant in left:
@@ -266,10 +264,18 @@ func _vehicles(march: Dictionary) -> int:
 	if march["order"] == "scout":
 		return 1
 	var supply: int = 0
-	for unit: String in march.get("army", {}):
-		if config != null and config.unit_ids().has(unit):
-			supply += int(march["army"][unit]) * int(config.unit(unit).supply)
+	for part: int in _supply(march).values():
+		supply += part
 	return 4 if supply == 0 else clampi(2 + supply / 12, 2, Columns.MOST)
+
+
+## What each kind of unit in an army weighs, of those anyone knows.
+func _supply(march: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for unit: String in march.get("army", {}):
+		if config != null and config.unit_ids().has(unit) and int(march["army"][unit]) > 0:
+			out[unit] = int(march["army"][unit]) * int(config.unit(unit).supply)
+	return out
 
 
 static func _thousandths(tile: Array) -> Array:
@@ -489,7 +495,7 @@ func _process(delta: float) -> void:
 	var above: float = 1.0 - smoothstep(WHOLE.y, WHOLE.x, lens.zoom)  # how far out we are
 	whole.modulate.a = above
 	whole.visible = above > 0.0
-	for one: Node in [land, places.ground, paths, columns, places, war, marks, _fight_layer]:
+	for one: Node in [land, paths, columns, places, war, marks, _fight_layer]:
 		one.set("visible", above < 1.0)
 	if above > 0.0:
 		whole.queue_redraw()
@@ -502,7 +508,9 @@ func _process(delta: float) -> void:
 		places.on_horizon[id] = land.horizon.get(id.trim_suffix("_voice"), Rect2())
 	_place_fights()
 	marks.fights = _fights.values().map(func(show: BattleShow) -> Rect2: return show.plate())
+	marks.fights.append_array(_fights.values().map(func(show: BattleShow) -> Rect2: return show.field()))
 	marks.fights.append_array(covered)
+	columns.shine = places.shine()
 	for one: Node2D in [paths, columns, marks]:
 		one.queue_redraw()
 

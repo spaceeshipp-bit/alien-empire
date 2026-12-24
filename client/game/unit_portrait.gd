@@ -60,7 +60,7 @@ static func lights(whose: String) -> ShaderMaterial:
 		var out := ShaderMaterial.new()
 		out.shader = _materials.values()[0].shader if not _materials.is_empty() else Shader.new()
 		out.shader.code = SHADER
-		out.set_shader_parameter("lights", WorldArt.color(whose))
+		out.set_shader_parameter("lights", WorldArt.LIGHTS[whose])
 		out.set_shader_parameter("turned", whose != WorldArt.YOURS)
 		out.set_shader_parameter("plate", Art.texture(DIR + "plate.webp"))
 		_materials[whose] = out

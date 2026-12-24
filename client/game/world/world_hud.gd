@@ -757,12 +757,15 @@ func point_to(spots: Array) -> void:
 		_arrows.queue_redraw()
 
 
-## The nearest place above or below that no arrow has taken and that can be seen. When there are more
-## arrows than room, the last ones share.
+## The nearest place along its edge that no arrow has taken and that can be seen: beside it at the top and
+## the bottom, above or below it at the sides. Never further in, where it would take the taps meant for what
+## you look at. When there are more arrows than room, the last ones share.
 func _free_place(at: Vector2, inside: Rect2) -> Vector2:
-	var toward: float = 1.0 if at.y < inside.get_center().y else -1.0
+	var middle: Vector2 = inside.get_center()
+	var along: Vector2 = Vector2.DOWN if absf(at.x - middle.x) > inside.size.x / 2.0 - ARROW - 24.0 else Vector2.RIGHT
+	var toward: float = 1.0 if (at - middle).dot(along) < 0.0 else -1.0
 	for i in 2 * _places.size() + 13:
-		var here: Vector2 = at + Vector2(0, ARROW * 2.7 * ceilf(i / 2.0) * (toward if i % 2 == 1 else -toward))
+		var here: Vector2 = at + along * ARROW * 2.7 * ceilf(i / 2.0) * (toward if i % 2 == 1 else -toward)
 		if not _crowded(here) and (i == 0 or inside.has_point(here)):
 			return here
 	return at

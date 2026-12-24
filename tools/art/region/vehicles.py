@@ -1,7 +1,9 @@
 """Renders the armies' vehicles from 16 sides: python tools/art/region/vehicles.py <out.png>
 
 One sheet: a row for each kind, a column for each direction (east first, then clockwise as seen on
-the map), and a last row with a soft puff for dust. Same eye and sun as the land.
+the map), and a last row with a soft puff for dust (finish.py puts the Chorus beast beside it). Same eye
+and sun as the land. Each unit has the shape of its portrait. Their lamps are pure cyan: the game turns
+that into the color of whoever they belong to (columns.gd).
 """
 
 import math
@@ -12,7 +14,7 @@ import bpy
 from studio import eye, light, node, picture
 
 CELL, TURNS = 96, 16
-SPAN = 1.0  # Blender units a cell shows
+SPAN = 1.18  # Blender units a cell shows
 
 
 def paint(name: str, color: tuple, rough: float = 0.7, metal: float = 0.2, glow: float = 0.0):
@@ -53,38 +55,109 @@ def wheels(parent, mat, xs: list, y: float, r: float, wide: float) -> None:
             wheel.data.materials.append(mat)
 
 
+def drum(parent, mat, at: tuple, r: float, deep: float, turn: tuple = (0, 0, 0), top: float | None = None):
+    """A round one, along z before it's turned. top: how wide its far end is."""
+    bpy.ops.mesh.primitive_cone_add(radius1=r, radius2=r if top is None else top, depth=deep, location=at, rotation=turn, vertices=24)
+    obj = bpy.context.object
+    obj.parent = parent
+    obj.data.materials.append(mat)
+    return obj
+
+
+def ring(parent, mat, at: tuple, r: float, thick: float, turn: tuple = (0, 0, 0)):
+    bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=thick, location=at, rotation=turn, major_segments=28, minor_segments=8)
+    obj = bpy.context.object
+    obj.parent = parent
+    obj.data.materials.append(mat)
+    return obj
+
+
+AHEAD = (0, math.pi / 2, 0)  # turns a round part's axis from up to forward
+
+
 def build(kind: str):
     body = bpy.data.objects.new(kind, None)
     bpy.context.scene.collection.objects.link(body)
-    steel, dark, canvas = paint("steel", (0.23, 0.22, 0.19)), paint("dark", (0.035, 0.035, 0.038), 0.9), paint("canvas", (0.20, 0.19, 0.12), 0.95, 0)
-    lamp = paint("lamp", (1.0, 0.82, 0.5), glow=9.0)
-    if kind == "tank":
+    steel, pale, dark = paint("steel", (0.17, 0.175, 0.19), 0.5, 0.75), paint("pale", (0.36, 0.37, 0.39), 0.42, 0.8), paint("dark", (0.03, 0.032, 0.038), 0.8, 0.3)
+    lamp = paint("lamp", (0.0, 0.85, 1.0), glow=5.0)
+    if kind == "carrier":  # the troopers' and the infiltrators'
+        wheels(body, dark, [-0.24, -0.04, 0.20], 0.155, 0.075, 0.07)
+        box(body, steel, (-0.02, 0, 0.17), (0.66, 0.31, 0.15), taper=0.84)
+        box(body, pale, (0.17, 0, 0.255), (0.20, 0.22, 0.06), taper=0.7)
+        box(body, lamp, (0.335, 0, 0.19), (0.03, 0.24, 0.045))  # one band across the brow, as on their helmets
         for side in (-1, 1):
-            box(body, dark, (0, side * 0.15, 0.065), (0.62, 0.10, 0.12), taper=0.9)
-        box(body, steel, (0, 0, 0.13), (0.56, 0.26, 0.10), taper=0.86)
-        box(body, steel, (-0.04, 0, 0.215), (0.27, 0.21, 0.09), taper=0.72)
-        box(body, dark, (0.24, 0, 0.225), (0.36, 0.032, 0.032))
-        box(body, dark, (-0.10, 0.04, 0.275), (0.07, 0.07, 0.03))
-    elif kind == "carrier":
-        wheels(body, dark, [-0.20, -0.02, 0.18], 0.145, 0.065, 0.06)
-        box(body, steel, (-0.02, 0, 0.15), (0.58, 0.27, 0.13), taper=0.85)
-        box(body, steel, (0.14, 0, 0.235), (0.17, 0.20, 0.06), taper=0.7)
-        box(body, dark, (-0.12, 0, 0.24), (0.11, 0.11, 0.05))
-        box(body, dark, (0.0, 0, 0.255), (0.20, 0.02, 0.02))
-    else:
-        wheels(body, dark, [-0.24, -0.10, 0.20], 0.135, 0.06, 0.055)
-        box(body, steel, (0.22, 0, 0.17), (0.17, 0.25, 0.17), taper=0.86)
-        box(body, dark, (0.29, 0, 0.21), (0.05, 0.20, 0.05))
-        box(body, canvas, (-0.10, 0, 0.20), (0.42, 0.27, 0.21), taper=0.88)
-    for side in (-1, 1):
-        box(body, lamp, (0.31, side * 0.09, 0.12), (0.02, 0.035, 0.03))
+            box(body, lamp, (-0.12, side * 0.085, 0.25), (0.26, 0.024, 0.02))
+            drum(body, dark, (-0.29, side * 0.10, 0.34), 0.008, 0.22)
+            box(body, pale, (0.02, side * 0.155, 0.17), (0.46, 0.02, 0.06))
+        box(body, dark, (-0.12, 0, 0.25), (0.20, 0.09, 0.03))
+        box(body, dark, (0.02, 0, 0.27), (0.07, 0.07, 0.05))
+    elif kind == "mech":
+        for x in (-0.17, 0.12):
+            for side in (-1, 1):
+                box(body, dark, (x, side * 0.17, 0.07), (0.14, 0.12, 0.15), taper=0.7)
+        box(body, steel, (-0.03, 0, 0.22), (0.42, 0.30, 0.18), taper=0.8)
+        for side in (-1, 1):
+            box(body, pale, (0.25, side * 0.135, 0.17), (0.07, 0.24, 0.30), (0, -0.16, side * -0.12))
+            box(body, lamp, (0.295, side * 0.135, 0.18), (0.03, 0.06, 0.20), (0, -0.16, side * -0.12))
+            drum(body, dark, (0.08, side * 0.10, 0.36), 0.045, 0.42, AHEAD)
+            box(body, pale, (-0.08, side * 0.10, 0.36), (0.18, 0.12, 0.11))
+        box(body, lamp, (-0.14, 0, 0.32), (0.16, 0.035, 0.02))
+    elif kind == "titan":
+        for side in (-1, 1):
+            box(body, dark, (-0.04, side * 0.25, 0.11), (0.78, 0.16, 0.22), taper=0.86)
+            box(body, lamp, (-0.12, side * 0.15, 0.385), (0.30, 0.026, 0.02))
+            box(body, pale, (0.02, side * 0.19, 0.42), (0.10, 0.05, 0.16), taper=0.3)
+        box(body, steel, (-0.08, 0, 0.25), (0.62, 0.40, 0.26), taper=0.78)
+        box(body, pale, (-0.20, 0, 0.42), (0.24, 0.18, 0.08), taper=0.7)
+        for k in range(5):
+            for side in (-1, 1):
+                box(body, steel, (-0.32 + k * 0.14, side * 0.25, 0.225), (0.10, 0.17, 0.025))
+        for k in range(3):
+            box(body, dark, (-0.36 + k * 0.05, 0, 0.385), (0.025, 0.22, 0.03))
+        ring(body, lamp, (0.27, 0, 0.22), 0.155, 0.022, AHEAD)
+        for k in range(4):
+            drum(body, dark if k % 2 else pale, (0.29 + k * 0.05, 0, 0.22), 0.15 - k * 0.036, 0.06, AHEAD, 0.12 - k * 0.036)
+    elif kind == "aegis":
+        for side in (-1, 1):
+            box(body, dark, (0.02, side * 0.10, 0.06), (0.20, 0.09, 0.12), taper=0.7)
+            box(body, pale, (-0.02, side * 0.22, 0.34), (0.15, 0.11, 0.34), taper=0.85)
+            drum(body, dark, (-0.02, side * 0.22, 0.54), 0.03, 0.12)
+        box(body, steel, (0, 0, 0.24), (0.26, 0.32, 0.26), taper=0.9)
+        ring(body, pale, (0.13, 0, 0.27), 0.125, 0.025, AHEAD)
+        drum(body, lamp, (0.14, 0, 0.27), 0.105, 0.04, AHEAD)
+        ring(body, lamp, (-0.02, 0, 0.385), 0.075, 0.018)  # seen from behind, too
+    elif kind == "hornet":  # it flies: its shadow falls beside it
+        high = 0.2
+        box(body, steel, (0.02, 0, high), (0.56, 0.12, 0.11), taper=0.7)
+        box(body, pale, (0.20, 0, high + 0.05), (0.18, 0.08, 0.05), taper=0.6)
+        box(body, dark, (0.33, 0, high - 0.06), (0.16, 0.05, 0.03))
+        for side in (-1, 1):
+            box(body, pale, (-0.28, side * 0.06, high + 0.07), (0.10, 0.02, 0.14), (side * -0.4, 0, 0))
+            box(body, steel, (0.03, side * 0.13, high), (0.10, 0.16, 0.04))
+            ring(body, pale, (0.03, side * 0.28, high), 0.155, 0.028)
+            ring(body, lamp, (0.03, side * 0.28, high + 0.012), 0.118, 0.018)
+            box(body, dark, (0.03, side * 0.28, high), (0.22, 0.03, 0.012), (0, 0, 0.6))
+    elif kind == "turret":  # any gun that defends a base
+        drum(body, dark, (0, 0, 0.05), 0.24, 0.10, top=0.20)
+        ring(body, lamp, (0, 0, 0.11), 0.185, 0.022)
+        box(body, steel, (-0.02, 0, 0.22), (0.28, 0.24, 0.18), taper=0.75)
+        for side in (-1, 1):
+            drum(body, pale, (0.24, side * 0.06, 0.24), 0.026, 0.34, AHEAD)
+        box(body, lamp, (-0.04, 0, 0.32), (0.10, 0.10, 0.02))
+    else:  # a hauler
+        wheels(body, dark, [-0.26, -0.10, 0.22], 0.145, 0.07, 0.065)
+        box(body, steel, (0.24, 0, 0.19), (0.18, 0.27, 0.20), taper=0.84)
+        box(body, lamp, (0.33, 0, 0.21), (0.03, 0.20, 0.04))
+        for x in (-0.24, -0.03):
+            box(body, pale, (x, 0, 0.23), (0.19, 0.28, 0.20), taper=0.92)
+            box(body, lamp, (x, 0, 0.335), (0.026, 0.18, 0.02))
     return body
 
 
 def main(out: Path) -> None:
     from PIL import Image, ImageFilter
 
-    kinds = ["tank", "carrier", "truck"]
+    kinds = ["carrier", "mech", "titan", "aegis", "hornet", "turret", "hauler"]
     sheet = Image.new("RGBA", (CELL * TURNS, CELL * (len(kinds) + 1)))
     for row, kind in enumerate(kinds):
         bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -92,9 +165,12 @@ def main(out: Path) -> None:
         body = build(kind)
         bpy.ops.mesh.primitive_plane_add(size=6)
         bpy.context.object.is_shadow_catcher = True
+        if kind == "titan":
+            body.scale = (1.12, 1.12, 1.12)
         light(scene)
-        eye(scene, 0, 0, SPAN * 100)
-        picture(scene, CELL * 2, CELL * 2, 48, True)
+        eye(scene, 4, 2, SPAN * 100)  # a little room for the shadow
+        picture(scene, CELL * 2, CELL * 2, 24, True)
+        scene.view_settings.view_transform = "Standard"  # the lamps' cyan stays pure
         for turn in range(TURNS):
             body.rotation_euler = (0, 0, -turn * math.tau / TURNS)
             scene.render.filepath = str(out.with_suffix(".cell.png").resolve())

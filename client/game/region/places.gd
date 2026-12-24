@@ -51,7 +51,6 @@ var citadels: Array = []  # as in land.gd
 var on_horizon: Dictionary = {}  # citadel id -> where it stands on the screen (land.gd keeps it)
 var sites: Dictionary = {}  # id -> {"id", "kind", "side", "level", "name", "at"}
 var shown: Array = []  # the ones in sight, far ones first
-var ground := Node2D.new()  # what lies under places and armies: light and shadow
 var _cells: Dictionary = {}  # cell of land -> ids
 var _sprites: Array = []  # as many as were ever in sight at once
 var _glow := Node2D.new()
@@ -70,8 +69,6 @@ func _init() -> void:
 	_glow.material = Art.additive()
 	_glow.draw.connect(_draw_glow)
 	_glow.z_index = 1
-	ground.material = Art.additive()
-	ground.draw.connect(_draw_ground)
 	add_child(_glow)
 
 
@@ -238,7 +235,6 @@ func see(window: Rect2) -> void:
 			sprite.scale = Vector2.ONE * size / sprite.region_rect.size.x
 			var far: float = 1.0 - smoothstep(0.17, 0.72, lens.nearness(site["at"]))
 			sprite.self_modulate = Color(1.0 - far * far * 0.5, 1, 1)
-	ground.queue_redraw()
 
 
 ## Whether a citadel stands before it: those are part of the 3D land, under everything drawn here.
@@ -252,11 +248,14 @@ func _behind(site: Dictionary) -> bool:
 	return false
 
 
-func _draw_ground() -> void:
+## The light on the ground under places. The armies' layer draws it, with their picture, in the same draw.
+func shine() -> Array:  # [box, color]
+	var out: Array = []
 	for i in shown.size():
 		if _sprites[i].visible:
 			var size: float = wide(shown[i]) * 1.9
-			ground.draw_texture_rect(Art.halo(), Rect2(lens.to_screen(shown[i]["at"]) - Vector2(size, size * 0.62) / 2.0, Vector2(size, size * 0.62)), false, SHINE)
+			out.append([Rect2(lens.to_screen(shown[i]["at"]) - Vector2(size, size * 0.62) / 2.0, Vector2(size, size * 0.62)), SHINE])
+	return out
 
 
 func _draw_glow() -> void:

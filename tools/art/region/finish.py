@@ -110,6 +110,27 @@ def cut_out(places: Path) -> dict[str, Image.Image]:
     return pictures
 
 
+def armies(vehicles: Image.Image, beast: Image.Image) -> Image.Image:
+    """The rendered vehicles, worn and with a halo around their lamps, and the Chorus beast in the last row."""
+    cars = np.asarray(vehicles.convert("RGBA"), float)
+    steel = cars[:-96, :, :3]
+    lit = np.clip((np.minimum(steel[..., 1], steel[..., 2]) - steel[..., 0]) / 255 * 4 - 0.3, 0, 1)
+    mask = Image.fromarray((lit * 255).astype(np.uint8))
+    core, halo = (np.asarray(mask.filter(ImageFilter.GaussianBlur(r)), float)[..., None] / 255 for r in (0.8, 3.0))
+    grain = np.random.default_rng(3).normal(1.0, 0.07, lit.shape)[..., None]
+    lit = lit[..., None]
+    shine = np.array([0.0, 1.0, 1.0]) * 255
+    cars[:-96, :, :3] = (steel * grain * (1 - lit) + shine * (lit * (0.45 + 0.55 * core) + (1 - lit) * halo * 0.6)).clip(0, 255)
+    # A shadow fades before its cell ends
+    y, x = np.mgrid[:lit.shape[0], :lit.shape[1]] % 96
+    edge = np.clip((np.minimum.reduce([x, y, 95 - x, 95 - y]) - 1) / 16, 0, 1)
+    shadow = cars[:-96, :, :3].max(axis=2) < 26
+    cars[:-96, :, 3] *= np.where(shadow & (cars[:-96, :, 3] < 235), edge, 1.0)
+    out = Image.fromarray(cars.astype(np.uint8))
+    out.paste(beast.resize((192, 96), Image.LANCZOS), (96, out.height - 96))
+    return out
+
+
 def main(places: Path, vehicles: Path, world: Path) -> None:
     rng = np.random.default_rng(8)
     (OUT / "places").mkdir(parents=True, exist_ok=True)
@@ -120,14 +141,11 @@ def main(places: Path, vehicles: Path, world: Path) -> None:
     Image.open(places / "rocks.png").convert("RGBA").save(OUT / "rocks.webp", quality=92, method=6)
     sheet(cut_out(places))
     Image.open(places / "sky.png").convert("RGB").resize((1536, 658), Image.LANCZOS).save(OUT / "sky.webp", quality=90, method=6)
-    cars = np.asarray(Image.open(vehicles).convert("RGBA"), float)
-    cars[:288, :, :3] *= 0.72  # battle-worn, not showroom
-    Image.fromarray(cars.astype(np.uint8)).save(OUT / "vehicles.webp", quality=92, method=6)
-    Image.fromarray((noise(256, 3, 6, rng) * 255).astype(np.uint8)).save(OUT / "mist.webp", quality=92, method=6)
     beast = np.asarray(Image.open(places / "swarm.png").convert("RGB"), float)  # it came on white
     clear = np.clip((beast.min(axis=2) - 150) / 90, 0, 1)
     beast = np.dstack([beast * (1 - clear[..., None] * 0.6), (1 - clear) * 255]).clip(0, 255).astype(np.uint8)
-    Image.fromarray(beast[205:770, 0:1024]).resize((192, 96), Image.LANCZOS).save(OUT / "swarm.webp", quality=92, method=6)
+    armies(Image.open(vehicles), Image.fromarray(beast[205:770, 0:1024])).save(OUT / "vehicles.webp", quality=94, method=6)
+    Image.fromarray((noise(256, 3, 6, rng) * 255).astype(np.uint8)).save(OUT / "mist.webp", quality=92, method=6)
     from_orbit(Image.open(world).convert("RGB"), rng).save(OUT / "world.webp", quality=88, method=6)
 
 

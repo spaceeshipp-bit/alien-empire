@@ -12,15 +12,66 @@
    "prompt": "Realistic painted portrait of a military strategy game unit, isolated on a fully transparent background: a squad of four heavy infantry soldiers standing close together, seen from the front at a slight angle from above, cropped at the thighs, one large in front and three behind him. Take only the idea from the first picture: a round smooth helmet with one wide glowing cyan visor band across the brow, thick round shoulder guards with a cyan light strip on the side, a backpack with one tall antenna mast tipped with a cyan light. They hold short heavy rifles across the chest. Everything else is realistic: dark weathered gunmetal steel armor with worn edges, scratches and dust, bolts and panel seams, dark fabric at the joints. Materials, metal and light as on the buildings and turrets of the second picture: grim, heavy, cold light from the upper left with a strong pale rim light so the shape stands out on a dark navy screen. The only color is the cyan of the lights. Original design, not from any film or game. No cartoon outlines, no cel shading, no white armor, no ground, no shadow, no text, no frame."
   },
   "bulwark_mech": {
-   "job": "59d06b69-6076-474a-833a-460e6fac378c",
-   "prompt": "Realistic painted portrait of a military strategy game unit, isolated on a fully transparent background: the four-legged armored siege walker of the first picture, alone, filling the frame, seen from the front at a three-quarter angle from slightly above. Keep its machine and silhouette: a wide low hexagonal hull with a sloped glacis, two short heavy cannons on its back, a big shield plate on each side, four thick splayed legs with armored knees and clawed feet. Repaint it as a real war machine: dark weathered gunmetal steel, thick plates with worn bright edges, scratches, soot, dust, bolts, hydraulic pistons and cables at the joints. Materials, metal and light as on the buildings and turrets of the second picture: grim, heavy, cold light from the upper left with a strong pale rim light so the shape stands out on a dark navy screen. The only color is the glowing cyan of a narrow view slit at the front, two lamps on the hull and a strip on each side shield. Original design, not from any film or game. No cartoon outlines, no cel shading, no white armor, no ground, no shadow, no text, no frame."
+   "job": "757102ab-cacd-46ba-8f8f-2208b87e9739",
+   "from": "bulwark_mech_gate",
+   "prompt": "Edit the machine in the picture so that it reads as a hulking armored war mech and not as a pair of tubes: keep the steel, the light and the painting. The two shields become much wider and lower, like two leaves of a fortress gate that spread outward at the bottom, and between them, in the middle of the picture, a big armored torso and a broad low helmet-like head with one wide blazing cyan slit rise clearly above the shields. The two cannons move outward to the far left and far right shoulders, shorter and square, with angular muzzle brakes around the dark round muzzles, pointing at the viewer. Thick armored knees and heavy clawed feet show below and beside the shields. Each shield keeps one broad blazing cyan bar. Fills the whole square edge to edge, seen from very low. Isolated on a fully transparent background. Very bright pale rim light. The only color is cyan. Original design. No outlines, no cel shading, no ground, no text, no frame."
+  },
+  "bulwark_mech_gate": {
+   "job": "fe3d2e02-14ff-4b87-8785-17fa0e109e19",
+   "used": "only as the reference for bulwark_mech",
+   "from": "bulwark_mech_far",
+   "prompt": "The same siege mech as in the picture, same steel, same realistic painting, same cold light, isolated on a fully transparent background, but far heavier and more brutal, seen exactly from the front and from very low, symmetrical like a fortress gate, filling the whole square edge to edge. Two gigantic slab shields of thick armor stand side by side in front and cover the lower two thirds of the picture, almost touching in the middle, each with one broad tall bar of blazing cyan light and a heavy bright-edged steel frame with big bolts. Above them, close together over the shields, two enormous wide cannon barrels point straight at the viewer: two big perfectly round dark muzzles with thick bright steel rims and a faint cyan glow deep inside, each as wide as a quarter of the picture. Between the muzzles a small low armored head with a cyan slit. Legs hidden behind the shields. Very bright pale rim light along the top and sides. The only color is cyan. Simple bold shape that reads when tiny. Original design. No arms, no thin legs, no outlines, no cel shading, no ground, no smoke, no text, no frame."
+  },
+  "bulwark_mech_far": {
+   "job": "265a84e2-cba7-4b2c-aa2c-85d753c7c32b",
+   "used": "only as the reference for bulwark_mech_gate",
+   "from": "the first bulwark_mech (job 59d06b69-6076-474a-833a-460e6fac378c), and trooper_squad",
+   "prompt": "Realistic painted portrait of a military strategy game unit, isolated on a fully transparent background: a colossal four-legged siege mech, the machine of the first picture rebuilt far heavier and more menacing, seen head-on from very low near the ground, looming over the viewer, cropped tight so that it fills the whole square edge to edge. Two huge slab-like tower shields of thick armor stand in front, left and right, together covering half of the picture, each with one broad glowing cyan vertical bar down its middle. Between and above them a low armored head with one wide glowing cyan slit. Over the shoulders two massive short cannons point straight at the viewer, their big round dark muzzles clearly visible side by side at the top. Thick stubby legs like pillars, mostly hidden behind the shields. Paint, steel and light exactly as on the soldiers of the second picture: dark weathered gunmetal, bright worn edges, scratches, bolts, strong cold light from the upper left, very bright pale rim light along the top and the sides. The only color is the glowing cyan. Simple bold shape that reads when tiny. Original design, not from any film or game. No thin legs, no outlines, no cel shading, no ground, no smoke, no text, no frame."
+  },
+  "breacher_titan": {
+   "job": "66d57139-c9a8-42c1-b768-28f1c2211a32",
+   "from": "breacher_titan_far",
+   "prompt": "The same drilling war machine as in the picture, same steel, same realistic painting, same cold light, isolated on a fully transparent background, but gigantic, brutal and terrifying, seen exactly from the front and from the ground, towering over the viewer, wider and higher than the square so that it is cut off at the left, right and bottom edges. One colossal drill head points straight at the viewer and fills the middle half of the picture: a round spiral of jagged black steel teeth, ring inside ring, and between the rings burns blazing cyan light from inside like a furnace mouth. Around it a thick armored collar. Above it a sloped wall of layered armor plates with two narrow angry cyan slits and tall steel ram spikes rising at both top corners. Left and right of the drill massive dark tank tracks with heavy cleats seen from the front. The only color is cyan. Very bright pale rim light along the top edges. Simple bold shape that reads when tiny. Original design. No claws, no arms, no outlines, no cel shading, not cute, no ground, no smoke, no text, no frame."
+  },
+  "hornet_gunship": {
+   "job": "6b3c6ac3-5284-4fe2-a629-00e91fcc9225",
+   "from": "hornet_gunship_far",
+   "prompt": "The same gunship as in the picture, same steel, same realistic painting, same cold light, isolated on a fully transparent background, but banked steeply and much closer, diving at the viewer along the diagonal, filling the whole square from corner to corner. One huge round ducted fan at the upper left and one huge round ducted fan at the lower right, each almost half of the picture wide, seen wide open: thick armored steel rings whose inner side is a broad complete circle of blazing cyan light, dark blades inside. Between them, crossing from the upper right to the lower left, the stout armored wasp-like fuselage with a sharp nose at the lower left, a dark slanted cockpit with a cyan strip, a heavy twin gun under the nose and a forked tail at the upper right. The only color is cyan. Very bright pale rim light. Simple bold shape that reads when tiny. Original design. No outlines, no cel shading, no motion blur, no ground, no smoke, no text, no frame."
+  },
+  "aegis_walker": {
+   "job": "9bc3d3fe-9d51-4aa5-a8eb-be0d7c122096",
+   "from": "its own unit from docs/art/concept/raid_units.jpg, and trooper_squad",
+   "prompt": "Realistic painted portrait of a military strategy game unit, isolated on a fully transparent background: the upright two-legged shield walker from the first picture, alone, its upper body only, cropped at the hips and filling the whole square, seen from the front and slightly below. Its whole chest is one huge round shield generator: a big circular lens of blazing cyan light, a third of the picture wide, set in heavy concentric steel rings with thick bolts. No head: only a low armored collar above the ring. On each side a tall upright gun pod with two barrels pointing up like towers, so that the outline is a wide letter U with a bright disk in the middle. Paint, steel and light exactly as on the soldiers of the second picture: dark weathered gunmetal, bright worn edges, scratches, bolts, strong cold light from the upper left, bright pale rim light. The only color is the glowing cyan. No dome around it. Simple bold shape that reads when tiny. Original design, not from any film or game. No outlines, no cel shading, no ground, no smoke, no text, no frame."
+  },
+  "breacher_titan_far": {
+   "job": "e190c0ba-68fd-4115-9365-40a5370a87c5",
+   "from": "its own unit from docs/art/concept/raid_units.jpg, and trooper_squad",
+   "prompt": "Realistic painted portrait of a military strategy game unit, isolated on a fully transparent background: the gigantic tracked drilling war machine from the first picture, the largest and most threatening of its army, seen head-on from very low near the ground, bursting out of the square on all sides. One enormous spiral steel drill cone with jagged cutting edges points straight at the viewer and fills the middle of the picture, and in the deep grooves of its spiral burns bright cyan light. Behind it a mountain of armor plates with a wide furnace grille of glowing cyan bars on each side of the drill. Two huge steel crusher claws reach forward and up on the left and the right like horns. Massive tank tracks below. Paint, steel and light exactly as on the soldiers of the second picture: dark weathered gunmetal, bright worn edges, scratches, soot, bolts, strong cold light from the upper left, bright pale rim light. The only color is the glowing cyan. Simple bold shape that reads when tiny. Original design, not from any film or game. No outlines, no cel shading, no white armor, no ground, no smoke, no text, no frame.",
+   "used": "only as the reference for breacher_titan"
+  },
+  "ghost_infiltrator": {
+   "job": "30a9b15f-0af5-4675-836c-48878b95f0b4",
+   "from": "its own unit from docs/art/concept/raid_units.jpg, and trooper_squad",
+   "prompt": "Realistic painted portrait of a military strategy game unit, isolated on a fully transparent background: one lone infiltrator, a huge close-up of the head and neck only, seen three-quarter from the front, filling the whole square. A deep dark hooded cowl of layered matte armor plates over a smooth faceless steel mask with no mouth; one tall narrow vertical slit of blazing cyan light runs down the mask where the face would be. The left half of the picture is solid and sharp. The right half of the hood and mask is breaking apart into many square fragments and thin horizontal slices of glowing cyan light that drift away to the right, with empty gaps between them, so that half of the face is dissolving. Paint, steel and light exactly as on the soldiers of the second picture: dark weathered gunmetal, bright worn edges, scratches, strong cold light from the upper left, bright pale rim light along the hood. The only color is the glowing cyan. Simple bold shape that reads when tiny. Original design, not from any film or game. No horizontal visor, no weapon, no outlines, no cel shading, no ground, no smoke, no text, no frame."
+  },
+  "hornet_gunship_far": {
+   "job": "acd3f4c0-4158-4351-85b4-70484d521ee7",
+   "from": "its own unit from docs/art/concept/raid_units.jpg, and trooper_squad",
+   "prompt": "Realistic painted portrait of a military strategy game unit, isolated on a fully transparent background: the gunship from the first picture, alone in flight, banking toward the viewer, seen from the front and slightly above, filling the whole square from edge to edge. Two very large round ducted fans, one on the left and one on the right, are the biggest shapes: each is a thick armored steel ring whose inner edge is a broad band of blazing cyan light, with dark blades inside, tilted so that both circles are seen wide open. Between them a narrow wasp-like armored fuselage with a sharp nose, a small dark slanted cockpit with a cyan strip, and a heavy twin gun under the nose. A short forked tail behind. Paint, steel and light exactly as on the soldiers of the second picture: dark weathered gunmetal, bright worn edges, scratches, bolts, strong cold light from the upper left, bright pale rim light. The only color is the glowing cyan. Simple bold shape that reads when tiny. Original design, not from any film or game. No outlines, no cel shading, no white paint, no motion blur, no ground, no smoke, no text, no frame.",
+   "used": "only as the reference for hornet_gunship"
   }
  },
  "not_used": {
-  "model": "Nano Banana 3, the same two first prompts: outlined and more like a cartoon",
-  "jobs": [
-   "95f14e30-40ea-4278-aef3-c1d08298d870",
-   "24ba654e-12a7-4273-aca6-be1191465426"
-  ]
+  "nano_banana": {
+   "model": "Nano Banana 3, the same two first prompts: outlined and more like a cartoon",
+   "jobs": [
+    "95f14e30-40ea-4278-aef3-c1d08298d870",
+    "24ba654e-12a7-4273-aca6-be1191465426"
+   ]
+  },
+  "bulwark_mech": {
+   "job": "3dc93c3a-91f9-4bea-b1b9-f49666631fd4",
+   "why": "four-legged, its lights too small at 45 px"
+  }
  }
 }

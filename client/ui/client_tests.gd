@@ -23,6 +23,7 @@ const LandPlan := preload("res://game/region/land_plan.gd")
 const LandForm := preload("res://game/region/land_form.gd")
 const RegionView := preload("res://game/region/region_view.gd")
 const Roads := preload("res://empire/roads.gd")
+const Columns := preload("res://game/region/columns.gd")
 const BattleShow := preload("res://game/world/battle_show.gd")
 const MarchLines := preload("res://game/world/march_lines.gd")
 const Empire := preload("res://empire/empire.gd")
@@ -901,6 +902,9 @@ static func _many_threats_at_once(host: Node, expect: Callable) -> void:
 		hud.point_to(spots)
 		expect.call(hud._places.size(), count, "%d arrows" % count)
 		expect.call(count > 3 or hud._places[0].distance_to(hud._places[1]) > 50.0 and hud._places[1].distance_to(hud._places[2]) > 50.0 and hud._places[0].distance_to(hud._places[2]) > 50.0, true, "a few arrows don't cover each other")
+	var below := Vector2(hud.size.x / 2.0 + 4.0, hud.size.y + 600.0)
+	hud.point_to([[Vector2.ZERO, below, Color.WHITE, "home", ""], [Vector2.ZERO, below, Color.WHITE, "home", ""]])
+	expect.call([hud._places.size(), is_equal_approx(hud._places[0].y, hud._places[1].y)], [2, true], "two arrows the same way stand side by side, not over what you look at")
 	hud.free()
 
 
@@ -930,6 +934,8 @@ static func _a_far_bigger_world(expect: Callable) -> void:
 static func _a_fight_replayed(host: Node, expect: Callable) -> void:
 	var sides: Dictionary = {"you": {"trooper_squad": {"sent": 20, "lost": 7}, "bulwark_mech": {"sent": 1, "lost": 0}},
 		"them": {"swarmer": {"sent": 30, "lost": 30}, "hive_carrier": {"sent": 1, "lost": 1}}}
+	expect.call(Columns.machines({"trooper_squad": 60, "bulwark_mech": 30, "breacher_titan": 1}, 6, false), [2, 1, 1, 0, 0, 0], "a machine for each kind that marches, the heaviest first")
+	expect.call([Columns.machines({}, 4, false), Columns.machines({"trooper_squad": 9}, 4, true)], [[0], [0, 6, 0, 6]], "carriers for an army nobody has seen, and haulers with whoever gathers")
 	expect.call(BattleShow.pictures_of(sides["you"]), {"trooper_squad": 6, "bulwark_mech": 1}, "pictures by numbers, one at least")
 	var show := BattleShow.new()
 	host.add_child(show)

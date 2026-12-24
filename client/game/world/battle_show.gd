@@ -4,7 +4,7 @@ extends Node2D
 ## settled the fight before this starts, and everything that counts here is read from the
 ## report: who was there, who fell and who won. Only the shots in between are for show.
 ## It keeps its size on the screen, and lives only as long as it plays.
-## The look is a first pass; the timing and the counting are what's meant to last.
+## The machines are those that march on the map (columns.gd).
 
 signal finished
 
@@ -13,14 +13,17 @@ const Palette := preload("res://art/palette.gd")
 const Detail := preload("res://game/detail.gd")
 const S := preload("res://game/strings.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
+const Columns := preload("res://game/region/columns.gd")
+const Land := preload("res://game/region/land.gd")
 const Rank := preload("res://game/base/rank.gd")
 
 const FIGHT_S := 4.2
 const MARK_S := 3.0  # how long the result stays
 const FADE_S := 0.4
 const MOST := 7  # pictures a side, however big the army
-const PICTURE := 42.0
-const APART := 104.0  # between the two armies, in pixels
+const PICTURE := 74.0  # with the room around a machine
+const BEAST := -1  # an alien
+const APART := 134.0  # between the two armies, in pixels
 const SHOT_S := 0.16
 ## Where the losses fall in the fight: none at first, the last just before the end.
 const LOSSES := Vector2(0.14, 0.94)
@@ -29,6 +32,7 @@ var report: Dictionary = {}
 var _time: float = 0.0
 var _sides: Array = []  # [yours, theirs]: {"color", "whose", "sent", "lost", "at", "pictures"}
 var _layers: Array = []  # a layer for each side's pictures, as each has its own livery
+var _sheet: Texture2D = load(Land.DIR + "vehicles.webp")
 var _over := Node2D.new()
 var _shots: Array = []  # [from, to, color, born]
 var _bursts: Array = []  # [at, color, born, on a shield]
@@ -46,10 +50,12 @@ func play(new_report: Dictionary, heading: Vector2, them: String, unit_ids: Pack
 	for key: String in ["you", "them"]:
 		var attacks: bool = (key == "you") == bool(report["attacking"])
 		var whose: String = WorldArt.YOURS if key == "you" else them
-		var side: Dictionary = _side(report["sides"][key], whose, -way * (APART if attacks else 8.0), way.orthogonal(), unit_ids)
+		var side: Dictionary = _side(report["sides"][key], whose, -way * (APART if attacks else 4.0), way.orthogonal(), unit_ids)
 		_sides.append(side)
 		var layer := Node2D.new()
-		layer.material = WorldArt.material(whose)
+		layer.material = Columns.lamps()  # each side's lamps are tinted as they're drawn
+		layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		side["ahead"] = way * (1.0 if attacks else -1.0)
 		layer.draw.connect(_draw_army.bind(layer, side))
 		add_child(layer)
 		_layers.append(layer)
@@ -84,16 +90,17 @@ func _side(rows: Dictionary, whose: String, middle: Vector2, across: Vector2, un
 	var ahead: Vector2 = across.orthogonal()
 	var n: int = 0
 	for id: String in shares:
-		var texture: Texture2D = Art.unit(id) if unit_ids.has(id) else Art.tower_head(id) if ResourceLoader.exists("res://art/towers/%s.svg" % id) else Art.alien(id)
+		var kind: int = Columns.ROWS.get(id, 0) if unit_ids.has(id) else Columns.ROWS["turret"] if ResourceLoader.exists("res://art/towers/%s.svg" % id) else BEAST
 		# As many pictures fall as the share that fell, but the last stands while anyone does.
 		var lost: int = int(rows[id]["lost"])
 		var sent: int = int(rows[id]["sent"])
 		var fall: int = shares[id] if lost >= sent else mini(shares[id] - 1, roundi(float(shares[id]) * lost / sent))
 		for i: int in shares[id]:
 			var row: int = n % 2
-			out["pictures"].append({"texture": texture, "fell": false, "falls_at": (i + _rng.randf_range(0.4, 1.0)) / fall if i < fall else INF,
-				"at": middle + across * ((n / 2) - (total - 1) / 4.0) * 36.0 + across * row * 16.0 + ahead * (row - 0.5) * 30.0})
+			out["pictures"].append({"kind": kind, "size": Art.alien_scale(id) if kind == BEAST else 1.0, "fell": false, "falls_at": (i + _rng.randf_range(0.4, 1.0)) / fall if i < fall else INF,
+				"at": middle + across * ((n / 2) - (total - 1) / 4.0) * 50.0 + across * (row - 0.5) * 25.0 + ahead * (row - 0.5) * 50.0})
 			n += 1
+	out["pictures"].sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"].y < b["at"].y)  # the near ones in front
 	return out
 
 
@@ -164,8 +171,12 @@ func _draw_army(layer: Node2D, side: Dictionary) -> void:
 	var come: float = 1.0 - pow(1.0 - clampf(_time / 0.35, 0.0, 1.0), 3.0)
 	for one: Dictionary in _standing(side):
 		var at: Vector2 = side["at"].lerp(one["at"], come)
-		layer.draw_circle(at + Vector2(2, 5), PICTURE * 0.4, Color(0, 0, 0, 0.35))
-		layer.draw_texture_rect(one["texture"], Rect2(at - Vector2.ONE * PICTURE / 2.0, Vector2.ONE * PICTURE), false, Color(1, 1, 1, come))
+		if one["kind"] == BEAST:
+			Columns.draw_glow(layer, _sheet, at, PICTURE * 0.8, WorldArt.LIGHTS[WorldArt.CHORUS], 0.35 * come)
+			Columns.draw_beast(layer, _sheet, at, PICTURE * clampf(one["size"], 0.8, 1.5), side["ahead"].x >= 0.0, Color(1.5, 1.4, 1.7, come))
+		else:
+			Columns.draw_glow(layer, _sheet, at, PICTURE * 0.8, WorldArt.LIGHTS[side["whose"]], 0.4 * come)
+			Columns.draw_machine(layer, _sheet, at, PICTURE, one["kind"], Columns.turn_of(side["ahead"]), WorldArt.LIGHTS[side["whose"]], come)
 
 
 func _draw_over() -> void:
@@ -191,14 +202,33 @@ func _draw_over() -> void:
 
 ## What its plate covers, for others to stay clear of.
 func plate() -> Rect2:
-	var top: float = minf(minf(_sides[0]["at"].y, _sides[1]["at"].y), -40.0) - 48.0
+	var top: float = _top()
 	var tall: float = 74.0 if int(report.get("honors", 0)) == 0 else 100.0
 	return Rect2(position + Vector2(-125, top - tall) * scale, Vector2(250, tall) * scale)
 
 
-## A dark plate over the higher of the two armies.
+## Above whoever stands highest.
+func _top() -> float:
+	var top: float = -40.0
+	for side: Dictionary in _sides:
+		for one: Dictionary in side["pictures"]:
+			top = minf(top, one["at"].y)
+	return top - 34.0
+
+
+## The ground the armies stand on.
+func field() -> Rect2:
+	var out := Rect2(_sides[0]["at"], Vector2.ZERO)
+	for side: Dictionary in _sides:
+		for one: Dictionary in side["pictures"]:
+			out = out.expand(one["at"])
+	out = out.grow(PICTURE * 0.4)
+	return Rect2(position + out.position * scale, out.size * scale)
+
+
+## A dark plate over both armies.
 func _plate(wide: float, tall: float, edge: Color) -> Rect2:
-	var top: float = minf(minf(_sides[0]["at"].y, _sides[1]["at"].y), -40.0) - 48.0
+	var top: float = _top()
 	var frame := Rect2(-wide / 2.0, top - tall, wide, tall)
 	_over.draw_rect(frame, Color(0.03, 0.05, 0.1, 0.94))
 	_over.draw_rect(frame, edge, false, 2.0)

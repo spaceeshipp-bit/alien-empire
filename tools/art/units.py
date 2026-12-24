@@ -14,9 +14,12 @@ from PIL import Image, ImageFilter
 
 OUT = Path(__file__).resolve().parents[2] / "client/art/portraits"
 SIDE = 320
-## How much of a machine's width is shown, and how far down: people are shown from the chest up.
-FRAMES = {"trooper_squad": (0.04, 0.0, 0.96, 0.86)}
-MARGIN = 0.05
+## What part of a picture is shown, where it runs out of the frame. The others stand whole in it.
+FRAMES = {"trooper_squad": (0.04, 0.0, 0.96, 0.86), "bulwark_mech": (0.05, 0.0, 0.95, 0.88), "breacher_titan": (0.03, 0.0, 0.97, 1.0)}
+## The same small, on one sheet for the signs of the map's armies (client/game/region/marks.gd), in this order.
+BADGES = ["trooper_squad", "aegis_walker", "bulwark_mech", "breacher_titan", "ghost_infiltrator", "hornet_gunship"]
+BADGE, ROOM = 72, 4
+MARGIN = 0.03
 
 
 def lift(picture: Image.Image) -> Image.Image:
@@ -57,16 +60,26 @@ def plate() -> Image.Image:
     rng = np.random.default_rng(3)
     drift = sum(np.asarray(Image.fromarray(rng.random((n, n)).astype(np.float32)).resize((SIDE, SIDE), Image.BICUBIC)) / n for n in (4, 8, 16)) / 0.4375
     glow = glow * (0.75 + 0.5 * drift)
-    color = np.array([0.055, 0.075, 0.115]) + glow[..., None] * np.array([0.21, 0.27, 0.36])
+    color = np.array([0.035, 0.05, 0.08]) + glow[..., None] * np.array([0.14, 0.19, 0.27])
     color += np.clip(y - 0.62, 0, 1)[..., None] * np.array([0.16, 0.11, 0.06])
     return Image.fromarray((np.clip(color, 0, 1) * 255).astype(np.uint8))
 
 
+def badges(back: Image.Image) -> Image.Image:
+    out = Image.new("RGBA", ((BADGE + ROOM * 2) * len(BADGES), BADGE + ROOM * 2))
+    for i, unit in enumerate(BADGES):
+        one = Image.alpha_composite(back.convert("RGBA"), Image.open(OUT / (unit + ".webp")).convert("RGBA")).crop((14, 14, SIDE - 14, SIDE - 14))
+        out.paste(one.resize((BADGE, BADGE), Image.LANCZOS), ((BADGE + ROOM * 2) * i + ROOM, ROOM))
+    return out
+
+
 def main(folder: Path) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    plate().save(OUT / "plate.webp", quality=88)
+    back = plate()
+    back.save(OUT / "plate.webp", quality=88)
     for file in sorted(folder.glob("*.png")):
         portrait(file.stem, Image.open(file)).save(OUT / (file.stem + ".webp"), quality=90, method=6)
+    badges(back).save(OUT / "badges.webp", quality=92, method=6)
 
 
 if __name__ == "__main__":
