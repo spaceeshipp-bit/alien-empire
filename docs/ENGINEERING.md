@@ -79,6 +79,6 @@ For the Godot tests:
 2. Download the `sim-native-linux` artifact from the green CI run of the commit you're testing, and check its digest.
 3. Unpack it into `sim/bin/`, then run `python3 tools/sync_sim.py`.
 4. Import both projects (`godot --headless --path worker --import`, and the same for `client`).
-5. Run `godot --headless --path worker --script res://cli/run_tests.gd` and `godot --headless --path client -- --run-tests-and-quit`. Each must print `RESULT: PASS` and exit with 0. The client's exit code also covers the Plugin Lab build.
+5. Run `godot --headless --path worker --script res://cli/run_tests.gd` and `godot --headless --path client -- --run-tests-and-quit`. Each must print `RESULT: PASS` and exit with 0. The client's exit code also covers the Plugin Lab build. The client's tests start a different world each time and print its seed; `--world-seed=N` runs that one again, and `godot --headless --path client -s "$PWD/tools/map_sweep.gd" -- from=1 count=300` checks the map in many worlds.
 
 Importing the client makes the Play Games addon rewrite `client/project.godot`'s autoload, so revert that file afterwards (D-025).

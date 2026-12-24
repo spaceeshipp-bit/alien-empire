@@ -27,7 +27,7 @@ func build() -> void:
 		add_child(card)
 		var row: HBoxContainer = Look.row(14)
 		card.add_child(row)
-		row.add_child(UnitPicture.make(unit, 72))
+		row.add_child(UnitPortrait.make(unit, 72))
 		var box: VBoxContainer = Look.column(4)
 		row.add_child(box)
 		box.add_child(Look.label(S.t("unit." + unit), 23))

@@ -3,7 +3,7 @@ extends Node2D
 ## solid with chevrons, a scout dots, gatherers short dashes, a camp dash and dot, an ambush dashes
 ## with chevrons, a reinforcement two
 ## lines, whoever comes home faint dashes. Color says whose. An attack on you is wide, red and
-## pulsing. A bridge someone else holds is barred.
+## pulsing. A bridge held against you is barred: a crossed barrier over the road at both ends.
 
 const Lens := preload("res://game/region/lens.gd")
 const Ink := preload("res://game/region/ink.gd")
@@ -17,7 +17,7 @@ const FLOW := 26.0  # pixels a second
 var lens: Lens
 var armies: Array = []
 var chosen: Variant = null
-var bars: Array = []  # held bridges: [middle, direction, side]
+var bars: Array = []  # bridges held against you: [middle, direction, side]
 var _ink := Ink.new()
 
 
@@ -26,12 +26,7 @@ func _draw() -> void:
 	var window: Rect2 = get_viewport_rect().grow(40.0)
 	var seen: Rect2 = lens.seen(get_viewport_rect().size).grow(300.0)
 	for bar: Array in bars:
-		if lens.nearness(bar[0]) < 0.25:
-			continue
-		for end: float in [-1.0, 1.0]:
-			var at: Vector2 = bar[0] + bar[1] * end * 330.0
-			var side: Vector2 = (bar[1] as Vector2).orthogonal() * 92.0
-			_ink.line(lens.to_screen(at - side), lens.to_screen(at + side), 4.0, Color(Marks.SIDES[bar[2]], 0.9))
+		_barrier(bar[0], bar[1], bar[2], lens.nearness(bar[0]))
 	for army: Dictionary in armies:
 		if army.get("hidden", false) or army["busy"]:
 			continue
@@ -60,6 +55,32 @@ func _draw() -> void:
 			gone += before.distance_to(here)
 			before = here
 	_ink.flush(self)
+
+
+## At both ends of a bridge held against you.
+func _barrier(middle: Vector2, way: Vector2, whose: String, near: float) -> void:
+	var clear: float = smoothstep(0.1, 0.18, near)
+	if clear <= 0.0:
+		return
+	var color := Color(Marks.SIDES[whose], clear)
+	var dark := Color(Marks.INK, 0.9 * clear)
+	var wide: float = clampf(6.5 * near, 2.5, 4.5)
+	var size: float = clampf(30.0 * near, 9.0, 19.0)  # of the cross and the posts, in pixels
+	for end: float in [-1.0, 1.0]:
+		var side: Vector2 = way.orthogonal() * 120.0
+		var a: Vector2 = lens.to_screen(middle + way * end * 330.0 - side)
+		var b: Vector2 = lens.to_screen(middle + way * end * 330.0 + side)
+		for post: Vector2 in [a, b]:
+			_ink.line(post + Vector2(0, 3), post - Vector2(0, size + 2), wide + 4.0, dark)
+			_ink.line(post + Vector2(0, 1), post - Vector2(0, size), wide, color)
+		var up := Vector2(0, -size * 0.6)
+		_ink.line(a + up, b + up, wide + 4.0, dark)
+		_ink.line(a + up, b + up, wide, color)
+		var at: Vector2 = (a + b) / 2.0 + up
+		for pass_: Array in [[wide + 5.0, dark, 2.0], [wide, color, 0.0]]:
+			var arm: float = size + float(pass_[2])
+			_ink.line(at - Vector2(arm, arm), at + Vector2(arm, arm), pass_[0], pass_[1])
+			_ink.line(at + Vector2(-arm, arm), at + Vector2(arm, -arm), pass_[0], pass_[1])
 
 
 ## A short bit of a line. gone: its length up to here.

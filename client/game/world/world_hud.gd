@@ -11,6 +11,7 @@ signal army_changed(army: Dictionary)
 signal recall_chosen(march_id: Variant)
 signal march_chosen(march_id: Variant)
 signal spot_chosen(map_px: Vector2)
+signal camp_chosen(site_id: String)
 signal home_chosen
 signal base_chosen
 signal rift_chosen
@@ -18,7 +19,7 @@ signal card_closed
 
 const RaidLog := preload("res://game/raid_log.gd")
 const Matchups := preload("res://game/matchups.gd")
-const UnitPicture := preload("res://game/unit_picture.gd")
+const UnitPortrait := preload("res://game/unit_portrait.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
 const WorldText := preload("res://game/world/world_text.gd")
 const Clock := preload("res://game/world/clock.gd")
@@ -47,6 +48,8 @@ var _limit: int = 0
 var _supply: Label
 var _bar: Control
 var _facts: Label
+var _detour: Button
+var _detour_to: String = ""
 var _risks: VBoxContainer
 var _risks_shown: Array = []
 var _matchup: HBoxContainer
@@ -432,8 +435,7 @@ func _army_chips(there: Dictionary, whose: String) -> Control:
 			var chip := HBoxContainer.new()
 			chip.mouse_filter = Control.MOUSE_FILTER_STOP
 			LongPress.attach(chip, func() -> void: unit_info_pressed.emit(id))
-			var picture: Control = UnitPicture.make(id, 46)
-			picture.material = WorldArt.material(whose)
+			var picture: Control = UnitPortrait.make(id, 46, whose)
 			chip.add_child(picture)
 			chip.add_child(_label("×%d" % int(there[id]), 22))
 			row.add_child(chip)
@@ -518,6 +520,17 @@ func show_army(order: String, target_name: String, troops: Dictionary, last: Dic
 	column.add_child(_matchup)
 	_facts = _label("", 22)
 	column.add_child(_facts)
+	_detour = _button("", func() -> void: camp_chosen.emit(_detour_to), Palette.RIVAL)
+	_detour.name = "detour"
+	_detour.icon = WorldArt.icon("danger")
+	_detour.custom_minimum_size = Vector2(0, 56)
+	_detour.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_detour.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detour.add_theme_font_size_override("font_size", 21)
+	_detour.add_theme_constant_override("icon_max_width", 24)
+	_detour.visible = false
+	_compact(_detour)
+	column.add_child(_detour)
 	_risks = VBoxContainer.new()
 	_risks.add_theme_constant_override("separation", 4)
 	column.add_child(_risks)
@@ -572,6 +585,16 @@ func show_preview(preview: Dictionary, now: int, reason: String) -> void:
 	_facts.add_theme_color_override("font_color", Palette.RIVAL if used > 0 and not reason.is_empty() else Palette.TEXT)
 	_go.disabled = used == 0 or not reason.is_empty()
 	_go.text = S.t("world.send") if seconds <= 0 or used == 0 else S.t("world.send_in", [Clock.ticking(seconds)])
+
+
+## Whose camp makes the way longer; a tap goes to it. words: "" if the way is open.
+func show_detour(words: String, camp: String) -> void:
+	if _order.is_empty() or _rows.is_empty():
+		return
+	_detour_to = camp
+	_detour.text = words
+	_detour.visible = not words.is_empty()
+	_detour.get_parent().add_theme_constant_override("separation", 10 if words.is_empty() else 6)  # so a full card still clears the frame on the shortest phones
 
 
 ## The next free commander, and after the last one nobody.
@@ -657,7 +680,7 @@ func _unit_row(id: String) -> Control:
 	about.add_theme_constant_override("separation", 10)
 	about.mouse_filter = Control.MOUSE_FILTER_STOP
 	LongPress.attach(about, func() -> void: unit_info_pressed.emit(id))
-	about.add_child(UnitPicture.make(id, ROW))
+	about.add_child(UnitPortrait.make(id, ROW))
 	about.add_child(_icon(Art.icon(config.unit(id).unit_class), 24))
 	var words := VBoxContainer.new()
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -758,12 +781,15 @@ func point_to(spots: Array) -> void:
 		_arrows.queue_redraw()
 
 
-## The nearest place above or below that no arrow has taken and that can be seen. When there are more
-## arrows than room, the last ones share.
+## The nearest place along its edge that no arrow has taken and that can be seen: beside it at the top and
+## the bottom, above or below it at the sides. Never further in, where it would take the taps meant for what
+## you look at. When there are more arrows than room, the last ones share.
 func _free_place(at: Vector2, inside: Rect2) -> Vector2:
-	var toward: float = 1.0 if at.y < inside.get_center().y else -1.0
+	var middle: Vector2 = inside.get_center()
+	var along: Vector2 = Vector2.DOWN if absf(at.x - middle.x) > inside.size.x / 2.0 - ARROW - 24.0 else Vector2.RIGHT
+	var toward: float = 1.0 if (at - middle).dot(along) < 0.0 else -1.0
 	for i in 2 * _places.size() + 13:
-		var here: Vector2 = at + Vector2(0, ARROW * 2.7 * ceilf(i / 2.0) * (toward if i % 2 == 1 else -toward))
+		var here: Vector2 = at + along * ARROW * 2.7 * ceilf(i / 2.0) * (toward if i % 2 == 1 else -toward)
 		if not _crowded(here) and (i == 0 or inside.has_point(here)):
 			return here
 	return at

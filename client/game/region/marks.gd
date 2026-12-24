@@ -8,10 +8,23 @@ const Columns := preload("res://game/region/columns.gd")
 const Ink := preload("res://game/region/ink.gd")
 const Clock := preload("res://game/world/clock.gd")
 const Palette := preload("res://art/palette.gd")
+const WorldArt := preload("res://game/world/world_art.gd")
 
 const SIDES: Dictionary = {"yours": Color(0.45, 0.86, 1.0), "guild": Color(0.42, 0.92, 0.6), "rival": Color(1.0, 0.62, 0.25), "chorus": Color(0.82, 0.55, 1.0), "": Color(0.80, 0.78, 0.74), "gate": Color(1.0, 0.82, 0.42)}
 const INK := Color(0.02, 0.02, 0.035, 0.82)
 const PX := 16
+const FACE := 42.0  # the picture of the unit that leads an army
+## Where each unit is on badges.webp (tools/art/units.py), and how wide a cell is there, with its room.
+const FACES := ["trooper_squad", "aegis_walker", "bulwark_mech", "breacher_titan", "ghost_infiltrator", "hornet_gunship"]
+const CELL := 80.0
+const FACE_SHADER := "shader_type canvas_item;
+varying vec4 tint;
+void vertex() { tint = COLOR; }
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float lit = clamp((min(c.g, c.b) - c.r) * 4.0 - 0.3, 0.0, 1.0);
+	COLOR = vec4(mix(c.rgb * 1.35, tint.rgb * max(c.g, c.b) * 1.2, lit), c.a);
+}"
 const TALL := 23.0
 ## What is named first when there's no room for all.
 const RANK: Dictionary = {"home": 0, "citadel": 1, "camp": 2, "rival": 3, "guild": 3, "gate": 3, "wreck": 2, "nest": 4, "deposit": 5, "rift": 5, "monster": 6}
@@ -29,6 +42,31 @@ static var _widths: Dictionary = {}  # words and size -> pixels
 var _ink := Ink.new()
 var _words: Array = []  # [where, words, size, color]
 var _taken: Array = []
+var _faces: Array = []  # [box, which, lights]
+var _face_layer := Node2D.new()
+var _badges: Texture2D = load("res://art/portraits/badges.webp")
+
+
+func _init() -> void:
+	var lights := ShaderMaterial.new()
+	lights.shader = Shader.new()
+	lights.shader.code = FACE_SHADER
+	_face_layer.material = lights
+	_face_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_face_layer.draw.connect(_draw_faces)
+	add_child(_face_layer)
+
+
+## How high the machine at the head of an army stands over its spot, in pixels.
+func _leads(one: Dictionary) -> float:
+	if one["busy"] or one["swarm"]:
+		return 12.0
+	return Columns.LONG * Columns.SIZES[one["mix"][0]] * Columns.scale_at(lens, one["at"]) * 0.42
+
+
+func _draw_faces() -> void:
+	for one: Array in _faces:
+		_face_layer.draw_texture_rect_region(_badges, one[0], Rect2(CELL * one[1] + 4.0, 4.0, CELL - 8.0, CELL - 8.0), one[2])
 
 
 func _draw() -> void:
@@ -36,6 +74,7 @@ func _draw() -> void:
 	_taken.clear()
 	_taken.append_array(fights)
 	_words.clear()
+	_faces.clear()
 	if places.sites.has(chosen):
 		var site: Dictionary = places.sites[chosen]
 		_ring(site["at"], Places.width(site) * 0.56, SIDES[site["side"]])
@@ -43,6 +82,9 @@ func _draw() -> void:
 		_ring(tile, 84.0, SIDES["yours"])
 	var order: Array = armies.filter(func(one: Dictionary) -> bool: return not one.get("hidden", false))
 	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _urgent(a) > _urgent(b))
+	for one: Dictionary in order:  # no sign covers the machine at the head of a column
+		if not one["busy"] and not one["swarm"]:
+			_taken.append(Rect2(lens.to_screen(one["at"]), Vector2.ZERO).grow(_leads(one) * 0.8))
 	for one: Dictionary in order:  # armies first: their times matter most
 		var spot: Vector2 = one["at"]
 		var at: Vector2 = lens.to_screen(spot)
@@ -53,12 +95,13 @@ func _draw() -> void:
 		if picked:
 			_ring(spot, 90.0, color)
 		var words: String = Clock.ticking(int(one["left"])) if int(one["left"]) > 0 else ""
-		var lift: float = 44.0
+		var high: float = _leads(one)
+		var lift: float = high + FACE / 2.0 + 14.0
 		if one["busy"]:
 			lift = 58.0
-		var box: Rect2 = _plate(at, [Vector2(0, -lift), Vector2(0, -lift - 26), Vector2(52, -lift + 8), Vector2(-52, -lift + 8)], "danger" if one["danger"] else one["side"], color, words + ("  " + one["words"] if picked else ""), one["danger"] or picked)
+		var box: Rect2 = _plate(at, [Vector2(0, -lift), Vector2(0, -lift - 26), Vector2(52, -lift - 4), Vector2(-52, -lift - 4)], "danger" if one["danger"] else one["side"], color, words + ("  " + one["words"] if picked else ""), one["danger"] or picked, 0, String(one.get("leader", "")))
 		if box.has_area():
-			_ink.box(Rect2(at.x - 0.75, box.end.y, 1.5, maxf(0.0, at.y - 12.0 - box.end.y)), Color(color, 0.8))
+			_ink.box(Rect2(at.x - 0.75, box.end.y, 1.5, maxf(0.0, at.y - high - box.end.y)), Color(color, 0.8))
 	var near: Array = places.shown.duplicate()
 	for site: Dictionary in near:  # nothing is written across your own base
 		if site["kind"] == "home":
@@ -88,6 +131,7 @@ func _draw() -> void:
 			_plate(at, [Vector2.ZERO, Vector2(0, 26), Vector2(0, -26)], "guild" if note[3] else "rival", note[2], note[1], false)
 	_name_regions(window)
 	_ink.flush(self)
+	_face_layer.queue_redraw()
 	var font: Font = ThemeDB.fallback_font
 	for one: Array in _words:
 		draw_string(font, one[0], one[1], HORIZONTAL_ALIGNMENT_LEFT, -1, one[2], one[3])
@@ -143,12 +187,15 @@ static func _wide(words: String, px: int) -> float:
 ## One line of text beside its side's sign, over a thin rule in the side's color, at the first of
 ## these places where it covers nothing. Returns where it went, or an empty box. must: it takes the
 ## first place if there is none. foe: 1 for an enemy's place, 2 for a sworn one's; they carry crossed blades.
-func _plate(at: Vector2, ways: Array, side: String, color: Color, words: String, must: bool, foe: int = 0) -> Rect2:
+## leader: the unit whose picture stands before the words, framed in the color of its owner.
+func _plate(at: Vector2, ways: Array, side: String, color: Color, words: String, must: bool, foe: int = 0, leader: String = "") -> Rect2:
 	var wide: float = 24.0 + (_wide(words, PX) + 8.0 if not words.is_empty() else 0.0) + (24.0 if foe > 0 else 0.0)
+	var face: float = FACE - 4.0 if FACES.has(leader) else 0.0
+	wide += face
 	var box := Rect2()
 	for way: Vector2 in ways:
 		var here := Rect2(at + way - Vector2(wide / 2.0 - signf(way.x) * (wide / 2.0 - 24.0), 11), Vector2(wide, TALL))
-		if not _is_taken(here.grow(2.0)):
+		if not _is_taken(here.grow(2.0 if face == 0.0 else 7.0)):
 			box = here
 			break
 	if not box.has_area():
@@ -160,11 +207,16 @@ func _plate(at: Vector2, ways: Array, side: String, color: Color, words: String,
 	_taken.append(box)
 	_ink.box(box, Color(0.22, 0.02, 0.03, 0.9) if side == "danger" else INK)
 	_ink.box(Rect2(box.position + Vector2(0, TALL - 1.5), Vector2(wide, 1.5)), Color(color, 0.95))
-	_sign(box.position + Vector2(13, 11), 6.0, side, color)
+	if face > 0.0:
+		var frame := Rect2(box.position + Vector2(-4.0, (TALL - FACE) / 2.0), Vector2.ONE * FACE)
+		_taken.append(frame)
+		_ink.box(frame, color)
+		_faces.append([frame.grow(-2.0), FACES.find(leader), WorldArt.LIGHTS["rival" if side == "danger" else side]])
+	_sign(box.position + Vector2(13 + face, 11), 6.0, side, color)
 	if foe > 0:
 		_blades(Vector2(box.end.x - 13.0, box.position.y + 11.0), foe > 1)
 	if not words.is_empty():
-		_words.append([box.position + Vector2(25, 11 + PX * 0.36), words, PX, Color(0.93, 0.93, 0.95)])
+		_words.append([box.position + Vector2(25 + face, 11 + PX * 0.36), words, PX, Color(0.93, 0.93, 0.95)])
 	return box
 
 

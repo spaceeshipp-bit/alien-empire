@@ -331,7 +331,7 @@ func _side(name_text: String, stacks: Dictionary, rival: bool) -> void:
 		var row: HBoxContainer = Look.row(12)
 		add_child(row)
 		if S.has("unit." + id):
-			row.add_child(UnitPicture.make(id, 48, "rival" if rival else "yours"))
+			row.add_child(UnitPortrait.make(id, 48, "rival" if rival else "yours"))
 			row.add_child(Look.label(S.t("unit.%s.short" % id), 21))
 		else:
 			if S.has("enemy." + id):
@@ -373,7 +373,7 @@ func _scouted(known: Dictionary) -> void:
 	if (known.get("army", {}) as Dictionary).is_empty():
 		note(S.t("report.nobody"))
 	else:
-		add_child(BuildingPanel.units_strip(known["army"]))
+		add_child(BuildingPanel.units_strip(known["army"], 58.0, BuildingPanel.Art.RIVAL))
 	if known.has("holder"):  # whoever works it goes home with it, and can be met on the way
 		heading(S.t("report.working", [Threats.owner_name(str(known["holder"]))]))
 		if Look.words(known["load"]).is_empty():

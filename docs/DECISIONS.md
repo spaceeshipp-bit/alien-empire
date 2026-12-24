@@ -847,7 +847,8 @@ Provisional numbers. The balance work found that raids on a 4-hour player hardly
 - **One painted place:** the base's ground is modeled in 3D, painted over and shown as eight tiles, instead of repeating textures under each terrace. Walls, bridges and free lots are part of the painting. The cost: moving a lot means painting its frame again (2.5 credits).
 - **The town's slots changed:** the Vehicle Factory, Relay Hall and Warehouse stand in the back row, the Barracks, Hospital and Research Lab in front, so that no spire covers a name. Only places on the screen changed, not rules or saves.
 - **Short names on the ground:** "Extractor" and "Reactor", because three of each stand close together. Panels keep the full names.
-- **Turrets are one picture for now:** how many stand on the walls is true, which kind isn't shown.
+- **Turrets show their kind:** Pulse Turret, Flak Battery, Railgun, Ion Disruptor, Plasma Torch and Sensor Beacon each have a picture. One of each stands in turn from the gate outward, so the first view shows every kind.
+- **The Warehouse's columns** show the resource closest to its limit, not an average: what is full is what gets lost.
 - **The drawn base stays** in the Developer menu, for comparing.
 
 ## Open questions for the owner

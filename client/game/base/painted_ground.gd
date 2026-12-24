@@ -87,10 +87,13 @@ static func pools() -> ShaderMaterial:
 
 
 func _build() -> void:
-	var far := Polygon2D.new()
-	far.color = VOID
-	far.polygon = PackedVector2Array([-BLEED, Vector2(Plan.SIZE.x + BLEED.x, -BLEED.y), Plan.SIZE + BLEED, Vector2(-BLEED.x, Plan.SIZE.y + BLEED.y)])
-	add_child(far)
+	var all := Rect2(-BLEED, Plan.SIZE + BLEED * 2.0)
+	for side: Rect2 in [Rect2(all.position, Vector2(all.size.x, WHOLE.position.y - all.position.y)), Rect2(all.position.x, WHOLE.end.y, all.size.x, all.end.y - WHOLE.end.y),
+			Rect2(all.position, Vector2(WHOLE.position.x - all.position.x, all.size.y)), Rect2(WHOLE.end.x, all.position.y, all.end.x - WHOLE.end.x, all.size.y)]:  # only around the painting: rarely in sight
+		var far := Polygon2D.new()
+		far.color = VOID
+		far.polygon = PackedVector2Array([side.position, Vector2(side.end.x, side.position.y), side.end, Vector2(side.position.x, side.end.y)])
+		add_child(far)
 	for i in 8:  # two across, four down, each reaching a little under the next
 		var tile := Sprite2D.new()
 		tile.texture = art("ground_%d" % i)

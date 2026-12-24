@@ -1,7 +1,7 @@
 extends RefCounted
 ## Leads armies around high rock, in the picture only: the rules know nothing of mesas, and roads clear
 ## their own ground (busy() in region_view.gd). Where a way runs over high ground, the stretch is laid
-## anew between where it comes to the rock and where it leaves it.
+## anew between where it comes to the rock and where it leaves it; and so where it hangs over the depths.
 
 const Plan := preload("res://game/region/land_plan.gd")
 const RoadNet := preload("res://game/region/road_net.gd")
@@ -42,14 +42,15 @@ func _mood(corner: Vector2) -> float:
 func around(path: PackedVector2Array) -> PackedVector2Array:
 	var high := PackedInt32Array()  # the points on rock
 	var box := Rect2()
+	var over: Dictionary = _over(path)
 	for i in range(2, path.size() - 2):
-		if rock(path[i]) >= 0.0:
+		if over.has(i) or rock(path[i]) >= 0.0:
 			box = Rect2(path[i], Vector2.ZERO) if high.is_empty() else box.expand(path[i])
 			high.append(i)
 	if high.is_empty():
 		return path
 	var busy: PackedVector3Array = _busy_in.call(box.grow(AWAY)) if _busy_in.is_valid() else PackedVector3Array()
-	high = PackedInt32Array(Array(high).filter(func(i: int) -> bool: return not _is_clear(path[i], busy)))
+	high = PackedInt32Array(Array(high).filter(func(i: int) -> bool: return not _is_clear(path[i], busy, 0.0 if over.has(i) else 40.0)))
 	var out := PackedVector2Array()
 	var joins := PackedInt32Array()
 	var next: int = 0  # of the path's points, the first that isn't in out
@@ -82,6 +83,21 @@ func around(path: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
+## The points of a way that hang over the depths, as a key each: between two chasms there may be no land left.
+func _over(path: PackedVector2Array) -> Dictionary:
+	var out: Dictionary = {}
+	var torn := PackedVector3Array()
+	var known := Rect2()
+	for i in path.size():
+		var at: Vector2 = path[i]
+		if not known.has_point(at):  # a stretch at a time
+			known = Rect2(at - Vector2.ONE * 700.0, Vector2.ONE * 1400.0)
+			torn = _plan.lines(known.grow(500.0))
+		if _form.inside(at, Plan._edge(at, 500.0, torn)[1] + Plan.HALF + 25.0) < -20.0 and not _plan.on_bridge(at):
+			out[i] = true
+	return out
+
+
 ## Whether nothing of a way hangs over the depths.
 func _on_land(line: PackedVector2Array) -> bool:
 	var box := Rect2(line[0], Vector2.ZERO)
@@ -95,9 +111,9 @@ func _on_land(line: PackedVector2Array) -> bool:
 
 
 ## Whether a place or a road keeps the ground open there.
-static func _is_clear(at: Vector2, busy: PackedVector3Array) -> bool:
+static func _is_clear(at: Vector2, busy: PackedVector3Array, more: float) -> bool:
 	for spot: Vector3 in busy:
-		if Vector2(spot.x, spot.y).distance_squared_to(at) < (spot.z + 40.0) * (spot.z + 40.0):
+		if Vector2(spot.x, spot.y).distance_squared_to(at) < (spot.z + more) * (spot.z + more):
 			return true
 	return false
 
@@ -127,7 +143,8 @@ func _lay(a: Vector2, b: Vector2, busy: PackedVector3Array) -> PackedVector2Arra
 		for y in range(low.y, high.y):
 			for x in range(low.x, high.x):
 				var at: Vector2 = Vector2(origin + Vector2i(x, y)) * GRID
-				far[y * size.x + x] = minf(far[y * size.x + x], at.distance_to(Geometry2D.get_closest_point_to_segment(at, from, to)) + (torn[i].z + torn[i + 1].z) / 2.0)
+				var near_to: Vector2 = Geometry2D.get_closest_point_to_segment(at, from, to)
+				far[y * size.x + x] = minf(far[y * size.x + x], at.distance_to(near_to) + Plan._narrow(near_to, torn[i], torn[i + 1]))
 	for y in size.y:
 		for x in size.x:
 			var at: Vector2 = Vector2(origin + Vector2i(x, y)) * GRID
@@ -153,12 +170,12 @@ func _lay(a: Vector2, b: Vector2, busy: PackedVector3Array) -> PackedVector2Arra
 	for i in range(1, cells.size() - 1):
 		line.append(Vector2(cells[i] + origin) * GRID)
 	line.append(b)
-	for turn in 6:  # the grid's corners go, but none is cut over the depths
+	for turn in 6:  # the grid's corners go, but none is cut over the depths or the rock
 		for odd in 2:
 			for i in range(1 + odd, line.size() - 1, 2):
 				var to: Vector2 = (line[i - 1] + line[i] * 2.0 + line[i + 1]) / 4.0
 				var cell: Vector2i = (Vector2i((to / GRID).round()) - origin).clamp(Vector2i.ZERO, size - Vector2i.ONE)
-				if not open.is_point_solid(cell):
+				if not open.is_point_solid(cell) and open.get_point_weight_scale(cell) <= maxf(4.0, open.get_point_weight_scale((Vector2i((line[i] / GRID).round()) - origin).clamp(Vector2i.ZERO, size - Vector2i.ONE))):
 					line[i] = to
 	return line if _on_land(line) else PackedVector2Array()
 

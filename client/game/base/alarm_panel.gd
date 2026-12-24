@@ -80,7 +80,7 @@ func _threat(t: Dictionary) -> void:
 	if army.is_empty():
 		note(S.t("alarm.unknown" if t["kind"] == "home" else "alarm.unknown_away"), Palette.MUTED, box)
 	else:
-		box.add_child(BuildingPanel.units_strip(army, 50))
+		box.add_child(BuildingPanel.units_strip(army, 50, BuildingPanel.Art.RIVAL))
 	if gone:
 		note(S.t("threat.gone"), Palette.MUTED, box)
 	else:

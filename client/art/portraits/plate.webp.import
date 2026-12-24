@@ -2,22 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://df3jdwt3vmj8n"
-path.s3tc="res://.godot/imported/swarm.webp-8c2fe9779c82173dfb37436034af65f2.s3tc.ctex"
-path.etc2="res://.godot/imported/swarm.webp-8c2fe9779c82173dfb37436034af65f2.etc2.ctex"
+uid="uid://b7layr5cxr6nk"
+path="res://.godot/imported/plate.webp-5122c45e3689e5e9de0a64bc3bcb1a91.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/region/swarm.webp"
-dest_files=["res://.godot/imported/swarm.webp-8c2fe9779c82173dfb37436034af65f2.s3tc.ctex", "res://.godot/imported/swarm.webp-8c2fe9779c82173dfb37436034af65f2.etc2.ctex"]
+source_file="res://art/portraits/plate.webp"
+dest_files=["res://.godot/imported/plate.webp-5122c45e3689e5e9de0a64bc3bcb1a91.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -19,6 +19,8 @@ const COLONY_SCALE := 1.12
 const COLONY_REACH := [62.0, 84.0, 100.0, 118.0]  # half their width as drawn, in pixels at zoom 1
 const SITE_SCALE := {"camp": 0.95, "nest": 1.0, "deposit": 0.95, "rift": 1.05, "monster": 1.0}
 const BIG_NEST := 6
+## The lights of units and armies: stronger than the signs' colors, and the guild's greener, as steel around them mutes all three.
+const LIGHTS := {"yours": Color(0.36, 0.92, 1.0), "guild": Color(0.26, 0.98, 0.42), "rival": Color(1.0, 0.56, 0.08), "chorus": Color(0.75, 0.4, 1.0)}
 
 ## Turns the cyan of what's yours into the guild's teal green, and its pale plating with it.
 const GUILD_SHADER := "shader_type canvas_item;

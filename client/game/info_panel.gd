@@ -9,7 +9,7 @@ const Palette := preload("res://art/palette.gd")
 const Art := preload("res://game/art.gd")
 const S := preload("res://game/strings.gd")
 const Matchups := preload("res://game/matchups.gd")
-const UnitPicture := preload("res://game/unit_picture.gd")
+const UnitPortrait := preload("res://game/unit_portrait.gd")
 const SimConfig := preload("res://sim/core/sim_config.gd")
 
 const WIDTH := 640.0
@@ -93,7 +93,7 @@ func show_wave(config: SimConfig, wave: int, aliens: Array, tower_ids: Array) ->
 func show_unit(config: SimConfig, id: String, tower_ids: Array) -> void:
 	_begin()
 	var title: Control = _title(S.t("unit." + id))
-	var picture: Control = UnitPicture.make(id, 84)
+	var picture: Control = UnitPortrait.make(id, 84)
 	title.add_child(picture)
 	title.move_child(picture, 0)
 	_box.add_child(title)
@@ -122,7 +122,7 @@ func show_unit(config: SimConfig, id: String, tower_ids: Array) -> void:
 func _unit_chip(id: String) -> Control:
 	var chip: Control = _chip(null, S.t("unit." + id))
 	chip.get_child(0).queue_free()
-	var picture: Control = UnitPicture.make(id, 34)
+	var picture: Control = UnitPortrait.make(id, 34)
 	chip.add_child(picture)
 	chip.move_child(picture, 0)
 	return chip

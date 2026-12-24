@@ -23,6 +23,7 @@ const LandPlan := preload("res://game/region/land_plan.gd")
 const LandForm := preload("res://game/region/land_form.gd")
 const RegionView := preload("res://game/region/region_view.gd")
 const Roads := preload("res://empire/roads.gd")
+const Columns := preload("res://game/region/columns.gd")
 const BattleShow := preload("res://game/world/battle_show.gd")
 const MarchLines := preload("res://game/world/march_lines.gd")
 const Empire := preload("res://empire/empire.gd")
@@ -74,12 +75,39 @@ class FakeBattle:
 		return []
 
 
+## The world the tests play in. Another one on every run, and named in every failure.
+static var _seed: int = 0
+
+
+## A new empire in the world of this run.
+static func _new_world() -> RefCounted:
+	var empire: RefCounted = EmpireRun.current()
+	if empire != null:
+		empire.new_game(EmpireRun.config(), _seed, EmpireRun.now())
+	return empire
+
+
+## tools/map_sweep.gd: the checks of the map alone, in one world after another.
+static func map_checks(host: Node, world_seed: int) -> PackedStringArray:
+	var failures := PackedStringArray()
+	_seed = world_seed
+	await _the_region(host, func(got: Variant, wanted: Variant, what: String) -> void:
+		if got != wanted:
+			failures.append("%s: got %s, expected %s (world seed %d)" % [what, got, wanted, _seed]))
+	return failures
+
+
 ## Runs every check with host as the parent for screens. Returns what failed.
 static func run(host: Node) -> PackedStringArray:
 	var failures := PackedStringArray()
+	_seed = randi_range(1, 1000000)
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--world-seed="):
+			_seed = int(arg.get_slice("=", 1))
+	print("Client tests: world seed %d (the same again: --world-seed=%d)" % [_seed, _seed])
 	var expect := func(got: Variant, wanted: Variant, what: String) -> void:
 		if got != wanted:
-			failures.append("%s: got %s, expected %s" % [what, got, wanted])
+			failures.append("%s: got %s, expected %s (world seed %d)" % [what, got, wanted, _seed])
 
 	preload("res://empire/empire_tests.gd").run(expect)
 	_remove_save()
@@ -192,6 +220,7 @@ static func run(host: Node) -> PackedStringArray:
 	_a_far_bigger_world(expect)
 	_many_threats_at_once(host, expect)
 	await _orders_on_the_map(host, expect)
+	await _a_camp_in_the_way(host, expect)
 	return failures
 
 
@@ -648,7 +677,7 @@ static func _the_region(host: Node, expect: Callable) -> void:
 		camera.free()
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.reset()
-	var empire: RefCounted = EmpireRun.current()
+	var empire: RefCounted = _new_world()
 	var world: Dictionary = empire.world()
 	world["regions"] = EmpireRun.rules()["map"]["regions"]
 	var view := RegionView.new()
@@ -684,6 +713,8 @@ static func _the_region(host: Node, expect: Callable) -> void:
 			points.append(view.land.plan.spot(Vector2(float(p[0]), float(p[1])) / 1000.0))
 		if points.is_empty():
 			continue
+		points[0] = view.spot_of(from["id"])  # as drawn: nests and packs stand beside a brink, not on it
+		points[-1] = view.spot_of(site["id"])
 		var straight: PackedVector2Array = view.land.plan.way(points)
 		var way: PackedVector2Array = view._detour.around(straight)
 		var climbs: int = 0
@@ -872,6 +903,9 @@ static func _many_threats_at_once(host: Node, expect: Callable) -> void:
 		hud.point_to(spots)
 		expect.call(hud._places.size(), count, "%d arrows" % count)
 		expect.call(count > 3 or hud._places[0].distance_to(hud._places[1]) > 50.0 and hud._places[1].distance_to(hud._places[2]) > 50.0 and hud._places[0].distance_to(hud._places[2]) > 50.0, true, "a few arrows don't cover each other")
+	var below := Vector2(hud.size.x / 2.0 + 4.0, hud.size.y + 600.0)
+	hud.point_to([[Vector2.ZERO, below, Color.WHITE, "home", ""], [Vector2.ZERO, below, Color.WHITE, "home", ""]])
+	expect.call([hud._places.size(), is_equal_approx(hud._places[0].y, hud._places[1].y)], [2, true], "two arrows the same way stand side by side, not over what you look at")
 	hud.free()
 
 
@@ -901,6 +935,9 @@ static func _a_far_bigger_world(expect: Callable) -> void:
 static func _a_fight_replayed(host: Node, expect: Callable) -> void:
 	var sides: Dictionary = {"you": {"trooper_squad": {"sent": 20, "lost": 7}, "bulwark_mech": {"sent": 1, "lost": 0}},
 		"them": {"swarmer": {"sent": 30, "lost": 30}, "hive_carrier": {"sent": 1, "lost": 1}}}
+	expect.call(Columns.machines({"trooper_squad": 60, "bulwark_mech": 30, "breacher_titan": 1}, 6, false), [2, 1, 1, 0, 0, 0], "a machine for each kind that marches, the heaviest first")
+	expect.call(Columns.machines({"trooper_squad": 16, "breacher_titan": 15}, 5, false, {"trooper_squad": 8, "breacher_titan": 1}), [2, 0, 0, 0, 0], "never more of a kind than there are")
+	expect.call([Columns.machines({}, 4, false), Columns.machines({"trooper_squad": 9}, 4, true)], [[0], [0, 6, 0, 6]], "carriers for an army nobody has seen, and haulers with whoever gathers")
 	expect.call(BattleShow.pictures_of(sides["you"]), {"trooper_squad": 6, "bulwark_mech": 1}, "pictures by numbers, one at least")
 	var show := BattleShow.new()
 	host.add_child(show)
@@ -924,7 +961,7 @@ static func _a_fight_replayed(host: Node, expect: Callable) -> void:
 static func _orders_on_the_map(host: Node, expect: Callable) -> void:
 	EmpireRun.close("user://empire_test.json")
 	EmpireRun.reset()
-	var empire: RefCounted = EmpireRun.current()
+	var empire: RefCounted = _new_world()
 	expect.call(EmpireRun.problem, "", "the empire starts")
 	if empire == null:
 		return
@@ -967,12 +1004,76 @@ static func _orders_on_the_map(host: Node, expect: Callable) -> void:
 	EmpireRun.close()
 
 
+## A camp on a bridge that sends a march the long way round is said on the army screen: whose it is and what it costs.
+static func _a_camp_in_the_way(host: Node, expect: Callable) -> void:
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.reset()
+	var e: RefCounted = _new_world()
+	for b: Dictionary in e._s["buildings"]:  # a beginner's marches are so short that a detour takes no longer
+		if str(b["type"]) == "command_nexus":
+			b["level"] = 6
+	var rival: String = str(e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")[0]["id"])
+	var guild: String = str(e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "guild")[0]["id"])
+	# Bare ground whose short way leads over one bridge, with a longer way open when that is held.
+	var from: Array = e._spot("home")
+	var bridges: Array = e.Roads.net(e)["bridges"]
+	var goal: Array = []
+	var held: int = -1
+	var lengths: Array = []
+	for i in bridges.size():
+		var x: int = bridges[i]["x"]
+		var y: int = bridges[i]["y"]
+		for step: Vector2i in [Vector2i(0, -5), Vector2i(5, 0), Vector2i(0, 5), Vector2i(-5, 0)]:
+			var to: Array = [x + step.x, y + step.y]
+			if goal.is_empty() and e._site_at([x, y]) == "" and e.preview("camp", to, {"trooper_squad": 1})["blocked"] == "":
+				lengths = [e.Roads.way(e, from, to, [])["length"], e.Roads.way(e, from, to, [i]).get("length", 0)]
+				if int(lengths[1]) > int(lengths[0]) + 500:
+					goal = to
+					held = i
+	expect.call(goal.is_empty(), false, "a place with a bridge on the way")
+	if goal.is_empty():
+		return
+	var scene: Node = (load("res://scenes/world.tscn") as PackedScene).instantiate()
+	scene.last_army_path = "user://last_army_test.json"
+	host.add_child(scene)
+	var ask := func(order: String) -> Button:
+		scene.close()
+		scene._refresh()
+		scene.open_ground(Vector2i(int(goal[0]), int(goal[1])))
+		scene.choose_army(order)
+		scene._hud.set_army({"trooper_squad": 1})
+		return scene._hud._detour
+	expect.call(ask.call("camp").visible, false, "an open way says nothing")
+	var spot: Array = [bridges[held]["x"], bridges[held]["y"]]
+	e._s["sites"]["camp_there"] = {"kind": "camp", "x": spot[0], "y": spot[1], "level": 5, "owner": rival, "name": "", "known": {}}
+	e._index.site("camp_there")
+	var line: Button = ask.call("camp")
+	var longer: int = e._travel_s("home", "camp", from, goal, {"trooper_squad": 1}, lengths[1]) - e._travel_s("home", "camp", from, goal, {"trooper_squad": 1}, lengths[0])
+	expect.call([line.visible, line.text], [true, S.t("world.detour", [e._site(rival)["name"], maxi(1, roundi(longer / 60.0))])], "who is in the way, and how much longer it takes")
+	var looked: Array = scene._detour._key
+	scene._refresh()
+	scene._hud.set_army({"trooper_squad": 2})
+	expect.call(is_same(looked, scene._detour._key), true, "the ways are looked for once, not every second")
+	expect.call(scene._detour.find(e, "scout", goal, {}, 60), {}, "nothing stops a scout")
+	expect.call(scene._detour.find(e, "attack", "camp_there", {"trooper_squad": 1}, e.preview("attack", "camp_there", {"trooper_squad": 1})["seconds"]), {}, "the camp isn't in the way to itself")
+	expect.call(scene._view.paths.bars.size(), 1, "and the bridge is barred on the map")
+	line.pressed.emit()
+	expect.call([scene._site, scene._order], ["camp_there", ""], "a tap goes to the camp")
+	e._s["sites"]["camp_there"]["owner"] = guild
+	expect.call(ask.call("camp").visible, false, "a guildmate's camp lets you pass")
+	expect.call(scene._view.paths.bars.size(), 0, "and no barrier stands there")
+	await host.get_tree().process_frame
+	scene.free()
+	EmpireRun.reset()
+	EmpireRun.close()
+
+
 ## Who becomes an enemy is said before the attack, on their card and on the map; a gate says when its garrison leaves.
 static func _enemies_and_garrisons(host: Node, expect: Callable) -> void:
 	EmpireRun.close(EMPIRE_SAVE)
-	EmpireRun.reset()
 	Garrison.dismissed.clear()
-	var empire: RefCounted = EmpireRun.current()
+	EmpireRun.reset()
+	var empire: RefCounted = _new_world()
 	for b: Dictionary in empire._s["buildings"]:
 		if str(b["type"]) == "command_nexus":
 			b["level"] = 6
@@ -1049,7 +1150,7 @@ static func _enemies_and_garrisons(host: Node, expect: Callable) -> void:
 static func _veterans_on_screen(host: Node, expect: Callable) -> void:
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.reset()
-	var empire: RefCounted = EmpireRun.current()
+	var empire: RefCounted = _new_world()
 	var shell := Shell.new()
 	host.add_child(shell)
 	var words := func(root: Node) -> String:
@@ -1156,6 +1257,34 @@ static func _veterans_on_screen(host: Node, expect: Callable) -> void:
 	EmpireRun.close()
 
 
+## Who walks and flies over the painted base stays off the names, all of them shown, on the opening zoom.
+static func _names_stay_clear(host: Node, expect: Callable) -> void:
+	var names: Dictionary = {}
+	for type: String in Plan.SPOTS:
+		for at: Vector2 in Plan.SPOTS[type]:
+			var view := BuildingView.new()
+			host.add_child(view)
+			view.show_building({"id": "n", "type": type, "level": 15})
+			var wide: float = ThemeDB.fallback_font.get_string_size(view._tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, BuildingView.NAME_TEXT).x / 0.6
+			names[Rect2(at + Vector2(-wide / 2.0, view._tag.position.y), Vector2(wide, 32.0 / 0.6))] = type
+			view.queue_free()
+	var kit: Dictionary = (load("res://art/base/kit.gd") as GDScript).get_script_constant_map()["CELLS"]
+	for id: String in ["pulse_turret", "plasma_torch", "railgun", "ion_disruptor", "flak_battery", "sensor_beacon"]:
+		expect.call(kit.has(id), true, "the painted wall has a picture of %s" % id)
+	var life: Node2D = (load("res://game/base/life.gd") as GDScript).new()
+	var crossed: Dictionary = {}
+	for step in 700:
+		for t: Array in life.walking(step * 0.5) + life.flying(step * 0.5):
+			var cell: Rect2 = kit[t[1]]
+			var size := Vector2(t[2], float(t[2]) * cell.size.y / cell.size.x)
+			var body := Rect2(t[0] - Vector2(size.x / 2.0, size.y), size)
+			for name: Rect2 in names:
+				if name.intersects(body):
+					crossed["%s over %s near %s" % [t[1], names[name], (t[0] as Vector2).snapped(Vector2(50, 50))]] = true
+	life.free()
+	expect.call(crossed.keys(), [], "nobody stands on a building's name")
+
+
 ## The ground holds every lot with space around it, and painted pictures drop into a building's slots.
 static func _the_ground(host: Node, expect: Callable) -> void:
 	var ground := ColonyGround.new()
@@ -1201,7 +1330,7 @@ static func _the_ground(host: Node, expect: Callable) -> void:
 static func _the_base(host: Node, expect: Callable) -> void:
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.reset()
-	var empire: RefCounted = EmpireRun.current()
+	var empire: RefCounted = _new_world()
 	expect.call(EmpireRun.problem, "", "the empire starts")
 	for reason: String in Empire.REASONS:
 		expect.call(S.has("reason." + reason), true, "words for the refusal " + reason)
@@ -1212,6 +1341,7 @@ static func _the_base(host: Node, expect: Callable) -> void:
 		expect.call(S.has("building." + type) and S.has("building.%s.about" % type), true, "words for " + type)
 		expect.call(Plan.SPOTS.has(type) and (Plan.SPOTS[type] as Array).size() >= int(what["max"]), true, "room for every " + type)
 	_the_ground(host, expect)
+	_names_stay_clear(host, expect)
 	EmpireRun.close(EMPIRE_SAVE)
 	expect.call(EmpireRun.current().buildings(), empire.buildings(), "the base comes back from the save")
 	expect.call(Guide.step(), "collect", "the guide starts with collecting")
@@ -1309,7 +1439,7 @@ static func _the_thrones(expect: Callable) -> void:
 	var Moment: GDScript = load("res://game/base/throne_moment.gd")
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.reset()
-	EmpireRun.current()
+	_new_world()
 	EmpireRun.save()
 	var own: Array = [EmpireRun._path, EmpireRun.current().nexus(), EmpireRun.current()._s["started"]]
 	for day: int in EmpireRun.TRIALS:
@@ -1352,7 +1482,7 @@ static func _the_thrones(expect: Callable) -> void:
 static func _the_base_at_war(host: Node, expect: Callable) -> void:
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.reset()
-	var empire: RefCounted = EmpireRun.current()
+	var empire: RefCounted = _new_world()
 	var shell := Shell.new()
 	host.add_child(shell)
 	expect.call([shell._alarm.is_visible_in_tree(), shell.under_attack()], [false, false], "no alarm in peace")
