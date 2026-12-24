@@ -3,6 +3,9 @@ extends "res://game/base/panel.gd"
 
 const Chances := preload("res://game/base/chances.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
+const Rank := preload("res://game/base/rank.gd")
+
+var _how: bool = false  # the rules of the ranks are open
 
 
 func title() -> String:
@@ -13,6 +16,7 @@ func build() -> void:
 	var troops: Dictionary = empire().troops()
 	var status: Dictionary = empire().status()
 	note(S.t("army.limit", [int(status["army_supply"]), int(status["army_limit"])]))
+	_veterans()
 	var any: bool = false
 	for unit: String in troops:
 		var t: Dictionary = troops[unit]
@@ -52,6 +56,51 @@ func build() -> void:
 	for m: Dictionary in marches:
 		_march(m)
 	BuildingPanel.shelter_card(self, self)
+
+
+## Veteran rank: what it gives, how far the next is and what earns it.
+func _veterans() -> void:
+	var now: Dictionary = empire().veteran()
+	var rank: int = now["rank"]
+	var card: PanelContainer = Look.card(Color(Palette.PANEL_2, 0.75), Color(Rank.color_of(rank), 0.6))
+	card.name = "Veterans"
+	add_child(card)
+	var box: VBoxContainer = Look.column(10)
+	card.add_child(box)
+	var head: HBoxContainer = Look.row(16)
+	box.add_child(head)
+	head.add_child(Rank.badge(rank, 92))
+	var words: VBoxContainer = Look.column(4)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_child(words)
+	words.add_child(Look.label(S.t("rank.title", [rank]) if rank > 0 else S.t("rank.title_none"), 28, Rank.color_of(rank).lightened(0.35)))
+	note(S.t("rank.gives", [Rank.percent(rank)]) if rank > 0 else S.t("rank.each", [Rank.percent(1)]), Palette.TEXT, words)
+	if not str(now["blocked"]).is_empty():
+		note(S.t("rank.closed", [int(now["from_nexus"])]), Palette.RIVAL, box)
+		return
+	Rank.progress(now, box)
+	if int(now["next_cost"]) > 0:
+		note(S.t("rank.next_win", [int(now["win_pays"])]), Palette.EYE, box)
+	if _how:
+		var rules: Dictionary = EmpireRun.rules()["honors"]
+		var lines := PackedStringArray([S.t("rank.rule.worthy", [int(rules["worthy_bp"]) / 100, int(rules["levels_below"])]),
+			S.t("rank.rule.army", [ceili(float(empire().supply_limit(empire().nexus())) * int(rules["army_min_bp"]) / 10000)])])
+		if int(now["pays_less_after"]) > 0:
+			lines.append(S.t("rank.rule.less" if int(now["pays_less_after"]) > 1 else "rank.rule.less_one", [int(now["pays_less_after"]), Clock.at(int(now["day_ends"]), EmpireRun.now())]))
+		else:
+			lines.append(S.t("rank.rule.least", [Clock.at(int(now["day_ends"]), EmpireRun.now())]))
+		lines.append(S.t("rank.rule.loss", [int(now["loss_costs"])]) + (" " + S.t("rank.rule.floor", [int(now["season_floor"])]) if int(now["season_floor"]) > 0 else ""))
+		lines.append(S.t("rank.rule.none"))
+		for text: String in lines:
+			note("•  " + text, Palette.TEXT, box)
+	var ends: Label = note("", Palette.MUTED, box)
+	var keeps: String = S.t("rank.keeps", [int(now["season_keeps"])]) if rank > 0 else ""
+	live(func() -> void: ends.text = (S.t("rank.season", [Clock.short(int(now["season_ends"]) - EmpireRun.now())]) + " " + keeps).strip_edges())
+	var how: Button = Look.button(S.t("rank.how_less" if _how else "rank.how"), func() -> void:
+		_how = not _how
+		rebuild(), Palette.MUTED)
+	how.name = "HowRanksWork"
+	box.add_child(how)
 
 
 func _march(m: Dictionary) -> void:

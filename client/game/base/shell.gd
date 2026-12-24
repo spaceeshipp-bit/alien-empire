@@ -26,6 +26,9 @@ const GuildPanel := preload("res://game/base/guild_panel.gd")
 const Chances := preload("res://game/base/chances.gd")
 const Thrones := preload("res://game/base/thrones.gd")
 const Moment := preload("res://game/base/throne_moment.gd")
+const RankMoment := preload("res://game/base/rank_moment.gd")
+const Rank := preload("res://game/base/rank.gd")
+const BattleShow := preload("res://game/world/battle_show.gd")
 const Swarm := preload("res://game/base/swarm.gd")
 const Advice := preload("res://game/base/advice.gd")
 const Guide := preload("res://game/base/guide.gd")
@@ -79,7 +82,7 @@ var _alarm_more: Label
 var _others: VBoxContainer  # the next ones, a slim row each
 var _chances: VBoxContainer  # what opened out there, on the base while nothing threatens
 var _chances_key: Array = []
-var _moment: Moment  # a big moment of a war, over everything
+var _moment: Control  # a big moment of a war, or a new rank, over everything
 var _moments: Array = []  # the ones waiting behind it
 var _alarm: Button
 var _alarm_text: Label
@@ -279,6 +282,13 @@ func _tell(events: Array) -> void:
 			"war_announced", "throne_taken", "war_over":
 				_moments.append(e)
 				_next_moment()
+			"rank_up", "season_over":
+				# Several ranks from one homecoming are one moment
+				_moments = _moments.filter(func(one: Dictionary) -> bool: return e["kind"] != "rank_up" or one["kind"] != "rank_up")
+				_moments.append(e)
+				_after_the_fight(events, _next_moment)
+			"rank_lost":
+				_after_the_fight(events, toast.bind(Rank.words(e)["title"]))
 			"war_open":
 				toast(S.t(key, [Thrones.title(str(e["throne"])), int(e["window"])]))
 			"war_closed":
@@ -292,11 +302,19 @@ func _tell(events: Array) -> void:
 					toast(S.t(key))
 
 
+## What a fight led to waits until the map has played it: it would give away who won.
+func _after_the_fight(events: Array, then: Callable) -> void:
+	if shows_battles and events.any(func(e: Dictionary) -> bool: return str(e["kind"]) == "battle"):
+		get_tree().create_timer(BattleShow.FIGHT_S + 1.2).timeout.connect(then)
+	else:
+		then.call_deferred()
+
+
 ## The next big moment, once the one before is answered.
 func _next_moment() -> void:
 	if _moment != null or _moments.is_empty():
 		return
-	_moment = Moment.new()
+	_moment = (RankMoment if RankMoment.KINDS.has(str(_moments[0]["kind"])) else Moment).new()
 	_moment.shell = self
 	_moment.size = size
 	add_child(_moment)

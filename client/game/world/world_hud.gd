@@ -22,6 +22,7 @@ const UnitPicture := preload("res://game/unit_picture.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
 const WorldText := preload("res://game/world/world_text.gd")
 const Clock := preload("res://game/world/clock.gd")
+const Rank := preload("res://game/base/rank.gd")
 
 ## Room the shared frame takes (game/base/shell.gd): resources above, navigation below.
 const TOP := 92.0
@@ -226,8 +227,8 @@ func _place_card() -> void:
 
 
 ## What stands on a site. orders: what you can do there, best first ("base" and "rift" too).
-## refused: order -> why it can't be given now. holder: whose army works there, or "".
-func show_site(site: Dictionary, whose: String, tiles_away: int, orders: Array, refused: Dictionary, holder: String, now: int) -> void:
+## refused: order -> why it can't be given now. holder: whose army works there, or "". rank_said: [text, color, rank] of whoever is there, or [].
+func show_site(site: Dictionary, whose: String, tiles_away: int, orders: Array, refused: Dictionary, holder: String, now: int, rank_said: Array = []) -> void:
 	var accent: Color = WorldArt.color(whose)
 	var about: String = WorldText.whose(site, whose)
 	if int(site["level"]) > 0:
@@ -249,6 +250,10 @@ func show_site(site: Dictionary, whose: String, tiles_away: int, orders: Array, 
 		var hint: String = "world.about." + String(site["kind"])
 		if S.has(hint):
 			column.add_child(_wrapped(S.t(hint), 21, Palette.MUTED))
+	if not rank_said.is_empty():
+		var line: Control = _risk(rank_said)
+		line.name = "Ranks"
+		column.add_child(line)
 	if site["kind"] == "wreck":
 		_add_wreck(column, site, now)
 	if int(site.get("amount", 0)) > 0:
@@ -577,7 +582,8 @@ func _show_leader() -> void:
 			_leader.text = S.t("world.leader", [S.t("commander." + commander), int(one["level"])])
 
 
-## What could go wrong, said before it does: [[text, color], ...].
+## What could go wrong, and what is at stake, said before it does: [[text, color], ...], with a veteran rank
+## as a third where a badge says it better than the warning sign, 0 for none.
 func show_risks(risks: Array) -> void:
 	if _order.is_empty() or _rows.is_empty() or risks == _risks_shown:
 		return
@@ -585,7 +591,13 @@ func show_risks(risks: Array) -> void:
 	for child in _risks.get_children():
 		child.queue_free()
 	for risk: Array in risks:
-		_risks.add_child(_warning(risk[0], risk[1]))
+		_risks.add_child(_risk(risk))
+
+
+func _risk(risk: Array) -> Control:
+	if risk.size() < 3:
+		return _warning(risk[0], risk[1])
+	return Rank.line(risk[2], risk[0], risk[1], 40.0) if int(risk[2]) > 0 else _wrapped(risk[0], 22, risk[1])
 
 
 func set_army(new_army: Dictionary) -> void:

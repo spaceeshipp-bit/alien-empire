@@ -6,6 +6,7 @@ const Advice := preload("res://game/base/advice.gd")
 const Moment := preload("res://game/base/throne_moment.gd")
 const Thrones := preload("res://game/base/thrones.gd")
 const Reports := preload("res://game/base/reports_panel.gd")
+const Rank := preload("res://game/base/rank.gd")
 
 
 func title() -> String:
@@ -35,6 +36,13 @@ func build() -> void:
 				_line("army", S.t("news.healed"), Palette.CLAN)
 			"boost_ended":
 				_line("glass", S.t("news.boost_ended"), Palette.MUTED)
+	var ranked: Dictionary = {}
+	for e: Dictionary in EmpireRun.away_events:
+		if str(e["kind"]) in ["rank_up", "rank_lost", "season_over"]:
+			ranked[e["kind"]] = e  # only how each ended
+	for kind: String in ranked:
+		var said: Dictionary = Rank.words(ranked[kind])
+		add_child(Rank.line(int(ranked[kind]["rank"]), said["title"] + ("" if str(said["text"]).is_empty() else ". " + said["text"]), Palette.EYE if kind == "rank_up" else Palette.RIVAL))
 	for e: Dictionary in EmpireRun.away_events:
 		if Moment.KINDS.has(str(e["kind"])):
 			var throne: String = str(e["throne"])

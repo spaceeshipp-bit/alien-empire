@@ -71,15 +71,16 @@ func _draw() -> void:
 				continue
 			seen.append([at, near * lens.zoom * (1.0 + 0.45 * smoothstep(0.85, 0.45, near)), here[1], army["mix"][i % army["mix"].size()], i * 1.7, near])
 	seen.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)
-	# Dust under all of them, then the vehicles
+	# Dust under all of them, then the vehicles. Close up it would hide what they drive past
+	var thin: float = 1.0 - 0.55 * smoothstep(0.7, 1.5, lens.zoom)
 	for one: Array in seen:
 		var back: Vector2 = Vector2(-one[2].x, -one[2].y * Lens.SQUASH) * one[1]
 		var puffs: int = 1 if Detail.low or one[1] < 0.2 else 2 if one[1] < 0.32 else PUFFS
 		for k in puffs:
 			var life: float = fposmod(clock * 0.55 + one[4] + float(k) / puffs, 1.0)
-			var at: Vector2 = one[0] + back * (24.0 + 130.0 * life) + Vector2(sin(one[4] * 9.0 + k) * 16.0, -34.0 * life) * one[1]
-			var size: float = (80.0 + 190.0 * life) * one[1]
-			var alpha: float = (1.0 - life) * minf(1.0, life * 6.0) * smoothstep(0.24, 0.5, one[5])
+			var at: Vector2 = one[0] + back * (24.0 + 130.0 * life * thin) + Vector2(sin(one[4] * 9.0 + k) * 16.0, -34.0 * life) * one[1]
+			var size: float = (80.0 + 190.0 * life) * one[1] * thin
+			var alpha: float = (1.0 - life) * minf(1.0, life * 6.0) * smoothstep(0.24, 0.5, one[5]) * thin
 			draw_texture_rect_region(_sheet, Rect2(at - Vector2.ONE * size / 2.0, Vector2.ONE * size), Rect2(0, CELL * 3.0, CELL, CELL), Color(DUST if one[3] >= 0 else CHORUS_DUST, alpha))
 	for one: Array in seen:
 		if one[3] < 0:
