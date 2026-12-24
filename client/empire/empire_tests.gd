@@ -42,6 +42,8 @@ static func run(expect: Callable) -> void:
 	_random_player(expect)
 	_world_roads(expect)
 	_gates(expect)
+	_gate_garrisons(expect)
+	_enemies(expect)
 	_speedups(expect)
 	_losses_told(expect)
 	_invasions(expect)
@@ -1104,7 +1106,9 @@ static func _wars(expect: Callable) -> void:
 		var mine: Dictionary = e._depart("home", "siege", e._spot("war_voice"), "war_voice", {"trooper_squad": 400}, "", {"arrives": opens + day * DAY + 1})
 		line = mine
 		windows += 1
-		var events: Array = e.advance(opens + day * DAY + 3 * HOUR)
+		var events: Array = e.advance(opens + day * DAY + 60)
+		expect.call([e.status()["war_truce"], e.Rivals._may_raid_player(e, _site(e, "rival"), _site(e, "rival")["id"], e.clock())], [true, false], "nobody raids a base whose troops are in the line")
+		events += e.advance(opens + day * DAY + 3 * HOUR)
 		taken += events.filter(func(event: Dictionary) -> bool: return event["kind"] == "throne_taken")
 		expect.call(taken.size(), 1 if day == 2 else 0, "window %d" % (day + 1))
 		if day == 0:
@@ -1397,6 +1401,64 @@ static func _world_roads(expect: Callable) -> void:
 	expect.call([after["blocked"], int(after["seconds"]) > before], ["", true], "the long way round")
 	expect.call(e.preview("camp", place, {"trooper_squad": 1})["blocked"], "tile_taken", "the camp is in the way")
 	expect.call(e.preview("attack", e._site_at(place), {"trooper_squad": 1})["blocked"], "", "and can be attacked")
+
+
+## Whoever holds a throne's gate when its war is announced holds it through all three windows; the end is said an hour before.
+static func _gate_garrisons(expect: Callable) -> void:
+	var e: RefCounted = _game(5)
+	_quiet(e)
+	e._c["wars"]["eager_bp"] = 0
+	e._c["wars"]["least_guilds"] = 0
+	var war: Dictionary = e.Wars.of(e, "war_voice")
+	var opens: int = war["opens_at"]
+	e._s["next_spawn"] = opens + 100 * DAY
+	var held: Dictionary = {}
+	for owner: String in ["home", _site(e, "rival")["id"]]:
+		var gate: String = e.Wars.gates(e, "war_voice")[held.size()]
+		e._site(gate)["units"] = {}
+		var march: Dictionary = e._depart(owner, "attack", e._spot(gate), gate, {"trooper_squad": 1}, "", {"arrives": opens - DAY - 3 * HOUR})
+		e._index.march(march["id"])
+		held[owner] = gate
+	e._site(held["home"])["owner"] = ""
+	e.advance(opens - DAY - HOUR)
+	var before: Dictionary = e._holder(held["home"])
+	expect.call([before.get("owner", ""), before.get("ends", 0)], ["home", opens - 3 * HOUR], "a day at a gate, outside a war")
+	var events: Array = []
+	for day in 3:
+		events += e.advance(opens + day * DAY + 2 * HOUR)
+		expect.call(held.keys().map(func(owner: String) -> String: return e._holder(held[owner]).get("owner", "")), held.keys(), "both still hold in window %d" % (day + 1))
+	expect.call(_kinds(events).has("gate_ending"), false, "and nobody is warned for nothing")
+	expect.call(_world_row(e, held["home"])["leaves_at"], opens + 2 * DAY + 4 * HOUR, "the end is known")
+	events = e.advance(opens + 2 * DAY + 3 * HOUR + 60)
+	expect.call([_kinds(events).has("gate_ending"), e._holder(held["home"]).get("owner", "")], [true, "home"], "the war is over: an hour's warning")
+	e.advance(opens + 2 * DAY + 4 * HOUR + 60)
+	expect.call(held.keys().map(func(owner: String) -> String: return e._holder(held[owner]).get("owner", "")), ["", ""], "then they go home")
+
+
+static func _world_row(e: RefCounted, id: String) -> Dictionary:
+	return e.world()["sites"].filter(func(row: Dictionary) -> bool: return row["id"] == id)[0]
+
+
+## Only who was attacked holds a grudge. After three hits it is sworn: said before the attack, and it brings more troops.
+static func _enemies(expect: Callable) -> void:
+	var e: RefCounted = _game(5)
+	_quiet(e)
+	e._s["protected_until"] = NOW
+	e._s["invasion"]["acted_at"] = NOW
+	var id: String = _site(e, "rival")["id"]
+	expect.call([e._makes_enemy(id)["already"], e._makes_enemy(id)["sworn_after"], e._makes_enemy(_site(e, "guild")["id"])], [false, 3, {}], "attacking it makes an enemy")
+	e._resent("home", id, NOW)
+	expect.call(_world_row(e, id)["enemy_until"], 0, "its own attack doesn't")
+	e._resent(id, "home", NOW)
+	expect.call([_world_row(e, id)["enemy_until"], _world_row(e, id)["sworn"], e.Rivals._brings_bp(e, id)], [NOW + 3 * DAY, false, 10000], "an enemy for three days")
+	e._resent(id, "home", NOW)
+	e._resent(id, "home", NOW)
+	expect.call([_world_row(e, id)["sworn"], e.Rivals._brings_bp(e, id) > 10000, e.preview("attack", id, {"trooper_squad": 1})["makes_enemy"]["sworn_after"]], [true, true, 0], "sworn after three")
+	e._s["clock"] = NOW + 2 * HOUR
+	expect.call(e.Rivals._brings_bp(e, id) < 10000, true, "but fewer against a base left alone")
+	e._s["clock"] = NOW + 3 * DAY
+	e._s["invasion"]["acted_at"] = NOW + 3 * DAY
+	expect.call([_world_row(e, id)["sworn"], e.Rivals._brings_bp(e, id)], [false, 10000], "and it forgets")
 
 
 static func _gates(expect: Callable) -> void:

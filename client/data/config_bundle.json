@@ -1,5 +1,5 @@
 {
- "config_hash": "815ad974de6cdb3264e8fc744ef954d0e78eaa1c957b73ff98b83a7ee5d7d54e",
+ "config_hash": "c56a8fac1046d1f3b0fab11a10b1c5ada906edd285aeafe539e3e8fec968607c",
  "data": {
   "counters": {
    "counters": {
@@ -427,6 +427,7 @@
    "fairness": {
     "ai_field_raids_per_day": 24,
     "ai_raids_per_day": 2,
+    "away_army_bp": 7500,
     "away_loss_max_h": 8,
     "falls_away_most": 1,
     "gatherer_loss_max_bp": 6000,
@@ -511,7 +512,8 @@
     ],
     "regrow_s": 21600,
     "supply": 110,
-    "tier": 8
+    "tier": 8,
+    "warn_s": 3600
    },
    "gather": {
     "max_s": 14400,
@@ -989,7 +991,7 @@
     "joint_bp": 5500,
     "joint_gap_s": 30,
     "joint_supply_bp": 11500,
-    "level_up_growth_bp": 13500,
+    "level_up_growth_bp": 13800,
     "level_up_s": 43200,
     "look_again_s": 900,
     "memory_s": 21600,
@@ -1050,9 +1052,12 @@
      ]
     },
     "raid_tiles": 50,
-    "reckless_bp": 6000,
+    "reckless_bp": 7000,
     "reckless_odds_bp": 4000,
     "regrow_bp": 2500,
+    "sworn_hits": 3,
+    "sworn_reckless_bp": 4500,
+    "sworn_supply": 12,
     "temperaments": [
      {
       "attack_others": 25,
