@@ -685,6 +685,11 @@ static func _the_region(host: Node, expect: Callable) -> void:
 				break
 	expect.call(sunk, [], "everything stands on open ground")
 	expect.call(fallen, [], "no army is drawn over an abyss")
+	_roads_that_wind(form, view, known, expect)
+	var nests: Array = view.sites.keys().filter(func(id: String) -> bool: return view.sites[id]["kind"] == "nest")
+	var brink: Array = nests.filter(func(id: String) -> bool: return view.land.plan.edge_near(view.spot_of(id), 300.0)[1] < 120.0)
+	var strayed: Array = nests.filter(func(id: String) -> bool: return view.spot_of(id).distance_to(view.land.plan.spot(Vector2(view.sites[id]["x"], view.sites[id]["y"]))) > view.OFF_EDGE * 1.5)
+	expect.call([brink.size() * 20 <= nests.size(), strayed], [true, []], "nests are drawn off the brink but for a few in tight corners, and near where the rules have them (%s)" % [brink])
 	# What a finger picks, in the new look
 	var taps: Array = []
 	view.site_tapped.connect(func(id: String) -> void: taps.append(id))
@@ -751,6 +756,43 @@ static func _the_region(host: Node, expect: Callable) -> void:
 	expect.call(covered, [], "no sign covers another")
 	view.free()
 	EmpireRun.close(EMPIRE_SAVE)
+
+
+## Roads bend but never kink, run into each other at a slant, cross no abyss, and are the same for everyone.
+static func _roads_that_wind(form: RefCounted, view: Node, known: Dictionary, expect: Callable) -> void:
+	var RoadNet: GDScript = view.RoadNet
+	var home: Vector2 = view.spot_of("home")
+	var again: RefCounted = RoadNet.new(view.land.plan, view._roadside)
+	var all: Array = []
+	var same: bool = true
+	for block: Vector2i in RoadNet.blocks(Rect2(home, Vector2.ZERO).grow(4000.0)):
+		same = same and view.land.roads.roads_of(block) == again.roads_of(block)
+		all.append_array(again.roads_of(block))
+	expect.call(all.size() > 8 and same, true, "%d roads near your base, the same ones each time" % all.size())
+	var kinks: Array = []
+	var square: Array = []
+	var fallen: Array = []
+	var merges: int = 0
+	for one: Array in all:
+		var road: PackedVector2Array = one[0]
+		var over: int = 0
+		for i in range(1, road.size() - 1):
+			if absf((road[i] - road[i - 1]).angle_to(road[i + 1] - road[i])) > 1.0 and road[i].distance_to(road[i - 1]) > 24.0 and road[i].distance_to(road[i + 1]) > 24.0:
+				kinks.append(road[i])
+			over = over + 1 if _ground(form, view, road[i], known, "rim") < -45.0 else 0
+			if over == 3:
+				fallen.append(road[i])
+		if one[2] != RoadNet.End.MERGE:
+			continue
+		var way: Vector2 = road[-1] - road[-2]
+		for other: Array in all:
+			for i in other[0].size() - 1:
+				if other[0] != road and Geometry2D.get_closest_point_to_segment(road[-1], other[0][i], other[0][i + 1]).distance_to(road[-1]) < 1.0:
+					merges += 1
+					if absf(way.normalized().dot(((other[0][i + 1] as Vector2) - other[0][i]).normalized())) < 0.75 and other[2] != RoadNet.End.MERGE:
+						square.append([road[-1], way])
+	expect.call([kinks, fallen, square], [[], [], []], "no kinks, nothing over an abyss, nothing square into another road")
+	expect.call(merges > 0, true, "and some do run into another (%d)" % merges)
 
 
 ## What the map says and shows of a war: how much of the wall is gone, who rules, and who stands before it.
