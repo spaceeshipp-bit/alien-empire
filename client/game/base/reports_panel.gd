@@ -8,6 +8,7 @@ const Swarm := preload("res://game/base/swarm.gd")
 const Advice := preload("res://game/base/advice.gd")
 const Thrones := preload("res://game/base/thrones.gd")
 const Moment := preload("res://game/base/throne_moment.gd")
+const Rank := preload("res://game/base/rank.gd")
 const FILTERS := ["all", "battles", "scouting"]
 const ICONS := {"battle": "army", "scout": "map", "scouted_by": "alert", "gather": "alloy", "war": "throne"}
 
@@ -181,6 +182,7 @@ func _battle(r: Dictionary) -> void:
 		note(S.t("report.siege.rounds" if r["attacking"] else "report.siege.rounds_held", [int(r["rounds"]), Clock.number(int(r["wall_broken"]))]), Palette.TEXT)
 	if str(r["site_kind"]) != "citadel" or r.has("own"):
 		_toll(r)
+	_honors(r)
 	if Swarm.is_one(r) and not r["won"]:
 		note(S.t("report.swarm.cost"), Palette.TEXT)
 	# The reasons first: they are what a player can do better next time.
@@ -199,6 +201,32 @@ func _battle(r: Dictionary) -> void:
 	for side: String in ["you", "them"]:
 		_side(S.t("report.side." + ("line" if side == "you" and str(r["site_kind"]) == "citadel" else side)), r["sides"].get(side, {}), side == "them")
 	_act(r)
+
+
+## What the fight did for the veteran rank, how far the next one is now, and whose rank helped.
+func _honors(r: Dictionary) -> void:
+	var now: Dictionary = empire().veteran()
+	var ranks: Dictionary = r.get("ranks", {})
+	var honors: int = int(r.get("honors", 0))
+	var said: Array = Rank.against(int(ranks.get("you", 0)), int(ranks["them"]), true) if int(ranks.get("them", 0)) > 0 else []
+	if honors != 0:
+		var color: Color = Palette.EYE if honors > 0 else Palette.DANGER
+		var card: PanelContainer = Look.card(Color(color, 0.10), Color(color, 0.5))
+		card.name = "Honors"
+		add_child(card)
+		var row: HBoxContainer = Look.row(16)
+		card.add_child(row)
+		row.add_child(Rank.badge(int(now["rank"]), 78))
+		var box: VBoxContainer = Look.column(6)
+		row.add_child(box)
+		box.add_child(Look.label(Rank.earned(honors), 28, color))
+		Rank.progress(now, box)
+	elif r["attacking"] and int(ranks.get("them", 0)) > 0 and str(now["blocked"]).is_empty() and str(r["site_kind"]) != "citadel":
+		note(S.t("rank.unpaid"))
+	if not said.is_empty():
+		var line: Control = Rank.line(int(ranks["them"]), said[0], said[1])
+		line.name = "Ranks"
+		add_child(line)
 
 
 ## {"dead", "hurt"}: units only, since towers rebuild themselves.
@@ -336,6 +364,11 @@ func _scouted(known: Dictionary) -> void:
 	if known.is_empty():
 		note(S.t("report.scout.empty"))
 		return
+	if int(known.get("rank", 0)) > 0:
+		var said: Array = Rank.against(int(empire().veteran()["rank"]), int(known["rank"]))
+		var line: Control = Rank.line(int(known["rank"]), said[0], said[1])
+		line.name = "Ranks"
+		add_child(line)
 	heading(S.t("report.army"))
 	if (known.get("army", {}) as Dictionary).is_empty():
 		note(S.t("report.nobody"))

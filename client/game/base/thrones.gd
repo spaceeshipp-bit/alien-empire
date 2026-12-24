@@ -43,6 +43,11 @@ static func title(id: String) -> String:
 	return S.t("throne." + id)
 
 
+## Troops of the player's are in a war's open window: nobody sets out for the base meanwhile.
+static func truce() -> bool:
+	return bool(EmpireRun.current().status().get("war_truce", false))
+
+
 ## A war is announced or going on.
 static func at_war(t: Dictionary) -> bool:
 	return str(t["state"]) in ["announced", "open", "between"]
@@ -96,7 +101,7 @@ static func gates(t: Dictionary) -> Array:
 		var site: Dictionary = sites.get(id, {})
 		var owner: String = str(site.get("owner", ""))
 		var guild: String = str((sites.get(owner, {}) as Dictionary).get("guild", ""))
-		out.append({"id": id, "whose": "chorus" if owner.is_empty() else OURS if ours.has(owner) else "theirs", "yours": owner == EmpireRun.HOME, "level": int(site.get("level", 0)),
+		out.append({"id": id, "whose": "chorus" if owner.is_empty() else OURS if ours.has(owner) else "theirs", "yours": owner == EmpireRun.HOME, "level": int(site.get("level", 0)), "leaves_at": int(site.get("leaves_at", 0)),
 			"name": "" if owner.is_empty() else str(names.get(guild, Threats.owner_name(owner)))})
 	return out
 
@@ -211,7 +216,7 @@ static func key(t: Dictionary) -> Array:
 	if t.is_empty():
 		return []
 	var mine: Dictionary = yours(t)
-	return [t["id"], t["state"], t["window"], t["ruler"], t["wall"], t["garrison"], t["points"], t["blocked"], t["next_round"], t["sides"].hash(), t["work"].hash(), mine.get("id", ""), mine.get("phase", ""), t.get("picked", false)]
+	return [t["id"], t["state"], t["window"], t["ruler"], t["wall"], t["garrison"], t["points"], t["blocked"], t["next_round"], t["sides"].hash(), t["work"].hash(), mine.get("id", ""), mine.get("phase", ""), t.get("picked", false), truce()]
 
 
 ## The citadel itself, wide and lit, for the top of a screen. Its bottom fades into what comes below.

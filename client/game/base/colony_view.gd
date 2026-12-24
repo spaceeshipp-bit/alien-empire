@@ -8,8 +8,11 @@ signal bubble(view: BuildingView)
 signal plot(type: String)
 
 const Ground := preload("res://game/base/colony_ground.gd")
+const PaintedGround := preload("res://game/base/painted_ground.gd")
+const PaintedRampart := preload("res://game/base/painted_rampart.gd")
 const BuildingView := preload("res://game/base/building_view.gd")
 const WallFight := preload("res://game/base/wall_fight.gd")
+const Life := preload("res://game/base/life.gd")
 const Rampart := preload("res://game/base/rampart.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Art := preload("res://game/art.gd")
@@ -31,11 +34,13 @@ var views: Dictionary = {}  # building id -> BuildingView
 var zoom: float = START_ZOOM
 var middle: Vector2 = Plan.NEXUS  # the base pixel in the middle of the open area
 
-var rampart := Rampart.new()
+var rampart: Rampart = Rampart.new() if Plan.old_look else PaintedRampart.new()
 
 var _area := Rect2(0, 0, 720, 1280)
 var _stage := Node2D.new()  # buildings and plots, nearest in front
 var _air := Node2D.new()
+var _spills := Node2D.new()  # the light painted buildings throw on the ground, all in one
+var _craft: Life
 var _plots: Dictionary = {}  # type -> Node2D
 var _haulers: Array = []
 var _drones: Array = []
@@ -49,7 +54,7 @@ var _time: float = 0.0
 
 
 func _init() -> void:
-	var ground := Ground.new()
+	var ground: Ground = Ground.new() if Plan.old_look else PaintedGround.new()
 	add_child(ground)
 	rampart.setup(ground.walls())
 	add_child(rampart)
@@ -57,9 +62,22 @@ func _init() -> void:
 	_stage.z_index = 2  # the shadows of its buildings lie one below, over the ground and under everything else
 	rampart.z_index = 2
 	_air.z_index = 2
+	if not Plan.old_look:
+		_spills.material = PaintedGround.pools()
+		_spills.draw.connect(_draw_pools)
+		for under: Node2D in [_spills, Life.new()]:
+			under.z_index = 1
+			add_child(under)
 	add_child(_stage)
 	add_child(_air)
-	_add_life()
+	if Plan.old_look:
+		_add_life()
+	else:
+		_craft = Life.new()
+		_craft.air = true
+		_air.add_child(_craft)
+		if not Detail.low:
+			_air.add_child(PaintedGround.rain())
 
 
 ## The part of the screen not under the bars.
@@ -82,6 +100,9 @@ func show_buildings(buildings: Array, buildable: Dictionary) -> void:
 			view.show_zoom(zoom)
 		view.position = places[b["id"]]
 		view.show_building(b)
+	_spills.queue_redraw()
+	if _craft != null:
+		_craft.sites = views.values().filter(func(v: BuildingView) -> bool: return v.upgrading()).map(func(v: BuildingView) -> Vector2: return v.position)
 	var open: Dictionary = {}
 	for p: Array in Plan.plots(buildings):
 		var type: String = p[0]
@@ -105,6 +126,20 @@ func show_buildings(buildings: Array, buildable: Dictionary) -> void:
 			_plots.erase(type)
 
 
+## The light of its lamps on the ground around it: soft, flat, and strongest where the lamp is.
+func _draw_pools() -> void:
+	var kit: Texture2D = Art.texture("res://art/base/kit.webp")
+	for view: BuildingView in views.values():
+		var color: Color = (Dress.PAINTED.get(view.type, {"color": Palette.YOU}) as Dictionary)["color"]
+		var key: String = "%s_%d" % [view.type, Plan.look(view.level)]
+		if not Dress.Feet.AT.has(key):
+			continue
+		var share: float = float(Dress.Feet.AT[key][3]) / float(Dress.Feet.AT[view.type + "_15"][3])
+		for p: Array in PaintedGround.POOLS.get(view.type, []):
+			var size := Vector2(p[1], float(p[1]) * 0.6) * 2.0 * share
+			_spills.draw_texture_rect_region(kit, Rect2(view.position + (p[0] as Vector2) * share - size / 2.0, size), Life.Kit.CELLS["light"], Color(color, p[2]))
+
+
 func view_of(type: String) -> BuildingView:
 	for view: BuildingView in views.values():
 		if view.type == type:
@@ -122,26 +157,37 @@ func _make_plot(type: String) -> Node2D:
 	pad.draw.connect(func() -> void:
 		var ready: bool = out.get_meta("ready", false)
 		var color: Color = Palette.YOU if ready else Palette.MUTED
-		var shape := PackedVector2Array()
-		for i in 8:
-			shape.append(Vector2.from_angle(TAU * (i + 0.5) / 8) * Vector2(98, 78) * Dress.USUAL)
-		pad.draw_colored_polygon(shape, Color(0.03, 0.06, 0.12, 0.55))
-		shape.append(shape[0])
-		for i in 8:
-			pad.draw_dashed_line(shape[i], shape[i + 1], Color(color, 0.9 if ready else 0.5), 3.0, 12.0)
-		pad.draw_texture_rect(Plan.sprite(type, 1), Rect2(-94, -103, 188, 188), false, Color(0.5, 0.85, 1.0, 0.34 if ready else 0.18))
+		var ghost: Texture2D = Plan.sprite(type, 1)
+		if Plan.old_look:
+			var shape := PackedVector2Array()
+			for i in 8:
+				shape.append(Vector2.from_angle(TAU * (i + 0.5) / 8) * Vector2(98, 78) * Dress.USUAL)
+			pad.draw_colored_polygon(shape, Color(0.03, 0.06, 0.12, 0.55))
+			shape.append(shape[0])
+			for i in 8:
+				pad.draw_dashed_line(shape[i], shape[i + 1], Color(color, 0.9 if ready else 0.5), 3.0, 12.0)
+			pad.draw_texture_rect(ghost, Rect2(-94, -103, 188, 188), false, Color(0.5, 0.85, 1.0, 0.34 if ready else 0.18))
+		else:  # its foundation is painted: only a plan of light stands on it
+			pad.draw_texture_rect_region(Art.texture("res://art/base/kit.webp"), Rect2(-190, -114, 380, 228), Life.Kit.CELLS["light"], Color(color, 0.20 if ready else 0.07))
+			pad.draw_texture_rect(ghost, Dress.stand(type, ghost), false, Color(0.45, 0.85, 1.0, 0.40 if ready else 0.22))
 		if ready:
 			pad.draw_circle(Vector2(0, 0), 27, Palette.YOU)
 			pad.draw_circle(Vector2(0, 0), 24, Color(0.05, 0.10, 0.19))
 			pad.draw_line(Vector2(-11, 0), Vector2(11, 0), Palette.YOU, 5)
 			pad.draw_line(Vector2(0, -11), Vector2(0, 11), Palette.YOU, 5)
+	)
+	var title := Node2D.new()
+	title.z_index = 2  # as the names of what stands
+	title.draw.connect(func() -> void:
 		if zoom < BuildingView.NAMES_FROM:
 			return
-		pad.draw_set_transform(Vector2(0, 96), 0.0, Vector2.ONE / zoom)
-		pad.draw_string_outline(ThemeDB.fallback_font, Vector2(-150, 22), S.t("building." + type), HORIZONTAL_ALIGNMENT_CENTER, 300, BuildingView.NAME_TEXT, 8, Color(0.02, 0.05, 0.1, 0.95))
-		pad.draw_string(ThemeDB.fallback_font, Vector2(-150, 22), S.t("building." + type), HORIZONTAL_ALIGNMENT_CENTER, 300, BuildingView.NAME_TEXT, Color(color, 1.0))
+		var color: Color = Palette.YOU if out.get_meta("ready", false) else Palette.MUTED
+		title.draw_set_transform(Vector2(0, 96), 0.0, Vector2.ONE / zoom)
+		title.draw_string_outline(ThemeDB.fallback_font, Vector2(-150, 22), BuildingView.named(type), HORIZONTAL_ALIGNMENT_CENTER, 300, BuildingView.NAME_TEXT, 8, Color(0.02, 0.05, 0.1, 0.95))
+		title.draw_string(ThemeDB.fallback_font, Vector2(-150, 22), BuildingView.named(type), HORIZONTAL_ALIGNMENT_CENTER, 300, BuildingView.NAME_TEXT, Color(color, 1.0))
 	)
 	out.add_child(pad)
+	out.add_child(title)
 	return out
 
 
@@ -187,7 +233,8 @@ func _place() -> void:
 		for view: BuildingView in views.values():
 			view.show_zoom(zoom)
 		for plot: Node2D in _plots.values():
-			(plot.get_child(0) as CanvasItem).queue_redraw()
+			for child in plot.get_children():
+				(child as CanvasItem).queue_redraw()
 	var half: Vector2 = _area.size / 2.0 / zoom
 	var least: Vector2 = half - ROOM
 	var most: Vector2 = Plan.SIZE - half + ROOM
@@ -353,6 +400,7 @@ func _process(delta: float) -> void:
 	if Detail.low:
 		return
 	_time += delta
+	_spills.modulate.a = 0.88 + 0.12 * sin(_time * 1.3)
 	for h: Array in _haulers:
 		var road: PackedVector2Array = h[1]
 		var length: float = _length(road)

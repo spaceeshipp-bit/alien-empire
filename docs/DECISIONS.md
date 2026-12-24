@@ -841,6 +841,14 @@ Provisional numbers. The balance work found that raids on a 4-hour player hardly
 - **On the map:** bases are craters sunk in the land ([map_base_crater.jpg](art/concept/map_base_crater.jpg)), for the player, rivals and guilds alike. The chasm is dropped.
 - **Still open:** whether the strongest rivals may sit on a mountain instead. Nothing is painted for it until the owner says so.
 
+## D-068: The painted base
+
+- **One painted place:** the base's ground is modeled in 3D, painted over and shown as eight tiles, instead of repeating textures under each terrace. Walls, bridges and free lots are part of the painting. The cost: moving a lot means painting its frame again (2.5 credits).
+- **The town's slots changed:** the Vehicle Factory, Relay Hall and Warehouse stand in the back row, the Barracks, Hospital and Research Lab in front, so that no spire covers a name. Only places on the screen changed, not rules or saves.
+- **Short names on the ground:** "Extractor" and "Reactor", because three of each stand close together. Panels keep the full names.
+- **Turrets are one picture for now:** how many stand on the walls is true, which kind isn't shown.
+- **The drawn base stays** in the Developer menu, for comparing.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

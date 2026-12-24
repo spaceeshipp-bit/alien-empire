@@ -92,6 +92,13 @@ func _tap_button(text: String) -> void:
 	var button: Button = _button(text)
 	_expect(button != null, "there's a %s button" % text)
 	if button != null:
+		var up: Node = button.get_parent()
+		while up != null and not up is ScrollContainer:
+			up = up.get_parent()
+		if up != null:  # a long list: bring it into sight first
+			(up as ScrollContainer).ensure_control_visible(button)
+			await process_frame
+			await process_frame
 		await _tap(button.get_global_rect().get_center())
 
 

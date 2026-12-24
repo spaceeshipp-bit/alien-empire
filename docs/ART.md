@@ -126,9 +126,10 @@ The live map (`client/game/region/region_view.gd`, D-050 to D-052). The flat loo
   - Their color is the ground's own, a little lighter. Edges, ruts and bare stretches hang on the spot in the land, so nothing repeats, and the ground's cracks stay visible.
 - **Color:** dark gray-brown rock in gray haze; violet only in the depths and at what the Chorus owns.
 - **High ground crumbles:** bays and spurs in its sides, a broken upper edge, and rubble at its foot.
+- **Armies go around high rock** (`detour.gd`), in the picture only: where a way runs over a mesa, that stretch is laid anew on open ground. High rock stands back from every rim, so there is a way along it. Roads clear their own ground and swing past nests (`_past()` in `road_net.gd`).
 - **Nests keep off the brink.** One the rules put at a canyon's edge is drawn a little beside it, and armies go to where it's drawn (`_step_aside()` in `region_view.gd`). The rules know nothing of it.
 - **One eye, one sun.** `lens.gd` looks down at 45 degrees and sets the 3D camera from the same numbers, so flat pictures (armies, strays, signs) stand exactly on the ground. The sun is in the upper left.
-- **Air:** haze, banks of mist between near and far land, violet light in the depths, dust behind every column, a sea of cloud past the world's edge.
+- **Air:** haze, banks of mist between near and far land, violet light in the depths, dust behind every column (small and thin close up, so it hides no base), a sea of cloud past the world's edge.
 - **Signs** (`marks.gd`) are thin: a shape and a color for each side, a level, a name and a rule under them. Hexagon: you. Shield: guild. Star: rival. Shard: Chorus. Ring: gate. Red triangle: an attack on you. No sign covers another, a button or a battle; the least important gives way.
 - **Places never cover each other** (`places.gd`). They are drawn bigger in the distance as landmarks, share the room when they're close, and where that leaves too little the one that matters less isn't drawn. 
 - **Places are part of the land** (`forts.gd`), not pictures on it. Bases, pits, nests, gates, camps, rifts and wrecks are 3D models of 1,300 to 8,200 triangles up close, in four sizes; the smallest have 130 to 300. (Godot's own counter counts a model once, however many copies are drawn.) Every place of a kind is drawn at once.
@@ -144,13 +145,19 @@ The live map (`client/game/region/region_view.gd`, D-050 to D-052). The flat loo
 - **The war for a throne** (`throne_war.gd`) shows what `thrones()` says: the wall and its breaches, each guild's siege lines and their fire, and the ruler's banners. A guild has a color of its own and its first letter on its banner. From afar fire flickers at the citadel's foot while a window is open.
 - **Orders** (`paths.gd`) keep the lines of the table above. An ambush is long dashes with chevrons. A bridge someone holds is barred in their color.
 - **Three ranges:** a fortress close up, the region with its horizon, and the world from orbit (`world_picture.gd`).
+- **Enemies** carry crossed red blades beside their name, and sworn ones blades cut out of a red plate, so the two differ by shape (`_blades()` in `marks.gd`). Their signs find room before other rivals'. A gate of ours or a friend's counts down its garrison's last hour.
+- **What the worst view costs** (zoom 0.3, sampled over random worlds): 145 to 165 draws, 100,000 to 120,000 triangles. Coarse chunks are joined four to a mesh, and their even ground takes bigger tiles (`EVEN` in `land_form.gd`). Not yet measured on a phone.
 - **Low detail** comes by itself when frames run long: coarser land, fewer mist banks, one puff of dust, the 3D land at three quarters of the size and without edge smoothing. The Performance test plays the player's own world with 30 armies at both levels.
 
 To rebuild the art: `pip install bpy scipy pillow`, then in `tools/art/region/` run `vehicles.py`, `finish.py`, `forts.py` (about 10 minutes; name kinds to redo only those, `shapes` for the models without the light; after a change of shape, `look`, paint and `take` first), and `world.gd` for the picture from orbit (again whenever the canyons or the land's rules change). Most pictures are AI-made and listed in the [asset log](ASSET_LOG.md).
 
 ### The base
 
-The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city of raised terraces over the violet abyss, joined by bridges, seen from above at a slant: 2300 by 4400 units, about two screens wide and nearly three tall where it opens, on the Nexus. The player drags and pinches to look around. Its look is a stand-in until the owner picks between [`base_terrace_city.jpg`](art/concept/base_terrace_city.jpg) and [`base_walled_city.jpg`](art/concept/base_walled_city.jpg), so everything is built to be swapped.
+The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city of raised terraces over the violet abyss, joined by bridges, seen from above at a slant: 2300 by 4400 units, about two screens wide and nearly three tall where it opens, on the Nexus. The player drags and pinches to look around. It follows [`base_terrace_city.jpg`](art/concept/base_terrace_city.jpg) (D-065, D-068). The drawn base from before is in the Developer menu, as "Base, old look".
+
+- **The ground is one painted place** (`client/art/base/ground_0..7.webp`): `tools/art/base/terraces.py` models the terraces, walls, bridges, foundations and cliffs at the places `plan.gd` gives, a painter works over three renders of it, and `stand.py ground` joins them, sinks the depths in fog and cuts the tiles. **To move a lot or change a wall, change the model and paint its frame again.** `terraces.py walls` writes where the walls run and turrets may stand (`walls.gd`). Over the painting move only drifting fog and thin rain (both off at low detail), and the light each building throws (`painted_ground.gd`).
+- **Painted buildings have no ground of their own.** `stand.py buildings` cuts them out and writes `feet.gd`: where each one's foot is, its glow, its height and its width.
+- **Names are never covered.** In the town the tall buildings stand in the back row. Names lie over everything, also over what flies, and the bubbles of the front row stay below the names of the row behind.
 
 - **Buildings** (`client/art/buildings/`, drawn by `tools/art/buildings.py`): thirteen, each told apart by its outline, with a new look at levels 1, 5, 10 and 15.
 - **To replace a building's art**, put pictures next to the `.svg` ones, as `.webp` or `.png`, at any size. They're used instead, with no change to code:
@@ -160,7 +167,6 @@ The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city 
   - `<building>_<look>_anim`: its moving parts, as frames side by side, 12 a second.
 
   The last three are drawn on the building's own canvas. Without the look in the name (`warehouse_shadow`), one serves all four looks. A painted building drops the stand-in's code-drawn lights and moving parts. Sizes, heights and those parts are in `client/game/base/dress.gd`.
-- **To replace the ground**, add `ground_<terrace>` for one terrace or all of them: its top and its cliff, on the canvas `Plan.canvas()` gives.
 - **Where things stand** is data in `client/game/base/plan.gd`: the terraces, the bridges, the gate, every building's lot, and six lots kept free for buildings to come. One big terrace and no bridges makes one walled city. A test checks that every lot fits on its terrace with open ground around it.
 - **The wall** (`rampart.gd`) follows every edge that faces outward, open at the bridges and the gate, and carries the towers the base really has, the first ones by the gate. At rest its light is a dim cyan. While an attack is on its way it turns red, the guns sweep and beacons swell. It never flashes.
 - **Marks at the screen's edge** (`edge_marks.gd`) point to an attack at the gate and to buildings where a job is done, when they're out of sight. A tap goes there, and a job's mark goes once its building has been seen.
@@ -169,16 +175,14 @@ The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city 
 
   | Screen | Frame | Draws | Video memory | Scripts |
   | --- | --- | --- | --- | --- |
-  | Base, new | 157 ms | 146 | 40 MB | |
-  | Base, Nexus 12, under attack | 227 ms | 207 | 53 MB | 0.5 ms |
+  | Base, day 21, painted | 143 ms | 114 | 41 MB | |
+  | Base, day 21, old look | 176 ms | 165 | 47 MB | |
+  | Base, day 7, under attack, painted | | 163 | 66 MB (at 1440 by 2560) | |
   | Battle, before the first wave | 236 ms | 43 | 20 MB | |
   | Sector map (opened after the base, whose textures were still loaded) | 155 ms | 147 | 61 MB | |
 
-- **Proposed budget for the new look**, to confirm on a low-end phone (the Performance test now has a base case):
-  - at most 200 draws, 64 MB of video memory and no more than today's frame cost;
-  - one 512 px image per building and look (1.4 MB in memory each), 768 px for the Nexus, the Rift Gate and the Resonance Chamber (3.1 MB each);
-  - painted ground in one picture a terrace, together at most 20 MB in memory; nothing else may cover the whole screen.
-- **What you see is true:** the Warehouse yard fills with the stock, the note playing colors the Resonance Chamber, and a bubble over a building always means something to do there. A yellow one is full or urgent.
+- **Budget:** at most 200 draws and 64 MB of video memory on a phone's 720 px layout. All painted textures are compressed (`compress/mode=2`): the ground takes about 13 MB, a building 0.3 to 1.6 MB. They add about 18 MB to the download.
+- **What you see is true:** the note playing colors the Resonance Chamber, the turrets on the wall are as many as the towers owned, and a bubble over a building always means something to do there. A yellow one is full or urgent.
 
 ### Keeping it cheap
 

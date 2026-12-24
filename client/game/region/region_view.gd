@@ -5,6 +5,8 @@ extends "res://game/world/map_base.gd"
 ## scenes/world.gd holds the rules and the panels. Spots here are land units (land_plan.gd), and
 ## only what's near the screen costs anything, however big the world is.
 
+const Enemies := preload("res://game/base/enemies.gd")
+const Garrison := preload("res://game/base/garrison.gd")
 const Lens := preload("res://game/region/lens.gd")
 const Land := preload("res://game/region/land.gd")
 const LandPlan := preload("res://game/region/land_plan.gd")
@@ -16,6 +18,7 @@ const Paths := preload("res://game/region/paths.gd")
 const Marks := preload("res://game/region/marks.gd")
 const ThroneWar := preload("res://game/region/throne_war.gd")
 const WorldPicture := preload("res://game/region/world_picture.gd")
+const Detour := preload("res://game/region/detour.gd")
 const BattleShow := preload("res://game/world/battle_show.gd")
 const Palette := preload("res://art/palette.gd")
 const S := preload("res://game/strings.gd")
@@ -64,6 +67,7 @@ var _dragged: bool = false
 var _speed := Vector2.ZERO
 var _goal: Variant = null  # the spot the camera glides to
 var _goal_zoom: float = 0.0
+var _detour: Detour
 var _low: float = LOW  # where on the screen the eye is, as a share of its height
 var _low_goal: float = LOW
 var _stands: bool = false  # the land in sight has been there once
@@ -114,7 +118,8 @@ func setup(unit_config: RefCounted, map: Dictionary) -> void:
 		plan.regions.append([at, look[0], look[1], look[2]])
 		colors.append([at, look[3]])
 		marks.regions.append([at, S.t("region." + String(region["id"]))])
-	var roads := RoadNet.new(plan, _roadside)
+	var roads := RoadNet.new(plan, _roadside, _nests)
+	_detour = Detour.new(plan, _busy)
 	land.set_land(plan, roads, _busy, colors)
 	show_sites(map)
 	whole.setup(map, self)
@@ -128,6 +133,11 @@ func _roadside(around: Rect2) -> Array:
 		if site["kind"] in ROADSIDE:
 			out.append([site["at"], site["id"], Places.walls(site)])
 	return out
+
+
+## Where nests are drawn, cleared ones too: the Chorus comes back to them.
+func _nests(around: Rect2) -> Array:
+	return _aside.values().filter(func(spot: Vector2) -> bool: return around.has_point(spot))
 
 
 ## Open ground, wherever something stands or drives.
@@ -157,6 +167,10 @@ func show_sites(map: Dictionary) -> void:
 		if int(site.get("respawns", 0)) > 0 and site["kind"] in ["nest", "monster"]:
 			continue  # cleared: nothing is there now
 		rows.append({"id": id, "kind": site["kind"], "side": side, "level": int(site["level"]), "name": WorldText.site_name(site), "at": spot_of(id)})
+		if site["kind"] == "rival":
+			rows[-1]["foe"] = Enemies.grade(site)
+		elif site["kind"] == "gate" and Garrison.is_near(int(site.get("leaves_at", 0))):
+			rows[-1]["time"] = S.t("garrison.mark", [Clock.ticking(int(site["leaves_at"]) - EmpireRun.now())])
 		if site["kind"] == "wreck":
 			var shut: bool = EmpireRun.now() < int(site["opens_at"])
 			rows[-1]["piece"] = site["piece"]
@@ -203,7 +217,7 @@ func show_marches(marches: Array, now: int) -> void:
 			for end: int in [0, points.size() - 1]:
 				points[end] = _aside.get(points[end], points[end])
 			var inside: Array = [_walls_at(march, "from", points[0]), _walls_at(march, "to", points[-1])]
-			var path: PackedVector2Array = land.roads.between(points, inside[0], inside[1])
+			var path: PackedVector2Array = _detour.around(land.roads.between(points, inside[0], inside[1]))
 			row = {"id": id, "route": route, "path": path, "far": Columns.lengths(path), "gone": 0.0, "next": 1, "at": path[0], "inside": inside}
 			_armies[id] = row
 		var whose: String = whose_march(march)

@@ -1,0 +1,225 @@
+{
+  "about": "What made the painted pictures of the base, so they can be made again or replaced. Higgsfield, Nano Banana 3 (Google). Every picture had docs/art/concept/base_terrace_city.jpg, or a cut of it, as the style reference, and the grey blocks of angle.png for the camera and the light. The ground and the pictures under \"without_ground\" are by Seedream 5.5 (ByteDance), also on Higgsfield.",
+  "buildings": {
+    "command_nexus": {
+      "units": 300,
+      "color": [
+        0.25,
+        0.9,
+        1
+      ],
+      "px": 2.4
+    },
+    "rift_gate": {
+      "units": 330,
+      "color": [
+        0.65,
+        0.25,
+        1
+      ],
+      "px": 2.4
+    },
+    "alloy_extractor": {
+      "units": 250,
+      "color": [
+        1,
+        0.45,
+        0.12
+      ]
+    },
+    "fusion_reactor": {
+      "units": 250,
+      "color": [
+        0.2,
+        0.6,
+        1
+      ]
+    },
+    "warehouse": {
+      "units": 250,
+      "color": [
+        1,
+        0.75,
+        0.2
+      ]
+    },
+    "barracks": {
+      "units": 264,
+      "color": [
+        1,
+        0.2,
+        0.16
+      ]
+    },
+    "vehicle_factory": {
+      "units": 250,
+      "color": [
+        1,
+        0.62,
+        0.15
+      ]
+    },
+    "airfield": {
+      "units": 268,
+      "color": [
+        0.6,
+        0.55,
+        1
+      ]
+    },
+    "hospital": {
+      "units": 250,
+      "color": [
+        0.35,
+        1,
+        0.75
+      ]
+    },
+    "watchtower": {
+      "units": 236,
+      "color": [
+        0.8,
+        0.93,
+        1
+      ]
+    },
+    "relay_hall": {
+      "units": 252,
+      "color": [
+        0.15,
+        1,
+        0.55
+      ]
+    },
+    "resonance_chamber": {
+      "units": 296,
+      "color": [
+        1,
+        0.4,
+        0.85
+      ]
+    },
+    "research_lab": {
+      "units": 264,
+      "color": [
+        0.6,
+        1,
+        0.2
+      ]
+    }
+  },
+  "pictures": {
+    "command_nexus_15": {
+      "size": "2k",
+      "shape": "2:3",
+      "prompt": "Isolated game building sprite on a fully transparent background: the command spire from the first reference picture, alone. Two colossal curved blades of dark sculpted gunmetal armor rising side by side with a gap between them, a round cyan-white reactor heart held where they meet, heavy clawed buttress feet spreading in a ring at the bottom, thin cyan light strips set into the armor. Do not draw the vertical beam of light. The second picture, the grey blocks, shows only the camera angle and the light: orthographic, no perspective, camera 53 degrees above the horizon so roofs and tops are clearly visible, sun from the upper left. Same photorealistic rendering and materials as the first picture: worn dark metal, fine panel detail, hard rim light. Only the building itself: no ground, no platform, no terrace, no bridges, no cast shadow, no fog, no glow halo or light spilling outside its outline. The bottom edge is cut clean along the feet. Whole building visible with an empty margin, centered. No text."
+    },
+    "rift_gate_15": {
+      "size": "2k",
+      "shape": "1:1",
+      "prompt": "Isolated game building sprite on a fully transparent background: the giant ring gate from the first reference picture, alone. A huge upright broken ring of dark sculpted gunmetal armor segments with heavy outward claws, open at the top, thin violet light strips set into the armor, standing on two massive armored feet, with a few large violet crystals growing around its feet. The inside of the ring is completely empty and transparent: no portal, no lightning, no energy, nothing in the hole. The second picture, the grey blocks, shows only the camera angle and the light: orthographic, no perspective, camera 53 degrees above the horizon, sun from the upper left. The ring faces the viewer. Same photorealistic rendering and materials as the first picture: worn dark metal, fine panel detail, hard rim light. Only the gate itself: no ground, no platform, no stairs, no cast shadow, no fog, no glow halo or light spilling outside its outline. The bottom edge is cut clean. Whole gate visible with an empty margin, centered. No text."
+    },
+    "alloy_extractor_15": {
+      "size": "2k",
+      "shape": "1:1",
+      "prompt": "Isolated game building sprite on a fully transparent background: the alien ore extractor from the first reference picture, alone. A deep round shaft of molten orange metal inside a low sculpted collar of dark gunmetal armor, and floating above it a heavy armored ring held up by four curved dark metal arms that grow out of the collar, with short claws pointing down at the molten shaft. Thin orange light strips set into the armor. The second picture, the grey blocks, shows only the camera angle and the light: orthographic, no perspective, camera 53 degrees above the horizon so the round shaft is seen as a wide ellipse, sun from the upper left. Same photorealistic rendering and materials as the first picture: worn dark metal, fine panel detail, hard rim light. Nothing from present-day Earth: no crane, no truck, no drill rig, no container. Only the machine itself: no ground around it, no rocks, no platform, no cast shadow, no smoke, no glow halo or light spilling outside its outline. The bottom edge is cut clean along the round collar. Whole machine visible with an empty margin, centered. No text."
+    },
+    "barracks_turned (only the reference for barracks_15)": {
+      "size": "2k",
+      "shape": "1:1",
+      "prompt": "Isolated game building sprite on a fully transparent background: the barracks citadel from the upper left of the first reference picture, alone, without the soldiers. A low wedge-shaped war hall of dark sculpted gunmetal armor with sharp swept fins rising at its back, a tall central blade, two angular side wings, and one wide dark gate at the front with cyan light inside. Thin cyan light strips set into the armor. The second picture, the grey blocks, shows only the camera angle and the light: orthographic, no perspective, camera 53 degrees above the horizon so the roofs are clearly visible, sun from the upper left, front of the building facing the bottom of the picture. Same photorealistic rendering and materials as the first picture: worn dark metal, fine panel detail, hard rim light. Nothing from present-day Earth: no tents, no huts, no trucks. Only the building itself: no ground, no platform, no walls around it, no people, no cast shadow, no fog, no glow halo or light spilling outside its outline. The bottom edge is cut clean. Whole building visible with an empty margin, centered. No text."
+    },
+    "parts": {
+      "size": "2k",
+      "shape": "1:1",
+      "prompt": "Isolated game sprites on a fully transparent background, four separate things in a two by two grid with wide empty space between them, all in the dark sculpted gunmetal style of the first reference picture. Top left: a squat octagonal wall turret tower with a heavy twin-barrel plasma gun on top, its barrels pointing at the viewer. Top right: a massive fortress gatehouse seen from the front, two armored pylons and between them closed armored doors with a thin orange light line, cyan light strips. Bottom left: a cluster of large jagged violet crystals. Bottom right: a knee-high armored light post, a small dark metal blade with a cyan light strip. The second picture, the grey blocks, shows only the camera angle and the light: orthographic, no perspective, camera 53 degrees above the horizon, sun from the upper left. Photorealistic worn dark metal. No ground, no platform, no cast shadow, no glow halo or light spilling outside the outlines, bottom edges cut clean. Nothing from present-day Earth. No text, no lines between them."
+    },
+    "barracks_15": {
+      "size": "2k",
+      "shape": "1:1",
+      "prompt": "Isolated game building sprite on a fully transparent background: the same war hall as in the first reference picture, now facing exactly toward the viewer, perfectly symmetrical left and right, not turned to either side: the lit cyan gate in the exact middle of the front, the tall bright-lined blade directly behind it, one armored wing to the left and one to the right, both seen from the front with straight horizontal roof lines, the swept fins behind. Same photorealistic dark sculpted gunmetal, thin cyan light strips, a few small amber windows. Remove all letters, symbols and emblems from the armor. The second picture, the grey blocks, shows only the camera angle and the light: orthographic, no perspective, camera 53 degrees above the horizon so the roofs are clearly visible, sun from the upper left. Only the building itself: no ground, no platform, no people, no cast shadow, no fog, no glow halo or light spilling outside its outline. The bottom edge is cut clean. Whole building visible with an empty margin, centered. No text."
+    },
+    "rift": {
+      "size": "1k",
+      "shape": "1:1",
+      "prompt": "Visual effect picture on a pure black background, to be added over a game scene: only the torn violet rift energy from inside the ring of the reference picture, without the ring. A jagged vertical tear in reality with a near-black violet heart, white-hot violet edges, and branching violet lightning reaching out from it in every direction to an invisible circle, thin violet mist between the bolts, fading smoothly to pure black before the borders of the picture. Round overall shape, centered, seen from the front. No ring, no metal, no crystals, no ground, no text."
+    }
+  },
+  "ground": {
+    "about": "terraces.py renders the block-out of each frame (picture 1); picture 2 is docs/art/concept/base_terrace_city.jpg. All 4k: back and mid 4:3, front 1:1.",
+    "p_back": "Image 1 is a plain 3D block-out of five terraces of an alien fortress city, high over a chasm. Turn it into a finished, highly detailed AAA strategy game render with the materials, light and richness of image 2, seen from exactly the same camera, with the same framing, and every object in exactly the same place with the same outline. Nothing may look like a plain block any more. The big plain polygonal plates are EMPTY foundations waiting for buildings: keep them completely empty and flat, nothing stands on them, but make them real: worn dark armor plate with panel seams, bolts, locking slots, scratches, shallow puddles, chipped edges, cables and pipes coming out from under their rims. The three dark sunken plates with parallel ribs and small amber lamps are foundations under construction. Do not add any building or tower. The large terrace at the top middle is broken: cracked scorched stone and torn armor around its great empty plate, with sharp violet crystals at its rim exactly where the model has them. Decks: dark wet gunmetal and basalt, big irregular plates of different size with deep seams, grates, hatches, welded patches, worn and cracked areas, oil stains, trenches with cables, puddles. Walls and parapets: heavy dark layered fortress armor with buttresses, ribs, bolts, walkway on top, only a few small dim cyan lamps. Bridges: solid heavy armored spans with rails, worn road plates, thin dashed cyan light line, dark arches below. Small machines, tanks, masts and crates: detailed industrial equipment with tiny lights. Cliffs: huge dark weathered basalt buttresses, chipped and fissured, falling far down into mist. Around and behind: other jagged dark cliffs and crags standing in fog, dimmer the farther away, layers of soft grey-blue mist drifting between them, violet glow low in the chasm in a few places; quiet and out of focus. Cool overcast light from the upper left, deep soft shadows, restrained accents, gritty, realistic, tense. No text, no people, no sky, no horizon.",
+    "p_mid": "Image 1 is a plain 3D block-out of the terraces of an alien fortress city, high over a chasm. Turn it into a finished, highly detailed AAA strategy game render with the materials, light and richness of image 2, seen from exactly the same camera, with the same framing, and every object in exactly the same place with the same outline. Nothing may look like a plain block any more. The big plain polygonal and round plates are EMPTY foundations waiting for buildings: keep them completely empty and flat, nothing stands on them, but make them real: worn dark armor plate with panel seams, bolts, locking slots, scratches, shallow puddles, chipped edges, cables and pipes coming out from under their rims. Do not add any building or tower. The left terrace is a mine: rough blasted basalt between worn steel plates, a narrow crack of glowing molten orange stone runs across its middle, bridged by grates, soot and slag around it. The right terrace is a power station: clean heavy plates, thick cables and conduits, a trench with a dim cyan line. The middle terrace is a ring of heavy armor blades around a great round plate. Decks: dark wet gunmetal and basalt, big irregular plates of different size with deep seams, grates, hatches, welded patches, worn and cracked areas, oil stains, trenches with cables, puddles. Walls and parapets: heavy dark layered fortress armor with buttresses, ribs, bolts, walkway on top, only a few small dim cyan lamps. Bridges: solid heavy armored spans with rails, worn road plates, thin dashed cyan light line, dark arches below. Small machines, tanks, masts and crates: detailed industrial equipment with tiny lights. Cliffs: huge dark weathered basalt buttresses, chipped and fissured, falling far down into mist. Around and behind: other jagged dark cliffs and crags standing in fog, dimmer the farther away, layers of soft grey-blue mist drifting between them, violet glow low in the chasm in a few places; quiet and out of focus. Cool overcast light from the upper left, deep soft shadows, restrained accents, gritty, realistic, tense. No text, no people, no sky, no horizon.",
+    "p_front": "Image 1 is a plain 3D block-out of the terraces of an alien fortress city, high over a chasm. Turn it into a finished, highly detailed AAA strategy game render with the materials, light and richness of image 2, seen from exactly the same camera, with the same framing, and every object in exactly the same place with the same outline. Nothing may look like a plain block any more. The big plain polygonal and round plates are EMPTY foundations waiting for buildings: keep them completely empty and flat, nothing stands on them, but make them real: worn dark armor plate with panel seams, bolts, locking slots, scratches, shallow puddles, chipped edges, cables and pipes coming out from under their rims. The three dark sunken plates with parallel ribs and small amber lamps on the lowest terrace are foundations under construction. Do not add any building or tower. The stepped cliff across the large middle terrace: an armored retaining wall with pipes, vents and stairs, above a sunken street with cable trenches. The lowest terrace is the gate: the most worn and battle scarred, its way out between two heavy armored gate posts. Decks: dark wet gunmetal and basalt, big irregular plates of different size with deep seams, grates, hatches, welded patches, worn and cracked areas, oil stains, trenches with cables, puddles. Walls and parapets: heavy dark layered fortress armor with buttresses, ribs, bolts, walkway on top, only a few small dim cyan lamps. Bridges: solid heavy armored spans with rails, worn road plates, thin dashed cyan light line, dark arches below. The small round deck on the cliff at the right is a landing pad; on the cliff at the left stand rusted storage tanks with pipes. Small machines, tanks, masts and crates: detailed industrial equipment with tiny lights. Cliffs: huge dark weathered basalt buttresses, chipped and fissured, falling far down into mist. Around and below: other jagged dark cliffs and crags standing in fog, dimmer the farther away, layers of soft grey-blue mist drifting between them, violet glow low in the chasm in a few places; quiet and out of focus. Cool overcast light from the upper left, deep soft shadows, restrained accents, gritty, realistic, tense. No text, no people, no sky, no horizon."
+  },
+  "without_ground": {
+    "about": "The finished buildings, nine to a sheet, with the round slabs under them taken away. 4k, 1:1.",
+    "c0": "Edit this sheet of nine game buildings in a three by three grid. Remove only the ground under each building: the flat disc of broken hexagonal stone slabs, loose stones and rubble around its feet. Everything outside the building itself becomes fully transparent, also between its legs and buttresses where ground was seen. Keep each building itself exactly as it is, pixel for pixel: same place on the sheet, same size, same shape, same colors, same lights, with its own legs, claws, steps, pipes, tanks and side machines complete down to where they touch the ground. No new base, no plate, no shadow, no glow on the ground, no text.",
+    "c1 to c5": "Edit this sheet of nine game buildings in a three by three grid. Remove only the ground under each building: the flat disc of broken hexagonal stone slabs, loose stones and rubble around its feet. Everything outside the building itself becomes fully transparent, also between its legs where ground was seen, and inside the open rings. Keep each building itself exactly as it is, pixel for pixel: same place on the sheet, same size, same shape, same colors, same lights, with its own legs, steps, pipes, crystals and machines complete down to where they touch the ground. The round pits keep their glowing inside and their rim. No new base, no plate, no shadow, no glow on the ground, no text.",
+    "sheets": [
+      [
+        "command_nexus_15",
+        "barracks_15",
+        "warehouse_15",
+        "hospital_15",
+        "vehicle_factory_15",
+        "relay_hall_15",
+        "research_lab_15",
+        "command_nexus_10",
+        "watchtower_15"
+      ],
+      [
+        "command_nexus_1",
+        "command_nexus_5",
+        "rift_gate_1",
+        "rift_gate_5",
+        "rift_gate_10",
+        "rift_gate_15",
+        "alloy_extractor_1",
+        "alloy_extractor_5",
+        "alloy_extractor_10"
+      ],
+      [
+        "alloy_extractor_15",
+        "fusion_reactor_1",
+        "fusion_reactor_5",
+        "fusion_reactor_10",
+        "fusion_reactor_15",
+        "warehouse_1",
+        "warehouse_5",
+        "warehouse_10",
+        "barracks_1"
+      ],
+      [
+        "barracks_5",
+        "barracks_10",
+        "watchtower_1",
+        "watchtower_5",
+        "watchtower_10",
+        "research_lab_1",
+        "research_lab_5",
+        "research_lab_10",
+        "hospital_1"
+      ],
+      [
+        "hospital_5",
+        "hospital_10",
+        "vehicle_factory_1",
+        "vehicle_factory_5",
+        "vehicle_factory_10",
+        "relay_hall_1",
+        "relay_hall_5",
+        "relay_hall_10",
+        "airfield_1"
+      ],
+      [
+        "airfield_5",
+        "airfield_10",
+        "airfield_15",
+        "resonance_chamber_1",
+        "resonance_chamber_5",
+        "resonance_chamber_10",
+        "resonance_chamber_15"
+      ]
+    ]
+  }
+}

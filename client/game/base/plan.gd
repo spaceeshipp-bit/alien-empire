@@ -39,16 +39,17 @@ const SPOTS := {
 	"command_nexus": [NEXUS],
 	"rift_gate": [Vector2(1150, 560)],
 	"watchtower": [Vector2(400, 1270)],
-	"airfield": [Vector2(1920, 1270)],
-	"resonance_chamber": [Vector2(1560, 1330)],
-	"alloy_extractor": [Vector2(650, 2040), Vector2(300, 2060), Vector2(450, 2400)],
-	"fusion_reactor": [Vector2(1650, 2040), Vector2(2000, 2060), Vector2(1850, 2400)],
-	"barracks": [Vector2(730, 2790)],
-	"warehouse": [Vector2(1150, 2810)],
-	"hospital": [Vector2(1570, 2790)],
-	"vehicle_factory": [Vector2(730, 3190)],
-	"relay_hall": [Vector2(1150, 3220)],
-	"research_lab": [Vector2(1570, 3190)],
+	"airfield": [Vector2(1950, 1270)],
+	"resonance_chamber": [Vector2(1535, 1330)],
+	"alloy_extractor": [Vector2(618, 2040), Vector2(283, 2060), Vector2(450, 2400)],
+	"fusion_reactor": [Vector2(1682, 2040), Vector2(2017, 2060), Vector2(1850, 2400)],
+	# the tall ones at the back, so that none ever stands over another's name
+	"vehicle_factory": [Vector2(720, 2800)],
+	"relay_hall": [Vector2(1165, 2770)],
+	"warehouse": [Vector2(1585, 2830)],
+	"barracks": [Vector2(690, 3195)],
+	"hospital": [Vector2(1120, 3235)],
+	"research_lab": [Vector2(1560, 3225)],
 }
 ## Leveled ground kept free for buildings the game doesn't have yet.
 const RESERVED := [Vector2(740, 1360), Vector2(310, 610), Vector2(1990, 610), Vector2(740, 3920), Vector2(1150, 3900), Vector2(1560, 3920)]
@@ -59,6 +60,12 @@ const PRODUCES := {"alloy_extractor": "alloy", "fusion_reactor": "energy"}
 const TRAINS := ["barracks", "vehicle_factory", "airfield"]
 
 
+## Where the names of the town's back row begin, and where the town ends.
+const TOWN_FRONT := 2945.0
+const TOWN_END := 3600.0
+
+## The Developer menu's way back to the drawn stand-ins, until the app restarts.
+static var old_look: bool = false
 ## Pictures a test puts in the slots: {"warehouse_1_light": Texture2D}.
 static var swapped: Dictionary = {}
 
@@ -75,7 +82,19 @@ static func look(level: int) -> int:
 ## The picture of a building at this level: client/art/buildings/<type>_<look>, as .webp,
 ## .png or .svg, the first found. The stand-ins are the .svg ones.
 static func sprite(type: String, level: int) -> Texture2D:
-	return _picture("%s_%d" % [type, look(level)])
+	return _picture("%s_%d" % [type, _painted_look(type, level)])
+
+
+## The look a painted building has: its own, or while that isn't painted yet, the nearest that is.
+static func _painted_look(type: String, level: int) -> int:
+	var want: int = look(level)
+	if old_look:
+		return want
+	var best: int = -1
+	for from: int in Info.LOOKS:
+		if (best < 0 or absi(from - want) < absi(best - want)) and ResourceLoader.exists("res://art/buildings/%s_%d.webp" % [type, from]):
+			best = from
+	return want if best < 0 else best
 
 
 ## One of the pictures that may lie with it, drawn on the same canvas: "shadow" on the
@@ -83,7 +102,7 @@ static func sprite(type: String, level: int) -> Texture2D:
 ## parts as frames side by side. <type>_<look>_<layer> or, for all looks, <type>_<layer>.
 ## Null without one.
 static func layer(type: String, level: int, name: String) -> Texture2D:
-	var own: Texture2D = _picture("%s_%d_%s" % [type, look(level), name])
+	var own: Texture2D = _picture("%s_%d_%s" % [type, _painted_look(type, level), name])
 	return own if own != null else _picture("%s_%s" % [type, name])
 
 
@@ -107,7 +126,7 @@ static func stands_in(type: String, level: int) -> bool:
 static func _picture(name: String) -> Texture2D:
 	if swapped.has(name):
 		return swapped[name]
-	for kind: String in [".webp", ".png", ".svg"]:
+	for kind: String in [".svg"] if old_look else [".webp", ".png", ".svg"]:
 		if ResourceLoader.exists("res://art/buildings/" + name + kind):
 			return Art.texture("res://art/buildings/" + name + kind)
 	return null
