@@ -1,5 +1,5 @@
 {
- "config_hash": "ec0d6434faeb1ebafa57878510ed9a4eec7b86905aabea34ff5e1bf746ee03ef",
+ "config_hash": "38d4bbe7984e33ee458322f9936a291e728519b3a802d5a45814d83e1dc0cedb",
  "data": {
   "counters": {
    "counters": {
@@ -428,7 +428,6 @@
     "ai_field_raids_per_day": 24,
     "ai_raids_per_day": 2,
     "away_loss_max_h": 8,
-    "enemy_levels_above_most": 1,
     "falls_away_most": 1,
     "gatherer_loss_max_bp": 6000,
     "hit_garrison_bp": 2500,
@@ -512,7 +511,8 @@
     ],
     "regrow_s": 21600,
     "supply": 110,
-    "tier": 8
+    "tier": 8,
+    "warn_s": 3600
    },
    "gather": {
     "max_s": 14400,
@@ -990,7 +990,7 @@
     "joint_bp": 5500,
     "joint_gap_s": 30,
     "joint_supply_bp": 11500,
-    "level_up_growth_bp": 13500,
+    "level_up_growth_bp": 13800,
     "level_up_s": 43200,
     "look_again_s": 900,
     "memory_s": 21600,
@@ -1055,7 +1055,7 @@
     "reckless_odds_bp": 4000,
     "regrow_bp": 2500,
     "sworn_hits": 3,
-    "sworn_supply_bp": 11500,
+    "sworn_supply": 9,
     "temperaments": [
      {
       "attack_others": 25,

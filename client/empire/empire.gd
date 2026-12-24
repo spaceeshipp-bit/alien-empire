@@ -246,8 +246,27 @@ static func _shift(value: Variant, by: int) -> void:
 			_shift(item, by)
 
 
+## How long a garrison stays at a gate: a day, or until the war for its throne is over. When that war ends it stays for the
+## warning, so that nobody loses a gate without a word.
+func _hold_gate(march: Dictionary, over: bool = false) -> void:
+	var ends: int = maxi(int(march["starts"]) + int(_c["gates"]["hold_s"]), Wars.gate_until(self, march["to_site"]))
+	if over:
+		ends = maxi(ends, int(_s["clock"]) + int(_c["gates"]["warn_s"]))
+	if ends != int(march["ends"]) and (over or ends > int(march["ends"])):
+		march["ends"] = ends
+		march["warned"] = 0
+		_index.march(march["id"])
+
+
+## The player's garrisons at gates whose last hour has not been announced yet.
+func _unwarned() -> Array:
+	return _index.marches_by(HOME).filter(func(march: Dictionary) -> bool: return march["phase"] == "busy" and march["order"] == "hold" and _kind(march["to_site"]) == "gate" and int(march.get("warned", 0)) == 0)
+
+
 func _next_moment() -> int:
 	var next: int = _s["next_spawn"]
+	for march: Dictionary in _unwarned():
+		next = mini(next, maxi(int(march["ends"]) - int(_c["gates"]["warn_s"]), _s["clock"]))
 	for building: Dictionary in _s["buildings"]:
 		if int(building["ends"]) > 0:
 			next = mini(next, building["ends"])
@@ -311,6 +330,10 @@ func _step(now: int) -> void:
 	Wrecks.step(self, now)
 	Wars.step(self, now)
 	Veterans.step(self, now)
+	for march: Dictionary in _unwarned():
+		if int(march["ends"]) - int(_c["gates"]["warn_s"]) <= now:
+			march["warned"] = 1
+			_emit("gate_ending", {"site": march["to_site"], "name": _site(march["to_site"])["name"], "march": march["id"], "ends": march["ends"]})
 	if int(_s["next_spawn"]) <= now:
 		_s["next_spawn"] = int(_s["next_spawn"]) + HOUR
 		WorldMap.hourly(self)
@@ -620,7 +643,7 @@ func status() -> Dictionary:
 	for building: Dictionary in _s["buildings"]:
 		busy += 1 if int(building["ends"]) > 0 else 0
 	return {"nexus": nexus(), "integrity": _integrity(_s, now), "protected_until": _s["protected_until"] if int(_s["protected_until"]) > now else 0,
-		"builders": _c["builders"], "builders_busy": busy, "slots": _c["slots"], "army_supply": _army_supply(), "army_limit": _army_limit(), "towers": _towers_of(nexus(), _c["base_defense"]["order"])}
+		"builders": _c["builders"], "builders_busy": busy, "slots": _c["slots"], "army_supply": _army_supply(), "army_limit": _army_limit(), "war_truce": Wars.fights(self, HOME), "towers": _towers_of(nexus(), _c["base_defense"]["order"])}
 
 
 ## The map, or only the sites in area = [x, y, width, height] in tiles, for a screen that shows a part of it. "canyons" (circles) divide
@@ -635,6 +658,8 @@ func world(area: Array = []) -> Dictionary:
 			"owner": site["owner"], "name": site["name"], "region": _region(site["x"], site["y"]), "known": (site["known"] as Dictionary).duplicate(true), "respawns": int(site.get("respawns", 0)), "guild": Guilds.of(self, id)}
 		if site["kind"] == "rival":
 			row["rank"] = Veterans.of_rival(self, site, usual)
+			row["enemy_until"] = _enemy_until(id)
+			row["sworn"] = Rivals._sworn(self, id)
 		if site["kind"] in ["camp", "gate"]:
 			row["walls"] = int(site.get("walls", 0))
 		if site["kind"] == "deposit":
@@ -650,6 +675,7 @@ func world(area: Array = []) -> Dictionary:
 		elif site["kind"] == "gate":
 			row["owner"] = _holder(id).get("owner", "")
 			row["held_since"] = _holder(id).get("starts", 0)
+			row["leaves_at"] = _holder(id).get("ends", 0) if _friends(HOME, row["owner"]) else 0
 		elif site["kind"] == "wreck":
 			row.merge(Wrecks.row(self, id, site), true)
 		elif site["kind"] == "citadel":
@@ -2344,7 +2370,7 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 				march["order"] = "hold"
 				march["phase"] = "busy"
 				march["starts"] = now
-				march["ends"] = now + int(_c["gates"]["hold_s"])
+				_hold_gate(march)
 				Field.tempt(self, march)
 				_emit("gate_taken", {"site": id, "by": owner, "name": site["name"]})
 			"wreck":
@@ -2526,7 +2552,7 @@ func _enemy_until(id: String) -> int:
 func _makes_enemy(owner: String) -> Dictionary:
 	if _kind(owner) != "rival":
 		return {}
-	return {"id": owner, "name": _site(owner)["name"], "level": int(_site(owner)["level"]), "already": _enemy_until(owner) > 0, "until": int(_s["clock"]) + int(_c["modifiers"]["revenge_s"])}
+	return {"id": owner, "name": _site(owner)["name"], "level": int(_site(owner)["level"]), "already": _enemy_until(owner) > 0, "sworn_after": maxi(int(_c["rivals"]["sworn_hits"]) - (int(_site(owner)["grudges"][HOME]["hits"]) if _grudge(owner, HOME) else 0), 0), "brings_supply": int(_c["rivals"]["sworn_supply"]), "until": int(_s["clock"]) + int(_c["modifiers"]["revenge_s"])}
 
 
 ## Whether `who` was hit by `by` in the last 72 hours.

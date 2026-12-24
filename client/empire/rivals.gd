@@ -381,14 +381,14 @@ static func _raids_today(e: RefCounted, now: int, on_base: bool) -> int:
 
 ## New players are left alone, on the map as well as at home, and nobody comes who is too far above them.
 static func _may_touch_player(e: RefCounted, site: Dictionary, now: int) -> bool:
-	return int(e._s["protected_until"]) <= now and not e._spared() and int(site["level"]) - e.nexus() <= int(e._c["fairness"]["enemy_levels_above_most" if e._enemy_until(site["owner"]) > 0 else "raider_levels_above_most"])
+	return int(e._s["protected_until"]) <= now and not e._spared() and int(site["level"]) - e.nexus() <= int(e._c["fairness"]["raider_levels_above_most"])
 
 
 ## The rules every raid on the player follows, and the build prompt's daily limit on the computer's.
 static func _may_raid_player(e: RefCounted, site: Dictionary, id: String, now: int) -> bool:
 	if not _may_touch_player(e, site, now) or e._attack_blocked(id, site["level"], HOME) != "":
 		return false
-	if e._distance(e._spot(id), e._spot(HOME)) > int(e._c["rivals"]["raid_tiles"]) * 100:
+	if e._distance(e._spot(id), e._spot(HOME)) > int(e._c["rivals"]["raid_tiles"]) * 100 or e.Wars.fights(e, HOME):
 		return false
 	return e._attack_on_home().is_empty() and _raids_today(e, now, true) < int(e._c["fairness"]["ai_raids_per_day"])
 
@@ -475,9 +475,9 @@ static func _sworn(e: RefCounted, id: String) -> bool:
 	return e._enemy_until(id) > 0 and int(e._site(id)["grudges"][HOME]["hits"]) >= int(e._c["rivals"]["sworn_hits"])
 
 
-## How large an army it brings against the player, in its supply limit: a sworn enemy calls up everyone.
+## How large an army it brings against the player, as a share of its supply limit: a sworn enemy calls up a few more.
 static func _brings_bp(e: RefCounted, id: String) -> int:
-	return int(e._c["rivals"]["sworn_supply_bp"]) if _sworn(e, id) else FULL
+	return FULL + int(e._c["rivals"]["sworn_supply"]) * FULL / e.supply_limit(e._site(id)["level"]) if _sworn(e, id) else FULL
 
 
 ## A rival of the same guild who is free to raid the player too, or {}. Only for an enemy does one above the player join in.

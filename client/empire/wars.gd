@@ -109,6 +109,30 @@ static func gates(e: RefCounted, id: String) -> Array:
 	return all.slice(0, 4)
 
 
+## When the war that a gate leads to is over at the latest, and the warning after it, or 0 while no war is announced there.
+static func gate_until(e: RefCounted, gate: String) -> int:
+	var until: int = 0
+	for id: String in CITADELS:
+		var war: Dictionary = of(e, id)
+		if not war["state"] in ["sealed", "quiet"] and gates(e, id).has(gate):
+			var more: int = int(e._c["wars"]["windows"]) - int(war["window"]) - (0 if war["state"] == "open" else 1)
+			until = maxi(until, int(war["closes_at"]) + more * DAY + int(e._c["gates"]["warn_s"]))
+	return until
+
+
+## Whoever holds a gate of a throne stays there for the whole war.
+static func _keep_gates(e: RefCounted, id: String, over: bool = false) -> void:
+	for gate: String in gates(e, id):
+		var march: Dictionary = e._holder(gate)
+		if not march.is_empty():
+			e._hold_gate(march, over)
+
+
+## Troops of theirs stand at a throne whose window is open, or are on their way there. Nobody sets out for the player's base meanwhile.
+static func fights(e: RefCounted, owner: String) -> bool:
+	return e._index.marches_by(owner).any(func(march: Dictionary) -> bool: return CITADELS.has(march["to_site"]) and march["phase"] != "back" and of(e, march["to_site"])["state"] == "open")
+
+
 static func _gates_held(e: RefCounted, id: String, guild: String) -> int:
 	var n: int = 0
 	for gate: String in gates(e, id):
@@ -155,6 +179,7 @@ static func _tick(e: RefCounted, id: String, war: Dictionary, now: int) -> void:
 				_close(e, id, war, now)
 	if war["state"] == "quiet":
 		return
+	_keep_gates(e, id)
 	_move(e, id, war, now)
 	if war["state"] == "open":
 		war["next_at"] = mini(now + int(e._c["wars"]["round_s"]), war["closes_at"])
@@ -256,6 +281,7 @@ static func _end(e: RefCounted, id: String, war: Dictionary, now: int, fell: boo
 	war["opens_at"] = next
 	war["closes_at"] = next + int(rules["open_s"])
 	war["next_at"] = next - int(rules["prepare_s"])
+	_keep_gates(e, id, true)
 
 
 static func _wall_max(e: RefCounted, war: Dictionary) -> int:

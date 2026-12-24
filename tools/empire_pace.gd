@@ -134,7 +134,7 @@ func _visit(t: int) -> void:
 						var hour: int = 0
 						for resource: String in _e.RAIDED:
 							hour += int(_e.resources()[resource]["per_hour"])
-						_hits.append([int(event["at"]) - START, not event["won"], int(report["loot"].get("alloy", 0)) + int(report["loot"].get("energy", 0)), hour, int(report["strength"]["them"]) * 100 / maxi(int(report["strength"]["you"]), 1), int(report["them"]["level"]) - int(_e.nexus()), int(_e._site(String(report["them"]["site"]))["grudges"].get("home", {}).get("hits", 0)) if _e._enemy_until(String(report["them"]["site"])) > 0 else 0])
+						_hits.append([int(event["at"]) - START, not event["won"], int(report["loot"].get("alloy", 0)) + int(report["loot"].get("energy", 0)), hour, int(report["strength"]["them"]) * 100 / maxi(int(report["strength"]["you"]), 1), int(report["them"]["level"]) - int(_e.nexus()), int(_e._site(String(report["them"]["site"]))["grudges"].get("home", {}).get("hits", 0)) if _e._enemy_until(String(report["them"]["site"])) > 0 else 0, _home_share(report)])
 			if event["attacking"] and kind == "march":
 				_ambushes[0 if event["won"] else 1] += 1
 			if event["attacking"]:
@@ -182,6 +182,14 @@ func _visit(t: int) -> void:
 	_march(t)
 
 
+## Our troops and our helpers' in a fight at the base, in % of the supply limit.
+func _home_share(report: Dictionary) -> int:
+	var sum: int = 0
+	for id: String in report["sides"]["you"]:
+		sum += int(report["sides"]["you"][id]["sent"]) * int(_e._units[id]["supply"]) if _e._units.has(id) else 0
+	return sum * 100 / _e.supply_limit(_e.nexus())
+
+
 ## Raids on the base: two marches that land together are one, which falls if either breaks in.
 func _base_raids(days: int, active: int) -> void:
 	var count: Array = [0, 0, 0, 0]  # alone, fell; together, fell
@@ -209,6 +217,11 @@ func _base_raids(days: int, active: int) -> void:
 			var some: Array = _hits.filter(func(hit: Array) -> bool: return int(hit[0]) >= int(part[0]) * DAY and int(hit[0]) < int(part[1]) * DAY and int(hit[5]) >= int(who[1]) and int(hit[5]) <= int(who[2]) and int(who[3]) in [-1, 0 if int(hit[6]) == 0 else (1 if int(hit[6]) < 3 else 3)])
 			line += "  %s %d/%d" % [who[0], some.filter(func(hit: Array) -> bool: return hit[1]).size(), some.size()]
 		print("    raiding armies that broke in, days %d-%d:%s" % [int(part[0]) + 1, part[1], line])
+		var weak: String = ""
+		for band: Array in [[0, 40], [40, 80], [80, 120], [120, 999]]:
+			var some: Array = _hits.filter(func(hit: Array) -> bool: return int(hit[0]) >= int(part[0]) * DAY and int(hit[0]) < int(part[1]) * DAY and int(hit[7]) >= int(band[0]) and int(hit[7]) < int(band[1]))
+			weak += "  %d-%d%% %d/%d" % [band[0], band[1], some.filter(func(hit: Array) -> bool: return hit[1]).size(), some.size()]
+		print("      by our troops there, in %% of the supply limit:%s" % weak)
 	print("raids on the base: alone %d, fell %d; two marches %d, fell %d; awake %d, fell %d; away %d, fell %d; the worst night took %d.%d hours of production" % (count + awake + [worst / 10, worst % 10]))
 	print("the costliest absence, troops and all: %d.%d hours; ambushes won %d, lost %d" % [_absence / 10, _absence % 10, _ambushes[0], _ambushes[1]])
 	print("    their strength in %% of ours: %s" % str(_hits.map(func(hit: Array) -> int: return hit[4])))
