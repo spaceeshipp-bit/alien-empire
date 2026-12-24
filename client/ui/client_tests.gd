@@ -929,7 +929,7 @@ static func _what_holds_raids_back(host: Node, expect: Callable) -> void:
 	# Rivals broke in: a line on the base, the Watchtower, and no alarm for an army that will turn back.
 	shell.refresh()
 	expect.call(strip.call(), false, "no rest without a break-in")
-	e._s["fell_at"] = e.clock() - hour
+	e._s["fell_at"] = e.clock() - hour * 3 / 2  # half an hour off the hour, so that no second passing changes what is said
 	var rival: String = str(e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")[0]["id"])
 	e._depart(rival, "attack", e._spot("home"), "home", {"trooper_squad": 60})
 	var march: Dictionary = e._s["marches"].values().back()
@@ -937,7 +937,7 @@ static func _what_holds_raids_back(host: Node, expect: Callable) -> void:
 	shell.refresh()
 	expect.call([strip.call(), shell.under_attack(), shell._alarm.is_visible_in_tree(), shell.attacks().size()], [true, false, false, 0], "the base says no rival raids it, and an army that turns back is no alarm")
 	shell.open("building", tower)
-	expect.call(str(said.call("Rest")).contains(Shell.Clock.short(e.status()["repairs_until"] - EmpireRun.now())), true, "the Watchtower says for how long")
+	expect.call(str(said.call("Rest")).contains(" %dh " % ((rest - hour * 3 / 2) / hour)), true, "the Watchtower says for how long")
 	shell.open("alarm")
 	expect.call([shell._panel.title(), shell._panel.find_child("Answer_shelter", true, false) == null], [S.t("raids.turning.title"), true], "the list says it turns back, with nothing to answer")
 	shell.close()
@@ -961,10 +961,10 @@ static func _what_holds_raids_back(host: Node, expect: Callable) -> void:
 	e._s["reports"] = [lost.call("t1", e.clock() - 3 * hour, "camp", false)]
 	shell.open("away")
 	expect.call([_shows(shell, S.t("away.lost_out")), _shows(shell, S.t("away.raided")), said.call("Ended")], [true, false, ""], "a camp lost is not the base broken into")
-	e._s["reports"].append(lost.call("t2", e.clock() - 2 * hour, "home", false))
-	e._s["fell_at"] = e.clock() - 2 * hour
+	e._s["fell_at"] = e.clock() - hour * 5 / 2
+	e._s["reports"].append(lost.call("t2", e._s["fell_at"], "home", false))
 	shell.reopen()
-	expect.call([_shows(shell, S.t("away.raided")), said.call("Ended"), str(said.call("Rest")).contains(Shell.Clock.short(rest - 2 * hour))], [true, S.t("raids.ended"), true], "one break-in ended the raids, and how long the base still rests")
+	expect.call([_shows(shell, S.t("away.raided")), said.call("Ended"), str(said.call("Rest")).contains(" %dh " % ((rest - hour * 5 / 2) / hour))], [true, S.t("raids.ended"), true], "one break-in ended the raids, and how long the base still rests")
 	e._s["fell_at"] = e.clock() - 7 * hour
 	e._s["reports"][1]["at"] = e._s["fell_at"]
 	shell.reopen()
