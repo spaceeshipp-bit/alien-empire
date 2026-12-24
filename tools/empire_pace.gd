@@ -227,6 +227,12 @@ func _war(t: int, army: Dictionary) -> bool:
 		if _e.send("reinforce" if row["ruler"] == "ours" else "siege", row["id"], army) == "":
 			_did(t, "garrison" if row["ruler"] == "ours" else "siege")
 			return true
+	if ours.is_empty() and mini(int(_e.resources()["alloy"]["amount"]), int(_e.resources()["energy"]["amount"])) * 4 > int(_e.resources()["alloy"]["cap"]) * 3:  # full stores make ready for the next war
+		var next: Array = thrones.filter(func(row: Dictionary) -> bool: return row["state"] in ["sealed", "quiet"] and row["work"]["blocked"] == "")
+		next.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["opens_at"]) < int(b["opens_at"]))
+		if not next.is_empty() and _e.war_work(next[0]["id"]) == "":
+			_did(t, "war works")
+			return true
 	for march: Dictionary in _e.marches():
 		if march["owner"] == "home" and march["phase"] == "busy" and int(_e.resources()["alloy"]["amount"]) * 2 > int(_e.resources()["alloy"]["cap"]) and _e.fortify_cost(march["id"])["blocked"] == "" and _e.fortify(march["id"]) == "":
 			_did(t, "fortify")
@@ -389,7 +395,11 @@ func _march(t: int) -> void:
 			_did(t, "recall")
 			return
 	if t > 300 and int(slots["scouts_used"]) < int(slots["scouts_max"]):
+		var sight: int = int(_e._c["march"]["scout_sight_tiles"]) ** 2
+		var looks: Array = _e.marches().filter(func(march: Dictionary) -> bool: return march["owner"] == "home" and march["order"] == "scout" and march["phase"] == "out").map(func(march: Dictionary) -> Dictionary: return {"x": march["to"][0], "y": march["to"][1]})
 		for site: Dictionary in sites.slice(0, 60 if _e.veteran()["blocked"] == "" else 25):
+			if looks.any(func(look: Dictionary) -> bool: return _far(site, look) <= sight):  # a scout on its way there will see this place too
+				continue
 			var wanted: bool = site["kind"] == "rival" and int(site["level"]) <= int(_e.nexus()) + 1 and int(site["level"]) >= int(_e.nexus()) - 3 and (site["known"].is_empty() or _e.clock() - int(site["known"]["at"]) > HOUR)
 			wanted = wanted or (site["kind"] == "deposit" and String(site["owner"]).begins_with("rival") and int(site["level"]) >= int(_e.nexus()) - 1 and not _fresh(site))
 			if wanted and _e.send("scout", site["id"], {}) == "":
@@ -397,7 +407,7 @@ func _march(t: int) -> void:
 				return
 
 
-## Nests and monsters show what they are; anything else needs a report less than half an hour old.
+## Nests and monsters show what they are; anything else needs a report less than an hour old.
 func _fresh(site: Dictionary) -> bool:
 	return site["kind"] in ["monster", "nest"] or (not site["known"].is_empty() and _e.clock() <= int(site["known"]["stale_at"]))
 

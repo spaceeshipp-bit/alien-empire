@@ -1,5 +1,5 @@
 {
- "config_hash": "b873e9e92b2126f35ef0db405857957aaffb52bb226021968813610bf99d40ff",
+ "config_hash": "815ad974de6cdb3264e8fc744ef954d0e78eaa1c957b73ff98b83a7ee5d7d54e",
  "data": {
   "counters": {
    "counters": {
@@ -428,6 +428,7 @@
     "ai_field_raids_per_day": 24,
     "ai_raids_per_day": 2,
     "away_loss_max_h": 8,
+    "falls_away_most": 1,
     "gatherer_loss_max_bp": 6000,
     "hit_garrison_bp": 2500,
     "hits_per_attacker": 3,
@@ -439,6 +440,7 @@
     "overrun_rest_s": 21600,
     "protected_s": 259200,
     "protected_until_nexus": 6,
+    "raider_levels_above_most": 1,
     "stronger_by_levels": 3
    },
    "fight": {
@@ -643,7 +645,7 @@
    },
    "lab": {
     "bp_by_level": [
-     250,
+     200,
      200,
      150,
      100,
@@ -651,8 +653,8 @@
      50,
      50,
      50,
-     25,
-     25
+     50,
+     50
     ],
     "cost_first": {
      "alloy": 1267,
@@ -902,8 +904,9 @@
     "per_far_tile_s": 12,
     "per_tile_s": 14,
     "reinforce_s": 14400,
-    "report_stale_s": 1800,
+    "report_stale_s": 3600,
     "scout_energy": 15,
+    "scout_sight_tiles": 25,
     "scout_slots": 1,
     "scout_speed_bp": 20000,
     "slots": 2,
@@ -1047,8 +1050,8 @@
      ]
     },
     "raid_tiles": 50,
-    "reckless_bp": 2000,
-    "reckless_odds_bp": 7500,
+    "reckless_bp": 6000,
+    "reckless_odds_bp": 4000,
     "regrow_bp": 2500,
     "temperaments": [
      {
@@ -1239,7 +1242,7 @@
     "cost_step": 30,
     "ranks": 25,
     "rival_from_s": 345600,
-    "rival_per_day": 83,
+    "rival_per_day": 44,
     "rival_spread": 2,
     "season_keeps_bp": 5000,
     "season_s": 2592000
@@ -1262,12 +1265,23 @@
     "garrison_supply": 600,
     "garrison_upkeep_bp": 1000,
     "gate_bp": 1000,
+    "guilds_rams_most": 6,
     "least_guilds": 2,
     "leaves_supply_bp": 3000,
     "mend": {
-     "bp": 300,
-     "cost_h": 4,
-     "most": 6
+     "bp_by_step": [
+      300,
+      300,
+      300,
+      300,
+      300,
+      300,
+      150,
+      150,
+      150,
+      150
+     ],
+     "cost_h": 4
     },
     "mends_bp": 5000,
     "most_guilds": 3,
@@ -1281,9 +1295,19 @@
     },
     "prepare_s": 86400,
     "rams": {
-     "bp": 800,
-     "cost_h": 3,
-     "most": 6
+     "bp_by_step": [
+      800,
+      800,
+      800,
+      800,
+      800,
+      800,
+      400,
+      400,
+      400,
+      400
+     ],
+     "cost_h": 3
     },
     "reign_upkeep_bp": 2500,
     "reign_upkeep_most_bp": 20000,
@@ -1317,6 +1341,7 @@
     "wall_per_supply_x10": 2,
     "window_cap_bp": 4000,
     "windows": 3,
+    "works_from_nexus": 8,
     "wounded_bp": 5000
    },
    "wrecks": {

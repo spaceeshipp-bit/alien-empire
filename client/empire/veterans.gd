@@ -2,7 +2,7 @@ extends RefCounted
 ## Veteran rank (docs/milestones/EMPIRE.md, D-062): honors for beating worthy rivals in
 ## fights the player starts, and ranks that make the player's own troops better on top
 ## of the soft-capped pool. A season ends every 30 days and half the rank stays. Rivals
-## have the rank of a 4-hour player of the same age. e is the empire.
+## have a rank a little below a 4-hour player's. e is the empire.
 
 const FULL := 10000
 const DAY := 86400
@@ -25,7 +25,7 @@ static func rank(e: RefCounted, owner: String) -> int:
 	return of_rival(e, site, usual(e)) if site.get("kind", "") in ["rival", "guild"] else 0
 
 
-## The rank a 4-hour player would have by now.
+## The rank rivals have by now, before their temperament.
 static func usual(e: RefCounted) -> int:
 	var rules: Dictionary = e._c["veterans"]
 	var age: int = int(e._s["clock"]) - int(e._s["veteran"]["since"])

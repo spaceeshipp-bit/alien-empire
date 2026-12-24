@@ -1649,9 +1649,13 @@ func _bleed(dead: Dictionary, loot: int = 0) -> void:
 	_s["lost_away"] = int(_s.get("lost_away", 0)) + loot
 
 
-## The player has been away for an hour and lost nearly all an absence may cost: rivals leave them alone until they're back.
+## The player has been away for an hour, and the base has fallen in that time or an absence has cost nearly all it may: rivals leave them alone until they're back.
 func _spared() -> bool:
-	return int(_s["clock"]) - int(_s["invasion"]["acted_at"]) > HOUR and _night_left() * 10 <= _night_most()
+	return _away() and (_night_left() * 10 <= _night_most() or int(_s.get("fell_away", 0)) >= int(_c["fairness"]["falls_away_most"]))
+
+
+func _away() -> bool:
+	return int(_s["clock"]) - int(_s["invasion"]["acted_at"]) > HOUR
 
 
 ## The two sides of the fight this army would have against what the last scout report shows, and nothing newer, or [] without a report or an army.
@@ -2086,11 +2090,18 @@ func _sight(id: String) -> Dictionary:
 func _scout(march: Dictionary, site: Dictionary, now: int) -> void:
 	var id: String = march["to_site"]
 	if march["owner"] == HOME:
-		site["known"] = _sight(id)
-		var holder: Dictionary = _holder(id)
-		if not holder.is_empty():
-			holder["seen"] = 1
-		var report: Dictionary = {"kind": "scout", "site": id, "site_kind": site["kind"], "place": site["name"], "level": site["level"], "known": site["known"].duplicate(true)}
+		var also: Array = []
+		for near: String in [id] + _index.around([site["x"], site["y"]], _c["march"]["scout_sight_tiles"]):
+			var other: Dictionary = _s["sites"][near]
+			if (near == id and not also.is_empty()) or (near != id and not other["kind"] in ["rival", "deposit", "camp", "gate", "wreck"]):
+				continue
+			other["known"] = _sight(near)
+			var holder: Dictionary = _holder(near)
+			if not holder.is_empty():
+				holder["seen"] = 1
+			if near != id:
+				also.append(near)
+		var report: Dictionary = {"kind": "scout", "site": id, "site_kind": site["kind"], "place": site["name"], "level": site["level"], "known": site["known"].duplicate(true), "also": also}
 		_emit("scouted", {"site": id, "report": _file(report)})
 		if site["kind"] == "rival":
 			Rivals.warned(self, site, now)
@@ -2287,6 +2298,8 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 			them["integrity"] = _integrity(them, now) - int(fight["breach"][result["breach"]]["integrity"])
 			them["integrity_at"] = now
 			overrun = int(them["integrity"]) <= 0
+			if id == HOME and _away():
+				_s["fell_away"] = int(_s.get("fell_away", 0)) + 1
 		if hit:
 			them["hits"].append({"at": now, "by": owner, "level": level, "revenge": 1 if revenge else 0})
 		them["hits"] = them["hits"].filter(func(old: Dictionary) -> bool: return now - int(old["at"]) < int(_c["fairness"]["hits_total_s"]))
