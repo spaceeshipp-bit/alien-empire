@@ -810,7 +810,7 @@ Provisional: the owner has seen none of these numbers. The rules are in `docs/mi
 - **Room to grow:** six leveled lots stand free. They are only ground: nothing there looks like something to tap.
 - **Looking around:** drag, pinch, and it opens on the Nexus. A drag or a pinch never taps, and a finger put down on a fast slide only stops it.
 - **Out of sight isn't out of mind:** a mark at the screen's edge points to an attack or a finished job. Full stores and idle builders get none, so a mark always means something happened.
-- **The look is still a stand-in.** The owner is choosing between two pictures; terraces, bridges and lots are data, so either fits, and every building has slots for a painted picture, its shadow, lights and moving parts ([ART.md](ART.md#the-base)).
+- **The look is still a stand-in.** The owner has since picked the terrace city (D-065); terraces, bridges and lots are data, so either fits, and every building has slots for a painted picture, its shadow, lights and moving parts ([ART.md](ART.md#the-base)).
 
 ### D-064 · 2026-12-24 · Sworn enemies, gate garrisons, and raids in the first weeks
 
@@ -830,6 +830,20 @@ Provisional numbers. The balance work found that raids on a 4-hour player hardly
   | 12 | 2 | 6% (12 of 181) | 20% (70 of 345) |
 
 - **Still open:** within those weeks it's uneven. Days 4 to 7, right after the protection, are the hardest (58% at 4 hours, 48% at 1, few raids each), and days 15 to 21 are quiet at 4 hours (7%). A 12-hour player is hardly in danger in the first three weeks.
+
+### D-065 · 2026-12-24 · The owner's picks: a terrace city, and bases as craters
+
+- **Inside the base:** the terrace city ([base_terrace_city.jpg](art/concept/base_terrace_city.jpg)). This settles the look left open in D-063; the walled city is dropped.
+- **On the map:** bases are craters sunk in the land ([map_base_crater.jpg](art/concept/map_base_crater.jpg)), for the player, rivals and guilds alike. The chasm is dropped.
+- **Still open:** whether the strongest rivals may sit on a mountain instead. Nothing is painted for it until the owner says so.
+
+## D-068: The painted base
+
+- **One painted place:** the base's ground is modeled in 3D, painted over and shown as eight tiles, instead of repeating textures under each terrace. Walls, bridges and free lots are part of the painting. The cost: moving a lot means painting its frame again (2.5 credits).
+- **The town's slots changed:** the Vehicle Factory, Relay Hall and Warehouse stand in the back row, the Barracks, Hospital and Research Lab in front, so that no spire covers a name. Only places on the screen changed, not rules or saves.
+- **Short names on the ground:** "Extractor" and "Reactor", because three of each stand close together. Panels keep the full names.
+- **Turrets are one picture for now:** how many stand on the walls is true, which kind isn't shown.
+- **The drawn base stays** in the Developer menu, for comparing.
 
 ## Open questions for the owner
 

@@ -17,6 +17,8 @@ const WorldArt := preload("res://game/world/world_art.gd")
 const WorldText := preload("res://game/world/world_text.gd")
 const Swarm := preload("res://game/base/swarm.gd")
 const Clock := preload("res://game/world/clock.gd")
+const Rank := preload("res://game/base/rank.gd")
+const Enemies := preload("res://game/base/enemies.gd")
 
 const SHELL := "res://game/base/shell.gd"
 const FRESH_S := 20  # a fight older than this isn't played any more
@@ -163,7 +165,7 @@ func _refresh() -> void:
 ## What a card about a place depends on.
 func _state(id: String) -> Array:
 	var site: Dictionary = _view.sites[id]
-	return [site.get("owner", ""), EmpireRun.now() >= int(site.get("opens_at", 0)), int(site.get("respawns", 0)) > 0]
+	return [site.get("owner", ""), EmpireRun.now() >= int(site.get("opens_at", 0)), int(site.get("respawns", 0)) > 0, Enemies.grade(site)]
 
 
 ## Every army, and the Chorus's swarm if one is coming for the base.
@@ -242,7 +244,8 @@ func open_site(id: String) -> void:
 			if not why.is_empty() and why != "empty_army":
 				refused[order] = S.t("reason." + why)
 	_hud.show_site(site, whose, _tiles_away(Vector2i(int(site["x"]), int(site["y"]))), orders, refused,
-			WorldText.site_name(_view.sites[holder["owner"]]) if _view.sites.has(holder.get("owner", "")) else "", EmpireRun.now())
+			WorldText.site_name(_view.sites[holder["owner"]]) if _view.sites.has(holder.get("owner", "")) else "", EmpireRun.now(), _rank_against(_foe(id)),
+			Enemies.standing(site, _empire.preview("attack", id, {}).get("makes_enemy", {})) if site["kind"] == "rival" else [])
 	_view.pick_site(id)
 	_uncover(_view.spot_of(id))
 
@@ -336,6 +339,21 @@ func _risks(said: Dictionary) -> Array:
 	elif _order == "ambush":
 		var odds: int = int(said.get("odds_bp", -1))
 		out.append(_odds(odds) if odds >= 0 else [S.t("world.risk.unseen"), Palette.RIVAL])
+	var foe: Dictionary = {}
+	if _order == "attack":
+		foe = _foe(_site)
+	elif _order == "ambush":
+		foe = _view.sites.get(str(_view.find_march(_march).get("owner", "")), {})
+	if str(foe.get("kind", "")) == "rival":
+		var ranks: Array = _rank_against(foe)
+		if not ranks.is_empty():
+			out.append(ranks)
+		var stake: Array = Rank.stake(said, int(foe["level"]))
+		if not stake.is_empty() and not (_order == "ambush" and (said.get("honors", {}) as Dictionary).is_empty()):
+			out.append(stake + [0])
+	var anger: Array = Enemies.warning(said.get("makes_enemy", {}))
+	if not anger.is_empty():
+		out.append(anger)
 	var left: int = 0
 	var troops: Dictionary = _empire.troops()
 	for id: String in _config.unit_ids():
@@ -354,6 +372,22 @@ func _risks(said: Dictionary) -> Array:
 	else:
 		out.append([S.t("world.risk.home", [left]), Palette.MUTED])
 	return out
+
+
+## The rival an attack on a site is up against, or {}.
+func _foe(id: String) -> Dictionary:
+	var site: Dictionary = _view.sites.get(id, {})
+	if site.is_empty() or site["kind"] == "rival":
+		return site
+	var there: Dictionary = _view.sites.get(str(_holder(site).get("owner", "")), {})
+	return there if str(there.get("kind", "")) == "rival" else {}
+
+
+## Your veteran rank against theirs: [text, color, their rank], or [].
+func _rank_against(foe: Dictionary) -> Array:
+	if int(foe.get("rank", 0)) <= 0:
+		return []
+	return Rank.against(int(_empire.veteran()["rank"]), int(foe["rank"])) + [int(foe["rank"])]
 
 
 ## What an army's strength against theirs (10000 is even) comes to, in words.

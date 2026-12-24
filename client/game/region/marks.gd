@@ -73,14 +73,15 @@ func _draw() -> void:
 			continue
 		var side: String = "gate" if site["kind"] == "gate" and site["side"] == "" else site["side"]
 		var level: String = str(site["level"]) if int(site["level"]) > 0 and site["kind"] != "citadel" else ""
+		var foe: int = site.get("foe", 0)
 		var must: bool = site["id"] == chosen or site["kind"] in ["home", "citadel"]
 		var words: String = site["name"] if must or size > (66.0 if RANK[site["kind"]] < 4 else 128.0) else ""
 		if site.has("time"):
 			words = (words + "  " + site["time"]).strip_edges()
 		size = minf(size, 110.0) if site["kind"] == "citadel" else size
 		var ways: Array = [Vector2(0, size * 0.36 + 12), Vector2(0, size * 0.36 + 38), Vector2(0, -size * 0.42 - 6), Vector2(size * 0.42 + 30, 0), Vector2(-size * 0.42 - 30, 0)]
-		if not _plate(at, ways, side, SIDES[side], (level + "  " + words).strip_edges(), must).has_area() and not words.is_empty():
-			_plate(at, ways, side, SIDES[side], level, false)
+		if not _plate(at, ways, side, SIDES[side], (level + "  " + words).strip_edges(), must, foe).has_area() and not words.is_empty():
+			_plate(at, ways, side, SIDES[side], level, false, foe)
 	for note: Array in notes:
 		var at: Vector2 = lens.to_screen(note[0])
 		if lens.nearness(note[0]) > 0.45 and window.has_point(at):
@@ -97,7 +98,7 @@ static func _urgent(one: Dictionary) -> int:
 
 
 func _rank(site: Dictionary) -> float:
-	return -1.0 if site["id"] == chosen else float(RANK[site["kind"]]) + (0.0 if site["side"] == "yours" else 0.4) - lens.nearness(site["at"])
+	return -1.0 if site["id"] == chosen else float(RANK[site["kind"]]) + (0.0 if site["side"] == "yours" else 0.4) - 0.6 * int(site.get("foe", 0)) - lens.nearness(site["at"])
 
 
 ## The region's name lies wide over its land, seen from farther up.
@@ -141,9 +142,9 @@ static func _wide(words: String, px: int) -> float:
 
 ## One line of text beside its side's sign, over a thin rule in the side's color, at the first of
 ## these places where it covers nothing. Returns where it went, or an empty box. must: it takes the
-## first place if there is none.
-func _plate(at: Vector2, ways: Array, side: String, color: Color, words: String, must: bool) -> Rect2:
-	var wide: float = 24.0 + (_wide(words, PX) + 8.0 if not words.is_empty() else 0.0)
+## first place if there is none. foe: 1 for an enemy's place, 2 for a sworn one's; they carry crossed blades.
+func _plate(at: Vector2, ways: Array, side: String, color: Color, words: String, must: bool, foe: int = 0) -> Rect2:
+	var wide: float = 24.0 + (_wide(words, PX) + 8.0 if not words.is_empty() else 0.0) + (24.0 if foe > 0 else 0.0)
 	var box := Rect2()
 	for way: Vector2 in ways:
 		var here := Rect2(at + way - Vector2(wide / 2.0 - signf(way.x) * (wide / 2.0 - 24.0), 11), Vector2(wide, TALL))
@@ -160,6 +161,8 @@ func _plate(at: Vector2, ways: Array, side: String, color: Color, words: String,
 	_ink.box(box, Color(0.22, 0.02, 0.03, 0.9) if side == "danger" else INK)
 	_ink.box(Rect2(box.position + Vector2(0, TALL - 1.5), Vector2(wide, 1.5)), Color(color, 0.95))
 	_sign(box.position + Vector2(13, 11), 6.0, side, color)
+	if foe > 0:
+		_blades(Vector2(box.end.x - 13.0, box.position.y + 11.0), foe > 1)
 	if not words.is_empty():
 		_words.append([box.position + Vector2(25, 11 + PX * 0.36), words, PX, Color(0.93, 0.93, 0.95)])
 	return box
@@ -172,6 +175,17 @@ func _sign(at: Vector2, r: float, side: String, color: Color) -> void:
 	if side == "yours" or side == "danger":
 		_ink.shape(points, color)
 	_ink.outline(points, 1.6, color)
+
+
+## Crossed blades for an enemy; for a sworn one they are cut out of a red plate.
+func _blades(at: Vector2, sworn: bool) -> void:
+	var color: Color = Palette.DANGER.lightened(0.15)
+	if sworn:
+		_ink.box(Rect2(at - Vector2(10, 9.5), Vector2(20, 19)), color)
+		color = Color(0.06, 0.0, 0.01)
+	for way: float in [-1.0, 1.0]:
+		_ink.line(at + Vector2(-6.0 * way, 6.0), at + Vector2(6.0 * way, -6.0), 2.6, color)
+		_ink.line(at + Vector2(-6.5 * way, 1.5), at + Vector2(-1.5 * way, 6.5), 2.0, color)  # its hilt
 
 
 ## The shape that stands for a side.

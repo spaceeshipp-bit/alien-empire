@@ -13,10 +13,10 @@ const Detail := preload("res://game/detail.gd")
 const DIR := "res://art/region/"
 const PIECE := Plan.PIECE
 ## Chunks seen bigger than this get cells this small; the rest the last. The second is for low detail.
-const CELLS: Array = [[0.23, 32, 16], [0.115, 16, 10], [0.0, 8, 8]]
+const CELLS: Array = [[0.265, 32, 16], [0.115, 16, 10], [0.0, 8, 8]]
 const ROADS_KEPT := 16  # blocks of roads kept after they left the screen
 const KEPT := 40  # chunks kept after they left the screen
-const FAR_CELLS := 8  # chunks this coarse are joined
+const FAR_CELLS := 16  # chunks this coarse are joined
 const AT_ONCE := 4  # chunks shaped at the same time
 const HAZE := Color(0.395, 0.375, 0.375)
 
@@ -547,7 +547,8 @@ func _join() -> void:
 		var all: Array = []
 		for k in 4:
 			var at: Vector2i = block * 2 + Vector2i(k % 2, k / 2)
-			if _chunks.has(at) and not _chunks[at]["made"].is_empty():
+			# The fine ones only when they are in sight themselves
+			if _chunks.has(at) and not _chunks[at]["made"].is_empty() and (_chunks[at]["seen"] == _frame or int(_chunks[at]["cells"]) <= 8):
 				all.append(at)
 				parts.append((_chunks[at]["mesh"] as Object).get_instance_id())
 		if not _blocks.has(block) or _blocks[block]["parts"] != parts:

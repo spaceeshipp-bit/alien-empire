@@ -26,6 +26,10 @@ const Roads := preload("res://empire/roads.gd")
 const BattleShow := preload("res://game/world/battle_show.gd")
 const MarchLines := preload("res://game/world/march_lines.gd")
 const Empire := preload("res://empire/empire.gd")
+const Enemies := preload("res://game/base/enemies.gd")
+const Clock := preload("res://game/base/clock.gd")
+const Garrison := preload("res://game/base/garrison.gd")
+const Rank := preload("res://game/base/rank.gd")
 const Shell := preload("res://game/base/shell.gd")
 const ColonyGround := preload("res://game/base/colony_ground.gd")
 const BuildingView := preload("res://game/base/building_view.gd")
@@ -175,6 +179,8 @@ static func run(host: Node) -> PackedStringArray:
 	_the_pause_menu(host, expect)
 	_an_ability_tapped_twice(host, expect)
 	_the_base(host, expect)
+	await _veterans_on_screen(host, expect)
+	await _enemies_and_garrisons(host, expect)
 	_the_base_at_war(host, expect)
 	_the_thrones(expect)
 	await _a_crowded_wave(host, config, expect)
@@ -663,6 +669,8 @@ static func _the_region(host: Node, expect: Callable) -> void:
 				apart = maxf(apart, absf(here[key][a * N + LandForm.BACK + 16] - right[key][a * N + LandForm.BACK]))
 	expect.call(apart < 0.5, true, "neighboring chunks fit (%.1f units apart)" % apart)
 	var sunk: Array = []
+	var climbed: Array = []
+	var detours: int = 0
 	var fallen: Array = []
 	for i in (world["sites"] as Array).size():
 		var site: Dictionary = world["sites"][i]
@@ -676,15 +684,34 @@ static func _the_region(host: Node, expect: Callable) -> void:
 			points.append(view.land.plan.spot(Vector2(float(p[0]), float(p[1])) / 1000.0))
 		if points.is_empty():
 			continue
-		var way: PackedVector2Array = view.land.plan.way(points)
+		var straight: PackedVector2Array = view.land.plan.way(points)
+		var way: PackedVector2Array = view._detour.around(straight)
+		var climbs: int = 0
+		for spot: Vector2 in way.slice(3, -3):
+			climbs = climbs + 1 if _ground(form, view, spot, known, "mesa") > 60.0 else 0
+			if climbs == 3:
+				climbed.append([from["id"], site["id"], spot])
+				break
+		detours += 1 if way != straight else 0
 		var over: int = 0
 		for spot: Vector2 in way:  # about 40 units apart; a corner may be cut, an abyss never crossed
 			over = over + 1 if _ground(form, view, spot, known, "rim") < -45.0 else 0
 			if over == 3:
-				fallen.append([from["id"], site["id"], spot])
+				fallen.append([from["id"], site["id"], spot, "straight on" if straight.has(spot) else "on a detour"])
 				break
 	expect.call(sunk, [], "everything stands on open ground")
 	expect.call(fallen, [], "no army is drawn over an abyss")
+	expect.call(climbed.size() * 3 <= detours, true, "armies go around high rock but where it closes a narrow pass: %d detours, but %s" % [detours, climbed])
+	# To and from your base they always do
+	climbed = []
+	for site: Dictionary in world["sites"]:
+		var there: Vector2 = view.spot_of(site["id"])
+		if site["id"] == "home" or there.distance_to(view.spot_of("home")) > 2600.0 or view.land.plan.crosses(there, view.spot_of("home")):
+			continue
+		var way: PackedVector2Array = view._detour.around(view.land.roads.between(PackedVector2Array([view.spot_of("home"), there]), view.Places.walls(view.places.sites["home"]), 0.0))
+		if Array(way).any(func(spot: Vector2) -> bool: return _ground(form, view, spot, known, "mesa") > 40.0):
+			climbed.append(site["id"])
+	expect.call(climbed.size() <= 1, true, "nor over rock near your base: %s" % [climbed])
 	_roads_that_wind(form, view, known, expect)
 	var nests: Array = view.sites.keys().filter(func(id: String) -> bool: return view.sites[id]["kind"] == "nest")
 	var brink: Array = nests.filter(func(id: String) -> bool: return view.land.plan.edge_near(view.spot_of(id), 300.0)[1] < 120.0)
@@ -700,13 +727,13 @@ static func _the_region(host: Node, expect: Callable) -> void:
 	for site: Dictionary in world["sites"]:
 		if site["kind"] == "rival" and (near.is_empty() or view.spot_of(site["id"]).distance_to(view.spot_of("home")) < view.spot_of(near["id"]).distance_to(view.spot_of("home"))):
 			near = site
-	var between: Array = [(int(home["x"]) + int(near["x"])) / 2, (int(home["y"]) + int(near["y"])) / 2]
 	view.show_marches([{"id": "raid", "owner": near["id"], "order": "attack", "phase": "out", "from": [near["x"], near["y"]], "to": [home["x"], home["y"]], "to_site": "home", "departs": 100, "arrives": 200, "army": {}},
 		{"id": "swarm", "owner": "chorus", "order": "attack", "phase": "out", "from": [int(home["x"]) + 9, home["y"]], "to": [home["x"], home["y"]], "to_site": "home", "departs": 0, "arrives": 400, "army": {}},
 		{"id": "mine", "owner": "home", "order": "scout", "phase": "out", "from": [home["x"], home["y"]], "to": [int(home["x"]) + 12, home["y"]], "to_site": "", "departs": 0, "arrives": 400, "army": {}},
 		{"id": "ambush", "owner": near["id"], "order": "ambush", "phase": "out", "from": [near["x"], near["y"]], "to": [int(home["x"]) + 12, home["y"]], "to_site": "", "to_march": "mine", "departs": 0, "arrives": 380, "army": {}}], 150)
 	expect.call(view.incoming, ["raid", "swarm", "ambush"], "a raid and a swarm on their way to you, and an ambush on your scout")
-	expect.call(view.where(view.find_march("raid"), 150.0).distance_to(view.land.plan.spot(Vector2(between[0], between[1]))) < 400.0, true, "halfway there")
+	var raiding: Dictionary = view._armies["raid"]
+	expect.call(view.where(view.find_march("raid"), 150.0).distance_to(view.Columns.along(raiding["path"], raiding["far"], raiding["far"][-1] / 2.0)[0]) < 1.0, true, "halfway there")
 	for spot: Vector2 in [view.spot_of(near["id"]), view._armies["raid"]["at"], view.spot_of("home")]:
 		view.look_at_land(spot, 0.9)
 		await host.get_tree().process_frame
@@ -762,7 +789,7 @@ static func _the_region(host: Node, expect: Callable) -> void:
 static func _roads_that_wind(form: RefCounted, view: Node, known: Dictionary, expect: Callable) -> void:
 	var RoadNet: GDScript = view.RoadNet
 	var home: Vector2 = view.spot_of("home")
-	var again: RefCounted = RoadNet.new(view.land.plan, view._roadside)
+	var again: RefCounted = RoadNet.new(view.land.plan, view._roadside, view._nests)
 	var all: Array = []
 	var same: bool = true
 	for block: Vector2i in RoadNet.blocks(Rect2(home, Vector2.ZERO).grow(4000.0)):
@@ -773,8 +800,17 @@ static func _roads_that_wind(form: RefCounted, view: Node, known: Dictionary, ex
 	var square: Array = []
 	var fallen: Array = []
 	var merges: int = 0
+	var under: Array = []
+	var met: int = 0
 	for one: Array in all:
 		var road: PackedVector2Array = one[0]
+		for nest: Vector2 in view._nests(Rect2(home, Vector2.ZERO).grow(9000.0)):
+			var near: float = INF
+			for p: Vector2 in road:
+				near = minf(near, p.distance_to(nest))
+			met += 1 if near < 260.0 else 0
+			if near < 110.0:
+				under.append([nest, near])
 		var over: int = 0
 		for i in range(1, road.size() - 1):
 			if absf((road[i] - road[i - 1]).angle_to(road[i + 1] - road[i])) > 1.0 and road[i].distance_to(road[i - 1]) > 24.0 and road[i].distance_to(road[i + 1]) > 24.0:
@@ -792,6 +828,7 @@ static func _roads_that_wind(form: RefCounted, view: Node, known: Dictionary, ex
 					if absf(way.normalized().dot(((other[0][i + 1] as Vector2) - other[0][i]).normalized())) < 0.75 and other[2] != RoadNet.End.MERGE:
 						square.append([road[-1], way])
 	expect.call([kinks, fallen, square], [[], [], []], "no kinks, nothing over an abyss, nothing square into another road")
+	expect.call(under.size() * 8 <= met, true, "roads pass beside nests, not under them: %s of %d" % [under, met])
 	expect.call(merges > 0, true, "and some do run into another (%d)" % merges)
 
 
@@ -926,6 +963,195 @@ static func _orders_on_the_map(host: Node, expect: Callable) -> void:
 	await host.get_tree().process_frame
 	scene.free()
 	DirAccess.remove_absolute("user://last_army_test.json")
+	EmpireRun.reset()
+	EmpireRun.close()
+
+
+## Who becomes an enemy is said before the attack, on their card and on the map; a gate says when its garrison leaves.
+static func _enemies_and_garrisons(host: Node, expect: Callable) -> void:
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.reset()
+	Garrison.dismissed.clear()
+	var empire: RefCounted = EmpireRun.current()
+	for b: Dictionary in empire._s["buildings"]:
+		if str(b["type"]) == "command_nexus":
+			b["level"] = 6
+	empire._s["units"]["bulwark_mech"]["home"] = 60
+	empire._s["protected_until"] = 0
+	var id: String = str(empire.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")[0]["id"])
+	var rival: Dictionary = empire._site(id)
+	rival["level"] = 6
+	rival["protected_until"] = 0
+	var words := func(root: Node) -> String:
+		return "\n".join(root.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return not l.is_queued_for_deletion()).map(func(l: Label) -> String: return l.text))
+	var scene: Node = (load("res://scenes/world.tscn") as PackedScene).instantiate()
+	scene.last_army_path = "user://last_army_test.json"
+	host.add_child(scene)
+	var supply: int = EmpireRun.rules()["rivals"]["sworn_supply"]
+	var hits: int = EmpireRun.rules()["rivals"]["sworn_hits"]
+	for hit in hits + 1:
+		scene._refresh()
+		scene.open_site(id)
+		expect.call(scene._hud.find_child("Enemy", true, false) != null, hit > 0, "the card of a rival attacked %d times" % hit)
+		expect.call(scene._view.places.sites[id]["foe"], 0 if hit == 0 else 2 if hit >= hits else 1, "and its mark on the map")
+		scene.choose_army("attack")
+		scene._hud.set_army({"bulwark_mech": 6})
+		var said: String = words.call(scene._hud)
+		var warned: String = Enemies.warning(empire.preview("attack", id, {"bulwark_mech": 6})["makes_enemy"])[0]
+		expect.call(said.contains(warned), true, "said before attack %d" % (hit + 1))
+		expect.call(warned.contains(S.t("enemy.sworn_now", [rival["name"], supply])), hit == hits - 1, "the one that makes it sworn says so")
+		empire._resent(id, "home", empire.clock())
+
+	# A gate of ours: in a war it stays, else it is said an hour before the end
+	var gate: String = empire.Wars.gates(empire, "war_voice")[0]
+	empire._site(gate)["units"] = {}
+	empire._depart("home", "attack", empire._spot(gate), gate, {"trooper_squad": 1}, "", {"arrives": empire.clock() + 1})
+	EmpireRun.skip(3)
+	EmpireRun.tick()
+	var march: Dictionary = empire._holder(gate)
+	expect.call(march.get("owner", ""), "home", "a gate of ours")
+	var war: Dictionary = empire.Wars.of(empire, "war_voice")
+	var was: Dictionary = war.duplicate(true)
+	war["state"] = "announced"
+	scene._refresh()
+	scene.open_site(gate)
+	expect.call(words.call(scene._hud).contains(S.t("garrison.war", [Clock.at(int(march["ends"]), EmpireRun.now())])), true, "in a war it stays")
+	war["state"] = was["state"]
+	scene.open_site(gate)
+	expect.call(words.call(scene._hud).contains(Garrison.words(gate, int(march["ends"]))) and not Garrison.in_war(gate), true, "else it says when it goes")
+	expect.call(Garrison.leaving(), [], "no alert a day ahead")
+	scene.close()
+	march["ends"] = EmpireRun.now() + 1800
+	scene._refresh()
+	expect.call(str(scene._view.places.sites[gate].get("time", "")).is_empty(), false, "the map counts its last hour")
+	scene.free()
+	DirAccess.remove_absolute("user://last_army_test.json")
+	var shell := Shell.new()
+	shell.current = "base"
+	host.add_child(shell)
+	shell._tell([{"kind": "gate_ending", "site": gate, "name": "", "march": march["id"], "ends": march["ends"]}])
+	expect.call(shell._toast_text.text.contains(S.t("garrison.gate")), true, "the last hour is news")
+	shell.refresh()
+	var strip: Button = shell.find_child("Leaving_" + gate, true, false)
+	expect.call(strip != null and strip.is_visible_in_tree(), true, "and an alert")
+	if strip != null:
+		expect.call(words.call(strip).contains(S.t("garrison.then")), true, "that says what follows")
+		(shell.find_child("Skip_" + gate, true, false) as Button).pressed.emit()
+		await host.get_tree().process_frame
+		expect.call(Garrison.leaving(), [], "gone with one tap")
+	shell.queue_free()
+	EmpireRun.reset()
+	EmpireRun.close()
+
+
+## The veteran rank where the player needs it: the army screen, the rival's card, before the attack leaves,
+## the reports, the moment it goes up and what happened while away. The words agree with the rules.
+static func _veterans_on_screen(host: Node, expect: Callable) -> void:
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.reset()
+	var empire: RefCounted = EmpireRun.current()
+	var shell := Shell.new()
+	host.add_child(shell)
+	var words := func(root: Node) -> String:
+		return "\n".join(root.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return not l.is_queued_for_deletion()).map(func(l: Label) -> String: return l.text))
+	shell.open("army")
+	expect.call(words.call(shell._panel.get_node("Veterans")).contains(S.t("rank.closed", [5])), true, "a young colony is told when ranks open")
+	for b: Dictionary in empire._s["buildings"]:
+		if str(b["type"]) == "command_nexus":
+			b["level"] = 6
+	empire._s["units"]["bulwark_mech"]["home"] = 60
+	empire._s["veteran"].merge({"rank": 4, "honors": 100}, true)
+	shell.open("army")
+	var card: Node = shell._panel.get_node("Veterans")
+	for line: String in [S.t("rank.title", [4]), S.t("rank.gives", ["8"]), S.t("rank.progress", [100, 180, 5]), S.t("rank.next_win", [50])]:
+		expect.call(words.call(card).contains(line), true, "the army screen says: " + line)
+	expect.call(absf((card.find_child("RankBar", true, false) as ProgressBar).value - 100.0 / 180.0) < 0.02, true, "and the bar shows it")
+	(card.find_child("HowRanksWork", true, false) as Button).pressed.emit()
+	expect.call(words.call(shell._panel.get_node("Veterans")).contains(S.t("rank.rule.worthy", [70, 3])), true, "what earns honors, on a tap")
+
+	# The map: the rival's card, then the army about to leave
+	var id: String = str(empire.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")[0]["id"])
+	var rival: Dictionary = empire._site(id)
+	rival["level"] = 6
+	rival["units"] = {"trooper_squad": 14}
+	empire._s["veteran"]["since"] = EmpireRun.now() - 14 * 86400
+	empire._s["protected_until"] = 0
+	rival["protected_until"] = 0
+	var scene: Node = (load("res://scenes/world.tscn") as PackedScene).instantiate()
+	scene.last_army_path = "user://last_army_test.json"
+	host.add_child(scene)
+	var theirs: int = empire.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["id"]) == id)[0]["rank"]
+	expect.call(theirs > 0, true, "rivals have ranks by the second week")
+	var against: String = Rank.against(4, theirs)[0]
+	scene.open_site(id)
+	expect.call(words.call(scene._hud).contains(against), true, "the rival's card compares the ranks")
+	scene.choose_army("attack")
+	scene._hud.set_army({"bulwark_mech": 6})
+	expect.call(words.call(scene._hud).contains(against) and words.call(scene._hud).contains(S.t("rank.no.unseen")), true, "before an attack: the ranks, and that honors need a scout")
+	rival["known"] = empire._sight(id)
+	scene._refresh()
+	var stake := func(army: Dictionary) -> String:
+		scene._hud.set_army(army)
+		return Rank.stake(empire.preview("attack", id, army), 6)[0]
+	expect.call(stake.call({"bulwark_mech": 6}), S.t("rank.stake", [50, 15]), "a worthy rival: what it pays and costs")
+	expect.call(words.call(scene._hud).contains(S.t("rank.stake", [50, 15])), true, "on the card")
+	var least: int = ceili(empire.supply_limit(6) * 0.2)
+	expect.call(stake.call({"trooper_squad": 1}), S.t("rank.no.army", [least]), "too few to count")
+	expect.call(Rank.stake(empire.preview("attack", id, {"bulwark_mech": 6}), 2)[0], S.t("rank.no.low", [3]), "too small a colony")
+	empire._s["veteran"].merge({"honors": 4, "floor": 4}, true)
+	expect.call(stake.call({"bulwark_mech": 6}), S.t("rank.stake", [50, 4]), "never more than it can take")
+	empire._s["veteran"].merge({"honors": 170, "floor": 0}, true)
+	scene.free()
+	DirAccess.remove_absolute("user://last_army_test.json")
+
+	# The fight, its report and the moment
+	var known: Dictionary = empire._sight(id)
+	rival["units"] = {"trooper_squad": 1}
+	expect.call(empire.send("attack", id, {"bulwark_mech": 6}), "", "off to war")
+	EmpireRun.skip(int(empire.marches().filter(func(m: Dictionary) -> bool: return m["owner"] == "home")[0]["arrives"]) - EmpireRun.now())
+	EmpireRun.tick()
+	var fought: Array = empire.reports().filter(func(r: Dictionary) -> bool: return str(r["kind"]) == "battle" and r["attacking"])
+	expect.call(fought.is_empty(), false, "the attack leaves a report")
+	for change: int in [50, -15, 0]:
+		var r: Dictionary = fought[0].duplicate(true)
+		r["id"] = "r_test"
+		r["honors"] = change
+		r["ranks"] = {"you": 4, "them": 7}
+		empire._s["reports"].push_front(r)
+		shell.open("reports", "r_test")
+		empire._s["reports"].pop_front()
+		var said: String = words.call(shell._panel)
+		expect.call(said.contains(Rank.against(4, 7, true)[0]), true, "the report says whose rank helped")
+		expect.call(said.contains(S.t("rank.unpaid") if change == 0 else Rank.earned(change)), true, "and what it did to the honors: %d" % change)
+		expect.call(shell._panel.find_child("Honors", true, false) != null, change != 0, "a card only for honors that moved")
+	known["rank"] = 7
+	empire._s["reports"].push_front({"id": "s_test", "kind": "scout", "at": EmpireRun.now(), "site": id, "site_kind": "rival", "place": "There", "known": known})
+	shell.open("reports", "s_test")
+	expect.call(words.call(shell._panel).contains(Rank.against(int(empire.veteran()["rank"]), 7)[0]), true, "a scout's report compares the ranks")
+	empire._s["reports"].pop_front()
+	shell.close()
+	while shell._moment != null:
+		shell.end_moment()
+	shell._moments.clear()
+	shell._tell([{"kind": "rank_up", "rank": 5, "bonus_bp": 1000}, {"kind": "rank_up", "rank": 6, "bonus_bp": 1200}])
+	shell._next_moment()
+	expect.call([shell._moment != null, shell._moments.size()], [true, 0], "two ranks at once are one moment")
+	if shell._moment != null:
+		expect.call(words.call(shell._moment).contains(S.t("rank.up", [6])), true, "with the rank it ended on")
+		expect.call(shell._moment.mouse_filter, Control.MOUSE_FILTER_IGNORE, "and it takes no taps")
+		shell.end_moment()
+	shell._toasts.clear()
+	shell._tell([{"kind": "rank_lost", "rank": 5}])
+	await host.get_tree().process_frame
+	expect.call(shell._toasts.has(S.t("rank.down", [5])) or shell._toast_text.text == S.t("rank.down", [5]), true, "a lost rank is said")
+	var gone: Array = EmpireRun.away_events
+	EmpireRun.away_events = [{"kind": "rank_up", "rank": 5, "bonus_bp": 1000}, {"kind": "season_over", "from": 5, "rank": 2}]
+	shell.open("away")
+	expect.call(words.call(shell._panel).contains(S.t("rank.up", [5])) and words.call(shell._panel).contains(S.t("rank.season_over.text", [5, 2])), true, "and both are told after time away")
+	EmpireRun.away_events = gone
+	for text: String in [words.call(shell), Rank.words({"kind": "rank_lost", "rank": 0})["title"]]:
+		expect.call(text.contains("{") or text.contains("rank."), false, "no words missing")
+	shell.queue_free()
 	EmpireRun.reset()
 	EmpireRun.close()
 

@@ -13,6 +13,7 @@ const Palette := preload("res://art/palette.gd")
 const Detail := preload("res://game/detail.gd")
 const S := preload("res://game/strings.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
+const Rank := preload("res://game/base/rank.gd")
 
 const FIGHT_S := 4.2
 const MARK_S := 3.0  # how long the result stays
@@ -191,7 +192,8 @@ func _draw_over() -> void:
 ## What its plate covers, for others to stay clear of.
 func plate() -> Rect2:
 	var top: float = minf(minf(_sides[0]["at"].y, _sides[1]["at"].y), -40.0) - 48.0
-	return Rect2(position + Vector2(-125, top - 74) * scale, Vector2(250, 74) * scale)
+	var tall: float = 74.0 if int(report.get("honors", 0)) == 0 else 100.0
+	return Rect2(position + Vector2(-125, top - tall) * scale, Vector2(250, tall) * scale)
 
 
 ## A dark plate over the higher of the two armies.
@@ -219,6 +221,9 @@ func _draw_result() -> void:
 	var font: Font = ThemeDB.fallback_font
 	var won: bool = report["won"]
 	var color: Color = Palette.YOU if won else Palette.DANGER
-	var frame: Rect2 = _plate(250.0, 74.0, color)
+	var honors: int = int(report.get("honors", 0))
+	var frame: Rect2 = _plate(250.0, 74.0 if honors == 0 else 100.0, color)
 	_over.draw_string(font, frame.position + Vector2(0, 36), S.t("world.won" if won else "world.lost"), HORIZONTAL_ALIGNMENT_CENTER, frame.size.x, 30, color.lightened(0.35))
 	_over.draw_string(font, frame.position + Vector2(0, 62), S.t("world.fight_lost", [int(_sides[0]["lost"]), int(_sides[1]["lost"])]), HORIZONTAL_ALIGNMENT_CENTER, frame.size.x, 18, Palette.TEXT)
+	if honors != 0:
+		_over.draw_string(font, frame.position + Vector2(0, 89), Rank.earned(honors), HORIZONTAL_ALIGNMENT_CENTER, frame.size.x, 22, Palette.EYE if honors > 0 else Palette.RIVAL)

@@ -82,6 +82,9 @@ func _order(order: String, kind: String) -> void:
 	var at: Vector2 = view.spot_at(Vector2i(int(view.sites[view.home_id]["x"]) + 2, int(view.sites[view.home_id]["y"])))
 	if not kind.is_empty():
 		var ids: Array = view.sites.keys().filter(func(id: String) -> bool: return view.sites[id]["kind"] == kind and _empire().preview(order, id, {}).get("blocked", "") in ["", "empty_army"])
+		if order == "gather":  # a rival on its way there may take it first, and then there's nothing to send for
+			var sought: Array = _empire()._s["marches"].values().filter(func(m: Dictionary) -> bool: return m["phase"] != "back").map(func(m: Dictionary) -> Variant: return m["to_site"])
+			ids = ids.filter(func(id: String) -> bool: return not sought.has(id))
 		ids.sort_custom(func(a: String, b: String) -> bool: return view.spot_of(a).distance_to(home) < view.spot_of(b).distance_to(home))
 		_expect(not ids.is_empty(), "there is a %s to %s" % [kind, order])
 		if ids.is_empty():

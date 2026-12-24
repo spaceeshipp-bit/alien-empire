@@ -12,6 +12,8 @@ const PART := 900.0
 const CORNER := 1.036  # how far out marches turn around a canyon (client/empire/roads.gd)
 const EDGE := 256.0
 const KEPT := 90  # blocks
+const OPEN := 62.0  # the ground beside a road that nothing covers
+const NEST := 175.0  # a road passes this far from a nest's middle
 
 ## What a road does where it starts or ends: goes on in its next part, spreads before a gate, runs into another
 ## road, or is lost at a place that has no gate.
@@ -20,15 +22,18 @@ enum End { ON, GATE, MERGE, LOST }
 var plan: Plan
 ## Callable(Rect2) -> Array of [spot, id, width if it has gates, else 0] of the places that roads lead to.
 var places_in: Callable
+## Callable(Rect2) -> Array of the spots where nests stand. Roads pass beside them.
+var nests_in: Callable
 ## The great roads: {"from", "to", "ring": of which canyon, or -1, "bridge", "joins": whether it ends in a ring, "path", "parts"},
 ## the last two once known.
 var _trunks: Array = []
 var _blocks: Dictionary = {}
 
 
-func _init(new_plan: Plan, places: Callable) -> void:
+func _init(new_plan: Plan, places: Callable, nests: Callable = func(_around: Rect2) -> Array: return []) -> void:
 	plan = new_plan
 	places_in = places
+	nests_in = nests
 	for i in plan.canyons.size():
 		for k in 12:
 			_trunks.append({"from": _corner(i, k), "to": _corner(i, k + 1), "ring": i, "k": k})
@@ -92,7 +97,7 @@ func roads_of(block: Vector2i) -> Array:
 func _lead(out: Array, place: Array, goal: Array) -> void:
 	var start: End = End.GATE if place[2] > 0.0 else End.LOST
 	if not goal[2]:
-		out.append([_outside(between(PackedVector2Array([place[0], goal[0]]), place[2], goal[1]), place[2], goal[1]), start, End.GATE if goal[1] > 0.0 else End.LOST])
+		out.append([_past(_outside(between(PackedVector2Array([place[0], goal[0]]), place[2], goal[1]), place[2], goal[1])), start, End.GATE if goal[1] > 0.0 else End.LOST])
 		return
 	var luck: int = hash(place[1])
 	var side: float = 1.0 if luck % 2 == 0 else -1.0
@@ -107,11 +112,12 @@ func _lead(out: Array, place: Array, goal: Array) -> void:
 	if start == End.LOST and place[0].distance_to(join[0]) < 260.0:
 		return  # it stands beside the road already
 	var road: PackedVector2Array = _outside(_arrive(between(PackedVector2Array([place[0], join[0]]), place[2], 0.0), join[1], 460.0), place[2], 0.0)
+	road = _past(road)
 	out.append([road, start, End.MERGE])
 	if fork and road.size() > 16:
 		var at: int = int(road.size() * (0.45 + 0.02 * (luck % 7)))
 		join = _join(trunk, goal[0], -side * by)
-		out.append([_arrive(_leave(plan.way(PackedVector2Array([road[at], join[0]])), road[at + 1] - road[at - 1], 300.0), join[1], 460.0), End.MERGE, End.MERGE])
+		out.append([_past(_arrive(_leave(plan.way(PackedVector2Array([road[at], join[0]])), road[at + 1] - road[at - 1], 300.0), join[1], 460.0)), End.MERGE, End.MERGE])
 
 
 ## The way along these points. Where it starts or ends in a base this wide, it goes through the gate nearest that way.
@@ -140,6 +146,48 @@ static func _worn(road: PackedVector2Array) -> PackedVector2Array:
 		for i in range(1, road.size() - 1):
 			if absf((road[i] - road[i - 1]).angle_to(road[i + 1] - road[i])) > 0.4:
 				road[i] = (road[i - 1] + road[i] * 2.0 + road[i + 1]) / 4.0
+	return road
+
+
+## Swings a road past the nests it would run under, on the side it already leans to unless the depths are there.
+func _past(road: PackedVector2Array) -> PackedVector2Array:
+	var box := Rect2(road[0], Vector2.ZERO)
+	for p: Vector2 in road:
+		box = box.expand(p)
+	for nest: Vector2 in nests_in.call(box.grow(NEST)):
+		var i: int = 0
+		for k in road.size():
+			if road[k].distance_squared_to(nest) < road[i].distance_squared_to(nest):
+				i = k
+		var off: Vector2 = road[i] - nest
+		if off.length() >= NEST or i < 3 or i > road.size() - 4:
+			continue
+		var across: Vector2 = (road[i + 1] - road[i - 1]).normalized().orthogonal()
+		var side: float = 1.0 if off.dot(across) >= 0.0 else -1.0
+		var best := PackedVector2Array()
+		for one: Array in [[side, NEST], [-side, NEST], [side, NEST * 0.7], [-side, NEST * 0.7]]:  # a little closer where the land is narrow
+			var by: Vector2 = across * (float(one[0]) * float(one[1]) - off.dot(across))
+			var long: float = 260.0 + by.length() * 2.2
+			var bent: PackedVector2Array = road.duplicate()
+			for step: int in [-1, 1]:
+				var room: float = 0.0  # its ends stay where they are
+				var k: int = i
+				while k + step >= 0 and k + step < road.size() and room < long:
+					room += road[k].distance_to(road[k + step])
+					k += step
+				var gone: float = 0.0
+				k = i
+				while k >= 0 and k < road.size() and gone < room:
+					bent[k] = road[k] + by * (0.5 + 0.5 * cos(PI * gone / room))
+					if k + step < 0 or k + step >= road.size():
+						break
+					gone += road[k].distance_to(road[k + step])
+					k += step
+			if plan.on_bridge(bent[i]) or plan.edge_near(bent[i], 200.0)[1] >= 60.0:
+				best = bent
+				break
+		if not best.is_empty():
+			road = _worn(best)
 	return road
 
 
@@ -197,7 +245,7 @@ func _know(trunk: Dictionary) -> void:
 		for side: float in [-1.0, 1.0]:
 			var join: Array = _join(ring, bank, side * (420.0 + far * 0.7))
 			var arm: PackedVector2Array = plan.way(PackedVector2Array([bank, join[0]]))
-			trunk["parts"].append([_arrive(_leave(arm, over[1], 300.0), join[1], 300.0), End.ON, End.MERGE])
+			trunk["parts"].append([_past(_arrive(_leave(arm, over[1], 300.0), join[1], 300.0)), End.ON, End.MERGE])
 	elif int(trunk.get("joins", -1)) >= 0:
 		var join: Array = _join(_nearest(trunk["to"], trunk["joins"]), trunk["to"], 520.0)
 		path = _arrive(plan.way(PackedVector2Array([trunk["from"], join[0]])), join[1], 600.0)
@@ -208,7 +256,7 @@ func _know(trunk: Dictionary) -> void:
 			path = _arrive(_leave(path, turn, 700.0), turn.rotated(TAU / 12.0), 700.0)
 	if trunk.has("out"):
 		path = _leave(path, trunk["out"], 420.0)
-	path = _worn(path)
+	path = _past(_worn(path))
 	trunk["path"] = path
 	var each: int = int(PART / 40.0)
 	for i in range(0, path.size() - 1, each):
@@ -293,5 +341,5 @@ func busy(around: Rect2) -> PackedVector3Array:
 			var road: PackedVector2Array = one[0]
 			for i in range(0, road.size(), 3):
 				if around.has_point(road[i]) and not plan.on_bridge(road[i]):
-					out.append(Vector3(road[i].x, road[i].y, 62.0))
+					out.append(Vector3(road[i].x, road[i].y, OPEN))
 	return out

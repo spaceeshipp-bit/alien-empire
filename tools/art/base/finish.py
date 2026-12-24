@@ -70,11 +70,9 @@ def prop(picture: Image.Image, wide: int, middle: float = 0.3, thick: int = 1) -
 # What stands or moves on the ground, all on one sheet: from which picture (columns, rows), which cell, how many pixels wide,
 # and how far beyond its cell it reaches left and right.
 KIT = {
-    "gate": ("gate", 1, 1, 0, 560), "barge": ("craft", 3, 1, 2, 250, -0.06, 0), "craft": ("craft", 3, 1, 0, 210), "craft_away": ("craft", 3, 1, 1, 210, 0, -0.06),
-    "turret": ("parts", 2, 2, 0, 200), "crystal": ("parts", 2, 2, 2, 190), "post": ("parts", 2, 2, 3, 84),
+    "barge": ("craft", 3, 1, 2, 250, -0.06, 0), "craft": ("craft", 3, 1, 0, 210), "craft_away": ("craft", 3, 1, 1, 210, 0, -0.06),
+    "turret": ("parts", 2, 2, 0, 200),
     "trooper": ("life", 4, 2, 0, 48), "trooper_away": ("life", 4, 2, 1, 48), "walker": ("life", 4, 2, 2, 150), "walker_away": ("life", 4, 2, 3, 150),
-    "drone": ("life", 4, 2, 7, 70), "cells": ("props", 4, 2, 0, 100), "hatch": ("props", 4, 2, 1, 130), "conduit": ("props", 4, 2, 2, 110), "broken": ("props", 4, 2, 3, 150),
-    "barrier": ("props", 4, 2, 4, 130), "mast": ("props", 4, 2, 5, 64), "tanks": ("props", 4, 2, 6, 120), "beacon": ("props", 4, 2, 7, 60),
 }
 
 
@@ -88,7 +86,7 @@ def kit(pictures: Path, out: Path) -> None:
     r = np.hypot(*np.mgrid[-1:1:96j, -1:1:96j])
     shapes["shade"] = Image.fromarray((np.dstack([np.zeros((96, 96, 3)), np.clip((1 - r) / 0.5, 0, 1) ** 1.5]) * 255).astype(np.uint8))
     shapes["light"] = Image.fromarray((np.dstack([np.ones((96, 96, 3)), np.clip(1 - r, 0, 1) ** 1.6]) * 255).astype(np.uint8))
-    sheet = Image.new("RGBA", (1024, 1024))
+    sheet = Image.new("RGBA", (1024, 512))
     x = y = row = 0
     cells = {}
     for name, shape in sorted(shapes.items(), key=lambda kv: -kv[1].height):
