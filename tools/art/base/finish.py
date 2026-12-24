@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
 ART = HERE.parents[2] / "client" / "art"
@@ -56,33 +56,66 @@ def rift(pictures: Path, out: Path) -> None:
     Image.fromarray((np.clip(a - 0.03, 0, 1) * 255).astype(np.uint8)).save(out / "rift.webp", quality=85, method=6)
 
 
-def prop(picture: Image.Image, wide: int, middle: float = 0.3, thick: int = 1) -> Image.Image:
+def prop(picture: Image.Image, wide: int, middle: float = 0.3, thick: int = 1, rim: float = 1.0) -> Image.Image:
     rgba = np.asarray(picture.convert("RGBA"), float)
     alpha = np.clip((rgba[..., 3] - 24) / 215, 0, 1)
     solid = Image.fromarray((alpha * 255).astype(np.uint8)).point(lambda v: 255 if v > 60 else 0)
     shape = Image.fromarray(np.dstack([rgba[..., :3], alpha * 255]).astype(np.uint8)).crop(solid.getbbox())
     shape = shape.resize((wide, round(wide * shape.height / shape.width)), Image.LANCZOS)
     a = np.asarray(shape, float) / 255
-    rgb = rimmed(grade(a[..., :3], a[..., 3], middle), a[..., 3], np.array([0.3, 0.7, 0.8]), thick, 1.0 if thick > 1 else 0.3)
+    rgb = rimmed(grade(a[..., :3], a[..., 3], middle), a[..., 3], np.array([0.3, 0.7, 0.8]), thick, rim if thick > 1 else 0.3)
     return Image.fromarray((np.dstack([rgb, a[..., 3]]) * 255).astype(np.uint8))
 
 
 # What stands or moves on the ground, all on one sheet: from which picture (columns, rows), which cell, how many pixels wide,
 # and how far beyond its cell it reaches left and right.
+TURRET_PX = 236  # how wide a cell of the turrets' sheet gets
 KIT = {
-    "barge": ("craft", 3, 1, 2, 250, -0.06, 0), "craft": ("craft", 3, 1, 0, 210), "craft_away": ("craft", 3, 1, 1, 210, 0, -0.06),
-    "turret": ("parts", 2, 2, 0, 200),
+    "barge": ("craft", 3, 1, 2, 180, -0.06, 0), "craft": ("craft", 3, 1, 0, 176), "craft_away": ("craft", 3, 1, 1, 176, 0, -0.06),
     "trooper": ("life", 4, 2, 0, 48), "trooper_away": ("life", 4, 2, 1, 48), "walker": ("life", 4, 2, 2, 150), "walker_away": ("life", 4, 2, 3, 150), "drone": ("life", 4, 2, 7, 70),
 }
 
 
+TURRETS = ["pulse_turret", "flak_battery", "railgun", "ion_disruptor", "plasma_torch", "sensor_beacon"]
+
+
+def turrets(pictures: Path) -> dict:
+    """The six kinds of tower, painted on white: the white around them goes, and what glows into it stays as light."""
+    sheet = Image.open(pictures / "turrets.png").convert("RGB")
+    w, h = sheet.width // 3, sheet.height // 2
+    out = {}
+    for i, name in enumerate(TURRETS):
+        cell = sheet.crop((i % 3 * w, i // 3 * h, (i % 3 + 1) * w, (i // 3 + 1) * h))
+        cell = cell.resize((w // 2, h // 2), Image.LANCZOS)
+        a = np.asarray(cell, float) / 255
+        dark = a.min(2)
+        grounds = Image.fromarray(np.where((dark > 0.62) & (a[..., 2] >= a[..., 0] - 0.05), 255, 0).astype(np.uint8)).copy()
+        ImageDraw.floodfill(grounds, (2, 2), 128)
+        for y, x in np.argwhere((np.asarray(grounds) == 255) & (dark > 0.965))[::40]:  # white seen through it
+            if name not in ("ion_disruptor", "railgun", "pulse_turret") and grounds.getpixel((int(x), int(y))) == 255:
+                ImageDraw.floodfill(grounds, (int(x), int(y)), 128)
+        outside = np.asarray(grounds.filter(ImageFilter.MaxFilter(3))) == 128
+        outside |= np.asarray(grounds) == 128
+        edge = blur(outside.astype(float), 0.8)
+        alpha = np.where(outside, np.clip((1 - dark - 0.03) * 1.1, 0, 1), 1 - edge * 0.5)
+        clear = np.where(outside[..., None], np.clip((a - (1 - alpha[..., None])) / np.maximum(alpha[..., None], 0.02), 0, 1), a)
+        whole = Image.fromarray((np.dstack([clear, alpha]) * 255).astype(np.uint8))
+        box = Image.fromarray((alpha * 255).astype(np.uint8)).point(lambda v: 255 if v > 40 else 0).getbbox()
+        whole = whole.crop(box)
+        k = TURRET_PX / (w / 2)
+        shape = np.asarray(whole.resize((round(whole.width * k), round(whole.height * k)), Image.LANCZOS), float) / 255
+        rgb = rimmed(grade(shape[..., :3], shape[..., 3], 0.27), shape[..., 3], np.array([0.3, 0.7, 0.8]), 1, 0.7)
+        out[name] = Image.fromarray((np.dstack([rgb, shape[..., 3]]) * 255).astype(np.uint8))
+    return out
+
+
 def kit(pictures: Path, out: Path) -> None:
-    shapes = {}
+    shapes = turrets(pictures)
     for name, (sheet, columns, rows, cell, wide, *more) in KIT.items():
         whole = Image.open(pictures / f"{sheet}.png").convert("RGBA")
         w, h = whole.width / columns, whole.height / rows
         x, y = cell % columns, cell // columns
-        shapes[name] = prop(whole.crop((round((x + (more or [0, 0])[0]) * w), round(y * h), round((x + 1 + (more or [0, 0])[1]) * w), round((y + 1) * h))), wide, *((0.40, 2) if sheet == "life" else (0.27, 2 if wide > 180 else 1)))
+        shapes[name] = prop(whole.crop((round((x + (more or [0, 0])[0]) * w), round(y * h), round((x + 1 + (more or [0, 0])[1]) * w), round((y + 1) * h))), wide, *((0.44, 2, 1.7) if sheet == "life" else (0.27, 1)))
     r = np.hypot(*np.mgrid[-1:1:96j, -1:1:96j])
     shapes["shade"] = Image.fromarray((np.dstack([np.zeros((96, 96, 3)), np.clip((1 - r) / 0.5, 0, 1) ** 1.5]) * 255).astype(np.uint8))
     shapes["light"] = Image.fromarray((np.dstack([np.ones((96, 96, 3)), np.clip(1 - r, 0, 1) ** 1.6]) * 255).astype(np.uint8))

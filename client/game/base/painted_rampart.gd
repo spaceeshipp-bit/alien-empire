@@ -1,12 +1,15 @@
 extends "res://game/base/rampart.gd"
-## What changes on the painted walls: turrets on as many of their stands as the base has towers,
+## What changes on the painted walls: the turrets the base really has, each kind with its own picture,
 ## and the lamps, which burn along the whole wall only while an attack is on its way.
 
 const Kit := preload("res://art/base/kit.gd")
 const Walls := preload("res://art/base/walls.gd")
 
 const HIGH := 58.0  # how high the wall's walk is seen over its foot
-const TURRET := 96.0
+const TURRET := 0.98  # units to a pixel of its picture
+## The light of each kind while all is calm.
+const SHINE := {"pulse_turret": Color("7cf3ff"), "flak_battery": Color("ff9a3d"), "railgun": Color("d8f6ff"), "ion_disruptor": Color("4aa8ff"), "plasma_torch": Color("ff5a2a"), "sensor_beacon": Color("5dffb0")}
+const MIDDLE := {"railgun": 0.355}  # where across its picture its base stands, if not in the middle
 const LAMPS := 74.0
 
 var _heads := Node2D.new()
@@ -48,24 +51,33 @@ func _post(i: int) -> Vector2:
 	return Walls.STANDS[i]
 
 
-## Painted turrets are one kind for now; how many stand there is the truth.
-func _add_gun(_id: String, at: Vector2) -> void:
-	var cell: Rect2 = Kit.CELLS["turret"]
+## Each kind of tower has its own picture (kit.gd), told apart by its outline and its light.
+func _add_gun(id: String, at: Vector2) -> void:
+	var cell: Rect2 = Kit.CELLS.get(id, Kit.CELLS["pulse_turret"])
 	var gun := Node2D.new()
 	gun.position = at
 	_heads.add_child(gun)
-	var tall: float = TURRET * cell.size.y / cell.size.x
+	var size: Vector2 = cell.size * TURRET
 	var head := Sprite2D.new()
 	head.texture = Art.texture("res://art/base/kit.webp")
 	head.region_enabled = true
 	head.region_rect = cell
-	head.scale = Vector2.ONE * TURRET / cell.size.x
+	head.scale = Vector2.ONE * TURRET
 	head.flip_h = at.x < Plan.NEXUS.x
-	head.position = Vector2(0, -tall / 2.0)
+	var aside: float = (0.5 - float(MIDDLE.get(id, 0.5))) * size.x  # its base stands on the spot, not its barrel
+	head.position = Vector2(-aside if head.flip_h else aside, -size.y / 2.0 + 6.0)
 	gun.add_child(head)
+	var shine := Sprite2D.new()  # from the same sheet, so that it costs no draw call
+	shine.texture = head.texture
+	shine.region_enabled = true
+	shine.region_rect = Kit.CELLS["light"]
+	shine.scale = Vector2.ONE * 0.9
+	shine.position = Vector2(0, -size.y * 0.78)
+	shine.modulate = Color(SHINE.get(id, Palette.YOU), 0.24)
+	gun.add_child(shine)
 	var glow: Sprite2D = Art.light_sprite(Art.GLOW)
 	glow.scale = Vector2.ONE * 0.5
-	glow.position = gun.position - Vector2(0, tall * 0.7)
+	glow.position = gun.position - Vector2(0, size.y * 0.78)
 	_glows.add_child(glow)
 	_guns.append([head, glow, 0.0])
 	_paint()
@@ -91,7 +103,7 @@ func _paint() -> void:
 	_light.visible = alarmed
 	for gun: Array in _guns:
 		(gun[0] as Sprite2D).rotation = 0.0
-		(gun[0] as Sprite2D).modulate = Color.WHITE if alarmed else Color(0.9, 0.92, 0.96)
+		(gun[0] as Sprite2D).modulate = Color.WHITE
 
 
 func _process(delta: float) -> void:

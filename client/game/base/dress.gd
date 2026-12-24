@@ -65,6 +65,16 @@ static func stand(type: String, image: Texture2D) -> Rect2:
 	return Rect2(-(Feet.AT[name][0] as Vector2) / Feet.PX, image.get_size() / Feet.PX)
 
 
+## The glass columns on each look of the painted Warehouse that show how full it is: the middle of the
+## foot, the width and the height of each, in pixels of its picture.
+const GAUGE := {
+	1: [[307, 178, 18, 68], [391, 182, 10, 60]],
+	5: [[195, 220, 15, 128], [391, 264, 15, 126]],
+	10: [[187, 290, 14, 78], [322, 200, 16, 104], [377, 335, 15, 82], [475, 256, 8, 68]],
+	15: [[157, 384, 15, 134], [308, 268, 16, 160], [369, 436, 16, 134], [478, 350, 8, 152]],
+}
+
+
 static func half(type: String) -> float:
 	return HALF.get(type, 108.0) * size(type)
 
