@@ -220,6 +220,7 @@ static func run(host: Node) -> PackedStringArray:
 	_a_far_bigger_world(expect)
 	_many_threats_at_once(host, expect)
 	await _orders_on_the_map(host, expect)
+	await _a_camp_in_the_way(host, expect)
 	return failures
 
 
@@ -999,6 +1000,70 @@ static func _orders_on_the_map(host: Node, expect: Callable) -> void:
 	await host.get_tree().process_frame
 	scene.free()
 	DirAccess.remove_absolute("user://last_army_test.json")
+	EmpireRun.reset()
+	EmpireRun.close()
+
+
+## A camp on a bridge that sends a march the long way round is said on the army screen: whose it is and what it costs.
+static func _a_camp_in_the_way(host: Node, expect: Callable) -> void:
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.reset()
+	var e: RefCounted = _new_world()
+	for b: Dictionary in e._s["buildings"]:  # a beginner's marches are so short that a detour takes no longer
+		if str(b["type"]) == "command_nexus":
+			b["level"] = 6
+	var rival: String = str(e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")[0]["id"])
+	var guild: String = str(e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "guild")[0]["id"])
+	# Bare ground whose short way leads over one bridge, with a longer way open when that is held.
+	var from: Array = e._spot("home")
+	var bridges: Array = e.Roads.net(e)["bridges"]
+	var goal: Array = []
+	var held: int = -1
+	var lengths: Array = []
+	for i in bridges.size():
+		var x: int = bridges[i]["x"]
+		var y: int = bridges[i]["y"]
+		for step: Vector2i in [Vector2i(0, -5), Vector2i(5, 0), Vector2i(0, 5), Vector2i(-5, 0)]:
+			var to: Array = [x + step.x, y + step.y]
+			if goal.is_empty() and e._site_at([x, y]) == "" and e.preview("camp", to, {"trooper_squad": 1})["blocked"] == "":
+				lengths = [e.Roads.way(e, from, to, [])["length"], e.Roads.way(e, from, to, [i]).get("length", 0)]
+				if int(lengths[1]) > int(lengths[0]) + 500:
+					goal = to
+					held = i
+	expect.call(goal.is_empty(), false, "a place with a bridge on the way")
+	if goal.is_empty():
+		return
+	var scene: Node = (load("res://scenes/world.tscn") as PackedScene).instantiate()
+	scene.last_army_path = "user://last_army_test.json"
+	host.add_child(scene)
+	var ask := func(order: String) -> Button:
+		scene.close()
+		scene._refresh()
+		scene.open_ground(Vector2i(int(goal[0]), int(goal[1])))
+		scene.choose_army(order)
+		scene._hud.set_army({"trooper_squad": 1})
+		return scene._hud._detour
+	expect.call(ask.call("camp").visible, false, "an open way says nothing")
+	var spot: Array = [bridges[held]["x"], bridges[held]["y"]]
+	e._s["sites"]["camp_there"] = {"kind": "camp", "x": spot[0], "y": spot[1], "level": 5, "owner": rival, "name": "", "known": {}}
+	e._index.site("camp_there")
+	var line: Button = ask.call("camp")
+	var longer: int = e._travel_s("home", "camp", from, goal, {"trooper_squad": 1}, lengths[1]) - e._travel_s("home", "camp", from, goal, {"trooper_squad": 1}, lengths[0])
+	expect.call([line.visible, line.text], [true, S.t("world.detour", [e._site(rival)["name"], maxi(1, roundi(longer / 60.0))])], "who is in the way, and how much longer it takes")
+	var looked: Array = scene._detour._key
+	scene._refresh()
+	scene._hud.set_army({"trooper_squad": 2})
+	expect.call(is_same(looked, scene._detour._key), true, "the ways are looked for once, not every second")
+	expect.call(scene._detour.find(e, "scout", goal, {}, 60), {}, "nothing stops a scout")
+	expect.call(scene._detour.find(e, "attack", "camp_there", {"trooper_squad": 1}, e.preview("attack", "camp_there", {"trooper_squad": 1})["seconds"]), {}, "the camp isn't in the way to itself")
+	expect.call(scene._view.paths.bars.size(), 1, "and the bridge is barred on the map")
+	line.pressed.emit()
+	expect.call([scene._site, scene._order], ["camp_there", ""], "a tap goes to the camp")
+	e._s["sites"]["camp_there"]["owner"] = guild
+	expect.call(ask.call("camp").visible, false, "a guildmate's camp lets you pass")
+	expect.call(scene._view.paths.bars.size(), 0, "and no barrier stands there")
+	await host.get_tree().process_frame
+	scene.free()
 	EmpireRun.reset()
 	EmpireRun.close()
 
