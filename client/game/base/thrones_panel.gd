@@ -2,6 +2,7 @@ extends "res://game/base/panel.gd"
 ## A throne and the war for it, over the whole screen: who rules, what it gives, the wall, who is
 ## breaking it, and the one thing to do next. arg: the citadel's id; the other one is a tap away.
 
+const Garrison := preload("res://game/base/garrison.gd")
 const Thrones := preload("res://game/base/thrones.gd")
 const Threats := preload("res://game/base/threats.gd")
 const Advice := preload("res://game/base/advice.gd")
@@ -147,6 +148,8 @@ func _do(step: Dictionary) -> void:
 func _yours(t: Dictionary) -> void:
 	var box: VBoxContainer = _card(S.t("throne.your_part"), Palette.YOU)
 	box.get_parent().name = "YourPart"
+	if Thrones.truce():
+		note(S.t("throne.truce"), Palette.CLAN, box).name = "Truce"
 	if str(t["state"]) == "open":
 		var round_s: int = int(Thrones.rules().get("round_s", 900))
 		var most: int = (int(t["closes_at"]) - int(t["opens_at"])) / round_s
@@ -273,6 +276,9 @@ func _gates(t: Dictionary) -> void:
 		there.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		there.clip_text = true
 		row.add_child(there)
+		if g["yours"] and int(g["leaves_at"]) > EmpireRun.now():
+			var stays: Label = note("", Palette.EYE, box)
+			live(func() -> void: stays.text = Garrison.words(id, int(g["leaves_at"])))
 
 
 func _voice(t: Dictionary) -> void:

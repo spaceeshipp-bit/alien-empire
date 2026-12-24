@@ -65,6 +65,8 @@ Made on 2026-12-22, after the owner saw the first sector map in the game and cal
 | [`base_terrace_city.jpg`](base_terrace_city.jpg) | The home base fully built, version 1 : terraces over the chasm, joined by bridges. The owner's pick (D-065). |
 | [`base_walled_city.jpg`](base_walled_city.jpg) | The home base fully built, version 2: three rings of walls, more room. Not chosen (D-065). |
 | [`map_base_mountain.jpg`](map_base_mountain.jpg), [`map_base_chasm.jpg`](map_base_chasm.jpg), [`map_base_crater.jpg`](map_base_crater.jpg) | Three ideas for bases that grow out of the land on the map, after the owner found the live ones pasted on. The owner's pick is the crater (D-065). |
+| [`base_cascade.jpg`](base_cascade.jpg), [`base_spiral.jpg`](base_spiral.jpg) | Two more takes on the terrace city, made after the pick because the owner was curious. Ideas only. |
+| [`map_base_deep_spiral.jpg`](map_base_deep_spiral.jpg), [`map_base_fallen_ship.jpg`](map_base_fallen_ship.jpg) | Two more takes on the crater, the same way. Ideas only. |
 | [`world_full.jpg`](world_full.jpg) | **The current world** at its full size (D-052). The model drew four relic gates; two more were copied in with code. |
 | [`world_full_3000_bases.jpg`](world_full_3000_bases.jpg) | The same, labeled, with 3,000 bases placed by code at true spacing: a world 600 tiles across, none closer than 6 tiles. |
 | [`world_two_thrones.jpg`](world_two_thrones.jpg) | An earlier, smaller world, still the best look at the two citadels: bigger than the first, with six regions, six relic gates and two rival citadels. |
@@ -279,3 +281,7 @@ Made from one picture of the land without any base. Each asked for a fortress th
 > - a warehouse yard stacked with containers
 > - a communications hall with a tall antenna
 > Tiny vehicles, workers, drones with small lights, steam and dust. Tense mood, a fortress expecting an attack. No text, no letters, no labels, no icons, no interface, no watermark.
+
+### base_cascade.jpg, base_spiral.jpg, map_base_deep_spiral.jpg and map_base_fallen_ship.jpg
+
+Made on 2026-12-24 for comparison with the owner's picks (D-065). The two city pictures were made from text alone: terraces stepping down one cliff with energy falling between them, and a broken spiral of terraces around a spire that rises from the abyss. The two map pictures used a land-only picture of the world as reference: a crater whose base spirals down into the ground, and a fortress rebuilt from a warship that crashed there.

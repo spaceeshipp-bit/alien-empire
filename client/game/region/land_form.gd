@@ -9,7 +9,8 @@ const DEEP := 760.0  # from the plateau down to the haze
 const PIECE := Plan.PIECE
 ## High ground: [which outline, height, height of the step below]
 const STEPS: Array = [["mesa", 88.0, 0.0], ["crown", 200.0, 88.0], ["peak", 320.0, 200.0]]
-const EVEN := 0.058  # ground whose light differs less than this from its corners' becomes one big tile
+## Ground whose light differs less than this from its corners' becomes one big tile. Coarse chunks are far and small.
+const EVEN := {32: 0.075, 16: 0.10, 10: 0.10, 8: 0.14}
 const SUN := Vector2(-0.8, 0.6)  # on walls: from the left, a little from the front
 const BACK := 6  # rows of cells known behind a chunk, for shadows that fall into it
 
@@ -125,7 +126,7 @@ func fields(at: Vector2i, cells: int, near: Dictionary) -> Dictionary:
 	var moods: Array = near["mood"]
 	var middle: Vector2 = near["middle"]
 	var radius: float = near["radius"]
-	var view: Vector2 = (near["home"] as Vector2) - Vector2(0, 640)  # nothing tall stands between your base and the canyon
+	var home: Vector2 = near["home"]
 	var i: int = 0
 	var highest: float = -1.0
 	for y in across:
@@ -149,13 +150,10 @@ func fields(at: Vector2i, cells: int, near: Dictionary) -> Dictionary:
 			var share_x: float = (p.x - at.x * PIECE) / PIECE
 			var high: float = lerpf(lerpf(moods[0], moods[1], share_x), lerpf(moods[2], moods[3], share_x), (p.y - at.y * PIECE) / PIECE)
 			var soft: float = _swell.get_noise_2dv(p)
-			var hill: float = _hill.get_noise_2dv(p)
-			# Broad mesas, and here and there a lone butte
-			var tall: float = maxf((hill - 0.40 + 0.26 * high) * 640.0, (_knob.get_noise_2dv(p) - 0.74 + 0.16 * high) * 520.0) + blocks * 0.9
 			var crag: float = _crag.get_noise_2dv(p)
-			tall += minf(crag, 0.35) * 120.0
-			tall = minf(minf(tall, inside - 60.0), room - 60.0 + blocks * 0.9)
-			tall = minf(tall, ((p - view) * Vector2(0.55, 1.0)).length() - 520.0 + blocks)
+			var tall: float = _high(p, high, blocks, crag)
+			tall = minf(minf(tall, off_the_rim(inside)), room - 60.0 + blocks * 0.9)
+			tall = minf(tall, before_home(p, home) + blocks)
 			rim[i] = inside
 			mesa[i] = tall
 			# The upper steps sit off the middle, so that one side drops sheer and another has a wide shelf
@@ -167,6 +165,31 @@ func fields(at: Vector2i, cells: int, near: Dictionary) -> Dictionary:
 			highest = maxf(highest, tall)
 			i += 1
 	return {"rim": rim, "mesa": mesa, "crown": crown, "peak": peak, "ledge": ledge, "worn": worn, "swell": swell, "highest": highest}
+
+
+## Broad mesas, and here and there a lone butte: how far inside one a spot is, before the open ground around
+## places, roads and rims is cut out of it.
+func _high(p: Vector2, mood: float, blocks: float, crag: float) -> float:
+	return maxf((_hill.get_noise_2dv(p) - 0.40 + 0.26 * mood) * 640.0, (_knob.get_noise_2dv(p) - 0.74 + 0.16 * mood) * 520.0) + blocks * 0.9 + minf(crag, 0.35) * 120.0
+
+
+func high(p: Vector2, mood: float) -> float:
+	return _high(p, mood, _block.get_noise_2dv(p) * 34.0 + _chip.get_noise_2dv(p) * 13.0, _crag.get_noise_2dv(p))
+
+
+## How far inside the plateau a spot is that lies this far from the middle of the nearest canyon.
+func inside(p: Vector2, far: float) -> float:
+	return minf(far - 205.0 - 95.0 * _wide.get_noise_2dv(p) + _block.get_noise_2dv(p) * 34.0 + _chip.get_noise_2dv(p) * 13.0, 230.0)
+
+
+## High ground stands back from every rim, so there is a way along it.
+static func off_the_rim(within: float) -> float:
+	return within * 2.1 - 330.0
+
+
+## Nothing tall stands between your base and the canyon: below 0 there.
+static func before_home(p: Vector2, home: Vector2) -> float:
+	return ((p - home + Vector2(0, 640)) * Vector2(0.55, 1.0)).length() - 520.0
 
 
 ## One height of the land: its flat top wherever inside is over 0, and the wall around it.
@@ -186,6 +209,7 @@ func _layer(out: Dictionary, shared: Dictionary, inside: PackedFloat32Array, lig
 	var turn: Array = [0, 1, across + 1, across]
 	var steps: Array = [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
 	var cells: int = shared["cells"]
+	var even: float = EVEN.get(cells, 0.075)
 	var done := PackedByteArray()
 	done.resize(across * across)
 	# Open even ground needs no small cells: the biggest squares that look the same come first
@@ -194,7 +218,7 @@ func _layer(out: Dictionary, shared: Dictionary, inside: PackedFloat32Array, lig
 		for y in range(BACK, BACK + cells - big + 1, big):
 			for x in range(BACK, BACK + cells - big + 1, big):
 				var here: int = y * across + x
-				if done[here] == 1 or not _even(here, big, across, inside, light, worn):
+				if done[here] == 1 or not _even(here, big, across, inside, light, worn, even):
 					continue
 				for v in big:
 					for u in big:
@@ -256,7 +280,7 @@ func _broken(at: Vector2, top: float) -> float:
 
 
 ## Whether a square of cells is all open ground whose light and dust can be read from its corners.
-static func _even(here: int, big: int, across: int, inside: PackedFloat32Array, light: PackedFloat32Array, worn: PackedFloat32Array) -> bool:
+static func _even(here: int, big: int, across: int, inside: PackedFloat32Array, light: PackedFloat32Array, worn: PackedFloat32Array, even: float) -> bool:
 	var b: int = here + big
 	var c: int = here + big * across
 	var d: int = c + big
@@ -267,9 +291,9 @@ static func _even(here: int, big: int, across: int, inside: PackedFloat32Array, 
 			if inside[i] < 60.0:
 				return false
 			var side: float = float(u) / big
-			if absf(lerpf(lerpf(light[here], light[b], side), lerpf(light[c], light[d], side), low) - light[i]) > EVEN * 2.0:
+			if absf(lerpf(lerpf(light[here], light[b], side), lerpf(light[c], light[d], side), low) - light[i]) > even * 2.0:
 				return false
-			if absf(lerpf(lerpf(worn[here], worn[b], side), lerpf(worn[c], worn[d], side), low) - worn[i]) > EVEN * 3.0:
+			if absf(lerpf(lerpf(worn[here], worn[b], side), lerpf(worn[c], worn[d], side), low) - worn[i]) > even * 3.0:
 				return false
 	return true
 
