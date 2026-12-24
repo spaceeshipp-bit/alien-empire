@@ -12,7 +12,7 @@ const MARCH := 26.0  # base pixels a second
 ## There and back: from, to, ranks across, ranks deep.
 const SQUADS := [[Vector2(945, 3022), Vector2(972, 3022), 4, 2], [Vector2(1362, 3022), Vector2(1378, 3022), 4, 2], [Vector2(990, 4150), Vector2(1030, 4190), 4, 3], [Vector2(1300, 4190), Vector2(1270, 4150), 4, 3]]
 const WALKERS := [
-	[Vector2(915, 3130), Vector2(905, 3330)], [Vector2(1340, 3340), Vector2(1350, 3180)], [Vector2(985, 2385), Vector2(1050, 2405)], [Vector2(640, 1210), Vector2(600, 1500)],
+	[Vector2(915, 3130), Vector2(905, 3330)], [Vector2(1340, 3340), Vector2(1350, 3180)], [Vector2(835, 2230), Vector2(850, 2320)], [Vector2(640, 1210), Vector2(600, 1500)],
 	[Vector2(1740, 1480), Vector2(1735, 1180)], [Vector2(690, 2330), Vector2(600, 2450)], [Vector2(880, 720), Vector2(980, 790)], [Vector2(620, 4120), Vector2(850, 4130)],
 ]
 const BIG := 2.1

@@ -169,19 +169,25 @@ func _make_plot(type: String) -> Node2D:
 			pad.draw_texture_rect(ghost, Rect2(-94, -103, 188, 188), false, Color(0.5, 0.85, 1.0, 0.34 if ready else 0.18))
 		else:  # its foundation is painted: only a plan of light stands on it
 			pad.draw_texture_rect_region(Art.texture("res://art/base/kit.webp"), Rect2(-190, -114, 380, 228), Life.Kit.CELLS["light"], Color(color, 0.20 if ready else 0.07))
-			pad.draw_texture_rect(ghost, Dress.stand(type, ghost), false, Color(0.45, 0.85, 1.0, 0.36 if ready else 0.15))
+			pad.draw_texture_rect(ghost, Dress.stand(type, ghost), false, Color(0.45, 0.85, 1.0, 0.40 if ready else 0.22))
 		if ready:
 			pad.draw_circle(Vector2(0, 0), 27, Palette.YOU)
 			pad.draw_circle(Vector2(0, 0), 24, Color(0.05, 0.10, 0.19))
 			pad.draw_line(Vector2(-11, 0), Vector2(11, 0), Palette.YOU, 5)
 			pad.draw_line(Vector2(0, -11), Vector2(0, 11), Palette.YOU, 5)
+	)
+	var title := Node2D.new()
+	title.z_index = 2  # as the names of what stands
+	title.draw.connect(func() -> void:
 		if zoom < BuildingView.NAMES_FROM:
 			return
-		pad.draw_set_transform(Vector2(0, 96), 0.0, Vector2.ONE / zoom)
-		pad.draw_string_outline(ThemeDB.fallback_font, Vector2(-150, 22), S.t("building." + type), HORIZONTAL_ALIGNMENT_CENTER, 300, BuildingView.NAME_TEXT, 8, Color(0.02, 0.05, 0.1, 0.95))
-		pad.draw_string(ThemeDB.fallback_font, Vector2(-150, 22), S.t("building." + type), HORIZONTAL_ALIGNMENT_CENTER, 300, BuildingView.NAME_TEXT, Color(color, 1.0))
+		var color: Color = Palette.YOU if out.get_meta("ready", false) else Palette.MUTED
+		title.draw_set_transform(Vector2(0, 96), 0.0, Vector2.ONE / zoom)
+		title.draw_string_outline(ThemeDB.fallback_font, Vector2(-150, 22), BuildingView.named(type), HORIZONTAL_ALIGNMENT_CENTER, 300, BuildingView.NAME_TEXT, 8, Color(0.02, 0.05, 0.1, 0.95))
+		title.draw_string(ThemeDB.fallback_font, Vector2(-150, 22), BuildingView.named(type), HORIZONTAL_ALIGNMENT_CENTER, 300, BuildingView.NAME_TEXT, Color(color, 1.0))
 	)
 	out.add_child(pad)
+	out.add_child(title)
 	return out
 
 
@@ -227,7 +233,8 @@ func _place() -> void:
 		for view: BuildingView in views.values():
 			view.show_zoom(zoom)
 		for plot: Node2D in _plots.values():
-			(plot.get_child(0) as CanvasItem).queue_redraw()
+			for child in plot.get_children():
+				(child as CanvasItem).queue_redraw()
 	var half: Vector2 = _area.size / 2.0 / zoom
 	var least: Vector2 = half - ROOM
 	var most: Vector2 = Plan.SIZE - half + ROOM

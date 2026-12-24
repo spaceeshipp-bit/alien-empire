@@ -60,6 +60,10 @@ const PRODUCES := {"alloy_extractor": "alloy", "fusion_reactor": "energy"}
 const TRAINS := ["barracks", "vehicle_factory", "airfield"]
 
 
+## Where the names of the town's back row begin, and where the town ends.
+const TOWN_FRONT := 2945.0
+const TOWN_END := 3600.0
+
 ## The Developer menu's way back to the drawn stand-ins, until the app restarts.
 static var old_look: bool = false
 ## Pictures a test puts in the slots: {"warehouse_1_light": Texture2D}.

@@ -67,7 +67,7 @@ func _init() -> void:
 	_tag.pivot_offset = Vector2(150, 0)
 	add_child(_tag)
 	_extras.z_index = 1  # over every building, so that the renderer can take them together
-	_tag.z_index = 1
+	_tag.z_index = 2  # nothing covers a name, not even what flies
 	_time = randf() * 10.0
 
 
@@ -88,10 +88,15 @@ func show_building(b: Dictionary) -> void:
 		_lay(_light, "light")
 		_lay(_anim, "anim")
 		_make_extras()
-	_tag.text = S.t("base.tag", [S.t("building." + type), level]) if level > 0 else S.t("building." + type)
+	_tag.text = S.t("base.tag", [named(type), level]) if level > 0 else named(type)
 	_tag.position = Vector2(-150, half() * 0.8 - 8.0)
 	_show_work(int(b.get("upgrade_ends", 0)))
 	_body.material = null if Detail.low or Plan.stands_in(type, level) else Alive.material(upgrading())
+
+
+## Its name on the ground: short where three stand close together.
+static func named(what: String) -> String:
+	return S.t("base.short." + what) if Plan.PRODUCES.has(what) else S.t("building." + what)
 
 
 ## Names and bubbles keep their size on the screen, however far out the player zooms;
@@ -378,7 +383,7 @@ func _show_work(ends: int) -> void:
 		_bar = Node2D.new()
 		_bar.draw.connect(_draw_bar)
 		_bar.position = Vector2(0, -8)
-		_bar.z_index = 2
+		_bar.z_index = 3
 		_work.add_child(_bar)
 	_upgrade_from = ends - int(data.get("upgrade_s", 1))
 
@@ -419,6 +424,7 @@ func show_bubble(icon: String, loud: bool = false) -> void:
 	if icon.is_empty():
 		return
 	_bubble = Node2D.new()
+	_bubble.z_index = 2
 	_bubble.position.y = _bubble_y()
 	_bubble.scale = Vector2.ONE * _bubble_size()
 	var bubble: Node2D = _bubble  # its own: the one before may still be drawn once more
@@ -435,7 +441,11 @@ func show_bubble(icon: String, loud: bool = false) -> void:
 
 
 func _bubble_y() -> float:
-	return top() - 34.0 * _bubble_size()
+	var size: float = _bubble_size()
+	var y: float = top() - 34.0 * size
+	if _tag.visible and position.y > Plan.TOWN_FRONT and position.y < Plan.TOWN_END:  # below the names of the row behind
+		y = maxf(y, Plan.TOWN_FRONT + 30.0 / _zoom + 32.0 * size - position.y)
+	return y
 
 
 func hit_bubble(at: Vector2) -> bool:
