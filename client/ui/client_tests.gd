@@ -26,6 +26,9 @@ const Roads := preload("res://empire/roads.gd")
 const BattleShow := preload("res://game/world/battle_show.gd")
 const MarchLines := preload("res://game/world/march_lines.gd")
 const Empire := preload("res://empire/empire.gd")
+const Enemies := preload("res://game/base/enemies.gd")
+const Clock := preload("res://game/base/clock.gd")
+const Garrison := preload("res://game/base/garrison.gd")
 const Rank := preload("res://game/base/rank.gd")
 const Shell := preload("res://game/base/shell.gd")
 const ColonyGround := preload("res://game/base/colony_ground.gd")
@@ -177,6 +180,7 @@ static func run(host: Node) -> PackedStringArray:
 	_an_ability_tapped_twice(host, expect)
 	_the_base(host, expect)
 	await _veterans_on_screen(host, expect)
+	await _enemies_and_garrisons(host, expect)
 	_the_base_at_war(host, expect)
 	_the_thrones(expect)
 	await _a_crowded_wave(host, config, expect)
@@ -959,6 +963,83 @@ static func _orders_on_the_map(host: Node, expect: Callable) -> void:
 	await host.get_tree().process_frame
 	scene.free()
 	DirAccess.remove_absolute("user://last_army_test.json")
+	EmpireRun.reset()
+	EmpireRun.close()
+
+
+## Who becomes an enemy is said before the attack, on their card and on the map; a gate says when its garrison leaves.
+static func _enemies_and_garrisons(host: Node, expect: Callable) -> void:
+	EmpireRun.close(EMPIRE_SAVE)
+	EmpireRun.reset()
+	Garrison.dismissed.clear()
+	var empire: RefCounted = EmpireRun.current()
+	for b: Dictionary in empire._s["buildings"]:
+		if str(b["type"]) == "command_nexus":
+			b["level"] = 6
+	empire._s["units"]["bulwark_mech"]["home"] = 60
+	empire._s["protected_until"] = 0
+	var id: String = str(empire.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")[0]["id"])
+	var rival: Dictionary = empire._site(id)
+	rival["level"] = 6
+	rival["protected_until"] = 0
+	var words := func(root: Node) -> String:
+		return "\n".join(root.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return not l.is_queued_for_deletion()).map(func(l: Label) -> String: return l.text))
+	var scene: Node = (load("res://scenes/world.tscn") as PackedScene).instantiate()
+	scene.last_army_path = "user://last_army_test.json"
+	host.add_child(scene)
+	var supply: int = EmpireRun.rules()["rivals"]["sworn_supply"]
+	var hits: int = EmpireRun.rules()["rivals"]["sworn_hits"]
+	for hit in hits + 1:
+		scene._refresh()
+		scene.open_site(id)
+		expect.call(scene._hud.find_child("Enemy", true, false) != null, hit > 0, "the card of a rival attacked %d times" % hit)
+		expect.call(scene._view.places.sites[id]["foe"], 0 if hit == 0 else 2 if hit >= hits else 1, "and its mark on the map")
+		scene.choose_army("attack")
+		scene._hud.set_army({"bulwark_mech": 6})
+		var said: String = words.call(scene._hud)
+		var warned: String = Enemies.warning(empire.preview("attack", id, {"bulwark_mech": 6})["makes_enemy"])[0]
+		expect.call(said.contains(warned), true, "said before attack %d" % (hit + 1))
+		expect.call(warned.contains(S.t("enemy.sworn_now", [rival["name"], supply])), hit == hits - 1, "the one that makes it sworn says so")
+		empire._resent(id, "home", empire.clock())
+
+	# A gate of ours: in a war it stays, else it is said an hour before the end
+	var gate: String = empire.Wars.gates(empire, "war_voice")[0]
+	empire._site(gate)["units"] = {}
+	empire._depart("home", "attack", empire._spot(gate), gate, {"trooper_squad": 1}, "", {"arrives": empire.clock() + 1})
+	EmpireRun.skip(3)
+	EmpireRun.tick()
+	var march: Dictionary = empire._holder(gate)
+	expect.call(march.get("owner", ""), "home", "a gate of ours")
+	var war: Dictionary = empire.Wars.of(empire, "war_voice")
+	var was: Dictionary = war.duplicate(true)
+	war["state"] = "announced"
+	scene._refresh()
+	scene.open_site(gate)
+	expect.call(words.call(scene._hud).contains(S.t("garrison.war", [Clock.at(int(march["ends"]), EmpireRun.now())])), true, "in a war it stays")
+	war["state"] = was["state"]
+	scene.open_site(gate)
+	expect.call(words.call(scene._hud).contains(Garrison.words(gate, int(march["ends"]))) and not Garrison.in_war(gate), true, "else it says when it goes")
+	expect.call(Garrison.leaving(), [], "no alert a day ahead")
+	scene.close()
+	march["ends"] = EmpireRun.now() + 1800
+	scene._refresh()
+	expect.call(str(scene._view.places.sites[gate].get("time", "")).is_empty(), false, "the map counts its last hour")
+	scene.free()
+	DirAccess.remove_absolute("user://last_army_test.json")
+	var shell := Shell.new()
+	shell.current = "base"
+	host.add_child(shell)
+	shell._tell([{"kind": "gate_ending", "site": gate, "name": "", "march": march["id"], "ends": march["ends"]}])
+	expect.call(shell._toast_text.text.contains(S.t("garrison.gate")), true, "the last hour is news")
+	shell.refresh()
+	var strip: Button = shell.find_child("Leaving_" + gate, true, false)
+	expect.call(strip != null and strip.is_visible_in_tree(), true, "and an alert")
+	if strip != null:
+		expect.call(words.call(strip).contains(S.t("garrison.then")), true, "that says what follows")
+		(shell.find_child("Skip_" + gate, true, false) as Button).pressed.emit()
+		await host.get_tree().process_frame
+		expect.call(Garrison.leaving(), [], "gone with one tap")
+	shell.queue_free()
 	EmpireRun.reset()
 	EmpireRun.close()
 

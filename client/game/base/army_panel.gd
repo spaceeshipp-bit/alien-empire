@@ -53,6 +53,8 @@ func build() -> void:
 		note(S.t("stock.upkeep", [Clock.number(upkeep)]), Palette.RIVAL)
 	if marches.is_empty():
 		note(S.t("army.no_marches"))
+	if empire().status().get("war_truce", false):
+		note(S.t("throne.truce"), Palette.CLAN).name = "Truce"
 	for m: Dictionary in marches:
 		_march(m)
 	BuildingPanel.shelter_card(self, self)

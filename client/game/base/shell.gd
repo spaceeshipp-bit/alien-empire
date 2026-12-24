@@ -27,6 +27,7 @@ const Chances := preload("res://game/base/chances.gd")
 const Thrones := preload("res://game/base/thrones.gd")
 const Moment := preload("res://game/base/throne_moment.gd")
 const RankMoment := preload("res://game/base/rank_moment.gd")
+const Garrison := preload("res://game/base/garrison.gd")
 const Rank := preload("res://game/base/rank.gd")
 const BattleShow := preload("res://game/world/battle_show.gd")
 const Swarm := preload("res://game/base/swarm.gd")
@@ -265,6 +266,8 @@ func _tell(events: Array) -> void:
 				toast(S.t(key, [e.get("from_name", "")]))
 			"gate_taken":
 				toast(S.t(key, [Threats.owner_name(str(e["by"])), e["name"] if not str(e["name"]).is_empty() else S.t("news.gate")]))
+			"gate_ending":
+				toast(S.t(key, [Garrison.title(str(e["name"])), Clock.short(int(e["ends"]) - EmpireRun.now())]))
 			"guild_attacked":
 				toast(S.t(key, [e["name"]]))
 			"march_home":
@@ -465,7 +468,7 @@ func _make_alarm() -> void:
 	stack.visible = false
 
 
-## What opened out there: calm, a line each, gone with one tap. A war for a throne comes first, and is the only thing shown beside an alarm. Only on the base: the map shows the places themselves.
+## What opened out there: calm, a line each, gone with one tap. A war for a throne comes first, and is the only thing shown beside an alarm. Only on the base: the map shows the places themselves. A garrison about to leave its gate is said on both.
 func _show_chances() -> void:
 	if _chances == null:
 		_chances = Look.column(6)
@@ -477,17 +480,21 @@ func _show_chances() -> void:
 		_chances.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_chances)
 		move_child(_chances, _alarm.get_parent().get_index())
-	_chances.visible = current == "base" and not (quiet or covered())
+	var on_base: bool = current == "base"
+	_chances.visible = (on_base or current == "map") and not (quiet or covered())
 	if not _chances.visible:
 		return
-	var wars: Array = Thrones.all().filter(func(t: Dictionary) -> bool: return Thrones.at_war(t) and not Thrones.dismissed.has(Thrones.strip_key(t)))
-	var open_now: Array = Chances.open().slice(0, SLIM) if threats.is_empty() else []
+	var leaving: Array = Garrison.leaving().slice(0, SLIM)
+	var wars: Array = [] if not on_base else Thrones.all().filter(func(t: Dictionary) -> bool: return Thrones.at_war(t) and not Thrones.dismissed.has(Thrones.strip_key(t)))
+	var open_now: Array = Chances.open().slice(0, SLIM) if threats.is_empty() and on_base else []
 	var alarm: Control = _alarm.get_parent()
 	_chances.offset_top = TOP + 10 if threats.is_empty() else alarm.position.y + alarm.get_combined_minimum_size().y + 8  # a war shows under an alarm too
-	var key: Array = wars.map(Thrones.strip_key) + Chances.key(open_now)
+	var key: Array = leaving + wars.map(Thrones.strip_key) + Chances.key(open_now)
 	if key != _chances_key and not _finger:
 		_chances_key = key
 		_clear(_chances)
+		for g: Dictionary in leaving:
+			_add_strip(Garrison.strip(g, func() -> void: show_site(g["gate"])), g["gate"], func() -> void: Garrison.wave_off(g))
 		for t: Dictionary in wars:
 			var throne: String = t["id"]
 			var stage: String = Thrones.strip_key(t)

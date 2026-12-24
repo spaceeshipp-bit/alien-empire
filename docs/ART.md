@@ -145,6 +145,7 @@ The live map (`client/game/region/region_view.gd`, D-050 to D-052). The flat loo
 - **The war for a throne** (`throne_war.gd`) shows what `thrones()` says: the wall and its breaches, each guild's siege lines and their fire, and the ruler's banners. A guild has a color of its own and its first letter on its banner. From afar fire flickers at the citadel's foot while a window is open.
 - **Orders** (`paths.gd`) keep the lines of the table above. An ambush is long dashes with chevrons. A bridge someone holds is barred in their color.
 - **Three ranges:** a fortress close up, the region with its horizon, and the world from orbit (`world_picture.gd`).
+- **Enemies** carry crossed red blades beside their name, and sworn ones blades cut out of a red plate, so the two differ by shape (`_blades()` in `marks.gd`). Their signs find room before other rivals'. A gate of ours or a friend's counts down its garrison's last hour.
 - **What the worst view costs** (zoom 0.3, sampled over random worlds): 145 to 165 draws, 100,000 to 120,000 triangles. Coarse chunks are joined four to a mesh, and their even ground takes bigger tiles (`EVEN` in `land_form.gd`). Not yet measured on a phone.
 - **Low detail** comes by itself when frames run long: coarser land, fewer mist banks, one puff of dust, the 3D land at three quarters of the size and without edge smoothing. The Performance test plays the player's own world with 30 armies at both levels.
 

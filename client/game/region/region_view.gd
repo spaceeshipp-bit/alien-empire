@@ -5,6 +5,8 @@ extends "res://game/world/map_base.gd"
 ## scenes/world.gd holds the rules and the panels. Spots here are land units (land_plan.gd), and
 ## only what's near the screen costs anything, however big the world is.
 
+const Enemies := preload("res://game/base/enemies.gd")
+const Garrison := preload("res://game/base/garrison.gd")
 const Lens := preload("res://game/region/lens.gd")
 const Land := preload("res://game/region/land.gd")
 const LandPlan := preload("res://game/region/land_plan.gd")
@@ -165,6 +167,10 @@ func show_sites(map: Dictionary) -> void:
 		if int(site.get("respawns", 0)) > 0 and site["kind"] in ["nest", "monster"]:
 			continue  # cleared: nothing is there now
 		rows.append({"id": id, "kind": site["kind"], "side": side, "level": int(site["level"]), "name": WorldText.site_name(site), "at": spot_of(id)})
+		if site["kind"] == "rival":
+			rows[-1]["foe"] = Enemies.grade(site)
+		elif site["kind"] == "gate" and Garrison.is_near(int(site.get("leaves_at", 0))):
+			rows[-1]["time"] = S.t("garrison.mark", [Clock.ticking(int(site["leaves_at"]) - EmpireRun.now())])
 		if site["kind"] == "wreck":
 			var shut: bool = EmpireRun.now() < int(site["opens_at"])
 			rows[-1]["piece"] = site["piece"]
