@@ -935,6 +935,7 @@ static func _a_fight_replayed(host: Node, expect: Callable) -> void:
 	var sides: Dictionary = {"you": {"trooper_squad": {"sent": 20, "lost": 7}, "bulwark_mech": {"sent": 1, "lost": 0}},
 		"them": {"swarmer": {"sent": 30, "lost": 30}, "hive_carrier": {"sent": 1, "lost": 1}}}
 	expect.call(Columns.machines({"trooper_squad": 60, "bulwark_mech": 30, "breacher_titan": 1}, 6, false), [2, 1, 1, 0, 0, 0], "a machine for each kind that marches, the heaviest first")
+	expect.call(Columns.machines({"trooper_squad": 16, "breacher_titan": 15}, 5, false, {"trooper_squad": 8, "breacher_titan": 1}), [2, 0, 0, 0, 0], "never more of a kind than there are")
 	expect.call([Columns.machines({}, 4, false), Columns.machines({"trooper_squad": 9}, 4, true)], [[0], [0, 6, 0, 6]], "carriers for an army nobody has seen, and haulers with whoever gathers")
 	expect.call(BattleShow.pictures_of(sides["you"]), {"trooper_squad": 6, "bulwark_mech": 1}, "pictures by numbers, one at least")
 	var show := BattleShow.new()

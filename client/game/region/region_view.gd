@@ -240,7 +240,8 @@ func show_marches(marches: Array, now: int) -> void:
 		row["swarm"] = whose == WorldArt.CHORUS
 		row["count"] = _vehicles(march)
 		row["leader"] = "" if whose == WorldArt.CHORUS else WorldArt.leader(config, march.get("army", {}))
-		row["mix"] = [Columns.ROWS["hornet_gunship"]] if march["order"] == "scout" else Columns.machines(_supply(march), row["count"], march["order"] == "gather")
+		row["mix"] = [Columns.ROWS["hornet_gunship"]] if march["order"] == "scout" else Columns.machines(_supply(march), row["count"], march["order"] == "gather", march.get("army", {}))
+		row["count"] = mini(row["count"], row["mix"].size()) if not _supply(march).is_empty() else row["count"]
 		row["due"] = WorldText.due(march)
 		row["words"] = "" if whose == WorldArt.CHORUS else S.t("world.march." + ("back" if row["back"] else String(march["order"]) + (".wreck" if row["busy"] and sites.get(march["to_site"], {}).get("kind", "") == "wreck" and march["order"] == "hold" else ".busy" if row["busy"] else "")))
 	for id: Variant in left:

@@ -887,7 +887,9 @@ func _out_there() -> void:
 	var since: int = e.clock()
 	var home: Array = e._spot("home")
 	var rivals: Array = _rivals()
-	var deposits: Array = e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "deposit" and e.preview("gather", str(site["id"]), {"trooper_squad": 5})["blocked"] == "")
+	# One another march is heading to may be taken before the team is there
+	var sought: Array = e._s["marches"].values().filter(func(m: Dictionary) -> bool: return m["phase"] != "back").map(func(m: Dictionary) -> String: return str(m["to_site"]))
+	var deposits: Array = e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "deposit" and not sought.has(str(site["id"])) and e.preview("gather", str(site["id"]), {"trooper_squad": 5})["blocked"] == "")
 	deposits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Vector2(a["x"] - home[0], a["y"] - home[1]).length() < Vector2(b["x"] - home[0], b["y"] - home[1]).length())
 	var deposit: String = deposits[0]["id"]
 	_expect(EmpireRun.command("send", ["gather", deposit, {"trooper_squad": 5}]) == "", "a team goes gathering")

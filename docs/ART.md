@@ -131,7 +131,8 @@ The live map (`client/game/region/region_view.gd`, D-050 to D-052). The flat loo
 - **Armies are made of their own units** (`columns.gd`): a machine for each kind that marches, in the metal of the portraits, as many as its share of the army; haulers with whoever gathers, a gunship for a scout. An army whose troops nobody has seen is a column of carriers.
   - Whose it is shows three ways: the machines' lamps and the light on the ground under them, the frame around the leading unit's picture, and the shape of the sign beside the time. `LIGHTS` in `world_art.gd` has the lamps' colors.
   - Machines, dust, beasts and the light on the ground, under places too, are one picture (`vehicles.webp`) and one draw; the leaders' pictures are one more (`badges.webp`).
-  - Fights on the map (`battle_show.gd`) use the same machines, and a turret for any gun of a base.
+  - They belong to the land: dark metal with the ground's own dust on it, the same sun as the rocks, a dark patch where they touch the ground. The owner's color stays in slits, visors and rings. None is wider than a fifth of a base, and a column never shows more of a kind than the army has.
+  - Fights on the map (`battle_show.gd`) use the same machines, and a turret for any gun of a base. Shots, flashes, embers and smoke are the soft puff of the same picture, so they cost no draw of their own.
 - **Nests keep off the brink.** One the rules put at a canyon's edge is drawn a little beside it, and armies go to where it's drawn (`_step_aside()` in `region_view.gd`). The rules know nothing of it.
 - **One eye, one sun.** `lens.gd` looks down at 45 degrees and sets the 3D camera from the same numbers, so flat pictures (armies, strays, signs) stand exactly on the ground. The sun is in the upper left.
 - **Air:** haze, banks of mist between near and far land, violet light in the depths, dust behind every column (small and thin close up, so it hides no base), a sea of cloud past the world's edge.

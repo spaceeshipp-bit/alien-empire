@@ -111,16 +111,16 @@ def cut_out(places: Path) -> dict[str, Image.Image]:
 
 
 def armies(vehicles: Image.Image, beast: Image.Image) -> Image.Image:
-    """The rendered vehicles, worn and with a halo around their lamps, and the Chorus beast in the last row."""
+    """The rendered vehicles, with a faint halo around their lamps, and the Chorus beast in the last row."""
     cars = np.asarray(vehicles.convert("RGBA"), float)
     steel = cars[:-96, :, :3]
     lit = np.clip((np.minimum(steel[..., 1], steel[..., 2]) - steel[..., 0]) / 255 * 4 - 0.3, 0, 1)
     mask = Image.fromarray((lit * 255).astype(np.uint8))
-    core, halo = (np.asarray(mask.filter(ImageFilter.GaussianBlur(r)), float)[..., None] / 255 for r in (0.8, 3.0))
-    grain = np.random.default_rng(3).normal(1.0, 0.07, lit.shape)[..., None]
+    core, halo = (np.asarray(mask.filter(ImageFilter.GaussianBlur(r)), float)[..., None] / 255 for r in (0.8, 2.2))
+    grain = np.random.default_rng(3).normal(1.0, 0.04, lit.shape)[..., None]
     lit = lit[..., None]
     shine = np.array([0.0, 1.0, 1.0]) * 255
-    cars[:-96, :, :3] = (steel * grain * (1 - lit) + shine * (lit * (0.45 + 0.55 * core) + (1 - lit) * halo * 0.6)).clip(0, 255)
+    cars[:-96, :, :3] = (steel * grain * (1 - lit) + shine * (lit * (0.7 + 0.3 * core) + (1 - lit) * halo * 0.3)).clip(0, 255)
     # A shadow fades before its cell ends
     y, x = np.mgrid[:lit.shape[0], :lit.shape[1]] % 96
     edge = np.clip((np.minimum.reduce([x, y, 95 - x, 95 - y]) - 1) / 16, 0, 1)
