@@ -17,6 +17,7 @@ const WorldArt := preload("res://game/world/world_art.gd")
 const WorldText := preload("res://game/world/world_text.gd")
 const Swarm := preload("res://game/base/swarm.gd")
 const Clock := preload("res://game/world/clock.gd")
+const Detour := preload("res://game/world/detour.gd")
 const Rank := preload("res://game/base/rank.gd")
 const Enemies := preload("res://game/base/enemies.gd")
 
@@ -46,6 +47,7 @@ var _tile := Vector2i(-1, -1)  # or the bare tile
 var _march: Variant = null  # or the army
 var _order: String = ""  # while choosing who goes
 var _last_army: Dictionary = {}
+var _detour := Detour.new()
 
 
 func _ready() -> void:
@@ -80,6 +82,10 @@ func _ready() -> void:
 	_hud.send_chosen.connect(func(_which: String, army: Dictionary) -> void: _send(army))
 	_hud.recall_chosen.connect(_recall)
 	_hud.march_chosen.connect(open_march)
+	_hud.camp_chosen.connect(func(id: String) -> void:
+		if _view.sites.has(id):
+			open_site(id)
+	)
 	_hud.spot_chosen.connect(func(spot: Vector2) -> void: _view.go_to(spot))
 	_hud.home_chosen.connect(func() -> void: _view.go_to(_view.spot_of(_view.home_id)))
 	_hud.base_chosen.connect(func() -> void: get_tree().change_scene_to_file(EmpireRun.BASE_SCENE))
@@ -321,6 +327,18 @@ func _preview() -> void:
 	var why: String = String(said.get("blocked", ""))
 	_hud.show_preview(said, EmpireRun.now(), S.t("reason." + why) if not why.is_empty() else "")
 	_hud.show_risks(_risks(said) if not _hud.army.is_empty() else [])
+	var around: Dictionary = _detour.find(_empire, _order, _target(), _hud.army, int(said["seconds"]))
+	_hud.show_detour(_detour_words(around), around.get("camp", ""))
+
+
+## "Cinder Hold's camp blocks the short way: 16 min longer", or "" if the way is open.
+func _detour_words(around: Dictionary) -> String:
+	if around.is_empty():
+		return ""
+	var who: String = WorldText.site_name(_view.sites[around["owner"]]) if _view.sites.has(around["owner"]) else S.t("site.rival")
+	if int(around["seconds"]) < 0:
+		return S.t("world.detour.shut", [who])
+	return S.t("world.detour.more" if int(around["more"]) > 0 else "world.detour", [who, maxi(1, roundi(int(around["seconds"]) / 60.0))])
 
 
 ## The honest warnings about sending this army: what waits for it, and what home is left with.

@@ -11,6 +11,7 @@ signal army_changed(army: Dictionary)
 signal recall_chosen(march_id: Variant)
 signal march_chosen(march_id: Variant)
 signal spot_chosen(map_px: Vector2)
+signal camp_chosen(site_id: String)
 signal home_chosen
 signal base_chosen
 signal rift_chosen
@@ -47,6 +48,8 @@ var _limit: int = 0
 var _supply: Label
 var _bar: Control
 var _facts: Label
+var _detour: Button
+var _detour_to: String = ""
 var _risks: VBoxContainer
 var _risks_shown: Array = []
 var _matchup: HBoxContainer
@@ -517,6 +520,17 @@ func show_army(order: String, target_name: String, troops: Dictionary, last: Dic
 	column.add_child(_matchup)
 	_facts = _label("", 22)
 	column.add_child(_facts)
+	_detour = _button("", func() -> void: camp_chosen.emit(_detour_to), Palette.RIVAL)
+	_detour.name = "detour"
+	_detour.icon = WorldArt.icon("danger")
+	_detour.custom_minimum_size = Vector2(0, 56)
+	_detour.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_detour.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detour.add_theme_font_size_override("font_size", 21)
+	_detour.add_theme_constant_override("icon_max_width", 24)
+	_detour.visible = false
+	_compact(_detour)
+	column.add_child(_detour)
 	_risks = VBoxContainer.new()
 	_risks.add_theme_constant_override("separation", 4)
 	column.add_child(_risks)
@@ -571,6 +585,16 @@ func show_preview(preview: Dictionary, now: int, reason: String) -> void:
 	_facts.add_theme_color_override("font_color", Palette.RIVAL if used > 0 and not reason.is_empty() else Palette.TEXT)
 	_go.disabled = used == 0 or not reason.is_empty()
 	_go.text = S.t("world.send") if seconds <= 0 or used == 0 else S.t("world.send_in", [Clock.ticking(seconds)])
+
+
+## Whose camp makes the way longer; a tap goes to it. words: "" if the way is open.
+func show_detour(words: String, camp: String) -> void:
+	if _order.is_empty() or _rows.is_empty():
+		return
+	_detour_to = camp
+	_detour.text = words
+	_detour.visible = not words.is_empty()
+	_detour.get_parent().add_theme_constant_override("separation", 10 if words.is_empty() else 6)  # so a full card still clears the frame on the shortest phones
 
 
 ## The next free commander, and after the last one nobody.

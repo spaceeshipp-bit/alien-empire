@@ -183,8 +183,8 @@ func show_sites(map: Dictionary) -> void:
 	paths.bars.clear()
 	for i in (map.get("bridges", []) as Array).size():
 		var holder: String = map["bridges"][i]["owner"]
-		if not holder.is_empty():
-			paths.bars.append(land.plan.bridges[i] + [owners.get(holder, WorldArt.RIVAL)])
+		if not holder.is_empty() and not owners.get(holder, WorldArt.RIVAL) in [WorldArt.YOURS, WorldArt.GUILD]:
+			paths.bars.append(land.plan.bridges[i] + [WorldArt.RIVAL])
 
 
 ## The rules know nothing of how the canyons wander. A nest of theirs on a brink or on a great road is drawn beside it, and so is whatever comes there.
