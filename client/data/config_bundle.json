@@ -1,5 +1,5 @@
 {
- "config_hash": "f35139008bbd031589b60a37787fa035c49a3d08069774df558339969e8f6958",
+ "config_hash": "fb63a227a2be646f2e15fb1c547e57cfcc537eb6769dee32f5a5bd6067efb19c",
  "data": {
   "counters": {
    "counters": {
@@ -1060,8 +1060,9 @@
     "regrow_bp": 2500,
     "sworn_hits": 3,
     "sworn_reckless_bp": 4500,
-    "sworn_supply": 16,
-    "sworn_supply_most": 24,
+    "sworn_supply": 12,
+    "sworn_supply_most": 17,
+    "sworn_supply_most_below": 14,
     "temperaments": [
      {
       "attack_others": 25,

@@ -475,11 +475,13 @@ static func _sworn(e: RefCounted, id: String) -> bool:
 	return e._enemy_until(id) > 0 and int(e._site(id)["grudges"][HOME]["hits"]) >= int(e._c["rivals"]["sworn_hits"])
 
 
-## What a sworn enemy brings on top of its supply limit: more with every attack on it, up to a limit. 0 for anyone else.
+## What a sworn enemy brings on top of its supply limit: more with every attack on it, up to a limit that is lower for one
+## below the player's Nexus level. 0 for anyone else.
 static func sworn_supply(e: RefCounted, id: String, more_hits: int = 0) -> int:
 	var rules: Dictionary = e._c["rivals"]
 	var hits: int = more_hits + (int(e._site(id)["grudges"][HOME]["hits"]) if e._enemy_until(id) > 0 else 0)
-	return mini(int(rules["sworn_supply"]) + hits - int(rules["sworn_hits"]), rules["sworn_supply_most"]) if hits >= int(rules["sworn_hits"]) else 0
+	var most: int = rules["sworn_supply_most" if int(e._site(id)["level"]) >= e.nexus() else "sworn_supply_most_below"]
+	return mini(int(rules["sworn_supply"]) + hits - int(rules["sworn_hits"]), most) if hits >= int(rules["sworn_hits"]) else 0
 
 
 ## How large an army it brings against the player, as a share of its supply limit: a sworn enemy calls up a few more. A young base and one left for more than an hour face smaller ones.

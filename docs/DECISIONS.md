@@ -816,24 +816,25 @@ Provisional: the owner has seen none of these numbers. The rules are in `docs/mi
 
 Provisional numbers. The balance work found that raids on a 4-hour player hardly ever succeeded in the first three weeks, and then a third of them did.
 
-- **Enemies are the player's choice.** A rival the player attacks is an enemy for 72 hours; one that attacked first isn't. After three attacks it's a sworn enemy: 16 more supply in a raid and one more for each further attack (24 at most), fewer misjudged raids, and stronger guildmates may join. The map and the attack preview say so beforehand. At 4 hours a day about three quarters of the raiding armies are sworn enemies' in days 4 to 21, at 1 hour under a third. Nothing looks at hours played.
+- **Enemies are the player's choice.** A rival the player attacks is an enemy for 72 hours; one that attacked first isn't. After three attacks it's a sworn enemy: 12 more supply in a raid and one more for each further attack (up to 17, or 14 for one the player has outgrown), fewer misjudged raids, and stronger guildmates may join. The map and the attack preview say so beforehand. At 4 hours a day about three quarters of the raiding armies are sworn enemies' in days 4 to 21, at 1 hour just over a quarter. Nothing looks at hours played.
 - **Tried and dropped:** letting an enemy come from two Nexus levels above. No such rival ever came for a 4-hour player, and those that came for a 1-hour player broke in half the time.
-- **What decides a raid is who is at home.** With at least 80% of the army limit there, 7% of raiding armies broke in; with less, 50% (1 and 4 hours a day, 8 worlds). After day 21 the throne wars empty the base. So nobody sets out for a base while at least half an army was sent to a throne's open window and stands there. One squad doesn't count, nor does an army still on its way. A base left for more than an hour faces 75% of an army.
+- **What decides a raid is who is at home.** With at least 80% of the army limit there, 2% of raiding armies broke in; with less, 48% (days 4 to 60, 12 worlds). After day 21 the throne wars empty the base. So nobody sets out for a base while at least half an army was sent to a throne's open window and stands there. One squad doesn't count, nor does an army still on its way. A base left for more than an hour faces 75% of an army.
 - **The first weeks rise instead of peaking.** On days 4 to 7, 58% of raiding armies broke in at 4 hours and 48% at 1, for two reasons. The limit of one fall per absence began to count only an hour after the player left, so several raids at log-off took the same base: about 14 of 34 falls hit a base that was already empty. And the armies came at full size against Nexus 5 and 6. Now:
   - one fall ends the raids of an absence from its first minute, and nobody comes for 6 hours after any fall;
   - the second army of a pair turns back when the first broke in;
   - raiding armies start at 84% of their size and grow to all of it by day 11.
-- **A garrison at a throne's gate** stays until an hour after that war's last window, for every guild. Elsewhere it's still 24 hours, with an event an hour before. Gates don't get stuck: the thrones changed ruler 5 to 8 times in 60 days in all ten worlds, as before.
+- **A garrison at a throne's gate** stays until an hour after that war's last window, for every guild. Elsewhere it's still 24 hours, with an event an hour before. Gates don't get stuck: the thrones changed ruler 5 to 7 times in 60 days in all twelve worlds.
 - **Rivals' levels** rise a little slower late (13800), because they reached Nexus 11 and 12 before a 4-hour player.
-- **Raiding armies that broke in, final rules, 60 days:**
+- **Playing more makes a base safer, through the Nexus.** With 16 to 24 more supply for every sworn enemy, 24%, 29% and 26% broke in after day 21 at 1, 4 and 12 hours: hardly a difference. A 12-hour player attacks so often that every enemy reaches the top. One limit of 14 for all fixed the late weeks but left days 4 to 21 at 5% and 6% for 4 and 12 hours. So the limit is lower for a sworn enemy below the player's Nexus level: at 12 hours nearly all of them are, at 4 hours about a quarter in days 4 to 21. Nothing looks at hours played. 19 instead of 17 was tried and gave 32% after day 21 at 4 hours.
+- **Raiding armies that broke in, final rules, 60 days, 4 worlds each:**
 
-  | Hours a day | Worlds | Days 4 to 7 | Days 8 to 14 | Days 15 to 21 | Days 22 to 60 |
+  | Hours a day | Days 4 to 7 | Days 8 to 14 | Days 15 to 21 | Days 4 to 21 | Days 22 to 60 |
   | --- | --- | --- | --- | --- | --- |
-  | 1 | 4 | 21% (5 of 23) | 14% (6 of 41) | 28% (12 of 42) | 24% (43 of 175) |
-  | 4 | 4 | 20% (8 of 39) | 20% (15 of 75) | 22% (18 of 79) | 29% (92 of 313) |
-  | 12 | 2 | 25% (6 of 24) | 15% (7 of 44) | 23% (9 of 39) | 26% (58 of 219) |
+  | 1 | 22% (5 of 23) | 15% (6 of 39) | 23% (11 of 47) | 20% (22 of 109) | 28% (52 of 183) |
+  | 4 | 11% (4 of 38) | 23% (15 of 64) | 13% (9 of 70) | 16% (28 of 172) | 23% (74 of 319) |
+  | 12 | 8% (4 of 48) | 9% (8 of 93) | 4% (3 of 85) | 7% (15 of 226) | 19% (77 of 405) |
 
-- **Small samples mislead:** under the same rules, worlds 1 and 2 gave 27% for days 22 to 60 at 4 hours, and worlds 3 and 4 gave 35%. Raid rates need at least four.
+- **Small samples mislead:** under the rules of an earlier try, worlds 1 and 2 gave 27% for days 22 to 60 at 4 hours, and worlds 3 and 4 gave 35%. Raid rates need at least four.
 
 ### D-065 · 2026-12-24 · The owner's picks: a terrace city, and bases as craters
 

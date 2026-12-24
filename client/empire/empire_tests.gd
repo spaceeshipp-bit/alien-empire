@@ -1481,7 +1481,11 @@ static func _enemies(expect: Callable) -> void:
 	e._resent(id, "home", NOW)
 	e._resent(id, "home", NOW)
 	expect.call([_world_row(e, id)["sworn"], e.Rivals._brings_bp(e, id) > 10000, e.preview("attack", id, {"trooper_squad": 1})["makes_enemy"]["sworn_after"]], [true, true, 0], "sworn after three")
-	expect.call([e._makes_enemy(id)["brings_supply"], e.Rivals.sworn_supply(e, id, 90)], [17, 24], "and more with every attack, up to a limit")
+	e._site(id)["level"] = e.nexus()
+	expect.call([e._makes_enemy(id)["brings_supply"], e.Rivals.sworn_supply(e, id, 90)], [13, 17], "and more with every attack, up to a limit")
+	for building: Dictionary in e._s["buildings"]:
+		building["level"] += 1 if building["type"] == "command_nexus" else 0
+	expect.call([e._makes_enemy(id)["brings_supply"], e.Rivals.sworn_supply(e, id, 90)], [13, 14], "a lower one for an enemy the player has outgrown")
 	var brings: int = e.Rivals._brings_bp(e, id)
 	e._s["clock"] = NOW + 2 * HOUR
 	expect.call(e.Rivals._brings_bp(e, id) < brings, true, "but fewer against a base left alone")

@@ -2698,6 +2698,7 @@
         "sworn_hits",
         "sworn_supply",
         "sworn_supply_most",
+        "sworn_supply_most_below",
         "sworn_reckless_bp",
         "reckless_bp",
         "reckless_odds_bp",
@@ -2816,6 +2817,11 @@
           "maximum": 1000000
         },
         "sworn_supply_most": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "sworn_supply_most_below": {
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
