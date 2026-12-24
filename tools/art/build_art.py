@@ -76,8 +76,8 @@ def expected_files() -> dict[str, str]:
     return files
 
 
-# Written by tools/art/base/finish.py with the painted pictures they describe.
-PAINTED_TABLES = {"base/kit.gd", "base/feet.gd", "base/walls.gd"}
+# Written by tools/art/base/finish.py, stand.py, terraces.py and falls.py with the painted pictures they describe.
+PAINTED_TABLES = {"base/falls_at.gd", "base/kit.gd", "base/feet.gd", "base/walls.gd"}
 
 
 def problems() -> list[str]:
