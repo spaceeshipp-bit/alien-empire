@@ -2,22 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bacwhxrkwg13e"
-path.s3tc="res://.godot/imported/vehicle_factory_15.webp-6c3b6d79acdef387cf4798b0d4c3699c.s3tc.ctex"
-path.etc2="res://.godot/imported/vehicle_factory_15.webp-6c3b6d79acdef387cf4798b0d4c3699c.etc2.ctex"
+uid="uid://d12lsw4ctr33b"
+path="res://.godot/imported/deep.png-1b337fe17d6a0b3f00b86a0cf1f9f95f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/base/built/vehicle_factory_15.webp"
-dest_files=["res://.godot/imported/vehicle_factory_15.webp-6c3b6d79acdef387cf4798b0d4c3699c.s3tc.ctex", "res://.godot/imported/vehicle_factory_15.webp-6c3b6d79acdef387cf4798b0d4c3699c.etc2.ctex"]
+source_file="res://art/base/deep.png"
+dest_files=["res://.godot/imported/deep.png-1b337fe17d6a0b3f00b86a0cf1f9f95f.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -25,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

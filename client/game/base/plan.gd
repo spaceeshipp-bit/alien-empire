@@ -43,12 +43,13 @@ const SPOTS := {
 	"resonance_chamber": [Vector2(1535, 1330)],
 	"alloy_extractor": [Vector2(618, 2040), Vector2(283, 2060), Vector2(450, 2400)],
 	"fusion_reactor": [Vector2(1682, 2040), Vector2(2017, 2060), Vector2(1850, 2400)],
-	"barracks": [Vector2(730, 2790)],
-	"warehouse": [Vector2(1150, 2810)],
-	"hospital": [Vector2(1570, 2790)],
-	"vehicle_factory": [Vector2(730, 3190)],
-	"relay_hall": [Vector2(1150, 3220)],
-	"research_lab": [Vector2(1570, 3190)],
+	# the tall ones at the back, so that none ever stands over another's name
+	"vehicle_factory": [Vector2(720, 2800)],
+	"relay_hall": [Vector2(1165, 2770)],
+	"warehouse": [Vector2(1585, 2830)],
+	"barracks": [Vector2(690, 3195)],
+	"hospital": [Vector2(1120, 3235)],
+	"research_lab": [Vector2(1560, 3225)],
 }
 ## Leveled ground kept free for buildings the game doesn't have yet.
 const RESERVED := [Vector2(740, 1360), Vector2(310, 610), Vector2(1990, 610), Vector2(740, 3920), Vector2(1150, 3900), Vector2(1560, 3920)]
@@ -61,8 +62,6 @@ const TRAINS := ["barracks", "vehicle_factory", "airfield"]
 
 ## The Developer menu's way back to the drawn stand-ins, until the app restarts.
 static var old_look: bool = false
-## The terraces painted whole, being tried on the Nexus and the town (built_ground.gd).
-static var built: bool = false
 ## Pictures a test puts in the slots: {"warehouse_1_light": Texture2D}.
 static var swapped: Dictionary = {}
 

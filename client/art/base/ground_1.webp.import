@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://crtb4xaacg7ee"
-path.s3tc="res://.godot/imported/hospital_15.webp-ba50d50d589bef62d8e0d14911fa5ef9.s3tc.ctex"
-path.etc2="res://.godot/imported/hospital_15.webp-ba50d50d589bef62d8e0d14911fa5ef9.etc2.ctex"
+uid="uid://b78w3vrvrwkyi"
+path.s3tc="res://.godot/imported/ground_1.webp-28252c0348236499a19290efd2f2d6c7.s3tc.ctex"
+path.etc2="res://.godot/imported/ground_1.webp-28252c0348236499a19290efd2f2d6c7.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://art/base/built/hospital_15.webp"
-dest_files=["res://.godot/imported/hospital_15.webp-ba50d50d589bef62d8e0d14911fa5ef9.s3tc.ctex", "res://.godot/imported/hospital_15.webp-ba50d50d589bef62d8e0d14911fa5ef9.etc2.ctex"]
+source_file="res://art/base/ground_1.webp"
+dest_files=["res://.godot/imported/ground_1.webp-28252c0348236499a19290efd2f2d6c7.s3tc.ctex", "res://.godot/imported/ground_1.webp-28252c0348236499a19290efd2f2d6c7.etc2.ctex"]
 
 [params]
 

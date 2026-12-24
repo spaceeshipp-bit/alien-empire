@@ -12,7 +12,6 @@ const PaintedGround := preload("res://game/base/painted_ground.gd")
 const PaintedRampart := preload("res://game/base/painted_rampart.gd")
 const BuildingView := preload("res://game/base/building_view.gd")
 const WallFight := preload("res://game/base/wall_fight.gd")
-const BuiltGround := preload("res://game/base/built_ground.gd")
 const Life := preload("res://game/base/life.gd")
 const Rampart := preload("res://game/base/rampart.gd")
 const Plan := preload("res://game/base/plan.gd")
@@ -40,8 +39,7 @@ var rampart: Rampart = Rampart.new() if Plan.old_look else PaintedRampart.new()
 var _area := Rect2(0, 0, 720, 1280)
 var _stage := Node2D.new()  # buildings and plots, nearest in front
 var _air := Node2D.new()
-var _shades := Node2D.new()  # what the painted buildings throw on the ground, all shadows in one and all light in one
-var _spills := Node2D.new()
+var _spills := Node2D.new()  # the light painted buildings throw on the ground, all in one
 var _craft: Life
 var _plots: Dictionary = {}  # type -> Node2D
 var _haulers: Array = []
@@ -56,7 +54,7 @@ var _time: float = 0.0
 
 
 func _init() -> void:
-	var ground: Ground = Ground.new() if Plan.old_look else (BuiltGround.new() if Plan.built else PaintedGround.new())
+	var ground: Ground = Ground.new() if Plan.old_look else PaintedGround.new()
 	add_child(ground)
 	rampart.setup(ground.walls())
 	add_child(rampart)
@@ -64,17 +62,10 @@ func _init() -> void:
 	_stage.z_index = 2  # the shadows of its buildings lie one below, over the ground and under everything else
 	rampart.z_index = 2
 	_air.z_index = 2
-	if Plan.built:
-		rampart.visible = false  # painted with its terrace
 	if not Plan.old_look:
-		_spills.material = Art.additive()
-		if Plan.built:
-			_spills.material = BuiltGround.pools()
-			_spills.draw.connect(_draw_pools)
-		else:
-			_shades.draw.connect(_draw_shades)
-			_spills.draw.connect(_draw_spills)
-		for under: Node2D in [_shades, _spills, Life.new()]:
+		_spills.material = PaintedGround.pools()
+		_spills.draw.connect(_draw_pools)
+		for under: Node2D in [_spills, Life.new()]:
 			under.z_index = 1
 			add_child(under)
 	add_child(_stage)
@@ -85,6 +76,8 @@ func _init() -> void:
 		_craft = Life.new()
 		_craft.air = true
 		_air.add_child(_craft)
+		if not Detail.low:
+			_air.add_child(PaintedGround.rain())
 
 
 ## The part of the screen not under the bars.
@@ -107,7 +100,6 @@ func show_buildings(buildings: Array, buildable: Dictionary) -> void:
 			view.show_zoom(zoom)
 		view.position = places[b["id"]]
 		view.show_building(b)
-	_shades.queue_redraw()
 	_spills.queue_redraw()
 	if _craft != null:
 		_craft.sites = views.values().filter(func(v: BuildingView) -> bool: return v.upgrading()).map(func(v: BuildingView) -> Vector2: return v.position)
@@ -134,39 +126,18 @@ func show_buildings(buildings: Array, buildable: Dictionary) -> void:
 			_plots.erase(type)
 
 
-## Deep under every edge, and thrown to the lower right.
-func _draw_shades() -> void:
-	var kit: Texture2D = Art.texture("res://art/base/kit.webp")
-	for view: BuildingView in views.values():
-		if Plan.stands_in(view.type, view.level):
-			continue
-		var h: float = view.half()
-		for s: Array in [[Vector2(0, 0.02), Vector2(3.5, 2.3), 1.0], [Vector2(0.22, 0.12), Vector2(3.7, 2.3), 0.85]]:
-			var size: Vector2 = (s[1] as Vector2) * h
-			_shades.draw_texture_rect_region(kit, Rect2(view.position + (s[0] as Vector2) * h - size / 2.0, size), Life.Kit.CELLS["shade"], Color(1, 1, 1, s[2]))
-
-
 ## The light of its lamps on the ground around it: soft, flat, and strongest where the lamp is.
 func _draw_pools() -> void:
 	var kit: Texture2D = Art.texture("res://art/base/kit.webp")
 	for view: BuildingView in views.values():
 		var color: Color = (Dress.PAINTED.get(view.type, {"color": Palette.YOU}) as Dictionary)["color"]
-		for p: Array in BuiltGround.POOLS.get(view.type, []):
-			var size := Vector2(p[1], float(p[1]) * 0.6) * 2.0
-			_spills.draw_texture_rect_region(kit, Rect2(view.position + (p[0] as Vector2) - size / 2.0, size), Life.Kit.CELLS["light"], Color(color, p[2]))
-
-
-## Its light on the plates around it, and its reflection in the wet ones before it.
-func _draw_spills() -> void:
-	var kit: Texture2D = Art.texture("res://art/base/kit.webp")
-	for view: BuildingView in views.values():
-		if Plan.stands_in(view.type, view.level):
+		var key: String = "%s_%d" % [view.type, Plan.look(view.level)]
+		if not Dress.Feet.AT.has(key):
 			continue
-		var h: float = view.half()
-		var color: Color = (Dress.PAINTED.get(view.type, {"color": Palette.YOU}) as Dictionary)["color"]
-		for s: Array in [[Vector2(0, 0.15), Vector2(5.0, 3.2), 0.40], [Vector2(0, 0.95), Vector2(1.5, 1.7), 0.42], [Vector2(-0.62, 0.72), Vector2(0.5, 1.3), 0.30], [Vector2(0.62, 0.72), Vector2(0.5, 1.3), 0.30]]:
-			var size: Vector2 = (s[1] as Vector2) * h
-			_spills.draw_texture_rect_region(kit, Rect2(view.position + (s[0] as Vector2) * h - size / 2.0, size), Life.Kit.CELLS["light"], Color(color, s[2]))
+		var share: float = float(Dress.Feet.AT[key][3]) / float(Dress.Feet.AT[view.type + "_15"][3])
+		for p: Array in PaintedGround.POOLS.get(view.type, []):
+			var size := Vector2(p[1], float(p[1]) * 0.6) * 2.0 * share
+			_spills.draw_texture_rect_region(kit, Rect2(view.position + (p[0] as Vector2) * share - size / 2.0, size), Life.Kit.CELLS["light"], Color(color, p[2]))
 
 
 func view_of(type: String) -> BuildingView:
@@ -186,17 +157,19 @@ func _make_plot(type: String) -> Node2D:
 	pad.draw.connect(func() -> void:
 		var ready: bool = out.get_meta("ready", false)
 		var color: Color = Palette.YOU if ready else Palette.MUTED
-		var flat: float = 78.0 if Plan.old_look else 59.0
-		var shape := PackedVector2Array()
-		for i in 8:
-			shape.append(Vector2.from_angle(TAU * (i + 0.5) / 8) * Vector2(98, flat) * Dress.USUAL)
-		pad.draw_colored_polygon(shape, Color(0.03, 0.06, 0.12, 0.55))
-		shape.append(shape[0])
-		for i in 8:
-			pad.draw_dashed_line(shape[i], shape[i + 1], Color(color, 0.9 if ready else 0.5), 3.0, 12.0)
 		var ghost: Texture2D = Plan.sprite(type, 1)
-		var size: Vector2 = ghost.get_size() * Dress.scale(type, ghost) * 0.8
-		pad.draw_texture_rect(ghost, Rect2(-94, -103, 188, 188) if Plan.old_look else Rect2(Vector2(0, Dress.middle(type, ghost) * 0.8) - size / 2.0, size), false, Color(0.5, 0.85, 1.0, 0.34 if ready else 0.18))
+		if Plan.old_look:
+			var shape := PackedVector2Array()
+			for i in 8:
+				shape.append(Vector2.from_angle(TAU * (i + 0.5) / 8) * Vector2(98, 78) * Dress.USUAL)
+			pad.draw_colored_polygon(shape, Color(0.03, 0.06, 0.12, 0.55))
+			shape.append(shape[0])
+			for i in 8:
+				pad.draw_dashed_line(shape[i], shape[i + 1], Color(color, 0.9 if ready else 0.5), 3.0, 12.0)
+			pad.draw_texture_rect(ghost, Rect2(-94, -103, 188, 188), false, Color(0.5, 0.85, 1.0, 0.34 if ready else 0.18))
+		else:  # its foundation is painted: only a plan of light stands on it
+			pad.draw_texture_rect_region(Art.texture("res://art/base/kit.webp"), Rect2(-190, -114, 380, 228), Life.Kit.CELLS["light"], Color(color, 0.20 if ready else 0.07))
+			pad.draw_texture_rect(ghost, Dress.stand(type, ghost), false, Color(0.45, 0.85, 1.0, 0.36 if ready else 0.15))
 		if ready:
 			pad.draw_circle(Vector2(0, 0), 27, Palette.YOU)
 			pad.draw_circle(Vector2(0, 0), 24, Color(0.05, 0.10, 0.19))

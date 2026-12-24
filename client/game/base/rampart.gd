@@ -133,8 +133,12 @@ func show_towers(towers: Dictionary) -> void:
 		for i in int(towers[id]):
 			if post >= POSTS.size():
 				return
-			_add_gun(id, _nearest(POSTS[post]))
+			_add_gun(id, _post(post))
 			post += 1
+
+
+func _post(i: int) -> Vector2:
+	return _nearest(POSTS[i])
 
 
 func _add_gun(id: String, at: Vector2) -> void:

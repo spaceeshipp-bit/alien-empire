@@ -3,8 +3,7 @@ extends Node2D
 ## scaffold while it's being upgraded, its name and level, and the bubble over it.
 ## Position is the middle of its footprint.
 
-const Feet := preload("res://art/base/built/feet.gd")
-const Glows := preload("res://art/base/glows.gd")
+const Feet := preload("res://art/base/feet.gd")
 const Alive := preload("res://game/base/alive.gd")
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
@@ -83,8 +82,6 @@ func show_building(b: Dictionary) -> void:
 		_body.texture = Plan.sprite(type, level)
 		_body.scale = Vector2.ONE * Dress.scale(type, _body.texture)
 		_body.position.y = Dress.middle(type, _body.texture)
-		if Plan.built:
-			_stand()
 		_lay(_shadow, "shadow")
 		if not Plan.stands_in(type, level) and _shadow.visible and _shadow.texture.resource_path.get_extension() == "svg":
 			_shadow.visible = false  # drawn for the stand-in: colony_view.gd shades painted ones
@@ -220,18 +217,7 @@ func _make_extras() -> void:
 	_move(0.0)
 
 
-## Its picture without the old slab under it, with its shadow, on the plate of a painted terrace.
-func _stand() -> void:
-	var key: String = "%s_%d" % [type, Plan.look(level)]
-	if not Feet.AT.has(key):
-		return
-	_body.texture = Art.texture("res://art/base/built/%s.webp" % key)
-	_body.scale = Vector2.ONE / Feet.PX
-	_body.position = (_body.texture.get_size() / 2.0 - Feet.AT[key]) / Feet.PX
-
-
 ## The Nexus's beam: a thin white core in a soft halo, thinning out upward.
-const CORE := {"command_nexus_15": -152.0, "command_nexus_10": -152.0}  # how far above its foot the core hangs
 const BEAM := """shader_type canvas_item;
 render_mode blend_add, unshaded;
 float bell(float x) { return exp(-min(x * x, 20.0)); }
@@ -246,13 +232,13 @@ void fragment() {
 }"""
 
 
-func _add_beam(foot: Vector2) -> void:
+func _add_beam(foot: Vector2, tall: float) -> void:
 	var white: Image = Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
 	white.fill(Color.WHITE)
 	var beam := Sprite2D.new()
 	beam.texture = ImageTexture.create_from_image(white)
-	beam.scale = Vector2(190, 1050) / 4.0
-	beam.position = foot - Vector2(0, 525)
+	beam.scale = Vector2(190, tall) / 4.0
+	beam.position = foot - Vector2(0, tall / 2.0)
 	beam.material = Alive.made(BEAM)
 	_extras.add_child(beam)
 
@@ -261,40 +247,19 @@ func _add_beam(foot: Vector2) -> void:
 ## ground are the colony's (colony_view.gd), all in one.
 func _make_painted() -> void:
 	_extras.scale = Vector2.ONE
-	var how: Dictionary = Dress.PAINTED.get(type, {})
-	if how.is_empty():
-		return
-	var big: float = Dress.size(type)
 	var key: String = _body.texture.resource_path.get_file().get_basename()
-	var at: Vector2 = (Glows.AT.get(key, Vector2.ZERO) as Vector2) * big
-	if Plan.built and how.has("beam"):
-		_add_beam(Vector2(0, CORE.get(key, -150.0)))
-	if Plan.built:
+	if not Feet.AT.has(key):
 		return
-	if float(how["glow"]) > 0.0:
-		var glow: Sprite2D = Art.light_sprite(Art.GLOW)
-		glow.scale = Vector2.ONE * float(how["glow"]) * big / 200.0
-		glow.position = at
-		glow.modulate = how["color"]
-		_extras.add_child(glow)
-		_moves.append(["pulse", glow, 0.40, 1.3, glow.scale])
-	if how.has("beam"):
-		var side: float = float(how["beam"]) * big
-		for wide: float in [0.10, 0.028]:
-			var beam: Sprite2D = Art.light_sprite(Art.GLOW)
-			beam.scale = Vector2(wide, 1.0) * side * 2.0 / 200.0
-			beam.position = at - Vector2(0, side * 0.42)
-			beam.modulate = Color(how["color"], 0.5) if wide > 0.05 else Color(0.85, 1.0, 1.0, 0.95)
-			_behind.add_child(beam)
-			_moves.append(["beam", beam, beam.modulate.a, 1.1, beam.scale])
+	if type == "command_nexus":
+		_add_beam(Feet.AT[key][1], 520.0 + float(Feet.AT[key][2]) * 0.75)
 	if type == "rift_gate":
 		var tear_at: Array = Dress.TEAR.get(int(key.get_slice("_", 2)), Dress.TEAR[15])
-		var side: float = float(tear_at[1]) * big
+		var side: float = float(tear_at[1])
 		var dark: Sprite2D = Art.light_sprite(Art.GLOW)
 		dark.material = null
 		dark.modulate = Color(0.10, 0.02, 0.20, 0.95)
 		dark.scale = Vector2.ONE * side * 1.25 / 200.0
-		dark.position = (tear_at[0] as Vector2) * big
+		dark.position = tear_at[0]
 		_behind.add_child(dark)
 		for i in 2:
 			var tear := Sprite2D.new()
@@ -310,20 +275,13 @@ func _make_painted() -> void:
 func _move_painted() -> void:
 	for m: Array in _moves:
 		var shown: Sprite2D = m[1]
-		var beat: float = sin(_time * float(m[3]))
 		match m[0]:
-			"beam":
-				shown.modulate.a = float(m[2]) * (0.86 + 0.14 * sin(_time * float(m[3]) * 2.3))
-				shown.scale.x = (m[4] as Vector2).x * (1.0 + 0.12 * beat)
 			"still":
 				shown.scale = (m[4] as Vector2) * (1.0 + 0.03 * sin(_time * 1.9))
 				shown.modulate.a = 0.85 + 0.15 * sin(_time * 3.1)
 			"turn":  # slower lightning behind the first
 				shown.rotation = _time * float(m[3])
 				shown.modulate.a = 0.35 + 0.2 * sin(_time * 1.7)
-			_:
-				shown.modulate.a = float(m[2]) * (0.8 + 0.2 * beat)
-				shown.scale = (m[4] as Vector2) * (1.0 + 0.05 * beat)
 
 
 func _process(delta: float) -> void:

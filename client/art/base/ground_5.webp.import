@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c18tjwjtfls5g"
-path.s3tc="res://.godot/imported/bridge_far.webp-20a6722559ba209c244593a438579bf6.s3tc.ctex"
-path.etc2="res://.godot/imported/bridge_far.webp-20a6722559ba209c244593a438579bf6.etc2.ctex"
+uid="uid://8navj68o4653"
+path.s3tc="res://.godot/imported/ground_5.webp-6dd020c7a02df91ba9498c6006ea8ee7.s3tc.ctex"
+path.etc2="res://.godot/imported/ground_5.webp-6dd020c7a02df91ba9498c6006ea8ee7.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://art/base/bridge_far.webp"
-dest_files=["res://.godot/imported/bridge_far.webp-20a6722559ba209c244593a438579bf6.s3tc.ctex", "res://.godot/imported/bridge_far.webp-20a6722559ba209c244593a438579bf6.etc2.ctex"]
+source_file="res://art/base/ground_5.webp"
+dest_files=["res://.godot/imported/ground_5.webp-6dd020c7a02df91ba9498c6006ea8ee7.s3tc.ctex", "res://.godot/imported/ground_5.webp-6dd020c7a02df91ba9498c6006ea8ee7.etc2.ctex"]
 
 [params]
 

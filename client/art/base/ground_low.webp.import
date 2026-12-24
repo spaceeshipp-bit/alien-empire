@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bgu50b1q8rubx"
-path.s3tc="res://.godot/imported/barracks_15.webp-c150682a098d1bf205ea132d77b039bd.s3tc.ctex"
-path.etc2="res://.godot/imported/barracks_15.webp-c150682a098d1bf205ea132d77b039bd.etc2.ctex"
+uid="uid://c1cw0t66cg7wp"
+path.s3tc="res://.godot/imported/ground_low.webp-0a18ffcc29420d4bcde3f8eee4022bb8.s3tc.ctex"
+path.etc2="res://.godot/imported/ground_low.webp-0a18ffcc29420d4bcde3f8eee4022bb8.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://art/base/built/barracks_15.webp"
-dest_files=["res://.godot/imported/barracks_15.webp-c150682a098d1bf205ea132d77b039bd.s3tc.ctex", "res://.godot/imported/barracks_15.webp-c150682a098d1bf205ea132d77b039bd.etc2.ctex"]
+source_file="res://art/base/ground_low.webp"
+dest_files=["res://.godot/imported/ground_low.webp-0a18ffcc29420d4bcde3f8eee4022bb8.s3tc.ctex", "res://.godot/imported/ground_low.webp-0a18ffcc29420d4bcde3f8eee4022bb8.etc2.ctex"]
 
 [params]
 

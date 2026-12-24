@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cb62a7gcvqkua"
-path.s3tc="res://.godot/imported/research_lab_15.webp-0d776bb86880e653aa881e614d02acfe.s3tc.ctex"
-path.etc2="res://.godot/imported/research_lab_15.webp-0d776bb86880e653aa881e614d02acfe.etc2.ctex"
+uid="uid://3rnt2hi3xp6h"
+path.s3tc="res://.godot/imported/ground_0.webp-eb7753238560f6dbab81f36ae46be44d.s3tc.ctex"
+path.etc2="res://.godot/imported/ground_0.webp-eb7753238560f6dbab81f36ae46be44d.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://art/base/built/research_lab_15.webp"
-dest_files=["res://.godot/imported/research_lab_15.webp-0d776bb86880e653aa881e614d02acfe.s3tc.ctex", "res://.godot/imported/research_lab_15.webp-0d776bb86880e653aa881e614d02acfe.etc2.ctex"]
+source_file="res://art/base/ground_0.webp"
+dest_files=["res://.godot/imported/ground_0.webp-eb7753238560f6dbab81f36ae46be44d.s3tc.ctex", "res://.godot/imported/ground_0.webp-eb7753238560f6dbab81f36ae46be44d.etc2.ctex"]
 
 [params]
 

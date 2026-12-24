@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dhgu4uo5a0y1l"
-path.s3tc="res://.godot/imported/deck.webp-c48599e16ffc66b7b5b5fc9ac954e2e4.s3tc.ctex"
-path.etc2="res://.godot/imported/deck.webp-c48599e16ffc66b7b5b5fc9ac954e2e4.etc2.ctex"
+uid="uid://b3odaoymvwhm0"
+path.s3tc="res://.godot/imported/ground_7.webp-13112b7f528eeec85c59911a1d32d772.s3tc.ctex"
+path.etc2="res://.godot/imported/ground_7.webp-13112b7f528eeec85c59911a1d32d772.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://art/base/deck.webp"
-dest_files=["res://.godot/imported/deck.webp-c48599e16ffc66b7b5b5fc9ac954e2e4.s3tc.ctex", "res://.godot/imported/deck.webp-c48599e16ffc66b7b5b5fc9ac954e2e4.etc2.ctex"]
+source_file="res://art/base/ground_7.webp"
+dest_files=["res://.godot/imported/ground_7.webp-13112b7f528eeec85c59911a1d32d772.s3tc.ctex", "res://.godot/imported/ground_7.webp-13112b7f528eeec85c59911a1d32d772.etc2.ctex"]
 
 [params]
 

@@ -8,6 +8,7 @@ extends RefCounted
 ## below, made for the stand-ins, are left out.
 ## Layout, taps, names and bubbles use only half() and top().
 
+const Feet := preload("res://art/base/feet.gd")
 const Info := preload("res://art/buildings/info.gd")
 const Palette := preload("res://art/palette.gd")
 const KZ := 0.74  # how much of a height the slant shows, as in tools/art/buildings.py
@@ -35,26 +36,33 @@ const LIGHTS := {
 }
 
 
-## The color each painted building is known by from afar: what it throws on the ground, and what
-## moves in its light. "glow" is how wide the breathing light over its brightest place is
-## (art/base/glows.gd says where), in units. As in tools/art/base/prompts.json.
+## The color each painted building is known by from afar: what it throws on the ground.
+## As in tools/art/base/prompts.json.
 const PAINTED := {
-	"command_nexus": {"color": Color(0.25, 0.90, 1.0), "glow": 170.0, "beam": 620.0},
-	"rift_gate": {"color": Color(0.65, 0.25, 1.0), "glow": 0.0},
-	"alloy_extractor": {"color": Color(1.0, 0.45, 0.12), "glow": 170.0},
-	"fusion_reactor": {"color": Color(0.20, 0.60, 1.0), "glow": 130.0},
-	"warehouse": {"color": Color(1.0, 0.75, 0.20), "glow": 60.0},
-	"barracks": {"color": Color(1.0, 0.20, 0.16), "glow": 80.0},
-	"vehicle_factory": {"color": Color(1.0, 0.62, 0.15), "glow": 110.0},
-	"airfield": {"color": Color(0.60, 0.55, 1.0), "glow": 0.0},
-	"hospital": {"color": Color(0.35, 1.0, 0.75), "glow": 80.0},
-	"watchtower": {"color": Color(0.80, 0.93, 1.0), "glow": 90.0},
-	"relay_hall": {"color": Color(0.15, 1.0, 0.55), "glow": 110.0},
-	"resonance_chamber": {"color": Color(1.0, 0.40, 0.85), "glow": 110.0},
-	"research_lab": {"color": Color(0.60, 1.0, 0.20), "glow": 90.0},
+	"command_nexus": {"color": Color(0.25, 0.90, 1.0)},
+	"rift_gate": {"color": Color(0.65, 0.25, 1.0)},
+	"alloy_extractor": {"color": Color(1.0, 0.45, 0.12)},
+	"fusion_reactor": {"color": Color(0.20, 0.60, 1.0)},
+	"warehouse": {"color": Color(1.0, 0.75, 0.20)},
+	"barracks": {"color": Color(1.0, 0.20, 0.16)},
+	"vehicle_factory": {"color": Color(1.0, 0.62, 0.15)},
+	"airfield": {"color": Color(0.60, 0.55, 1.0)},
+	"hospital": {"color": Color(0.35, 1.0, 0.75)},
+	"watchtower": {"color": Color(0.80, 0.93, 1.0)},
+	"relay_hall": {"color": Color(0.15, 1.0, 0.55)},
+	"resonance_chamber": {"color": Color(1.0, 0.40, 0.85)},
+	"research_lab": {"color": Color(0.60, 1.0, 0.20)},
 }
-## The tear in the Rift Gate's ring for each look: its middle and its width, in units.
-const TEAR := {1: [Vector2(0, -26), 120.0], 5: [Vector2(0, -44), 165.0], 10: [Vector2(2, -66), 215.0], 15: [Vector2(4, -74), 225.0]}
+## The tear in the Rift Gate's ring for each look: its middle from the foot and its width, in the base's units.
+const TEAR := {1: [Vector2(0, -120), 200.0], 5: [Vector2(0, -170), 256.0], 10: [Vector2(0, -158), 310.0], 15: [Vector2(0, -166), 325.0]}
+
+
+## Where a painted building's picture stands, from the middle of its ground, or none for other pictures.
+static func stand(type: String, image: Texture2D) -> Rect2:
+	var name: String = image.resource_path.get_file().get_basename()
+	if image.resource_path.get_extension() != "webp" or not Feet.AT.has(name):
+		return Rect2()
+	return Rect2(-(Feet.AT[name][0] as Vector2) / Feet.PX, image.get_size() / Feet.PX)
 
 
 static func half(type: String) -> float:
@@ -72,16 +80,23 @@ static func top(type: String, step: int) -> float:
 
 ## The y of a picture's middle: its foot stays on the ground however tall it is.
 static func middle(type: String, image: Texture2D) -> float:
+	var at: Rect2 = stand(type, image)
+	if at.has_area():
+		return at.get_center().y
 	var wide: float = float(Info.WIDE[type]) * size(type)
 	return -float(Info.DROP[type]) * size(type) + wide / 2.0 - image.get_height() * scale(type, image) / 2.0
 
 
 ## The y of a painted picture's top, a little inside its empty edge.
 static func top_of(type: String, image: Texture2D) -> float:
+	if stand(type, image).has_area():
+		return stand(type, image).position.y + 14.0
 	return middle(type, image) - image.get_height() * scale(type, image) * 0.45
 
 
 static func scale(type: String, image: Texture2D) -> float:
+	if stand(type, image).has_area():
+		return 1.0 / Feet.PX
 	return float(Info.WIDE[type]) / image.get_width() * size(type)
 
 
