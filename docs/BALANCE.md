@@ -283,6 +283,33 @@ From the rules agent's 60-day runs, read by me, not rerun: **one seed each**, an
 - **Scouting** is now 61% to 69% of what a 4-hour or 12-hour player does on day 60.
 - **The 12-hour player's stores are full again** on day 60, wars and research included.
 
+## 0h. After the corrections (wt-sim D-062): what holds and what does not
+
+**60 days, the rules agent's runs read by me** (1 hour: 4 seeds; 4 hours: 2; 12 hours: 2).
+
+| Measure | 1 hour | 4 hours | 12 hours |
+| --- | --- | --- | --- |
+| Raids on the base that fell | 79 of 213 (37%) | 50 of 193 (26%) | 43 of 221 (19%) |
+| Costliest absence, hours of production | 7.9 in all four | 7.7, 6.8 | 5.9, 7.9 |
+| Upgrades, day 60 | 180 to 187 | 197, 197 | 214, 214 |
+| Nexus, day 60 | 11 to 12 | 12 | 13 |
+| Veteran rank, day 60 (rivals 8) | 8 | 12, 15 | 17, 16 |
+| Ambushes won, lost | 5 to 0 | 62 to 0 | 134 to 0 |
+| Wars our guild ruled, of 11 | 2 to 4 | 4, 4 | 5, 4 |
+| Scouting, share of the last day's choices | 15% to 31% | 25%, 26% | 26%, 41% |
+
+Raids at 4 hours are back at the aim (about a quarter), the night limit holds in all eight runs, and the 1-hour player is no longer far weaker than every rival. Hours now buy 214 upgrades against 197 and 183, and four to five ranks (8% to 10% in strength) between 12 and 4 hours.
+
+**14 days, my own four seeds at 4 hours** (`tools/empire_balance_pace.py`):
+
+- **Raids in the first two weeks almost never succeed:** 6 of 88 fell (0, 2, 0, 4). The quarter in the table above comes later. A careful new player is not yet losing sometimes.
+- Worst night 1.5 to 3.4 hours. Threats 1.0 to 1.7 an hour.
+- The player's own attacks are lost more often: 19 to 81 of about 290, against 25 to 46 before.
+- **Day 14 has fewer choices:** 1.7 to 5.7 per 10 minutes by hour, against 3.7 to 7.3 before. Part of this is honest: one scout now covers 25 tiles, so the repeated tap is gone. In one seed two of the four hours have 2 to 3 kinds of choice only.
+- Nexus 8 to 9 and 127 to 132 upgrades on day 14, against 9 and 130 to 132.
+
+**The 3-level strength gap: which reading.** The build prompt lists research in the bonus pool and then says a base 3 levels higher is "typically 20% to 35% stronger in raw stats, before the underdog modifier". I read raw as everything before the underdog modifier, research included. On that reading the gap is 37.0% at Nexus 1 and 36.1% at Nexus 2, and 33.1% or less from Nexus 3: **a fail at the two lowest levels.** It is not loosened here. It does no harm in play today, because players under Nexus 6 are protected and cannot be raided, and no Lab value fixes it (a flat 1% a level still gives 35.9%). For the owner: accept it at protected levels, or have research start at Nexus 3.
+
 ## 1. How it is measured
 
 | Tool | What it does | Time |
