@@ -60,7 +60,8 @@ var zoom: float = START:
 var _armies: Dictionary = {}  # march id -> its row for columns, paths and marks
 var _size := Vector2.ONE  # of the world, in land units
 var _bare: RoadNet  # the roads as they would run without nests
-var _aside: Dictionary = {}  # spot of a nest by the rules -> where it's drawn, off a canyon's edge
+var _aside: Dictionary = {}  # spot of a nest or a stray pack by the rules -> where it's drawn, off a canyon's edge
+var _lairs: Dictionary = {}  # the nests' part of it
 var _fights: Dictionary = {}  # site id -> BattleShow
 var _fight_layer := Node2D.new()
 var _fingers: Dictionary = {}
@@ -140,7 +141,7 @@ func _roadside(around: Rect2) -> Array:
 
 ## Where nests are drawn, cleared ones too: the Chorus comes back to them.
 func _nests(around: Rect2) -> Array:
-	return _aside.values().filter(func(spot: Vector2) -> bool: return around.has_point(spot))
+	return _lairs.values().filter(func(spot: Vector2) -> bool: return around.has_point(spot))
 
 
 ## Open ground, wherever something stands or drives.
@@ -163,8 +164,8 @@ func show_sites(map: Dictionary) -> void:
 	for id: String in sites:
 		var site: Dictionary = sites[id]
 		var side: String = site_owner(id)
-		if site["kind"] == "nest":
-			_step_aside(land.plan.spot(Vector2(site["x"], site["y"])))
+		if site["kind"] in ["nest", "monster"]:
+			_step_aside(land.plan.spot(Vector2(site["x"], site["y"])), site["kind"] == "nest")
 		if site["kind"] in ["gate", "citadel"] and side == WorldArt.CHORUS:
 			side = ""
 		if int(site.get("respawns", 0)) > 0 and site["kind"] in ["nest", "monster"]:
@@ -190,8 +191,11 @@ func show_sites(map: Dictionary) -> void:
 
 
 ## The rules know nothing of how the canyons wander. A nest of theirs on a brink or on a great road is drawn beside it, and so is whatever comes there.
-func _step_aside(spot: Vector2) -> void:
-	if _aside.has(spot):
+func _step_aside(spot: Vector2, nest: bool) -> void:
+	if (_lairs if nest else _aside).has(spot):
+		return
+	if not nest:  # a stray pack: roads are nothing to it, but it can't stand in a chasm
+		_aside[spot] = land.plan.off_edge(spot, func(_at: Vector2, edge: float) -> float: return edge / BRINK, BRINK, 420.0)
 		return
 	# In a tight spot the rim comes first, for the road can swing past too
 	_aside[spot] = land.plan.off_edge(spot, func(at: Vector2, edge: float) -> float:
@@ -199,7 +203,8 @@ func _step_aside(spot: Vector2) -> void:
 		if free <= 0.3:
 			return free
 		var road: float = _bare.off_trunks(at, RoadNet.NEST)
-		return minf(free, road / RoadNet.NEST if road > BRINK else 0.3 + 0.35 * road / BRINK), OFF_EDGE)
+		return minf(free, road / RoadNet.NEST if road > BRINK else 0.3 + 0.35 * road / BRINK), OFF_EDGE, 280.0)
+	_lairs[spot] = _aside[spot]
 
 
 ## rows: what the empire's thrones() returns, after show_sites().

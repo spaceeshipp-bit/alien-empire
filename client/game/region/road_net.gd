@@ -113,15 +113,17 @@ func _lead(out: Array, place: Array, goal: Array) -> void:
 	if start == End.LOST and place[0].distance_to(join[0]) < 260.0:
 		return  # it stands beside the road already
 	var road := PackedVector2Array()
+	var fits: bool = false
 	for more: float in [0.0, 300.0, 600.0]:  # a gate right by the great road needs room to turn into it
 		for way: float in [side, -side]:
 			join = _join(trunk, goal[0], way * (by + more))
 			road = _past(_outside(_arrive(between(PackedVector2Array([place[0], join[0]]), place[2], 0.0), join[1], 460.0), place[2], 0.0))
-			if road.size() > 7 or not _kinked(road):
+			fits = _runs_in(road, join[1]) and (road.size() > 7 or not _kinked(road))
+			if fits:
 				side = way
 				by += more
 				break
-		if road.size() > 7 or not _kinked(road):
+		if fits:
 			break
 	if _kinked(road):
 		road = _worn(road)
@@ -129,7 +131,9 @@ func _lead(out: Array, place: Array, goal: Array) -> void:
 	if fork and road.size() > 16:
 		var at: int = int(road.size() * (0.45 + 0.02 * (luck % 7)))
 		join = _join(trunk, goal[0], -side * by)
-		out.append([_past(_arrive(_leave(plan.way(PackedVector2Array([road[at], join[0]])), road[at + 1] - road[at - 1], 300.0), join[1], 460.0)), End.MERGE, End.MERGE])
+		var arm: PackedVector2Array = _past(_arrive(_leave(plan.way(PackedVector2Array([road[at], join[0]])), road[at + 1] - road[at - 1], 300.0), join[1], 460.0))
+		if _runs_in(arm, join[1]) and not _kinked(arm):
+			out.append([arm, End.MERGE, End.MERGE])
 
 
 ## The way along these points. Where it starts or ends in a base this wide, it goes through the gate nearest that way.
@@ -150,6 +154,11 @@ func between(points: PackedVector2Array, from_wide: float, to_wide: float) -> Pa
 	if to_wide > 0.0:
 		out.append(points[-1])
 	return out
+
+
+## Whether a road comes in along the one it runs into.
+static func _runs_in(road: PackedVector2Array, way: Vector2) -> bool:
+	return (road[-1] - road[-2]).normalized().dot(way.normalized()) > 0.85
 
 
 static func _kinked(road: PackedVector2Array) -> bool:
@@ -173,13 +182,15 @@ func _past(road: PackedVector2Array) -> PackedVector2Array:
 	var box := Rect2(road[0], Vector2.ZERO)
 	for p: Vector2 in road:
 		box = box.expand(p)
-	for nest: Vector2 in nests_in.call(box.grow(NEST)):
+	var nests: Array = nests_in.call(box.grow(NEST))
+	for turn in nests.size() * 2:  # a bend may bring another bit of the road close: once more around
+		var nest: Vector2 = nests[turn % nests.size()]
 		var i: int = 0
 		for k in road.size():
 			if road[k].distance_squared_to(nest) < road[i].distance_squared_to(nest):
 				i = k
 		var off: Vector2 = road[i] - nest
-		if off.length() >= NEST or i < 3 or i > road.size() - 4:
+		if off.length() >= (NEST if turn < nests.size() else NEST * 0.69) or i < 3 or i > road.size() - 4:
 			continue
 		var across: Vector2 = (road[i + 1] - road[i - 1]).normalized().orthogonal()
 		var side: float = 1.0 if off.dot(across) >= 0.0 else -1.0
@@ -330,7 +341,7 @@ func _goals(at: Vector2, id: String) -> Array:
 	var near: Array = []  # [distance, spot, width of its gates' ring]
 	for other: Array in places_in.call(Rect2(at, Vector2.ZERO).grow(FAR)):
 		var far: float = at.distance_to(other[0])
-		if other[1] != id and far < FAR and (other[0] as Vector2).distance_to(_trunk_near(other[0])) < mine and not plan.crosses(at, other[0]):
+		if other[1] != id and far < FAR and (other[0] as Vector2).distance_to(_trunk_near(other[0])) < mine and not plan.crosses(at, other[0]) and not _over_a_trunk(at, other[0]):
 			near.append([far, other[0], other[2], false])
 	if mine < FAR * 1.4 and not plan.crosses(at, trunk):
 		near.append([mine, trunk, 0.0, true])
@@ -353,6 +364,11 @@ func off_trunks(at: Vector2, most: float) -> float:
 				for p: Vector2 in part[0]:
 					out = minf(out, p.distance_squared_to(at))
 	return sqrt(out)
+
+
+## Whether a great road runs between two places: then both have their road into it, and none across.
+func _over_a_trunk(a: Vector2, b: Vector2) -> bool:
+	return _trunks.any(func(trunk: Dictionary) -> bool: return Geometry2D.segment_intersects_segment(a, b, trunk["from"], trunk["to"]) != null)
 
 
 func _trunk_near(at: Vector2) -> Vector2:

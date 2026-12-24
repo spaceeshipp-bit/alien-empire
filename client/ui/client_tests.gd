@@ -711,6 +711,8 @@ static func _the_region(host: Node, expect: Callable) -> void:
 			points.append(view.land.plan.spot(Vector2(float(p[0]), float(p[1])) / 1000.0))
 		if points.is_empty():
 			continue
+		points[0] = view.spot_of(from["id"])  # as drawn: nests and packs stand beside a brink, not on it
+		points[-1] = view.spot_of(site["id"])
 		var straight: PackedVector2Array = view.land.plan.way(points)
 		var way: PackedVector2Array = view._detour.around(straight)
 		var climbs: int = 0
