@@ -32,15 +32,18 @@ func _init() -> void:
 	_rng.seed = 48
 	for t: Dictionary in Plan.TERRACES:
 		_edges.append(_outline(t))
+	_build()
+
+
+## Far to near, all of it still.
+func _build() -> void:
 	var abyss := Sketch.new()
 	_draw_abyss(abyss)
 	_add(abyss)
 	_add_mists()
 	var stone := Sketch.new()
 	_draw_shards(stone)
-	var order: Array = range(_edges.size())  # the far ones first: a near one hides their cliffs
-	order.sort_custom(func(a: int, b: int) -> bool: return _low(a) < _low(b))
-	for i: int in order:
+	for i: int in _far_first():
 		var painted: Texture2D = Plan.ground(Plan.TERRACES[i]["id"])
 		if painted == null:
 			_draw_terrace(stone, i)
@@ -73,6 +76,13 @@ func _add(sketch: Sketch) -> void:
 	var shown := MeshInstance2D.new()
 	shown.mesh = sketch.mesh()
 	add_child(shown)
+
+
+## A near terrace hides the cliffs of the far ones.
+func _far_first() -> Array:
+	var order: Array = range(_edges.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return _low(a) < _low(b))
+	return order
 
 
 func _low(i: int) -> float:

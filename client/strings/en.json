@@ -819,6 +819,8 @@
     "answer.ambush_odds": "Ambush: you'd have {0}% of their strength.",
     "answer.ambush_blind": "Ambush: you can't see how strong they are.",
     "reason.lab_level": "Raise the Research Lab first.",
+    "base.short.alloy_extractor": "Extractor",
+    "base.short.fusion_reactor": "Reactor",
     "menu.play": "Play",
     "menu.play_hint": "Hold the Core against the Chorus. Kills earn credits for field towers; call a wave early for a bonus.",
     "stages.title": "Stages",

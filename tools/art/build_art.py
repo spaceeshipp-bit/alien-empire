@@ -76,6 +76,10 @@ def expected_files() -> dict[str, str]:
     return files
 
 
+# Written by tools/art/base/finish.py with the painted pictures they describe.
+PAINTED_TABLES = {"base/kit.gd", "base/feet.gd", "base/walls.gd"}
+
+
 def problems() -> list[str]:
     """What's missing, stale or unexpected in client/art/ (import files aside)."""
     expected = expected_files()
@@ -87,7 +91,7 @@ def problems() -> list[str]:
             out.append(f"missing: client/art/{rel}")
         elif path.read_text(encoding="utf-8") != text:
             out.append(f"out of date: client/art/{rel}")
-    out += [f"not made by the tool: client/art/{rel}" for rel in sorted(found - set(expected))]
+    out += [f"not made by the tool: client/art/{rel}" for rel in sorted(found - set(expected) - PAINTED_TABLES)]
     return out
 
 
