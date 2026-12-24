@@ -620,6 +620,18 @@ static func _raids(expect: Callable) -> void:
 	e._s["invasion"]["acted_at"] = NOW - 2 * HOUR
 	expect.call([e._spared(), e.Rivals._may_touch_player(e, e._site(march["owner"]), NOW)], [true, false], "but nobody new comes for one who is away and has lost that much")
 
+	e._s["invasion"]["acted_at"] = NOW
+	e.recall("")
+	e._c["fairness"]["falls_away_most"] = 1
+	e._s["fell_away"] = 1
+	expect.call(e._spared(), true, "nor for one whose base just fell")
+	e.recall("")
+	expect.call(e._spared(), false, "until they do something")
+	var young: int = e.status()["raiders_bp"]
+	e._s["clock"] = NOW + 30 * DAY
+	expect.call([young, e.status()["raiders_bp"]], [8000, 10000], "raiders bring more as the weeks pass")
+	e._s["clock"] = NOW
+
 	# The same army fights better for a warned defender.
 	var plain: int = _defense(false)
 	expect.call(_defense(true) < plain, true, "the Ward Note saves troops or the base")
@@ -1107,6 +1119,9 @@ static func _wars(expect: Callable) -> void:
 		line = mine
 		windows += 1
 		var events: Array = e.advance(opens + day * DAY + 60)
+		e._index.marches_to("war_voice").map(func(march: Dictionary) -> void: march["army"] = {"trooper_squad": 1})
+		expect.call(e.status()["war_truce"], false, "one squad in the line is no truce")
+		mine["army"] = {"trooper_squad": 400}
 		expect.call([e.status()["war_truce"], e.Rivals._may_raid_player(e, _site(e, "rival"), _site(e, "rival")["id"], e.clock())], [true, false], "nobody raids a base whose troops are in the line")
 		events += e.advance(opens + day * DAY + 3 * HOUR)
 		taken += events.filter(func(event: Dictionary) -> bool: return event["kind"] == "throne_taken")
@@ -1444,6 +1459,7 @@ static func _enemies(expect: Callable) -> void:
 	var e: RefCounted = _game(5)
 	_quiet(e)
 	e._s["protected_until"] = NOW
+	e._c["fairness"]["raiders_from_bp"] = 10000
 	e._s["invasion"]["acted_at"] = NOW
 	var id: String = _site(e, "rival")["id"]
 	expect.call([e._makes_enemy(id)["already"], e._makes_enemy(id)["sworn_after"], e._makes_enemy(_site(e, "guild")["id"])], [false, 3, {}], "attacking it makes an enemy")

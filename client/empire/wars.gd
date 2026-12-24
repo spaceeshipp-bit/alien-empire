@@ -128,9 +128,17 @@ static func _keep_gates(e: RefCounted, id: String, over: bool = false) -> void:
 			e._hold_gate(march, over)
 
 
-## Troops of theirs stand at a throne whose window is open, or are on their way there. Nobody sets out for the player's base meanwhile.
-static func fights(e: RefCounted, owner: String) -> bool:
-	return e._index.marches_by(owner).any(func(march: Dictionary) -> bool: return CITADELS.has(march["to_site"]) and march["phase"] != "back" and of(e, march["to_site"])["state"] == "open")
+## At least half of the player's army stands at a throne whose window is open, in the line or the garrison. Nobody sets out for their base meanwhile.
+static func truce(e: RefCounted) -> bool:
+	for id: String in CITADELS:
+		if of(e, id)["state"] == "open":
+			var there: int = 0
+			for march: Dictionary in e._index.marches_to(id):
+				if march["owner"] == HOME and march["phase"] == "busy":
+					there += e._supply_of(march["army"])
+			if there * FULL >= e._army_limit() * int(e._c["wars"]["truce_share_bp"]):
+				return true
+	return false
 
 
 static func _gates_held(e: RefCounted, id: String, guild: String) -> int:

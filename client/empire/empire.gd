@@ -643,7 +643,7 @@ func status() -> Dictionary:
 	for building: Dictionary in _s["buildings"]:
 		busy += 1 if int(building["ends"]) > 0 else 0
 	return {"nexus": nexus(), "integrity": _integrity(_s, now), "protected_until": _s["protected_until"] if int(_s["protected_until"]) > now else 0,
-		"builders": _c["builders"], "builders_busy": busy, "slots": _c["slots"], "army_supply": _army_supply(), "army_limit": _army_limit(), "war_truce": Wars.fights(self, HOME), "towers": _towers_of(nexus(), _c["base_defense"]["order"])}
+		"builders": _c["builders"], "builders_busy": busy, "slots": _c["slots"], "army_supply": _army_supply(), "army_limit": _army_limit(), "war_truce": Wars.truce(self), "raiders_bp": _raiders_bp(), "raiders_grow_until": int(_s["started"]) + int(_c["fairness"]["raiders_grow_s"]), "towers": _towers_of(nexus(), _c["base_defense"]["order"])}
 
 
 ## The map, or only the sites in area = [x, y, width, height] in tiles, for a screen that shows a part of it. "canyons" (circles) divide
@@ -1677,9 +1677,17 @@ func _bleed(dead: Dictionary, loot: int = 0) -> void:
 	_s["lost_away"] = int(_s.get("lost_away", 0)) + loot
 
 
-## The player has been away for an hour, and the base has fallen in that time or an absence has cost nearly all it may: rivals leave them alone until they're back.
+## The base has fallen since the player last did something, or they have been away for an hour and that cost nearly all it may:
+## rivals leave them alone until they're back.
 func _spared() -> bool:
-	return _away() and (_night_left() * 10 <= _night_most() or int(_s.get("fell_away", 0)) >= int(_c["fairness"]["falls_away_most"]))
+	return int(_s.get("fell_away", 0)) >= int(_c["fairness"]["falls_away_most"]) or (_away() and _night_left() * 10 <= _night_most())
+
+
+## What share of its army a rival brings against the player's base: less in the first weeks, growing day by day.
+func _raiders_bp() -> int:
+	var fair: Dictionary = _c["fairness"]
+	var age: int = clampi(int(_s["clock"]) - int(_s["started"]), 0, fair["raiders_grow_s"])
+	return int(fair["raiders_from_bp"]) + (FULL - int(fair["raiders_from_bp"])) * (age / HOUR) / (int(fair["raiders_grow_s"]) / HOUR)
 
 
 func _away() -> bool:
@@ -2326,7 +2334,7 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 			them["integrity"] = _integrity(them, now) - int(fight["breach"][result["breach"]]["integrity"])
 			them["integrity_at"] = now
 			overrun = int(them["integrity"]) <= 0
-			if id == HOME and _away():
+			if id == HOME:
 				_s["fell_away"] = int(_s.get("fell_away", 0)) + 1
 		if hit:
 			them["hits"].append({"at": now, "by": owner, "level": level, "revenge": 1 if revenge else 0})

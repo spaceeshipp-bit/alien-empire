@@ -388,7 +388,7 @@ static func _may_touch_player(e: RefCounted, site: Dictionary, now: int) -> bool
 static func _may_raid_player(e: RefCounted, site: Dictionary, id: String, now: int) -> bool:
 	if not _may_touch_player(e, site, now) or e._attack_blocked(id, site["level"], HOME) != "":
 		return false
-	if e._distance(e._spot(id), e._spot(HOME)) > int(e._c["rivals"]["raid_tiles"]) * 100 or e.Wars.fights(e, HOME):
+	if e._distance(e._spot(id), e._spot(HOME)) > int(e._c["rivals"]["raid_tiles"]) * 100 or e.Wars.truce(e):
 		return false
 	return e._attack_on_home().is_empty() and _raids_today(e, now, true) < int(e._c["fairness"]["ai_raids_per_day"])
 
@@ -458,7 +458,7 @@ static func _raid_plan(e: RefCounted, site: Dictionary) -> Array:
 	if not ally.is_empty():
 		plan.append({"site": ally, "army": {}})
 		for one: Dictionary in plan:  # together they bring more than one march could: against towers, a helped base and a warned player
-			one["army"] = _army(e, one["site"], 100, _counters(e, one["site"], saw["army"]), maxi(rules["joint_supply_bp"], _brings_bp(e, one["site"]["owner"])))
+			one["army"] = _army(e, one["site"], 100, _counters(e, one["site"], saw["army"]), maxi(int(rules["joint_supply_bp"]) * e._raiders_bp() / FULL, _brings_bp(e, one["site"]["owner"])))
 	for one: Dictionary in plan:  # the second meets whoever is left
 		var them: Array = e._seen_stacks(saw, e.nexus(), true, FULL)
 		if e._odds(e._attack_stacks(one["site"]["owner"], one["army"], "", e.nexus(), false), them) >= needs:
@@ -475,9 +475,10 @@ static func _sworn(e: RefCounted, id: String) -> bool:
 	return e._enemy_until(id) > 0 and int(e._site(id)["grudges"][HOME]["hits"]) >= int(e._c["rivals"]["sworn_hits"])
 
 
-## How large an army it brings against the player, as a share of its supply limit: a sworn enemy calls up a few more. A base left for more than an hour faces a smaller one.
+## How large an army it brings against the player, as a share of its supply limit: a sworn enemy calls up a few more. A young base and one left for more than an hour face smaller ones.
 static func _brings_bp(e: RefCounted, id: String) -> int:
 	var bp: int = FULL + int(e._c["rivals"]["sworn_supply"]) * FULL / e.supply_limit(e._site(id)["level"]) if _sworn(e, id) else FULL
+	bp = bp * e._raiders_bp() / FULL
 	return bp * int(e._c["fairness"]["away_army_bp"]) / FULL if e._away() else bp
 
 
