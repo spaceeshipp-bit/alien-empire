@@ -1,5 +1,5 @@
 {
- "config_hash": "38d4bbe7984e33ee458322f9936a291e728519b3a802d5a45814d83e1dc0cedb",
+ "config_hash": "82905661efab1d7ff72384157127a7fab2e02e1f3a663893da1574764c63b328",
  "data": {
   "counters": {
    "counters": {
@@ -1051,11 +1051,12 @@
      ]
     },
     "raid_tiles": 50,
-    "reckless_bp": 6000,
+    "reckless_bp": 7000,
     "reckless_odds_bp": 4000,
     "regrow_bp": 2500,
     "sworn_hits": 3,
-    "sworn_supply": 9,
+    "sworn_reckless_bp": 4500,
+    "sworn_supply": 12,
     "temperaments": [
      {
       "attack_others": 25,

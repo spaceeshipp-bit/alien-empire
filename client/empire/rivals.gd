@@ -441,7 +441,7 @@ static func _raid_plan(e: RefCounted, site: Dictionary) -> Array:
 	if not site.has("saw"):
 		return []
 	var rules: Dictionary = e._c["rivals"]
-	var needs: int = int(rules["reckless_odds_bp"]) if e._roll(FULL) < int(rules["reckless_bp"]) and not _sworn(e, site["owner"]) else int(rules["dare_odds_bp"])
+	var needs: int = int(rules["reckless_odds_bp"]) if e._roll(FULL) < int(rules["sworn_reckless_bp" if _sworn(e, site["owner"]) else "reckless_bp"]) else int(rules["dare_odds_bp"])
 	var saw: Dictionary = site["saw"].duplicate(true)
 	# It can't tell which units left, only how large the armies out are now and were then, and which will be home before it
 	# gets there.
@@ -470,7 +470,7 @@ static func _raid_plan(e: RefCounted, site: Dictionary) -> Array:
 	return []
 
 
-## The player attacked this one again and again: it prepares, looks twice and comes when it can win.
+## The player attacked this one again and again: it brings more troops and misjudges its chances less often.
 static func _sworn(e: RefCounted, id: String) -> bool:
 	return e._enemy_until(id) > 0 and int(e._site(id)["grudges"][HOME]["hits"]) >= int(e._c["rivals"]["sworn_hits"])
 

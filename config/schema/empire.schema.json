@@ -2673,6 +2673,7 @@
         "wildcard_switch_s",
         "sworn_hits",
         "sworn_supply",
+        "sworn_reckless_bp",
         "reckless_bp",
         "reckless_odds_bp",
         "musters",
@@ -2788,6 +2789,9 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
+        },
+        "sworn_reckless_bp": {
+          "$ref": "common.schema.json#/$defs/bp"
         },
         "reckless_bp": {
           "$ref": "common.schema.json#/$defs/bp"
