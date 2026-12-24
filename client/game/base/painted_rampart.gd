@@ -13,15 +13,18 @@ const MIDDLE := {"railgun": 0.355}  # where across its picture its base stands, 
 const LAMPS := 74.0
 
 var _heads := Node2D.new()
-var _glows := Node2D.new()
+var _posts: Array = []  # [kind, where it stands]
 
 
 func _build() -> void:
+	_light.material = Art.additive()
+	add_child(_light)  # behind the turrets, whose own light tells their kind
 	_add_lights(HIGH)
+	_heads.draw.connect(_draw_heads)
 	add_child(_heads)
-	add_child(_glows)
 
 
+## The alarm: lamps along the walls, a halo behind every turret and the beacons, all one draw call.
 func _add_lights(tall: float) -> void:
 	var light := Sketch.new()
 	for run: PackedVector2Array in _runs:
@@ -35,16 +38,11 @@ func _add_lights(tall: float) -> void:
 				light.disc(at, Vector2(4.0, 3.0), Color.WHITE, Color(1, 1, 1, 0.9), 0.0, 8)
 				left += LAMPS
 			left -= length
-	_light.mesh = light.mesh()
-	_light.material = Art.additive()
-	add_child(_light)
+	for p: Array in _posts:
+		light.disc(p[1] - Vector2(0, 56), Vector2(88, 88), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.0), 0.0, 24)
 	for near: Vector2 in BEACONS:
-		var beacon: Sprite2D = Art.light_sprite(Art.GLOW)
-		beacon.position = _nearest(near) - Vector2(0, tall + 6.0)
-		beacon.scale = Vector2.ONE * 1.1
-		beacon.visible = false
-		add_child(beacon)
-		_beacons.append(beacon)
+		light.disc(_nearest(near) - Vector2(0, tall + 6.0), Vector2(105, 105), Color(1, 1, 1, 0.6), Color(1, 1, 1, 0.0), 0.0, 24)
+	_light.mesh = light.mesh()
 
 
 func _post(i: int) -> Vector2:
@@ -53,47 +51,49 @@ func _post(i: int) -> Vector2:
 
 ## Each kind of tower has its own picture (kit.gd), told apart by its outline and its light.
 func _add_gun(id: String, at: Vector2) -> void:
-	var cell: Rect2 = Kit.CELLS.get(id, Kit.CELLS["pulse_turret"])
-	var gun := Node2D.new()
-	gun.position = at
-	_heads.add_child(gun)
-	var size: Vector2 = cell.size * TURRET
-	var head := Sprite2D.new()
-	head.texture = Art.texture("res://art/base/kit.webp")
-	head.region_enabled = true
-	head.region_rect = cell
-	head.scale = Vector2.ONE * TURRET
-	head.flip_h = at.x < Plan.NEXUS.x
-	var aside: float = (0.5 - float(MIDDLE.get(id, 0.5))) * size.x  # its base stands on the spot, not its barrel
-	head.position = Vector2(-aside if head.flip_h else aside, -size.y / 2.0 + 6.0)
-	gun.add_child(head)
-	var shine := Sprite2D.new()  # from the same sheet, so that it costs no draw call
-	shine.texture = head.texture
-	shine.region_enabled = true
-	shine.region_rect = Kit.CELLS["light"]
-	shine.scale = Vector2.ONE * 0.9
-	shine.position = Vector2(0, -size.y * 0.78)
-	shine.modulate = Color(SHINE.get(id, Palette.YOU), 0.24)
-	gun.add_child(shine)
-	var glow: Sprite2D = Art.light_sprite(Art.GLOW)
-	glow.scale = Vector2.ONE * 0.5
-	glow.position = gun.position - Vector2(0, size.y * 0.78)
-	_glows.add_child(glow)
-	_guns.append([head, glow, 0.0])
-	_paint()
+	_posts.append([id, at])
 
 
 func show_towers(towers: Dictionary) -> void:
-	if towers != _shown:
-		for glow in _glows.get_children():
-			glow.queue_free()
+	if towers == _shown:
+		return
+	_posts.clear()
 	super(towers)
+	_posts.sort_custom(func(a: Array, b: Array) -> bool: return a[1].y < b[1].y)
+	_heads.queue_redraw()
+	_add_lights(HIGH)
+
+
+## All of them in one draw call.
+func _draw_heads() -> void:
+	var kit: Texture2D = Art.texture("res://art/base/kit.webp")
+	for p: Array in _posts:
+		var at: Vector2 = p[1]
+		var cell: Rect2 = _cell(p[0])
+		var size: Vector2 = cell.size * TURRET
+		var turned: bool = at.x < Plan.NEXUS.x
+		var aside: float = (0.5 - float(MIDDLE.get(p[0], 0.5))) * size.x  # its base stands on the spot, not its barrel
+		var box := Rect2(at + Vector2((-aside if turned else aside) - size.x / 2.0, 6.0 - size.y), size)
+		if turned:
+			box.size.x = -size.x  # a negative width mirrors it in place
+		_heads.draw_texture_rect_region(kit, box, cell)
+	for p: Array in _posts:
+		var wide := Vector2.ONE * 88.0
+		_heads.draw_texture_rect_region(kit, Rect2(_weapon(p) - wide / 2.0, wide), Kit.CELLS["light"], Color(SHINE.get(p[0], Palette.YOU), 0.24))
+
+
+func _cell(id: String) -> Rect2:
+	return Kit.CELLS.get(id, Kit.CELLS["pulse_turret"])
+
+
+func _weapon(post: Array) -> Vector2:
+	return post[1] - Vector2(0, _cell(post[0]).size.y * TURRET * 0.78)
 
 
 func gun_spots() -> PackedVector2Array:
 	var out := PackedVector2Array()
-	for spot: Vector2 in super():
-		out.append(spot - Vector2(0, 84))
+	for p: Array in _posts:
+		out.append(_weapon(p))
 	return out
 
 
@@ -101,12 +101,3 @@ func gun_spots() -> PackedVector2Array:
 func _paint() -> void:
 	super()
 	_light.visible = alarmed
-	for gun: Array in _guns:
-		(gun[0] as Sprite2D).rotation = 0.0
-		(gun[0] as Sprite2D).modulate = Color.WHITE
-
-
-func _process(delta: float) -> void:
-	super(delta)
-	for gun: Array in _guns:
-		(gun[0] as Sprite2D).rotation = 0.0
