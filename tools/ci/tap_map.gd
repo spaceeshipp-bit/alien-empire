@@ -118,7 +118,10 @@ func _order(order: String, kind: String) -> void:
 	EmpireRun.skip(maxi(1, (int(out[0]["arrives"]) - EmpireRun.now()) / 2))
 	_shell.beat()
 	await _wait(1.4)
-	_expect(view.where(view.find_march(id), float(EmpireRun.now())).distance_to(at) < home.distance_to(at), "%s: it's on its way" % what)
+	# Not "nearer than home": with a rival camped on the near bridge the way round can lead further off first
+	var march: Dictionary = view.find_march(id)
+	var spots: Array = [march["departs"], EmpireRun.now(), march["arrives"]].map(func(clock: int) -> Vector2: return view.where(march, float(clock))) if not march.is_empty() else [at, at, at]
+	_expect(spots[0].distance_to(home) < 400.0 and spots[2].distance_to(at) < 400.0 and spots[1].distance_to(spots[0]) > 40.0 and spots[1].distance_to(spots[2]) > 40.0, "%s: it's on its way" % what)
 	await _shot("way_" + order + "_" + kind)
 	if order in ["scout", "attack"]:
 		_expect(await _later(func() -> bool: return _reports_of("scout" if order == "scout" else "battle").size() > told), "%s: a report comes in" % what)
