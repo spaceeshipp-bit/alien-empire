@@ -41,6 +41,7 @@ var _stage := Node2D.new()  # buildings and plots, nearest in front
 var _air := Node2D.new()
 var _spills := Node2D.new()  # the light painted buildings throw on the ground, all in one
 var _craft: Life
+var _falls: PaintedGround.Falls
 var _plots: Dictionary = {}  # type -> Node2D
 var _haulers: Array = []
 var _drones: Array = []
@@ -56,6 +57,8 @@ var _time: float = 0.0
 func _init() -> void:
 	var ground: Ground = Ground.new() if Plan.old_look else PaintedGround.new()
 	add_child(ground)
+	if ground is PaintedGround:
+		_falls = (ground as PaintedGround).falls
 	rampart.setup(ground.walls())
 	add_child(rampart)
 	_stage.y_sort_enabled = true
@@ -101,6 +104,8 @@ func show_buildings(buildings: Array, buildable: Dictionary) -> void:
 		view.position = places[b["id"]]
 		view.show_building(b)
 	_spills.queue_redraw()
+	if _falls != null:
+		_falls.show_power(buildings)
 	if _craft != null:
 		_craft.sites = views.values().filter(func(v: BuildingView) -> bool: return v.upgrading()).map(func(v: BuildingView) -> Vector2: return v.position)
 	var open: Dictionary = {}

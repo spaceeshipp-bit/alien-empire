@@ -10,6 +10,7 @@ const Raid := preload("res://sim/core/raid.gd")
 const MapView := preload("res://game/map_view.gd")
 const Hints := preload("res://game/hints.gd")
 const Detail := preload("res://game/detail.gd")
+const ColonyView := preload("res://game/base/colony_view.gd")
 const BossBar := preload("res://game/boss_bar.gd")
 const Matchups := preload("res://game/matchups.gd")
 const SimConfig := preload("res://sim/core/sim_config.gd")
@@ -1445,6 +1446,37 @@ static func _the_ground(host: Node, expect: Callable) -> void:
 
 
 ## Every building has a place, the texts cover the rules, and every panel opens on the real empire.
+## The energy falls stand behind everything on the base, follow the Reactors' levels, and stand still in low detail.
+static func _the_falls(host: Node, expect: Callable) -> void:
+	var was: bool = Detail.low
+	Detail.hold(false)
+	var colony := ColonyView.new()
+	host.add_child(colony)
+	var falls: Node2D = colony.find_child("Falls", true, false)
+	expect.call(falls != null, true, "the painted base has its falls")
+	if falls == null:
+		colony.queue_free()
+		Detail.release()
+		return
+	expect.call(falls.get_parent() == colony.get_child(0) and falls.z_index == 0, true, "they are part of the ground, under buildings, walls and names")
+	var how: ShaderMaterial = falls.material
+	var seen: Array = []
+	for level: int in [0, 1, 5, 10]:
+		falls.show_power([{"type": "fusion_reactor", "level": level}, {"type": "fusion_reactor", "level": level}, {"type": "fusion_reactor", "level": level}, {"type": "barracks", "level": 9}])
+		seen.append(how.get_shader_parameter("power"))
+	expect.call(seen[0] == 0.0 and seen[0] < seen[1] and seen[1] < seen[2] and seen[2] < seen[3] and seen[3] == 1.0, true, "brighter with the Reactors' levels, and no other building's: %s" % [seen])
+	expect.call(how.get_shader_parameter("moves"), true, "they fall")
+	Detail.hold(true)
+	falls.show_power([])
+	expect.call(how.get_shader_parameter("moves"), false, "and stand still in low detail")
+	var sheet := Rect2(Vector2.ZERO, load("res://art/base/falls.webp").get_size())
+	for id: String in falls.At.AT:
+		expect.call(sheet.encloses(falls.At.AT[id][1]), true, "%s is on the sheet" % id)
+	Detail.release()
+	Detail.low = was
+	colony.queue_free()
+
+
 static func _the_base(host: Node, expect: Callable) -> void:
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.reset()
@@ -1459,6 +1491,7 @@ static func _the_base(host: Node, expect: Callable) -> void:
 		expect.call(S.has("building." + type) and S.has("building.%s.about" % type), true, "words for " + type)
 		expect.call(Plan.SPOTS.has(type) and (Plan.SPOTS[type] as Array).size() >= int(what["max"]), true, "room for every " + type)
 	_the_ground(host, expect)
+	_the_falls(host, expect)
 	_names_stay_clear(host, expect)
 	EmpireRun.close(EMPIRE_SAVE)
 	expect.call(EmpireRun.current().buildings(), empire.buildings(), "the base comes back from the save")
