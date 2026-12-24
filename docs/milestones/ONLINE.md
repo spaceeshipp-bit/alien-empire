@@ -53,7 +53,7 @@ Server prices without tax, from [Hetzner](https://www.hetzner.com/cloud/regular-
 | 10,000 active, several worlds | About five of the larger, one spare | €357 to €420 | $576 |
 
 - **Backups:** Hetzner's start at €1.10 a server; DigitalOcean's daily ones add 30%. A copy elsewhere, in [Hetzner's storage](https://www.hetzner.com/storage/object-storage/), is €6.49 with 1 TB.
-- **Nakama is unlikely to be the limit:** its makers measured about 700 custom requests a second on 1 core, with the database apart ([benchmark](https://heroiclabs.com/docs/nakama/getting-started/benchmarks/)). At 150 choices a day each, 10,000 players make about 17 a second on average.
+- **Nakama is unlikely to be the limit:** its makers measured about 700 custom requests a second on 1 core, with the database apart ([benchmark](https://heroiclabs.com/docs/nakama/getting-started/benchmarks/)). At 100 choices a day each, as in our 4-hour runs, 10,000 players make about 12 a second on average.
 - **Google Play:** $25 once ([fee](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en)).
 - **Not in the table:** moderators, finding players (about $4 an install, build prompt), and someone to answer when it breaks at night.
 
