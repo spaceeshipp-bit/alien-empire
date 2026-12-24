@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0dfmgtj4xx2"
-path.s3tc="res://.godot/imported/road.webp-520bd182bbf4f70610bb2cfe5907c631.s3tc.ctex"
-path.etc2="res://.godot/imported/road.webp-520bd182bbf4f70610bb2cfe5907c631.etc2.ctex"
+uid="uid://ctddcp6i1bc6s"
+path.s3tc="res://.godot/imported/forts.webp-5a95c405ca192341931f4c8b79384f82.s3tc.ctex"
+path.etc2="res://.godot/imported/forts.webp-5a95c405ca192341931f4c8b79384f82.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://art/region/road.webp"
-dest_files=["res://.godot/imported/road.webp-520bd182bbf4f70610bb2cfe5907c631.s3tc.ctex", "res://.godot/imported/road.webp-520bd182bbf4f70610bb2cfe5907c631.etc2.ctex"]
+source_file="res://art/region/forts.webp"
+dest_files=["res://.godot/imported/forts.webp-5a95c405ca192341931f4c8b79384f82.s3tc.ctex", "res://.godot/imported/forts.webp-5a95c405ca192341931f4c8b79384f82.etc2.ctex"]
 
 [params]
 

@@ -140,6 +140,15 @@ def measure(run: dict[str, Any], days: int, hours: int) -> dict[str, Any]:
     battles = [b for b in battles if not b.get("invasion")]
     home = [b for b in battles if not b["attacking"] and b["kind"] == "home"]
     ground = [b for b in battles if not b["attacking"] and b["kind"] != "home"]
+    # Two rivals may come together, the second within a minute of the first: that is one raid, lost if either fight is.
+    joined: list[dict[str, Any]] = []
+    for b in sorted(home, key=lambda b: b["at"]):
+        if joined and b["at"] - joined[-1]["last"] <= 60:
+            last = joined[-1]
+            last.update({"last": b["at"], "won": last["won"] and b["won"], "loot": last["loot"] + b["loot"], "dead_cost": last["dead_cost"] + b["dead_cost"], "parts": last["parts"] + 1})
+        else:
+            joined.append(dict(b, last=b["at"], parts=1))
+    home = joined
     # A night runs from the evening sitting's end to the next morning: charge each loss at home to the night (or day gap) it fell in.
     nights: dict[int, float] = {}
     for b in home + ground:
@@ -154,7 +163,7 @@ def measure(run: dict[str, Any], days: int, hours: int) -> dict[str, Any]:
             "raids_on_home": len(home), "raids_on_home_fell": sum(1 for b in home if not b["won"]),
             "raids_on_home_asleep": sum(1 for b in home if asleep(b["at"], hours)), "raids_on_home_asleep_fell": sum(1 for b in home if asleep(b["at"], hours) and not b["won"]),
             "raiders_strength_percent_of_ours_median": round(statistics.median([b["strength"]["them"] * 100 / max(b["strength"]["you"], 1) for b in home]), 0) if home else None,
-            "raid_days": len({b["at"] // DAY for b in home}), "speed_ups_share_of_build_time": round(summary["sped_s"] / max(summary["build_s"], 1), 2), "speed_ups_won_hours": round(summary.get("won_s", 0) / HOUR, 1), "invasions": len(swarms), "invasions_lost": sum(1 for b in swarms if not b["won"]),
+            "raid_days": len({b["at"] // DAY for b in home}), "joint_raids": sum(1 for b in home if b["parts"] > 1), "speed_ups_share_of_build_time": round(summary["sped_s"] / max(summary["build_s"], 1), 2), "speed_ups_won_hours": round(summary.get("won_s", 0) / HOUR, 1), "invasions": len(swarms), "invasions_lost": sum(1 for b in swarms if not b["won"]),
             "invasions_loot_hours_of_production": round(sum(b["loot"] / max(b["made"], 1) for b in swarms if b["won"]), 1),
             "our_attacks_loot_hours_of_production": round(sum(b["loot"] / max(b["made"], 1) for b in ours), 1),
             "our_attacks_dead_hours_of_production": round(sum(b["dead_cost"] / max(b["made"], 1) for b in ours), 1),

@@ -24,6 +24,7 @@ const Goals := preload("res://empire/goals.gd")
 const Guilds := preload("res://empire/guilds.gd")
 const Wars := preload("res://empire/wars.gd")
 const Lab := preload("res://empire/lab.gd")
+const Veterans := preload("res://empire/veterans.gd")
 const Invasion := preload("res://empire/invasion.gd")
 const Roads := preload("res://empire/roads.gd")
 const Index := preload("res://empire/index.gd")
@@ -102,6 +103,7 @@ func new_game(config: Dictionary, seed: int, now: int) -> void:
 	Wrecks.start(self, now)
 	Goals.start(self, now)
 	Wars.start(self)
+	Veterans.start(self, now)
 	_index.rebuild(_s)
 	_members = {}
 	WorldMap.fill(self)
@@ -134,6 +136,8 @@ func restore(saved: Dictionary, now: int) -> String:
 		_s["lab"] = Lab.fresh()
 	if not _s.has("wars"):
 		Wars.start(self)
+	if not _s.has("veteran"):
+		Veterans.start(self, _s["clock"])
 	_index.rebuild(_s)
 	_members = {}
 	Guilds.found(self)
@@ -242,8 +246,27 @@ static func _shift(value: Variant, by: int) -> void:
 			_shift(item, by)
 
 
+## How long a garrison stays at a gate: a day, or until the war for its throne is over. When that war ends it stays for the
+## warning, so that nobody loses a gate without a word.
+func _hold_gate(march: Dictionary, over: bool = false) -> void:
+	var ends: int = maxi(int(march["starts"]) + int(_c["gates"]["hold_s"]), Wars.gate_until(self, march["to_site"]))
+	if over:
+		ends = maxi(ends, int(_s["clock"]) + int(_c["gates"]["warn_s"]))
+	if ends != int(march["ends"]) and (over or ends > int(march["ends"])):
+		march["ends"] = ends
+		march["warned"] = 0
+		_index.march(march["id"])
+
+
+## The player's garrisons at gates whose last hour has not been announced yet.
+func _unwarned() -> Array:
+	return _index.marches_by(HOME).filter(func(march: Dictionary) -> bool: return march["phase"] == "busy" and march["order"] == "hold" and _kind(march["to_site"]) == "gate" and int(march.get("warned", 0)) == 0)
+
+
 func _next_moment() -> int:
 	var next: int = _s["next_spawn"]
+	for march: Dictionary in _unwarned():
+		next = mini(next, maxi(int(march["ends"]) - int(_c["gates"]["warn_s"]), _s["clock"]))
 	for building: Dictionary in _s["buildings"]:
 		if int(building["ends"]) > 0:
 			next = mini(next, building["ends"])
@@ -258,6 +281,7 @@ func _next_moment() -> int:
 	next = mini(next, Invasion.next_moment(self))
 	next = mini(next, Wrecks.next_moment(self))
 	next = mini(next, Wars.next_moment(self))
+	next = mini(next, Veterans.next_moment(self))
 	next = mini(next, _index.next_due())
 	return next
 
@@ -305,6 +329,11 @@ func _step(now: int) -> void:
 	Invasion.step(self, now)
 	Wrecks.step(self, now)
 	Wars.step(self, now)
+	Veterans.step(self, now)
+	for march: Dictionary in _unwarned():
+		if int(march["ends"]) - int(_c["gates"]["warn_s"]) <= now:
+			march["warned"] = 1
+			_emit("gate_ending", {"site": march["to_site"], "name": _site(march["to_site"])["name"], "march": march["id"], "ends": march["ends"]})
 	if int(_s["next_spawn"]) <= now:
 		_s["next_spawn"] = int(_s["next_spawn"]) + HOUR
 		WorldMap.hourly(self)
@@ -614,7 +643,7 @@ func status() -> Dictionary:
 	for building: Dictionary in _s["buildings"]:
 		busy += 1 if int(building["ends"]) > 0 else 0
 	return {"nexus": nexus(), "integrity": _integrity(_s, now), "protected_until": _s["protected_until"] if int(_s["protected_until"]) > now else 0,
-		"builders": _c["builders"], "builders_busy": busy, "slots": _c["slots"], "army_supply": _army_supply(), "army_limit": _army_limit(), "towers": _towers_of(nexus(), _c["base_defense"]["order"])}
+		"builders": _c["builders"], "builders_busy": busy, "slots": _c["slots"], "army_supply": _army_supply(), "army_limit": _army_limit(), "war_truce": Wars.fights(self, HOME), "towers": _towers_of(nexus(), _c["base_defense"]["order"])}
 
 
 ## The map, or only the sites in area = [x, y, width, height] in tiles, for a screen that shows a part of it. "canyons" (circles) divide
@@ -622,10 +651,15 @@ func status() -> Dictionary:
 ## the size are always there. The land is round: past land_radius from the middle there is none.
 func world(area: Array = []) -> Dictionary:
 	var out: Array = []
+	var usual: int = Veterans.usual(self)
 	for id: String in _s["sites"] if area.is_empty() else _index.within(int(area[0]), int(area[1]), int(area[0]) + int(area[2]) - 1, int(area[1]) + int(area[3]) - 1):
 		var site: Dictionary = _s["sites"][id]
 		var row: Dictionary = {"id": id, "kind": site["kind"], "x": site["x"], "y": site["y"], "level": nexus() if id == HOME else int(site["level"]),
 			"owner": site["owner"], "name": site["name"], "region": _region(site["x"], site["y"]), "known": (site["known"] as Dictionary).duplicate(true), "respawns": int(site.get("respawns", 0)), "guild": Guilds.of(self, id)}
+		if site["kind"] == "rival":
+			row["rank"] = Veterans.of_rival(self, site, usual)
+			row["enemy_until"] = _enemy_until(id)
+			row["sworn"] = Rivals._sworn(self, id)
 		if site["kind"] in ["camp", "gate"]:
 			row["walls"] = int(site.get("walls", 0))
 		if site["kind"] == "deposit":
@@ -641,6 +675,7 @@ func world(area: Array = []) -> Dictionary:
 		elif site["kind"] == "gate":
 			row["owner"] = _holder(id).get("owner", "")
 			row["held_since"] = _holder(id).get("starts", 0)
+			row["leaves_at"] = _holder(id).get("ends", 0) if _friends(HOME, row["owner"]) else 0
 		elif site["kind"] == "wreck":
 			row.merge(Wrecks.row(self, id, site), true)
 		elif site["kind"] == "citadel":
@@ -794,6 +829,11 @@ func research(node: String) -> String:
 	return Lab.begin(self, node)
 
 
+## Veteran rank: honors, the next rank, the season (veterans.gd).
+func veteran() -> Dictionary:
+	return Veterans.status(self)
+
+
 ## The guild's goal: {"blocked", "id" ("" when none is picked), "done", "yours", "need", "finished" (today), "options": [{"id", "need", "reward", "speedup_s"}]}.
 func guild_goal() -> Dictionary:
 	return Goals.status(self)
@@ -877,7 +917,7 @@ func _power(id: String) -> int:
 	var stacks: Array = []
 	_tower_stacks(_owner_level(id), _towers_of(_owner_level(id), _c["base_defense"]["order"] if id == HOME else _site(id)["towers"]), FULL, stacks)
 	for unit: String in units:
-		stacks.append(_unit_stack(unit, units[unit], FULL, FULL, _owner_level(id)))
+		stacks.append(_unit_stack(unit, units[unit], FULL, FULL, _owner_level(id), Veterans.strength(self, id)))
 	var sum: int = 0
 	for stack: Dictionary in stacks:
 		sum += int(stack["count"]) * Fight.isqrt(int(stack["hp_x100"]) * int(stack["attack_x100"]))
@@ -1608,12 +1648,17 @@ func preview(order: String, target: Variant, army: Dictionary, commander: String
 		var why: String = _ambush_blocked(target, army, commander)
 		var met: Dictionary = Field.meeting(self, HOME, _march(String(target)), known) if typeof(target) == TYPE_STRING and not known.is_empty() else {}
 		return {"seconds": int(met["at"]) - int(_s["clock"]) if not met.is_empty() else 0, "path": met["way"]["path"] if not met.is_empty() else [], "supply": _supply_of(known),
-			"supply_limit": supply_limit(nexus()), "carry": _carry_of(known, nexus(), HOME), "blocked": why, "odds_bp": Field.odds(self, _march(target), known, commander) if not met.is_empty() else -1}
+			"supply_limit": supply_limit(nexus()), "carry": _carry_of(known, nexus(), HOME), "blocked": why, "odds_bp": Field.odds(self, _march(target), known, commander) if not met.is_empty() else -1,
+			"honors": Veterans.stake(self, Field.sides(self, _march(target), known, commander), _supply_of(known), String(_march(target)["owner"])) if not met.is_empty() else {},
+			"makes_enemy": _makes_enemy(String(_march(target).get("owner", "")))}
 	var place: Array = _place(target)
 	var way: Dictionary = _way(HOME, order, _spot(HOME), place) if not place.is_empty() else {}
+	var sides: Array = _known_sides(target, known, commander) if order == "attack" and typeof(target) == TYPE_STRING and not place.is_empty() else []
+	var stake: Dictionary = Veterans.stake(self, sides, _supply_of(known), _rival_at(target)) if not sides.is_empty() else {}  # before the odds: they play the fight
 	return {"seconds": _travel_s(HOME, order, _spot(HOME), place, known, way["length"]) if not way.is_empty() else 0, "path": way.get("path", []), "supply": _supply_of(known), "supply_limit": supply_limit(nexus()),
 		"carry": _carry_of(known, nexus(), HOME), "blocked": _order_blocked(order, target, army, commander),
-		"odds_bp": _known_odds(target, known, commander) if order == "attack" and typeof(target) == TYPE_STRING and not place.is_empty() else -1}
+		"odds_bp": _odds(sides[0], sides[1]) if not sides.is_empty() else -1, "honors": stake,
+		"makes_enemy": _makes_enemy(String(target) if _kind(String(target)) == "rival" else String(_holder(String(target)).get("owner", ""))) if order == "attack" and typeof(target) == TYPE_STRING and not place.is_empty() else {}}
 
 
 ## What can still be taken from the player before they do something again: loot, and what the troops they lose cost.
@@ -1632,17 +1677,21 @@ func _bleed(dead: Dictionary, loot: int = 0) -> void:
 	_s["lost_away"] = int(_s.get("lost_away", 0)) + loot
 
 
-## The player has been away for an hour and lost nearly all an absence may cost: rivals leave them alone until they're back.
+## The player has been away for an hour, and the base has fallen in that time or an absence has cost nearly all it may: rivals leave them alone until they're back.
 func _spared() -> bool:
-	return int(_s["clock"]) - int(_s["invasion"]["acted_at"]) > HOUR and _night_left() * 10 <= _night_most()
+	return _away() and (_night_left() * 10 <= _night_most() or int(_s.get("fell_away", 0)) >= int(_c["fairness"]["falls_away_most"]))
 
 
-## The fight this army would have against what the last scout report shows, and nothing newer: odds_bp of _odds(), or -1 without a report or an army.
-func _known_odds(target: String, army: Dictionary, commander: String) -> int:
+func _away() -> bool:
+	return int(_s["clock"]) - int(_s["invasion"]["acted_at"]) > HOUR
+
+
+## The two sides of the fight this army would have against what the last scout report shows, and nothing newer, or [] without a report or an army.
+func _known_sides(target: String, army: Dictionary, commander: String) -> Array:
 	var site: Dictionary = _site(target)
 	var known: Dictionary = site["known"]
 	if known.is_empty() or army.is_empty():
-		return -1
+		return []
 	var is_base: bool = site["kind"] == "rival"
 	var who: String = commander if _s["commanders"].has(commander) else ""
 	var ward: int = Wars.voice(self, target, "defense_bp") + Lab.bonus(self, target, "garrison") if is_base else 0
@@ -1650,15 +1699,26 @@ func _known_odds(target: String, army: Dictionary, commander: String) -> int:
 		if known["boosts"].has(boost["id"]):
 			ward += int(boost["defense_bp"])
 	ward = _pool(ward)
-	return _odds(_attack_stacks(HOME, army, who, int(site["level"]) if is_base else 0, is_base and _grudge(HOME, target)),
-		_seen_stacks(known, site["level"], is_base, FULL + ward, FULL if is_base or not (site["kind"] in ["nest", "monster", "gate"] or (site["kind"] == "wreck" and not known.has("holder"))) else WorldMap.power_bp(self, site["level"]), not (site["kind"] in ["nest", "monster", "gate"] or (site["kind"] == "wreck" and not known.has("holder")))))
+	return [_attack_stacks(HOME, army, who, int(site["level"]) if is_base else 0, is_base and _grudge(HOME, target)),
+		_seen_stacks(known, site["level"], is_base, FULL + ward, FULL if is_base or not (site["kind"] in ["nest", "monster", "gate"] or (site["kind"] == "wreck" and not known.has("holder"))) else WorldMap.power_bp(self, site["level"]), not (site["kind"] in ["nest", "monster", "gate"] or (site["kind"] == "wreck" and not known.has("holder"))))]
+
+
+## The rival whose defeat here can pay honors, or "".
+func _rival_at(id: String) -> String:
+	match _kind(id):
+		"rival":
+			return id
+		"camp", "gate", "wreck":
+			var holder: String = _holder(id).get("owner", "")
+			return holder if holder != "" and _kind(holder) == "rival" else ""
+	return ""
 
 
 ## The defenders in a scout report, as stacks for the resolver.
 func _seen_stacks(seen: Dictionary, level: int, is_base: bool, stand_bp: int, growth_bp: int = FULL, site_has_owner: bool = true) -> Array:
 	var out: Array = []
 	for unit: String in seen["army"]:
-		out.append(_unit_stack(unit, seen["army"][unit], stand_bp * growth_bp / FULL, growth_bp, level if site_has_owner else 1))
+		out.append(_unit_stack(unit, seen["army"][unit], stand_bp * growth_bp / FULL, growth_bp, level if site_has_owner else 1, Veterans.bp(self, int(seen.get("rank", 0)))))
 	if is_base:
 		_tower_stacks(level, seen["towers"], stand_bp, out)
 	return out
@@ -1672,7 +1732,8 @@ func _odds(attackers: Array, defenders: Array) -> int:
 	if result["won"]:
 		return FULL + _hp_left(attackers)
 	var has_base: bool = defenders.any(func(stack: Dictionary) -> bool: return stack["kind"] == "core")
-	return int(result["base_damage_bp"]) * FULL / int(_c["fight"]["breach"]["partial"]["damage_bp"]) if has_base else FULL - _hp_left(defenders)
+	# An army that dies at the walls has lost, however much of the base went with it.
+	return mini(int(result["base_damage_bp"]) * FULL / int(_c["fight"]["breach"]["partial"]["damage_bp"]), FULL - 1) if has_base else FULL - _hp_left(defenders)
 
 
 static func _hp_left(stacks: Array) -> int:
@@ -1691,9 +1752,10 @@ func _attack_stacks(owner: String, army: Dictionary, commander: String, their_le
 	var underdog: int = clampi((their_level - _owner_level(owner)) * int(mods["underdog_per_level_bp"]), 0, mods["underdog_max_bp"]) if their_level > 0 else 0
 	var attack_mod: int = mini(underdog + (int(mods["revenge_damage_bp"]) if revenge else 0), mods["attacker_max_bp"])
 	var out: Array = []
+	var rank: int = Veterans.strength(self, owner)
 	for unit: String in army:
 		var bonus: int = _pool(_note(owner, "attack_bp") + _gates_of(owner) * int(_c["gates"]["attack_bp_each"]) + Rift.passive(self, owner, commander, _units[unit]["class"]) + Lab.weapon(self, owner, unit) + (Wars.voice(self, owner, "attack_bp") if voice else 0))
-		out.append(_unit_stack(unit, army[unit], (FULL + bonus) * (FULL + attack_mod) / FULL, FULL + underdog, _owner_level(owner)))
+		out.append(_unit_stack(unit, army[unit], (FULL + bonus) * (FULL + attack_mod) / FULL, FULL + underdog, _owner_level(owner), rank))
 	return out
 
 
@@ -2049,17 +2111,25 @@ func _sight(id: String) -> Dictionary:
 		out["holder"] = holder["owner"]
 		out["leaves_at"] = holder["ends"]
 		out["load"] = Field.carried(self, holder, now)
+	out["rank"] = Veterans.rank(self, id if site["kind"] in ["home", "rival", "guild"] else _holder(id).get("owner", ""))
 	return out
 
 
 func _scout(march: Dictionary, site: Dictionary, now: int) -> void:
 	var id: String = march["to_site"]
 	if march["owner"] == HOME:
-		site["known"] = _sight(id)
-		var holder: Dictionary = _holder(id)
-		if not holder.is_empty():
-			holder["seen"] = 1
-		var report: Dictionary = {"kind": "scout", "site": id, "site_kind": site["kind"], "place": site["name"], "level": site["level"], "known": site["known"].duplicate(true)}
+		var also: Array = []
+		for near: String in [id] + _index.around([site["x"], site["y"]], _c["march"]["scout_sight_tiles"]):
+			var other: Dictionary = _s["sites"][near]
+			if (near == id and not also.is_empty()) or (near != id and not other["kind"] in ["rival", "deposit", "camp", "gate", "wreck"]):
+				continue
+			other["known"] = _sight(near)
+			var holder: Dictionary = _holder(near)
+			if not holder.is_empty():
+				holder["seen"] = 1
+			if near != id:
+				also.append(near)
+		var report: Dictionary = {"kind": "scout", "site": id, "site_kind": site["kind"], "place": site["name"], "level": site["level"], "known": site["known"].duplicate(true), "also": also}
 		_emit("scouted", {"site": id, "report": _file(report)})
 		if site["kind"] == "rival":
 			Rivals.warned(self, site, now)
@@ -2127,8 +2197,10 @@ func _pool(bonus_bp: int) -> int:
 	return full + (clampi(bonus_bp, rules["pool_full_bp"], rules["pool_half_until_bp"]) - int(rules["pool_full_bp"])) / 2
 
 
-## One stack for the resolver, with its owner's bonuses and level. Units grow by level as walls and towers do.
-func _unit_stack(id: String, count: int, attack_bp: int, hp_bp: int, level: int = 1) -> Dictionary:
+## One stack for the resolver, with its owner's bonuses, level and veteran rank. Units grow by level as walls and towers do.
+func _unit_stack(id: String, count: int, attack_bp: int, hp_bp: int, level: int = 1, rank_bp: int = FULL) -> Dictionary:
+	attack_bp = attack_bp * rank_bp / FULL
+	hp_bp = hp_bp * rank_bp / FULL
 	var unit: Dictionary = _units[_aliens.get(id, id)]
 	var growth: int = _c["base_defense"]["level_growth_bp"]
 	return {"id": id, "kind": "unit", "class": unit["class"], "count": count, "hp_x100": _grow(unit["hp_x100"], growth, level - 1) * hp_bp / FULL, "attack_x100": _grow(unit["attack_x100"], growth, level - 1) * attack_bp / FULL,
@@ -2186,7 +2258,7 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 		group["stacks"] = []
 		for unit: String in group["units"]:
 			var growth: int = FULL if other != "" else int(site.get("power_bp", FULL))
-			var stack: Dictionary = _unit_stack(unit, group["units"][unit], stand * growth / FULL, growth, _owner_level(group["owner"]) if group["owner"] != "" else 1)
+			var stack: Dictionary = _unit_stack(unit, group["units"][unit], stand * growth / FULL, growth, _owner_level(group["owner"]) if group["owner"] != "" else 1, Veterans.strength(self, group["owner"]))
 			group["stacks"].append(stack)
 			defenders.append(stack)
 	if is_base:
@@ -2197,6 +2269,9 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 
 	var strength_a: int = Fight.strength(attackers)
 	var strength_d: int = maxi(Fight.strength(defenders), 1)
+	var foe: String = _rival_at(id) if owner == HOME else ""
+	var worthy: bool = foe != "" and Veterans.worthy(self, strength_a, strength_d, _supply_of(march["army"]), _owner_level(foe))
+	var ranks: Dictionary = {"you": Veterans.rank(self, HOME), "them": Veterans.rank(self, other if owner == HOME and not is_base else id if owner == HOME else owner)}
 	var result: Dictionary = Fight.resolve(_c["fight"], attackers, defenders)
 
 	# Casualties
@@ -2251,6 +2326,8 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 			them["integrity"] = _integrity(them, now) - int(fight["breach"][result["breach"]]["integrity"])
 			them["integrity_at"] = now
 			overrun = int(them["integrity"]) <= 0
+			if id == HOME and _away():
+				_s["fell_away"] = int(_s.get("fell_away", 0)) + 1
 		if hit:
 			them["hits"].append({"at": now, "by": owner, "level": level, "revenge": 1 if revenge else 0})
 		them["hits"] = them["hits"].filter(func(old: Dictionary) -> bool: return now - int(old["at"]) < int(_c["fairness"]["hits_total_s"]))
@@ -2258,7 +2335,9 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 		if result["won"]:
 			var winner: Dictionary = _s if owner == HOME else _site(owner)
 			winner["raids_won"] = int(winner["raids_won"]) + 1
-	elif result["won"]:
+	elif owner == HOME:
+		_resent(other, HOME, now)
+	if not is_base and result["won"]:
 		match kind:
 			"nest", "monster":
 				var reward: Dictionary = _reward(site)
@@ -2291,7 +2370,7 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 				march["order"] = "hold"
 				march["phase"] = "busy"
 				march["starts"] = now
-				march["ends"] = now + int(_c["gates"]["hold_s"])
+				_hold_gate(march)
 				Field.tempt(self, march)
 				_emit("gate_taken", {"site": id, "by": owner, "name": site["name"]})
 			"wreck":
@@ -2352,7 +2431,7 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 		"commander": march["commander"], "sides": {"you": _side(ours, hurt if attacking else their_wounded), "them": _side(theirs, their_wounded if attacking else hurt)},
 		"strength": {"you": strength_a if attacking else strength_d, "them": strength_d if attacking else strength_a}, "towers": towers_home,
 		"breach": result["breach"], "base_damage_bp": result["base_damage_bp"], "loot": loot, "loot_waiting": _scooped, "speedup_s": speedup, "no_bed": no_bed, "scouted": int(march.get("scouted", 0)) == 1, "overrun": overrun, "revenge": revenge,
-		"why": _why(result["reasons"], attacking),
+		"why": _why(result["reasons"], attacking), "honors": Veterans.settle(self, result["won"]) if worthy else 0, "ranks": ranks,
 	}
 	if id == HOME:
 		report["integrity"] = 0 if overrun else _integrity(_s, now)
@@ -2456,6 +2535,24 @@ static func _fit(what: Dictionary, carry: int) -> Dictionary:
 	for id: String in what:
 		out[id] = int(what[id]) if id == "glass" or sum <= carry else int(what[id]) * carry / sum
 	return _clean(out)
+
+
+## A rival remembers who came for its base, camp, gatherers, wreck or convoy, not whom it went for itself.
+func _resent(who: String, by: String, now: int) -> void:
+	if who != "" and who != HOME and _site(who).has("grudges"):
+		_site(who)["grudges"][by] = {"at": now, "hits": int(_site(who)["grudges"][by]["hits"]) + 1 if _grudge(who, by) else 1}
+
+
+## Until when a rival counts the player as an enemy, or 0.
+func _enemy_until(id: String) -> int:
+	return int(_site(id)["grudges"][HOME]["at"]) + int(_c["modifiers"]["revenge_s"]) if _kind(id) == "rival" and _grudge(id, HOME) else 0
+
+
+## Which rival an attack on this one's troops or ground would make an enemy, for the screen that sends it: {} for nobody.
+func _makes_enemy(owner: String) -> Dictionary:
+	if _kind(owner) != "rival":
+		return {}
+	return {"id": owner, "name": _site(owner)["name"], "level": int(_site(owner)["level"]), "already": _enemy_until(owner) > 0, "sworn_after": maxi(int(_c["rivals"]["sworn_hits"]) - (int(_site(owner)["grudges"][HOME]["hits"]) if _grudge(owner, HOME) else 0), 0), "brings_supply": int(_c["rivals"]["sworn_supply"]), "until": int(_s["clock"]) + int(_c["modifiers"]["revenge_s"])}
 
 
 ## Whether `who` was hit by `by` in the last 72 hours.

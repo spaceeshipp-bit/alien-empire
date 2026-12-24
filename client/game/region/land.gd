@@ -7,6 +7,7 @@ const Lens := preload("res://game/region/lens.gd")
 const Plan := preload("res://game/region/land_plan.gd")
 const Form := preload("res://game/region/land_form.gd")
 const RoadNet := preload("res://game/region/road_net.gd")
+const Forts := preload("res://game/region/forts.gd")
 const Detail := preload("res://game/detail.gd")
 
 const DIR := "res://art/region/"
@@ -17,7 +18,7 @@ const ROADS_KEPT := 16  # blocks of roads kept after they left the screen
 const KEPT := 40  # chunks kept after they left the screen
 const FAR_CELLS := 8  # chunks this coarse are joined
 const AT_ONCE := 4  # chunks shaped at the same time
-const HAZE := Color(0.50, 0.465, 0.545)
+const HAZE := Color(0.395, 0.375, 0.375)
 
 ## What every shader here starts with.
 const COMMON := """
@@ -39,7 +40,7 @@ vec3 deep(vec3 color, vec3 at) {
 // Far land sinks into the haze, and banks of it drift everywhere.
 vec3 air(vec3 color, vec2 at, float near) {
 	float bank = texture(mist, at * 0.00017 + vec2(clock * 0.0020, clock * 0.0006)).r;
-	float far = 1.0 - smoothstep(0.19, 0.88, near);
+	float far = 1.0 - smoothstep(0.17, 0.66, near);
 	return mix(color, haze * (0.82 + 0.36 * bank), clamp(far * far + smoothstep(0.55, 0.95, bank) * (0.05 + 0.4 * far), 0.0, 1.0));
 }
 """
@@ -48,34 +49,41 @@ void vertex() {
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 """
-const GROUND := COMMON + """
-uniform sampler2D rock : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D cliff : source_color, repeat_enable, filter_linear_mipmap;
+## Each region's own shade of rock, with soft borders, and the colors of all that is made of it.
+const SHADES := """
 uniform vec3 regions[12];
 uniform vec3 tints[12];
 varying vec3 tint;
-void vertex() {
-	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// Each region's own shade of rock, and soft borders between them
+vec3 shade(vec2 at) {
 	vec4 all = vec4(0.0001);
 	for (int i = 0; i < 12; i++) {
-		float near = regions[i].z * pow(1500.0 / (1500.0 + distance(spot.xz, regions[i].xy)), 6.0) * 1000.0;
+		float near = regions[i].z * pow(1500.0 / (1500.0 + distance(at, regions[i].xy)), 6.0) * 1000.0;
 		all += vec4(tints[i], 1.0) * near;
 	}
-	tint = all.rgb / all.a;
+	return all.rgb / all.a;
+}
+vec3 grade(vec3 color, vec3 shaded) {
+	return mix(vec3(dot(color, vec3(0.3, 0.5, 0.2))), color, 0.52) * vec3(0.795, 0.780, 0.770) * shaded;
+}
+"""
+const GROUND := COMMON + SHADES + """
+uniform sampler2D rock : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D cliff : source_color, repeat_enable, filter_linear_mipmap;
+void vertex() {
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	tint = shade(spot.xz);
 }
 void fragment() {
 	// Color: light, worn (or how far down a wall), distance to the rim (or a wall's foot), top or wall
 	float patches = texture(mist, spot.xz * 0.00052 + vec2(0.3, 0.7)).r;
-	vec3 top = texture(rock, spot.xz / 1250.0).rgb * mix(0.72, 1.28, patches);
+	vec3 top = texture(rock, (spot.xz + spot.y * vec2(0.6, -0.8)) / 1250.0).rgb * mix(0.72, 1.28, patches);
 	vec3 dust = vec3(0.205, 0.160, 0.122) * (0.55 + 1.6 * dot(top, vec3(1.0)));
 	top = mix(top, dust, clamp(COLOR.g * 0.55 + smoothstep(0.55, 0.85, patches) * 0.35, 0.0, 1.0));
 	top *= 1.0 + 0.55 * (1.0 - smoothstep(0.0, 0.28, COLOR.b));
 	vec3 wall = texture(cliff, UV / 820.0 * vec2(1.0, -1.0)).rgb;
 	wall *= mix(1.45, 1.0, smoothstep(0.0, 0.22, COLOR.g)) * mix(0.5, 1.0, smoothstep(0.0, 0.5, COLOR.b));
 	vec3 color = mix(wall, top, step(0.5, COLOR.a)) * COLOR.r * 2.0;
-	color = mix(vec3(dot(color, vec3(0.3, 0.5, 0.2))), color, 0.75) * vec3(0.74, 0.72, 0.84) * tint;
-	ALBEDO = air(deep(color, spot), spot.xz, middle / -VERTEX.z);
+	ALBEDO = air(deep(grade(color, tint), spot), spot.xz, middle / -VERTEX.z);
 }
 """
 const ABYSS := COMMON + SEEN + """
@@ -84,19 +92,46 @@ uniform vec3 land;  // the middle of the round land, and its radius
 void fragment() {
 	vec3 floor_color = air(deep(vec3(0.0), spot), spot.xz, middle / -VERTEX.z);
 	float puffs = texture(mist, spot.xz * 0.00011 + vec2(clock * 0.0011, 0.0)).r * 0.6 + texture(mist, spot.zx * 0.00037 - vec2(clock * 0.0017, 0.0)).r * 0.4;
-	vec3 cloud = mix(vec3(0.11, 0.095, 0.16), haze * 1.02, smoothstep(0.30, 0.72, puffs));
+	vec3 cloud = mix(vec3(0.100, 0.095, 0.110), haze * 1.02, smoothstep(0.30, 0.72, puffs));
 	float out_there = smoothstep(land.z - 500.0, land.z + 500.0, distance(spot.xz, land.xy));
 	ALBEDO = mix(floor_color, mix(cloud, haze, 1.0 - smoothstep(0.2, 0.7, middle / -VERTEX.z)), out_there * 0.94);
 }
 """
-const ROAD := COMMON + """
-uniform sampler2D dirt : source_color, repeat_enable, filter_linear_mipmap;
-""" + SEEN + """
+## Worn tracks: the ground itself, ground to dust between uneven edges, with wheel ruts that come and go. All of it
+## hangs on the spot in the land and nothing on how far along the road it is, so nothing repeats.
+const ROAD := COMMON + SHADES + """
+uniform sampler2D rock : source_color, repeat_enable, filter_linear_mipmap;
+void vertex() {
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	tint = shade(spot.xz);
+}
+float rut(float across, float at, float wide) {
+	float off = (across - at) / wide;
+	return exp(-off * off);
+}
 void fragment() {
-	vec4 look = texture(dirt, UV);
+	// UV: how far from the middle, in land units, and how far the track has spread; COLOR.r: how much is left of it
+	float across = UV.x;
+	float slow = texture(mist, spot.xz * 0.0011 + vec2(0.61, 0.13)).r - 0.5;
+	float swing = texture(mist, spot.xz * 0.0031 + vec2(0.17, 0.42)).r - 0.5;
+	float rough = texture(mist, spot.xz * 0.0123).r - 0.5;
+	float gone = texture(mist, spot.zx * 0.0047 + vec2(0.80, 0.35)).r;
+	float half_wide = 21.0 * UV.y * (1.0 + 1.3 * slow);
+	float off = abs(across - swing * 16.0) + rough * 20.0 + swing * 12.0;
+	float body = 1.0 - smoothstep(half_wide * 0.45, half_wide * 1.35, off);
+	// Two wheels, then a second pair that took a line of its own; where the ground is hard they left nothing
+	float ruts = max(rut(across, -8.5 * UV.y + swing * 16.0, 2.3), rut(across, 8.0 * UV.y + swing * 16.0, 2.3)) * smoothstep(0.34, 0.52, gone);
+	ruts = max(ruts, max(rut(across, slow * 62.0 - 7.0, 1.9), rut(across, slow * 62.0 + 8.0, 1.9)) * smoothstep(0.62, 0.46, gone) * 0.8);
+	vec3 top = texture(rock, spot.xz / 1250.0).rgb;
+	float bright = dot(top, vec3(0.4, 0.4, 0.2));
+	vec3 worn = mix(top * 1.6, vec3(0.560, 0.482, 0.398), 0.72) * (1.06 + 0.55 * rough + 0.4 * swing);
+	worn *= 1.0 - 0.42 * ruts;
+	float patches = texture(mist, spot.xz * 0.00052 + vec2(0.3, 0.7)).r;
+	float hard = smoothstep(0.30, 0.52, patches);  // on bare rock little is left but the ruts
 	float near = middle / -VERTEX.z;
-	ALBEDO = air(look.rgb, spot.xz, near);
-	ALPHA = look.a * 0.85 * smoothstep(0.18, 0.34, near);
+	ALBEDO = air(grade(worn, tint), spot.xz, near);
+	ALPHA = clamp(max(body * mix(0.30, 0.80, hard), ruts * mix(0.30, 0.65, hard) * step(abs(across), 40.0)), 0.0, 1.0)
+		* mix(0.35, 1.0, smoothstep(0.004, 0.022, bright)) * COLOR.r * smoothstep(0.18, 0.34, near);
 }
 """
 ## Pictures taken from 45 degrees up, laid out on the ground so that they look upright again.
@@ -109,7 +144,8 @@ void vertex() {
 void fragment() {
 	vec4 look = texture(sheet, UV);
 	float near = middle / -VERTEX.z;
-	ALBEDO = air(look.rgb * vec3(0.72, 0.74, 0.86), spot.xz, near);
+	vec3 color = mix(vec3(dot(look.rgb, vec3(0.3, 0.5, 0.2))), look.rgb, 0.45) * vec3(0.80, 0.75, 0.71);
+	ALBEDO = air(color, spot.xz, near);
 	ALPHA = look.a * smoothstep(0.17, 0.3, near);
 }
 """
@@ -138,7 +174,11 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
 uniform sampler2D look : source_color, repeat_disable, filter_linear;
 uniform vec3 haze : source_color;
-void fragment() { ALBEDO = mix(texture(look, UV).rgb, haze, smoothstep(0.80, 0.93, UV.y)); }
+void fragment() {
+	vec3 sky = texture(look, UV).rgb;
+	sky = mix(vec3(dot(sky, vec3(0.3, 0.6, 0.1))), sky, 0.62);
+	ALBEDO = mix(sky, haze, smoothstep(0.80, 0.93, UV.y));
+}
 """
 ## A citadel stands where it really is, however far, and its foot is lost in the mist.
 const CITADEL := """
@@ -164,6 +204,7 @@ var horizon: Dictionary = {}  # the picture of each -> where it is on the screen
 ## Tells where open ground is needed: Callable(Rect2) -> PackedVector3Array of (x, y, room).
 var busy_in: Callable
 var roads: RoadNet
+var forts := Forts.new()
 var _form := Form.new()
 var _chunks: Dictionary = {}  # Vector2i -> {"mesh": MeshInstance3D, "cells", "rocks", "seen", "old"}
 var _blocks: Dictionary = {}  # four far chunks as one: Vector2i -> {"mesh", "parts": the meshes in it}
@@ -189,7 +230,7 @@ var _is_done: bool = false
 
 func _init() -> void:
 	_paint = _material(GROUND % "", {"rock": "ground.webp", "cliff": "cliff.webp"})
-	_road_paint = _material(ROAD % ", depth_draw_never", {"dirt": "road.webp"})
+	_road_paint = _material(ROAD % ", depth_draw_never", {"rock": "ground.webp"})
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(60000, 60000)
 	_abyss.mesh = plane
@@ -214,6 +255,8 @@ func _init() -> void:
 	_banks.material_override = _material(BANKS % ", depth_draw_never", {})
 	_banks.sorting_offset = 100.0
 	add_child(_banks)
+	forts.setup(COMMON, SHADES, _material)
+	add_child(forts)
 	for one: MeshInstance3D in [_abyss, _sky]:
 		one.extra_cull_margin = 16384.0
 	for one: MultiMeshInstance3D in [_rocks, _banks]:
@@ -252,6 +295,7 @@ static func _many(mesh: Mesh, kinds: bool) -> MultiMesh:
 ## colors: [middle of a region, its shade], at most 12.
 func set_land(new_plan: Plan, new_roads: RoadNet, busy: Callable, colors: Array) -> void:
 	plan = new_plan
+	forts.edge_near = plan.edge_near
 	roads = new_roads
 	busy_in = busy
 	var middles := PackedVector3Array()
@@ -265,8 +309,9 @@ func set_land(new_plan: Plan, new_roads: RoadNet, busy: Callable, colors: Array)
 	middles.resize(12)
 	tints.resize(12)
 	(_abyss.material_override as ShaderMaterial).set_shader_parameter("land", Vector3(plan.middle.x, plan.middle.y, plan.radius))
-	_paint.set_shader_parameter("regions", middles)
-	_paint.set_shader_parameter("tints", tints)
+	for one: ShaderMaterial in _materials:
+		one.set_shader_parameter("regions", middles)
+		one.set_shader_parameter("tints", tints)
 
 
 ## Something new stands here, or something is gone: the ground takes its shape again.
@@ -277,28 +322,44 @@ func reshape(at: Vector2, room: float) -> void:
 			_chunks[chunk]["old"] = true
 
 
-## The roads that start in a block of land, as one mesh.
-func _lay_roads(block: Vector2i, wide: float, loop: float) -> void:
+## The roads that start in a block of land, as one mesh. wide: more for the picture from orbit (world.gd).
+func _lay_roads(block: Vector2i, wide: float = 1.0) -> void:
 	var points := PackedVector3Array()
 	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
 	var order := PackedInt32Array()
-	for road: PackedVector2Array in roads.roads_of(block):
-		var gone: float = 0.0
+	for one: Array in roads.roads_of(block):
+		var whole: PackedVector2Array = one[0]
+		var road := PackedVector2Array([whole[0]])
+		# Points side by side would fold the strip over itself, and where it runs straight few will do
+		for i in range(1, whole.size()):
+			var off: float = whole[i].distance_to(road[-1])
+			if i == whole.size() - 1 or off > 36.0 and (off > 120.0 or absf((whole[i] - road[-1]).angle_to(whole[i + 1] - whole[i])) > 0.10):
+				road.append(whole[i])
 		for i in road.size():
 			var ahead: Vector2 = (road[mini(i + 1, road.size() - 1)] - road[maxi(i - 1, 0)]).normalized()
-			# Drivers wander: the track shifts, and spreads and narrows
-			var drift: float = sin(road[i].x * 0.011 + road[i].y * 0.017) + 0.6 * sin(road[i].x * 0.031 - road[i].y * 0.023)
-			var side: Vector2 = ahead.orthogonal() * wide / 2.0 * (1.0 + 0.14 * drift)
+			var spread: float = wide
+			var left: float = 1.0
+			for k in 2:
+				var off: float = road[i].distance_to(road[-1] if k == 1 else road[0])
+				match int(one[1 + k]):
+					RoadNet.End.GATE:
+						spread = maxf(spread, wide + 1.1 * smoothstep(240.0, 0.0, off))
+					RoadNet.End.MERGE:
+						left *= smoothstep(-40.0, 130.0, off)
+					RoadNet.End.LOST:
+						left *= smoothstep(60.0, 260.0, off)
 			if i > 0:
-				gone += road[i].distance_to(road[i - 1])
 				var k: int = points.size()
 				order.append_array([k - 2, k - 1, k, k - 1, k + 1, k])
-			for edge: float in [-1.0, 1.0]:
-				points.append(Vector3(road[i].x + side.x * edge, 3.0, road[i].y + side.y * edge))
-				uvs.append(Vector2(gone / loop, 0.5 + 0.5 * edge))
+			for edge: float in [-44.0, 44.0]:
+				var at: Vector2 = road[i] + ahead.orthogonal() * edge * spread
+				points.append(Vector3(at.x, 3.0, at.y))
+				uvs.append(Vector2(edge * spread, spread))
+				colors.append(Color(left, 0, 0))
 	var strip := MeshInstance3D.new()
 	if not order.is_empty():
-		strip.mesh = _mesh(points, uvs, PackedColorArray(), order)
+		strip.mesh = _mesh(points, uvs, colors, order)
 	strip.material_override = _road_paint
 	strip.sorting_offset = -100.0
 	add_child(strip)
@@ -385,7 +446,7 @@ func _see_roads(seen: Rect2) -> bool:
 				all = false
 				continue
 			made = true  # one a frame
-			_lay_roads(block, 92.0, 420.0)
+			_lay_roads(block)
 		_strips[block]["seen"] = _frame
 	var gone: Array = []
 	for block: Vector2i in _strips:

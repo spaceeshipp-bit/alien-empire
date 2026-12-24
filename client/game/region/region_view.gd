@@ -22,7 +22,7 @@ const S := preload("res://game/strings.gd")
 const Clock := preload("res://game/world/clock.gd")
 const EmpireRun := preload("res://game/empire_run.gd")
 
-const CLOSEST := 1.15
+const CLOSEST := 1.6
 const FARTHEST := 0.19
 const WHOLE := Vector2(0.28, 0.20)  # the whole world fades in between these zooms
 const START := 0.52
@@ -32,6 +32,7 @@ const SLIP := 14.0  # a finger that moved less than this, in pixels, meant to ta
 const TAP_REACH := 40.0
 const ROADSIDE: Array = ["home", "rival", "guild", "deposit", "gate", "citadel"]
 const CITADEL_WIDE := 2100.0
+const OFF_EDGE := 190.0  # a nest is drawn at least this far from a canyon's rim, in land units
 ## How torn, how high, how many craters, and the shade of the rock.
 const REGIONS: Dictionary = {
 	"pale_waste": [0.45, 0.35, 0.1, Color(1.16, 1.12, 1.08)], "maze": [1.0, 0.75, 0.0, Color(0.92, 0.94, 1.0)], "glasswood": [0.65, 0.6, 0.0, Color(0.90, 1.0, 1.04)],
@@ -54,6 +55,7 @@ var zoom: float = START:
 		return lens.zoom
 var _armies: Dictionary = {}  # march id -> its row for columns, paths and marks
 var _size := Vector2.ONE  # of the world, in land units
+var _aside: Dictionary = {}  # spot of a nest by the rules -> where it's drawn, off a canyon's edge
 var _fights: Dictionary = {}  # site id -> BattleShow
 var _fight_layer := Node2D.new()
 var _fingers: Dictionary = {}
@@ -78,6 +80,7 @@ func _init() -> void:
 	marks.places = places
 	war.places = places
 	places.citadels = land.citadels
+	places.forts = land.forts
 
 
 func _ready() -> void:
@@ -123,7 +126,7 @@ func _roadside(around: Rect2) -> Array:
 	var out: Array = []
 	for site: Dictionary in places.within(around):
 		if site["kind"] in ROADSIDE:
-			out.append([site["at"], site["id"]])
+			out.append([site["at"], site["id"], Places.walls(site)])
 	return out
 
 
@@ -131,9 +134,13 @@ func _roadside(around: Rect2) -> Array:
 func _busy(around: Rect2) -> PackedVector3Array:
 	var out: PackedVector3Array = land.roads.busy(around)
 	for site: Dictionary in places.within(around.grow(1700.0)):
-		if not around.grow(Places.room(site)).has_point(site["at"]):
-			continue
-		out.append(Vector3(site["at"].x, site["at"].y, Places.room(site)))
+		var room: float = Places.room(site)
+		if around.grow(room).has_point(site["at"]):
+			out.append(Vector3(site["at"].x, site["at"].y, room))
+		# Rock may cover a base's side, never all of it
+		var before: Vector2 = site["at"] + Vector2(0, room * 1.3)
+		if site["kind"] != "citadel" and around.grow(room * 0.6).has_point(before):
+			out.append(Vector3(before.x, before.y, room * 0.6))
 	return out
 
 
@@ -143,6 +150,8 @@ func show_sites(map: Dictionary) -> void:
 	for id: String in sites:
 		var site: Dictionary = sites[id]
 		var side: String = site_owner(id)
+		if site["kind"] == "nest":
+			_step_aside(land.plan.spot(Vector2(site["x"], site["y"])))
 		if site["kind"] in ["gate", "citadel"] and side == WorldArt.CHORUS:
 			side = ""
 		if int(site.get("respawns", 0)) > 0 and site["kind"] in ["nest", "monster"]:
@@ -161,6 +170,13 @@ func show_sites(map: Dictionary) -> void:
 		var holder: String = map["bridges"][i]["owner"]
 		if not holder.is_empty():
 			paths.bars.append(land.plan.bridges[i] + [owners.get(holder, WorldArt.RIVAL)])
+
+
+## The rules know nothing of how the canyons wander. A nest of theirs on a brink is drawn beside it, and so is whatever comes there.
+func _step_aside(spot: Vector2) -> void:
+	if _aside.has(spot):
+		return
+	_aside[spot] = land.plan.off_edge(spot, OFF_EDGE)
 
 
 ## rows: what the empire's thrones() returns, after show_sites().
@@ -184,8 +200,11 @@ func show_marches(marches: Array, now: int) -> void:
 				points.append(land.plan.spot(Vector2(float(p[0]), float(p[1])) / 1000.0))
 			if points.size() < 2:
 				points = [_spot(march["from"]), _spot(march["to"])]
-			var path: PackedVector2Array = land.plan.way(points)
-			row = {"id": id, "route": route, "path": path, "far": Columns.lengths(path), "gone": 0.0, "next": 1, "at": path[0]}
+			for end: int in [0, points.size() - 1]:
+				points[end] = _aside.get(points[end], points[end])
+			var inside: Array = [_walls_at(march, "from", points[0]), _walls_at(march, "to", points[-1])]
+			var path: PackedVector2Array = land.roads.between(points, inside[0], inside[1])
+			row = {"id": id, "route": route, "path": path, "far": Columns.lengths(path), "gone": 0.0, "next": 1, "at": path[0], "inside": inside}
 			_armies[id] = row
 		var whose: String = whose_march(march)
 		row["side"] = whose
@@ -206,6 +225,14 @@ func show_marches(marches: Array, now: int) -> void:
 	move(float(now))
 
 
+## How wide the base is that a march leaves or comes to, 0 if it's none.
+func _walls_at(march: Dictionary, end: String, spot: Vector2) -> float:
+	for site: Dictionary in places.within(Rect2(spot, Vector2.ZERO).grow(4.0)):
+		if String(march.get(end + "_site", site["id"])) in ["", site["id"]]:
+			return Places.walls(site)
+	return 0.0
+
+
 ## How long a column an army makes. One nobody has seen could be any size.
 func _vehicles(march: Dictionary) -> int:
 	if march["order"] == "scout":
@@ -222,7 +249,7 @@ static func _thousandths(tile: Array) -> Array:
 
 
 func _spot(tile: Array) -> Vector2:
-	return land.plan.spot(Vector2(float(tile[0]), float(tile[1])))
+	return spot_at(Vector2i(int(tile[0]), int(tile[1])))
 
 
 ## Puts every army where it is at this moment, in seconds with fractions, so they glide.
@@ -281,11 +308,12 @@ func _place_fights() -> void:
 # --- Where things are ----------------------------------------------------------------------
 
 func spot_at(tile: Vector2i) -> Vector2:
-	return land.plan.spot(Vector2(tile))
+	var spot: Vector2 = land.plan.spot(Vector2(tile))
+	return _aside.get(spot, spot)
 
 
 func spot_of(site_id: String) -> Vector2:
-	return land.plan.spot(Vector2(float(sites[site_id]["x"]), float(sites[site_id]["y"])))
+	return spot_at(Vector2i(int(sites[site_id]["x"]), int(sites[site_id]["y"])))
 
 
 ## Where an army is. move() keeps it.

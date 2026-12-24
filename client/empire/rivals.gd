@@ -199,7 +199,7 @@ static func helpers(e: RefCounted, march: Dictionary) -> Array:
 	var room: int = e._room_at(target)
 	for id: String in e._index.of_kind("guild"):
 		var site: Dictionary = e._s["sites"][id]
-		if id == target or not _march_of(e, id).is_empty():
+		if id == target or not _march_of(e, id).is_empty() or e.Wars.called(e, site, e._s["clock"]):
 			continue
 		var army: Dictionary = _army(e, site, 60)
 		if army.is_empty() or e._supply_of(army) > room:
@@ -379,16 +379,16 @@ static func _raids_today(e: RefCounted, now: int, on_base: bool) -> int:
 	return n
 
 
-## New players are left alone, on the map as well as at home, and nobody much stronger comes.
+## New players are left alone, on the map as well as at home, and nobody comes who is too far above them.
 static func _may_touch_player(e: RefCounted, site: Dictionary, now: int) -> bool:
-	return int(e._s["protected_until"]) <= now and not e._spared() and int(site["level"]) - e.nexus() < int(e._c["fairness"]["stronger_by_levels"])
+	return int(e._s["protected_until"]) <= now and not e._spared() and int(site["level"]) - e.nexus() <= int(e._c["fairness"]["raider_levels_above_most"])
 
 
 ## The rules every raid on the player follows, and the build prompt's daily limit on the computer's.
 static func _may_raid_player(e: RefCounted, site: Dictionary, id: String, now: int) -> bool:
 	if not _may_touch_player(e, site, now) or e._attack_blocked(id, site["level"], HOME) != "":
 		return false
-	if e._distance(e._spot(id), e._spot(HOME)) > int(e._c["rivals"]["raid_tiles"]) * 100:
+	if e._distance(e._spot(id), e._spot(HOME)) > int(e._c["rivals"]["raid_tiles"]) * 100 or e.Wars.fights(e, HOME):
 		return false
 	return e._attack_on_home().is_empty() and _raids_today(e, now, true) < int(e._c["fairness"]["ai_raids_per_day"])
 
@@ -441,7 +441,7 @@ static func _raid_plan(e: RefCounted, site: Dictionary) -> Array:
 	if not site.has("saw"):
 		return []
 	var rules: Dictionary = e._c["rivals"]
-	var needs: int = int(rules["reckless_odds_bp"]) if e._roll(FULL) < int(rules["reckless_bp"]) else int(rules["dare_odds_bp"])
+	var needs: int = int(rules["reckless_odds_bp"]) if e._roll(FULL) < int(rules["sworn_reckless_bp" if _sworn(e, site["owner"]) else "reckless_bp"]) else int(rules["dare_odds_bp"])
 	var saw: Dictionary = site["saw"].duplicate(true)
 	# It can't tell which units left, only how large the armies out are now and were then, and which will be home before it
 	# gets there.
@@ -451,14 +451,14 @@ static func _raid_plan(e: RefCounted, site: Dictionary) -> Array:
 	for unit: String in saw["army"]:
 		saw["army"][unit] = int(saw["army"][unit]) * maxi(left, 0) / there
 	saw["army"] = e._clean(saw["army"])
-	var plan: Array = [{"site": site, "army": _army(e, site, 100, _counters(e, site, saw["army"]))}]
+	var plan: Array = [{"site": site, "army": _army(e, site, 100, _counters(e, site, saw["army"]), _brings_bp(e, site["owner"]))}]
 	# Only while the player is around to break one of them on its way: a base left for the night faces one army at a time.
 	var around: bool = int(e._s["clock"]) - int(e._s["invasion"]["acted_at"]) < int(e._c["prowl"]["around_s"])
 	var ally: Dictionary = _ally(e, site) if around and e._roll(FULL) < int(rules["joint_bp"]) else {}
 	if not ally.is_empty():
 		plan.append({"site": ally, "army": {}})
 		for one: Dictionary in plan:  # together they bring more than one march could: against towers, a helped base and a warned player
-			one["army"] = _army(e, one["site"], 100, _counters(e, one["site"], saw["army"]), rules["joint_supply_bp"])
+			one["army"] = _army(e, one["site"], 100, _counters(e, one["site"], saw["army"]), maxi(rules["joint_supply_bp"], _brings_bp(e, one["site"]["owner"])))
 	for one: Dictionary in plan:  # the second meets whoever is left
 		var them: Array = e._seen_stacks(saw, e.nexus(), true, FULL)
 		if e._odds(e._attack_stacks(one["site"]["owner"], one["army"], "", e.nexus(), false), them) >= needs:
@@ -470,12 +470,24 @@ static func _raid_plan(e: RefCounted, site: Dictionary) -> Array:
 	return []
 
 
-## A rival of the same guild who is free to raid the player too, or {}.
+## The player attacked this one again and again: it brings more troops and misjudges its chances less often.
+static func _sworn(e: RefCounted, id: String) -> bool:
+	return e._enemy_until(id) > 0 and int(e._site(id)["grudges"][HOME]["hits"]) >= int(e._c["rivals"]["sworn_hits"])
+
+
+## How large an army it brings against the player, as a share of its supply limit: a sworn enemy calls up a few more. A base left for more than an hour faces a smaller one.
+static func _brings_bp(e: RefCounted, id: String) -> int:
+	var bp: int = FULL + int(e._c["rivals"]["sworn_supply"]) * FULL / e.supply_limit(e._site(id)["level"]) if _sworn(e, id) else FULL
+	return bp * int(e._c["fairness"]["away_army_bp"]) / FULL if e._away() else bp
+
+
+## A rival of the same guild who is free to raid the player too, or {}. Only for an enemy does one above the player join in.
 static func _ally(e: RefCounted, site: Dictionary) -> Dictionary:
 	var guild: String = site.get("guild", "")
+	var angry: bool = _sworn(e, site["owner"])
 	var able: Array = e._index.around(e._spot(HOME), e._c["rivals"]["raid_tiles"]).filter(func(id: String) -> bool:
 		var other: Dictionary = e._s["sites"][id]
-		return other["kind"] == "rival" and id != site["owner"] and other.get("guild", "") == guild and _march_of(e, id).is_empty() \
+		return other["kind"] == "rival" and id != site["owner"] and (angry or int(other["level"]) <= e.nexus()) and other.get("guild", "") == guild and _march_of(e, id).is_empty() \
 			and _may_raid_player(e, other, id, e._s["clock"]))
 	return e._s["sites"][_pick(e, able)] if not able.is_empty() else {}
 

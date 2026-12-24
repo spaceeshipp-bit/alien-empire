@@ -9,7 +9,7 @@ const DEEP := 760.0  # from the plateau down to the haze
 const PIECE := Plan.PIECE
 ## High ground: [which outline, height, height of the step below]
 const STEPS: Array = [["mesa", 88.0, 0.0], ["crown", 200.0, 88.0], ["peak", 320.0, 200.0]]
-const EVEN := 0.045  # ground whose light differs less than this from its corners' becomes one big tile
+const EVEN := 0.058  # ground whose light differs less than this from its corners' becomes one big tile
 const SUN := Vector2(-0.8, 0.6)  # on walls: from the left, a little from the front
 const BACK := 6  # rows of cells known behind a chunk, for shadows that fall into it
 
@@ -20,14 +20,16 @@ var _hill := FastNoiseLite.new()
 var _swell := FastNoiseLite.new()
 var _knob := FastNoiseLite.new()
 var _lift := FastNoiseLite.new()
+var _crag := FastNoiseLite.new()  # bays and spurs in the high ground's sides
 
 
 func _init() -> void:
-	for one: Array in [[_wide, 900.0, 3], [_hill, 1050.0, 5], [_swell, 420.0, 8], [_knob, 470.0, 21], [_lift, 2400.0, 34]]:
+	for one: Array in [[_wide, 900.0, 3], [_hill, 1050.0, 5], [_swell, 420.0, 8], [_knob, 470.0, 21], [_lift, 2400.0, 34], [_crag, 230.0, 55]]:
 		one[0].noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 		one[0].frequency = 1.0 / one[1]
 		one[0].fractal_octaves = 2
 		one[0].seed = one[2]
+	_crag.fractal_octaves = 3
 	for one: Array in [[_block, 150.0, 11], [_chip, 62.0, 12]]:
 		one[0].noise_type = FastNoiseLite.TYPE_CELLULAR
 		one[0].cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
@@ -150,12 +152,14 @@ func fields(at: Vector2i, cells: int, near: Dictionary) -> Dictionary:
 			var hill: float = _hill.get_noise_2dv(p)
 			# Broad mesas, and here and there a lone butte
 			var tall: float = maxf((hill - 0.40 + 0.26 * high) * 640.0, (_knob.get_noise_2dv(p) - 0.74 + 0.16 * high) * 520.0) + blocks * 0.9
+			var crag: float = _crag.get_noise_2dv(p)
+			tall += minf(crag, 0.35) * 120.0
 			tall = minf(minf(tall, inside - 60.0), room - 60.0 + blocks * 0.9)
 			tall = minf(tall, ((p - view) * Vector2(0.55, 1.0)).length() - 520.0 + blocks)
 			rim[i] = inside
 			mesa[i] = tall
 			# The upper steps sit off the middle, so that one side drops sheer and another has a wide shelf
-			crown[i] = minf(tall - 12.0, tall - 105.0 + 190.0 * soft)
+			crown[i] = minf(tall - 12.0, tall - 105.0 + 190.0 * soft - 70.0 * crag)
 			peak[i] = minf(crown[i] - 16.0, crown[i] - 205.0 + 150.0 * high - 170.0 * soft)
 			ledge[i] = inside + 46.0 + 80.0 * _swell.get_noise_2dv(p + Vector2(5000, 0))
 			worn[i] = 1.0 - smoothstep(-20.0, 90.0, room)
@@ -234,7 +238,7 @@ func _layer(out: Dictionary, shared: Dictionary, inside: PackedFloat32Array, lig
 					var p: Vector2 = from + (Vector2(x, y) + (steps[k] as Vector2).lerp(steps[(k + 1) % 4], share)) * step
 					var fall: Vector2 = -(_slope(inside, a, across).lerp(_slope(inside, b, across), share)).normalized()
 					ring.append(points.size())
-					points.append(Vector3(p.x, top, p.y))
+					points.append(Vector3(p.x, top - _broken(p, top), p.y))
 					colors.append(Color(lerpf(light[a], light[b], share) * 0.5, lerpf(worn[a], worn[b], share), 0.0, 1.0))
 					uvs.append(p)
 					cuts.append([p, fall, inside[a] > 0.0])
@@ -244,6 +248,11 @@ func _layer(out: Dictionary, shared: Dictionary, inside: PackedFloat32Array, lig
 				var first: int = 0 if cuts[0][2] else 1
 				for k in range(first, first + cuts.size(), 2):
 					_wall(out, shared, cuts[k % cuts.size()], cuts[(k + 1) % cuts.size()], top, drop)
+
+
+## How much of an edge has broken off there. Only high ground crumbles; the plateau's rim is where it is.
+func _broken(at: Vector2, top: float) -> float:
+	return 3.0 + 19.0 * absf(_chip.get_noise_2dv(at * 1.3)) if top > 0.0 else 0.0
 
 
 ## Whether a square of cells is all open ground whose light and dust can be read from its corners.
@@ -282,8 +291,10 @@ func _wall(out: Dictionary, shared: Dictionary, a: Array, b: Array, top: float, 
 	var uvs: PackedVector2Array = out["uvs"]
 	var order: PackedInt32Array = out["order"]
 	var lit: float = 0.44 + 0.72 * maxf(0.0, facing.dot(SUN))
+	var turned: float = 0.45 * signf(run.x * run.y)  # so the rock isn't stretched along slanting walls
 	var frontal: bool = absf(facing.y) > absf(facing.x)
-	var rows: int = 4 if drop > 300.0 else 2
+	var far: bool = int(shared["cells"]) < 16
+	var rows: int = (3 if far else 4) if drop > 300.0 else 3 if top > 0.0 and int(shared["cells"]) >= 32 else 2
 	var base: int = points.size()
 	for one: Array in [a, b]:
 		var p: Vector2 = one[0]
@@ -295,12 +306,18 @@ func _wall(out: Dictionary, shared: Dictionary, a: Array, b: Array, top: float, 
 					deep = minf(deep, lerpf(70.0, drop, smoothstep(30.0, 165.0, absf(off.dot(bridge[1])))))
 		var bump: float = _chip.get_noise_2dv(p * 1.7)
 		for row in rows:
-			var share: float = [0.0, 0.2, 0.55, 1.0][row] if rows == 4 else float(row)
-			var lean: float = ([0.0, 16.0 + 14.0 * bump, 58.0 + 26.0 * bump, 125.0][row] if rows == 4 else 9.0 * row) * minf(1.0, deep / 400.0 if rows == 4 else 1.0)
+			var share: float = [0.0, 0.2, 0.55, 1.0][row] if rows == 4 else row / (rows - 1.0)
+			var lean: float = [0.0, 16.0 + 14.0 * bump, 58.0 + 26.0 * bump, 125.0][row] * minf(1.0, deep / 400.0) if rows == 4 else 9.0 * row
+			if rows == 3 and drop > 300.0:  # the same, plainer, for far land
+				share = [0.0, 0.32, 1.0][row]
+				lean = [0.0, 30.0 + 18.0 * bump, 125.0][row] * minf(1.0, deep / 400.0)
+			elif rows == 3:  # high ground stands on its own rubble: steep above, spilling out below
+				share = [0.0, 0.52 + 0.16 * bump, 1.0][row]
+				lean = [0.0, 8.0 + 10.0 * bump, 34.0 + 26.0 * _crag.get_noise_2dv(p * 1.9)][row]
 			var foot: Vector2 = p + (one[1] as Vector2) * lean
-			points.append(Vector3(foot.x, top - deep * share, foot.y))
-			colors.append(Color(lit * 0.5, clampf(deep * share / 90.0, 0.0, 1.0), (1.0 - share) if rows == 2 else 1.0, 0.0))
-			uvs.append(Vector2(foot.x + foot.y * 0.3 if frontal else foot.y - foot.x * 0.3, top - deep * share))
+			points.append(Vector3(foot.x, top - deep * share - (_broken(p, top) if row == 0 else 0.0), foot.y))
+			colors.append(Color(lit * 0.5, clampf(deep * share / 90.0, 0.0, 1.0), 1.0 if drop > 300.0 else 1.0 - share, 0.0))
+			uvs.append(Vector2(foot.x + foot.y * turned if frontal else foot.y + foot.x * turned, top - deep * share))
 	for row in rows - 1:
 		var k: int = base + row
 		order.append_array([k, k + rows, k + 1, k + 1, k + rows, k + rows + 1])
@@ -319,3 +336,11 @@ func _scatter(out: Dictionary, shared: Dictionary, at: Vector2i, rim: PackedFloa
 		var i: int = (BACK + int(spot.y * int(shared["cells"]))) * int(shared["across"]) + BACK + int(spot.x * int(shared["cells"]))
 		if rim[i] > size * 0.55 and mesa[i] < -size * 0.3 and worn[i] <= 0.0:
 			(out["rocks"] as Array).append([(Vector2(at) + spot) * PIECE, kind, size])
+	# What broke off the high ground lies at its foot
+	if int(shared["cells"]) < 32:
+		return
+	for k in 120:
+		var spot := Vector2(luck.randf(), luck.randf())
+		var i: int = (BACK + int(spot.y * int(shared["cells"]))) * int(shared["across"]) + BACK + int(spot.x * int(shared["cells"]))
+		if mesa[i] > -58.0 and mesa[i] < -14.0 and rim[i] > 60.0 and worn[i] <= 0.0:
+			(out["rocks"] as Array).append([(Vector2(at) + spot) * PIECE, luck.randi() % 2, luck.randf_range(55, 130)])

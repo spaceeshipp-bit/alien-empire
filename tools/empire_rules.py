@@ -53,6 +53,17 @@ def check_empire(part: dict[str, Any], raids: dict[str, Any], towers: set[str], 
     if sorted(armed) != sorted(u["id"] for u in part["units"]) or not {w["id"] for w in part["lab"]["weapons"]} <= set(nodes):
         errors.append("empire: every unit needs exactly one weapons node")
 
+    steps = part["lab"]["bp_by_level"]
+    if len(steps) != part["lab"]["levels"] or steps != sorted(steps, reverse=True) or sum(steps) > 1000:
+        errors.append("empire: lab.bp_by_level needs one entry a level, never rising, 10% in all at most")
+    veterans, honors = part["veterans"], part["honors"]
+    if 10000 + veterans["ranks"] * veterans["bp_per_rank"] > part["fairness"]["marathon_strength_bp"]:
+        errors.append("empire: veteran ranks add more than fairness.marathon_strength_bp allows")
+    if veterans["season_keeps_bp"] > 10000:
+        errors.append("empire: a season can't leave more rank than there was")
+    if len(honors["day_pays_bp"]) != len(honors["day_steps"]) + 1 or honors["day_steps"] != sorted(set(honors["day_steps"])) or honors["day_pays_bp"] != sorted(honors["day_pays_bp"], reverse=True):
+        errors.append("empire: honors.day_pays_bp needs one more entry than day_steps, and must never rise")
+
     start = part["start"]
     for building in sorted(set(start["buildings"])):
         if building not in buildings:

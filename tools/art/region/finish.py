@@ -12,7 +12,7 @@ from PIL import Image, ImageFilter
 
 OUT = Path(__file__).resolve().parents[3] / "client/art/region"
 # About one and a half times as wide as each is ever drawn on a 720 px screen
-PLACES = {"home": 768, "rival": 576, "guild": 576, "mine": 416, "nest": 352, "camp": 304, "gate": 416, "rival_b": 576, "rift": 416, "stray": 240, "wreck_hull": 480, "wreck_core": 448}
+PLACES = {"camp": 304, "stray": 240}
 GAP = 16  # between pictures on the sheet, so that small versions of it don't run together
 
 
@@ -25,20 +25,6 @@ def noise(size: int, cells: int, octaves: int, rng) -> np.ndarray:
         big = np.asarray(Image.fromarray(np.tile(grid, (3, 3)).astype(np.float32)).resize((size * 3, size * 3), Image.BICUBIC))
         total += big[size : 2 * size, size : 2 * size] * 0.5**o
     return (total - total.min()) / (total.max() - total.min())
-
-
-def road(rng) -> Image.Image:
-    """A dusty track, running left to right, that fades out at its sides."""
-    wide, tall = 1024, 256
-    n = noise(1024, 8, 8, rng)
-    fine = noise(1024, 96, 3, rng)[:tall]
-    a, b = n[:tall], n[400 : 400 + tall]
-    y = np.abs(np.linspace(-1, 1, tall))[:, None] + (a - 0.5) * 0.55
-    alpha = np.clip((0.92 - y) / 0.55, 0, 1) ** 1.2 * (0.55 + 0.45 * b)
-    ruts = sum(np.exp(-(((np.linspace(-1, 1, tall)[:, None] - at + (n[300 : 300 + tall] - 0.5) * 0.06) / 0.045) ** 2)) for at in (-0.36, -0.13, 0.13, 0.36))
-    light = 0.62 + 0.42 * b + 0.42 * fine - 0.40 * ruts * (0.35 + 0.65 * a)
-    rgb = np.array([146, 120, 96])[None, None] * light[..., None]
-    return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha * 235]).astype(np.uint8))
 
 
 def repeats(picture: Image.Image, size: int, keep: float) -> Image.Image:
@@ -84,8 +70,8 @@ def from_orbit(shot: Image.Image, rng) -> Image.Image:
 
 
 def sheet(pictures: dict[str, Image.Image]) -> None:
-    """All places in one picture, so any number of them is one draw call, and where each is on it."""
-    side = 2048
+    """The places that are pictures, in one, so any number of them is one draw call, and where each is on it."""
+    side = 576
     tops = np.zeros(side, int)  # how far down each column is taken
     spots = {}
     for name in sorted(pictures, key=lambda n: -pictures[n].height):
@@ -101,14 +87,7 @@ def sheet(pictures: dict[str, Image.Image]) -> None:
     (OUT / "places.json").write_text(json.dumps(spots, indent=1) + "\n", encoding="utf-8")
 
 
-def main(places: Path, vehicles: Path, world: Path) -> None:
-    rng = np.random.default_rng(8)
-    (OUT / "places").mkdir(parents=True, exist_ok=True)
-    for name in ("ground", "cliff"):
-        repeats(Image.open(places / f"{name}.png"), 1024, 0.85).save(OUT / f"{name}.webp", quality=92, method=6)
-    for name in ("war", "ward"):
-        Image.open(places / f"{name}.png").convert("RGBA").resize((576, 768), Image.LANCZOS).save(OUT / "places" / f"{name}.webp", quality=92, method=6)
-    Image.open(places / "rocks.png").convert("RGBA").save(OUT / "rocks.webp", quality=92, method=6)
+def cut_out(places: Path) -> dict[str, Image.Image]:
     pictures = {}
     for name, size in PLACES.items():
         picture = Image.open(places / f"{name}.png").convert("RGBA")
@@ -128,12 +107,22 @@ def main(places: Path, vehicles: Path, world: Path) -> None:
         rgb = rgba[..., :3] * 0.92
         picture = Image.fromarray(np.dstack([rgb, alpha * 255]).clip(0, 255).astype(np.uint8))
         pictures[name] = picture.crop(picture.getbbox()).resize((size, round(size * picture.crop(picture.getbbox()).height / picture.crop(picture.getbbox()).width)), Image.LANCZOS)
-    sheet(pictures)
+    return pictures
+
+
+def main(places: Path, vehicles: Path, world: Path) -> None:
+    rng = np.random.default_rng(8)
+    (OUT / "places").mkdir(parents=True, exist_ok=True)
+    for name in ("ground", "cliff"):
+        repeats(Image.open(places / f"{name}.png"), 1024, 0.85).save(OUT / f"{name}.webp", quality=92, method=6)
+    for name in ("war", "ward"):
+        Image.open(places / f"{name}.png").convert("RGBA").resize((576, 768), Image.LANCZOS).save(OUT / "places" / f"{name}.webp", quality=92, method=6)
+    Image.open(places / "rocks.png").convert("RGBA").save(OUT / "rocks.webp", quality=92, method=6)
+    sheet(cut_out(places))
     Image.open(places / "sky.png").convert("RGB").resize((1536, 658), Image.LANCZOS).save(OUT / "sky.webp", quality=90, method=6)
     cars = np.asarray(Image.open(vehicles).convert("RGBA"), float)
     cars[:288, :, :3] *= 0.72  # battle-worn, not showroom
     Image.fromarray(cars.astype(np.uint8)).save(OUT / "vehicles.webp", quality=92, method=6)
-    road(rng).save(OUT / "road.webp", quality=92, method=6)
     Image.fromarray((noise(256, 3, 6, rng) * 255).astype(np.uint8)).save(OUT / "mist.webp", quality=92, method=6)
     beast = np.asarray(Image.open(places / "swarm.png").convert("RGB"), float)  # it came on white
     clear = np.clip((beast.min(axis=2) - 150) / 90, 0, 1)
