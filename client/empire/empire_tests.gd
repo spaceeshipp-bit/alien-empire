@@ -94,6 +94,7 @@ static func _quiet(e: RefCounted) -> void:
 	e._s["next_spawn"] = NOW + 1000 * DAY
 	e._c["fairness"]["away_loss_max_h"] = 1000000  # a night is tested by itself
 	e._c["fairness"]["falls_away_most"] = 1000000
+	e._c["fairness"]["fell_rest_s"] = 0
 	e._index.rebuild(e._s)
 
 
@@ -629,7 +630,7 @@ static func _raids(expect: Callable) -> void:
 	expect.call(e._spared(), false, "until they do something")
 	var young: int = e.status()["raiders_bp"]
 	e._s["clock"] = NOW + 30 * DAY
-	expect.call([young, e.status()["raiders_bp"]], [8000, 10000], "raiders bring more as the weeks pass")
+	expect.call([young, e.status()["raiders_bp"]], [8400, 10000], "raiders bring more as the weeks pass")
 	e._s["clock"] = NOW
 
 	# The same army fights better for a warned defender.
@@ -823,8 +824,18 @@ static func _joint_raids(expect: Callable) -> void:
 	var pair: Array = e.marches().filter(func(march: Dictionary) -> bool: return march["with"] != "")
 	expect.call([pair.size(), pair[0]["with"], pair[1]["with"]], [2, pair[1]["id"], pair[0]["id"]], "they name each other")
 	expect.call(int(pair[1]["arrives"]) - int(pair[0]["arrives"]), e._c["rivals"]["joint_gap_s"], "and land one after the other")
+	e._c["fairness"]["fell_rest_s"] = 6 * HOUR
 	e.advance(int(pair[1]["arrives"]))
-	expect.call(e.reports().filter(func(row: Dictionary) -> bool: return row["kind"] == "battle").size(), 2, "two fights, two reports")
+	expect.call([e.reports().filter(func(row: Dictionary) -> bool: return row["kind"] == "battle").size(), e._march(pair[1]["id"])["phase"]], [1, "back"], "the first broke in, so its partner turns back")
+	expect.call([e.status()["repairs_until"], e.Rivals._may_raid_player(e, e._site(id), id, e.clock())], [int(pair[0]["arrives"]) + 6 * HOUR, false], "and nobody new comes for six hours")
+	e._s["fell_at"] = 0
+	e._s["fell_away"] = 0
+	e._s["integrity"] = 100
+	e._s["units"]["bulwark_mech"]["home"] = 200
+	var before: int = e._s["reports"].size()
+	e.Rivals._raid(e, [{"site": e._site(id), "army": {"trooper_squad": 1}}, {"site": e._site(ally), "army": {"trooper_squad": 1}}])
+	e.advance(int(e.marches().filter(func(march: Dictionary) -> bool: return march["with"] != "" and march["phase"] == "out")[-1]["arrives"]))
+	expect.call(e._s["reports"].size() - before, 2, "after a first that failed, the second fights too")
 
 
 ## A wreck opens in two places after a notice, pays more the longer it's held, and closes.
@@ -1119,9 +1130,9 @@ static func _wars(expect: Callable) -> void:
 		line = mine
 		windows += 1
 		var events: Array = e.advance(opens + day * DAY + 60)
-		e._index.marches_to("war_voice").map(func(march: Dictionary) -> void: march["army"] = {"trooper_squad": 1})
+		e._index.marches_to("war_voice").map(func(march: Dictionary) -> void: march["sent"] = 1)
 		expect.call(e.status()["war_truce"], false, "one squad in the line is no truce")
-		mine["army"] = {"trooper_squad": 400}
+		mine["sent"] = 400
 		expect.call([e.status()["war_truce"], e.Rivals._may_raid_player(e, _site(e, "rival"), _site(e, "rival")["id"], e.clock())], [true, false], "nobody raids a base whose troops are in the line")
 		events += e.advance(opens + day * DAY + 3 * HOUR)
 		taken += events.filter(func(event: Dictionary) -> bool: return event["kind"] == "throne_taken")
@@ -1470,8 +1481,10 @@ static func _enemies(expect: Callable) -> void:
 	e._resent(id, "home", NOW)
 	e._resent(id, "home", NOW)
 	expect.call([_world_row(e, id)["sworn"], e.Rivals._brings_bp(e, id) > 10000, e.preview("attack", id, {"trooper_squad": 1})["makes_enemy"]["sworn_after"]], [true, true, 0], "sworn after three")
+	expect.call([e._makes_enemy(id)["brings_supply"], e.Rivals.sworn_supply(e, id, 90)], [17, 24], "and more with every attack, up to a limit")
+	var brings: int = e.Rivals._brings_bp(e, id)
 	e._s["clock"] = NOW + 2 * HOUR
-	expect.call(e.Rivals._brings_bp(e, id) < 10000, true, "but fewer against a base left alone")
+	expect.call(e.Rivals._brings_bp(e, id) < brings, true, "but fewer against a base left alone")
 	e._s["clock"] = NOW + 3 * DAY
 	e._s["invasion"]["acted_at"] = NOW + 3 * DAY
 	expect.call([_world_row(e, id)["sworn"], e.Rivals._brings_bp(e, id)], [false, 10000], "and it forgets")

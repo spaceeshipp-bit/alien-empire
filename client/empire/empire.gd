@@ -55,7 +55,7 @@ const WHYS: Array[String] = ["more_strength", "less_strength",  # {0} percent
 	"unit_beat"]  # your {0} beat their {1}
 ## State fields that hold a moment, for a phone whose clock went back.
 const TIMES: Array[String] = ["clock", "started", "at", "ends", "starts", "departs", "arrives", "res_at", "integrity_at", "next_act",
-	"next_level", "next_mood", "respawns", "respawns_at", "next_glass", "protected_until", "rested_until", "ready_at", "plays_until", "yield_at", "day_start", "stale_at", "next_spawn", "next_at", "called_at", "calls_from", "acted_at", "to_arrives", "opens_at", "closes_at", "leaves_at", "since", "first_at"]
+	"next_level", "next_mood", "respawns", "respawns_at", "next_glass", "protected_until", "rested_until", "ready_at", "plays_until", "yield_at", "day_start", "stale_at", "next_spawn", "next_at", "called_at", "calls_from", "acted_at", "to_arrives", "opens_at", "closes_at", "leaves_at", "since", "first_at", "fell_at"]
 
 var _members: Dictionary = {}  # guild -> its colonies (guilds.gd), never saved
 var _c: Dictionary = {}  # data.empire
@@ -643,7 +643,7 @@ func status() -> Dictionary:
 	for building: Dictionary in _s["buildings"]:
 		busy += 1 if int(building["ends"]) > 0 else 0
 	return {"nexus": nexus(), "integrity": _integrity(_s, now), "protected_until": _s["protected_until"] if int(_s["protected_until"]) > now else 0,
-		"builders": _c["builders"], "builders_busy": busy, "slots": _c["slots"], "army_supply": _army_supply(), "army_limit": _army_limit(), "war_truce": Wars.truce(self), "raiders_bp": _raiders_bp(), "raiders_grow_until": int(_s["started"]) + int(_c["fairness"]["raiders_grow_s"]), "towers": _towers_of(nexus(), _c["base_defense"]["order"])}
+		"builders": _c["builders"], "builders_busy": busy, "slots": _c["slots"], "army_supply": _army_supply(), "army_limit": _army_limit(), "war_truce": Wars.truce(self), "repairs_until": _repairs_until(), "raiders_bp": _raiders_bp(), "raiders_grow_until": int(_s["started"]) + int(_c["fairness"]["raiders_grow_s"]), "towers": _towers_of(nexus(), _c["base_defense"]["order"])}
 
 
 ## The map, or only the sites in area = [x, y, width, height] in tiles, for a screen that shows a part of it. "canyons" (circles) divide
@@ -1690,6 +1690,12 @@ func _raiders_bp() -> int:
 	return int(fair["raiders_from_bp"]) + (FULL - int(fair["raiders_from_bp"])) * (age / HOUR) / (int(fair["raiders_grow_s"]) / HOUR)
 
 
+## Until when nobody comes for the base because it has just fallen, or 0.
+func _repairs_until() -> int:
+	var until: int = int(_s.get("fell_at", 0)) + int(_c["fairness"]["fell_rest_s"])
+	return until if int(_s.get("fell_at", 0)) > 0 and until > int(_s["clock"]) else 0
+
+
 func _away() -> bool:
 	return int(_s["clock"]) - int(_s["invasion"]["acted_at"]) > HOUR
 
@@ -1809,7 +1815,7 @@ func _depart(owner: String, order: String, to: Array, to_site: String, army: Dic
 	if way.is_empty():
 		way = Roads.way(self, from, to, [])
 	var march: Dictionary = {"id": _new_id("m"), "owner": owner, "order": order, "from": from, "to": to, "path": way["path"], "from_site": owner, "to_site": to_site,
-		"departs": now, "arrives": now + _travel_s(owner, order, from, to, army, way["length"]), "ends": 0, "starts": 0, "army": army, "wounded": {}, "load": {}, "commander": commander, "phase": "out"}
+		"departs": now, "arrives": now + _travel_s(owner, order, from, to, army, way["length"]), "ends": 0, "starts": 0, "army": army, "wounded": {}, "load": {}, "commander": commander, "phase": "out", "sent": _supply_of(army)}
 	march.merge(more, true)
 	if owner == HOME and order == "attack":
 		var known: Dictionary = _site(to_site)["known"]
@@ -1959,7 +1965,7 @@ func _step_march(march: Dictionary, now: int) -> void:
 			Field.fight(self, march, now)
 			_go_home(march)
 		"attack":
-			if _hostile(march) and _spared():
+			if _hostile(march) and (_spared() or int(march.get("spent", 0)) == 1 or (id == HOME and _repairs_until() > 0)):
 				_go_home(march)
 			elif _attack_blocked(march["owner"], _owner_level(march["owner"]), id) == "":
 				_battle(march, site, now)
@@ -2336,6 +2342,9 @@ func _battle(march: Dictionary, site: Dictionary, now: int) -> void:
 			overrun = int(them["integrity"]) <= 0
 			if id == HOME:
 				_s["fell_away"] = int(_s.get("fell_away", 0)) + 1
+				_s["fell_at"] = now
+				if not _march(march.get("with", "")).is_empty():  # its partner turns back: there is nothing left to take
+					_march(march["with"])["spent"] = 1
 		if hit:
 			them["hits"].append({"at": now, "by": owner, "level": level, "revenge": 1 if revenge else 0})
 		them["hits"] = them["hits"].filter(func(old: Dictionary) -> bool: return now - int(old["at"]) < int(_c["fairness"]["hits_total_s"]))
@@ -2560,7 +2569,7 @@ func _enemy_until(id: String) -> int:
 func _makes_enemy(owner: String) -> Dictionary:
 	if _kind(owner) != "rival":
 		return {}
-	return {"id": owner, "name": _site(owner)["name"], "level": int(_site(owner)["level"]), "already": _enemy_until(owner) > 0, "sworn_after": maxi(int(_c["rivals"]["sworn_hits"]) - (int(_site(owner)["grudges"][HOME]["hits"]) if _grudge(owner, HOME) else 0), 0), "brings_supply": int(_c["rivals"]["sworn_supply"]), "until": int(_s["clock"]) + int(_c["modifiers"]["revenge_s"])}
+	return {"id": owner, "name": _site(owner)["name"], "level": int(_site(owner)["level"]), "already": _enemy_until(owner) > 0, "sworn_after": maxi(int(_c["rivals"]["sworn_hits"]) - (int(_site(owner)["grudges"][HOME]["hits"]) if _grudge(owner, HOME) else 0), 0), "brings_supply": Rivals.sworn_supply(self, owner, 1), "until": int(_s["clock"]) + int(_c["modifiers"]["revenge_s"])}
 
 
 ## Whether `who` was hit by `by` in the last 72 hours.

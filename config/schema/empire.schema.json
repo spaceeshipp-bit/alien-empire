@@ -823,6 +823,7 @@
         "integrity_per_hour",
         "away_loss_max_h",
         "falls_away_most",
+        "fell_rest_s",
         "raiders_from_bp",
         "raiders_grow_s",
         "away_army_bp",
@@ -898,6 +899,11 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
+        },
+        "fell_rest_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31536000
         },
         "raiders_from_bp": {
           "$ref": "common.schema.json#/$defs/bp"
@@ -2691,6 +2697,7 @@
         "wildcard_switch_s",
         "sworn_hits",
         "sworn_supply",
+        "sworn_supply_most",
         "sworn_reckless_bp",
         "reckless_bp",
         "reckless_odds_bp",
@@ -2804,6 +2811,11 @@
           "maximum": 1000000
         },
         "sworn_supply": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "sworn_supply_most": {
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000

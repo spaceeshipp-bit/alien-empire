@@ -128,14 +128,15 @@ static func _keep_gates(e: RefCounted, id: String, over: bool = false) -> void:
 			e._hold_gate(march, over)
 
 
-## At least half of the player's army stands at a throne whose window is open, in the line or the garrison. Nobody sets out for their base meanwhile.
+## The player sent at least half of an army to a throne whose window is open, and it stands there, in the line or the garrison.
+## What it loses there doesn't count against it. Nobody sets out for their base meanwhile.
 static func truce(e: RefCounted) -> bool:
 	for id: String in CITADELS:
 		if of(e, id)["state"] == "open":
 			var there: int = 0
 			for march: Dictionary in e._index.marches_to(id):
 				if march["owner"] == HOME and march["phase"] == "busy":
-					there += e._supply_of(march["army"])
+					there += int(march.get("sent", e._supply_of(march["army"])))
 			if there * FULL >= e._army_limit() * int(e._c["wars"]["truce_share_bp"]):
 				return true
 	return false

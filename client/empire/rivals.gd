@@ -388,7 +388,7 @@ static func _may_touch_player(e: RefCounted, site: Dictionary, now: int) -> bool
 static func _may_raid_player(e: RefCounted, site: Dictionary, id: String, now: int) -> bool:
 	if not _may_touch_player(e, site, now) or e._attack_blocked(id, site["level"], HOME) != "":
 		return false
-	if e._distance(e._spot(id), e._spot(HOME)) > int(e._c["rivals"]["raid_tiles"]) * 100 or e.Wars.truce(e):
+	if e._distance(e._spot(id), e._spot(HOME)) > int(e._c["rivals"]["raid_tiles"]) * 100 or e.Wars.truce(e) or e._repairs_until() > 0:
 		return false
 	return e._attack_on_home().is_empty() and _raids_today(e, now, true) < int(e._c["fairness"]["ai_raids_per_day"])
 
@@ -475,9 +475,16 @@ static func _sworn(e: RefCounted, id: String) -> bool:
 	return e._enemy_until(id) > 0 and int(e._site(id)["grudges"][HOME]["hits"]) >= int(e._c["rivals"]["sworn_hits"])
 
 
+## What a sworn enemy brings on top of its supply limit: more with every attack on it, up to a limit. 0 for anyone else.
+static func sworn_supply(e: RefCounted, id: String, more_hits: int = 0) -> int:
+	var rules: Dictionary = e._c["rivals"]
+	var hits: int = more_hits + (int(e._site(id)["grudges"][HOME]["hits"]) if e._enemy_until(id) > 0 else 0)
+	return mini(int(rules["sworn_supply"]) + hits - int(rules["sworn_hits"]), rules["sworn_supply_most"]) if hits >= int(rules["sworn_hits"]) else 0
+
+
 ## How large an army it brings against the player, as a share of its supply limit: a sworn enemy calls up a few more. A young base and one left for more than an hour face smaller ones.
 static func _brings_bp(e: RefCounted, id: String) -> int:
-	var bp: int = FULL + int(e._c["rivals"]["sworn_supply"]) * FULL / e.supply_limit(e._site(id)["level"]) if _sworn(e, id) else FULL
+	var bp: int = FULL + sworn_supply(e, id) * FULL / e.supply_limit(e._site(id)["level"])
 	bp = bp * e._raiders_bp() / FULL
 	return bp * int(e._c["fairness"]["away_army_bp"]) / FULL if e._away() else bp
 
