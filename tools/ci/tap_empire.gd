@@ -1353,8 +1353,9 @@ func _thrones() -> void:
 	await _take_a_gate()
 	await _press_node("War_war_voice")
 	_expect(str(Thrones.step(Thrones.of("war_voice"))["key"]) == "pay_rams", "with a gate, rams come next")
+	var war: Dictionary = Thrones.of("war_voice")  # the colony may have paid for some already
 	await _press_node("ThroneGo")
-	_expect(int(Thrones.of("war_voice")["points"]) > 0 and int(Thrones.of("war_voice")["work"]["steps"]) == 1, "paid, and it counts")
+	_expect(int(Thrones.of("war_voice")["points"]) > int(war["points"]) and int(Thrones.of("war_voice")["work"]["steps"]) == int(war["work"]["steps"]) + 1, "paid, and it counts")
 	await _press_node("Close")
 	await _lose_a_siege()
 	await _win_the_throne()
