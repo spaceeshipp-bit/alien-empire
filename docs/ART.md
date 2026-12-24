@@ -70,6 +70,7 @@ Slows, reveals and marks come from `battle.status_view()`, four integers an alie
 The raid screen (`client/scenes/raid.gd`, D-046) and the scouting screen show all of it.
 
 - **Two liveries, one drawing.** Units, towers, pads, walls and the Core are drawn in cyan. `Art.livery("rival")` is a shared material that turns the cyan to amber and the pale plating to brass. A rival's units use `Art.unit_livery()`: a deeper amber with a bright amber outline, so the garrison stands out among yours. Never draw amber into one of these sprites (a tool test checks).
+- **Portraits** (`client/art/portraits/`, `client/game/unit_portrait.gd`): the painted pictures of the same units on the base's and the map's screens, from 34 to 200 px. Steel stays steel for everyone; the lights and the frame take the color of whoever the unit belongs to. A unit without a portrait yet shows its drawn sprite. The tower battle and the raid use only the sprites. Made by `tools/art/units.py`.
 - **Units** (`client/art/units/`, `client/game/unit_view.gd`) walk by how far they are moved, so a unit that stops stands still:
 
 | Unit | Class | Looks like | Moves |
@@ -126,7 +127,7 @@ The live map (`client/game/region/region_view.gd`, D-050 to D-052). The flat loo
   - Their color is the ground's own, a little lighter. Edges, ruts and bare stretches hang on the spot in the land, so nothing repeats, and the ground's cracks stay visible.
 - **Color:** dark gray-brown rock in gray haze; violet only in the depths and at what the Chorus owns.
 - **High ground crumbles:** bays and spurs in its sides, a broken upper edge, and rubble at its foot.
-- **Armies go around high rock** (`detour.gd`), in the picture only: where a way runs over a mesa, that stretch is laid anew on open ground. High rock stands back from every rim, so there is a way along it. Roads clear their own ground and swing past nests (`_past()` in `road_net.gd`).
+- **Armies go around high rock** (`detour.gd`), in the picture only: where a way runs over a mesa, that stretch is laid anew on open ground. High rock stands back from every rim, so there is a way along it. Roads clear their own ground. Where the rules put a nest on a great road or a brink, it is drawn beside it (`_step_aside()` in `region_view.gd`), and roads swing past nests (`_past()` in `road_net.gd`).
 - **Nests keep off the brink.** One the rules put at a canyon's edge is drawn a little beside it, and armies go to where it's drawn (`_step_aside()` in `region_view.gd`). The rules know nothing of it.
 - **One eye, one sun.** `lens.gd` looks down at 45 degrees and sets the 3D camera from the same numbers, so flat pictures (armies, strays, signs) stand exactly on the ground. The sun is in the upper left.
 - **Air:** haze, banks of mist between near and far land, violet light in the depths, dust behind every column (small and thin close up, so it hides no base), a sea of cloud past the world's edge.

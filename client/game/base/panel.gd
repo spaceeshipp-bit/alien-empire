@@ -9,7 +9,7 @@ const Clock := preload("res://game/base/clock.gd")
 const Plan := preload("res://game/base/plan.gd")
 const Palette := preload("res://art/palette.gd")
 const S := preload("res://game/strings.gd")
-const UnitPicture := preload("res://game/unit_picture.gd")
+const UnitPortrait := preload("res://game/unit_portrait.gd")
 
 var shell: Control  # game/base/shell.gd
 var arg: String = ""

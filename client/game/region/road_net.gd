@@ -97,7 +97,8 @@ func roads_of(block: Vector2i) -> Array:
 func _lead(out: Array, place: Array, goal: Array) -> void:
 	var start: End = End.GATE if place[2] > 0.0 else End.LOST
 	if not goal[2]:
-		out.append([_past(_outside(between(PackedVector2Array([place[0], goal[0]]), place[2], goal[1]), place[2], goal[1])), start, End.GATE if goal[1] > 0.0 else End.LOST])
+		var way: PackedVector2Array = _past(_outside(between(PackedVector2Array([place[0], goal[0]]), place[2], goal[1]), place[2], goal[1]))
+		out.append([_worn(way) if _kinked(way) else way, start, End.GATE if goal[1] > 0.0 else End.LOST])
 		return
 	var luck: int = hash(place[1])
 	var side: float = 1.0 if luck % 2 == 0 else -1.0
@@ -111,8 +112,19 @@ func _lead(out: Array, place: Array, goal: Array) -> void:
 	var join: Array = _join(trunk, goal[0], side * by)
 	if start == End.LOST and place[0].distance_to(join[0]) < 260.0:
 		return  # it stands beside the road already
-	var road: PackedVector2Array = _outside(_arrive(between(PackedVector2Array([place[0], join[0]]), place[2], 0.0), join[1], 460.0), place[2], 0.0)
-	road = _past(road)
+	var road := PackedVector2Array()
+	for more: float in [0.0, 300.0, 600.0]:  # a gate right by the great road needs room to turn into it
+		for way: float in [side, -side]:
+			join = _join(trunk, goal[0], way * (by + more))
+			road = _past(_outside(_arrive(between(PackedVector2Array([place[0], join[0]]), place[2], 0.0), join[1], 460.0), place[2], 0.0))
+			if road.size() > 7 or not _kinked(road):
+				side = way
+				by += more
+				break
+		if road.size() > 7 or not _kinked(road):
+			break
+	if _kinked(road):
+		road = _worn(road)
 	out.append([road, start, End.MERGE])
 	if fork and road.size() > 16:
 		var at: int = int(road.size() * (0.45 + 0.02 * (luck % 7)))
@@ -138,6 +150,13 @@ func between(points: PackedVector2Array, from_wide: float, to_wide: float) -> Pa
 	if to_wide > 0.0:
 		out.append(points[-1])
 	return out
+
+
+static func _kinked(road: PackedVector2Array) -> bool:
+	for i in range(1, road.size() - 1):
+		if absf((road[i] - road[i - 1]).angle_to(road[i + 1] - road[i])) > 0.8:
+			return true
+	return false
 
 
 ## Wears down what sharp turns are left.
@@ -322,6 +341,18 @@ func _goals(at: Vector2, id: String) -> Array:
 		if turn > 0.7:  # a second one, if it leads somewhere else
 			out.append(near[1].slice(1))
 	return out
+
+
+## How far a spot is from the great roads, up to a distance. Nests make way for those first (region_view.gd), then the roads for the nests.
+func off_trunks(at: Vector2, most: float) -> float:
+	var out: float = most * most
+	for trunk: Dictionary in _trunks:
+		if Rect2(trunk["from"], Vector2.ZERO).expand(trunk["to"]).grow(1500.0).has_point(at):
+			_know(trunk)
+			for part: Array in trunk["parts"]:
+				for p: Vector2 in part[0]:
+					out = minf(out, p.distance_squared_to(at))
+	return sqrt(out)
 
 
 func _trunk_near(at: Vector2) -> Vector2:

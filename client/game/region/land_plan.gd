@@ -467,19 +467,19 @@ static func _edge(at: Vector2, most: float, all: PackedVector3Array) -> Array:
 	return best
 
 
-## The spot nearest to this one that is so far off every rim, or the best there is close by.
-func off_edge(at: Vector2, room: float) -> Vector2:
+## The spot nearest to this one that suits (Callable(Vector2, how far off every rim it is, up to room) -> 1 where it's fine), or the best there is close by.
+func off_edge(at: Vector2, suits: Callable, room: float) -> Vector2:
 	const FARTHEST := 280.0
 	var all: PackedVector3Array = lines(Rect2(at, Vector2.ZERO).grow(FARTHEST + room + HALF + 25.0))
 	var out: Vector2 = at
-	var best: float = _edge(at, room, all)[1]
-	for i in 48:
-		if best >= room:
+	var best: float = suits.call(at, _edge(at, room, all)[1])
+	for i in 96:
+		if best >= 1.0:
 			break
-		var there: Vector2 = at + Vector2.from_angle(TAU * (i % 12) / 12.0) * FARTHEST * (i / 12 + 1) / 4.0
-		var far: float = _edge(there, room, all)[1]
-		if far > best:
-			best = far
+		var there: Vector2 = at + Vector2.from_angle(TAU * (i % 16) / 16.0) * FARTHEST * (i / 16 + 1) / 6.0
+		var free: float = suits.call(there, _edge(there, room, all)[1])
+		if free > best:
+			best = free
 			out = there
 	return out
 

@@ -190,7 +190,7 @@ func _unit_card(t: Dictionary) -> void:
 	card.add_child(box)
 	var row: HBoxContainer = Look.row(14)
 	box.add_child(row)
-	var picture: Control = UnitPicture.make(unit, 92)
+	var picture: Control = UnitPortrait.make(unit, 92)
 	row.add_child(picture)
 	var side: VBoxContainer = Look.column(4)
 	row.add_child(side)
@@ -540,18 +540,18 @@ func units_row(units: Dictionary) -> Control:
 ## A picture of a unit, or of an alien.
 static func who(id: String, side: float, livery: String = Art.YOURS) -> Control:
 	if S.has("unit." + id):
-		return UnitPicture.make(id, side, livery)
+		return UnitPortrait.make(id, side, livery)
 	return Look.picture(Art.alien(id), side)
 
 
-static func units_strip(units: Dictionary, side: float = 58.0) -> Control:
+static func units_strip(units: Dictionary, side: float = 58.0, livery: String = Art.YOURS) -> Control:
 	var out := HFlowContainer.new()
 	out.add_theme_constant_override("h_separation", 14)
 	for unit: String in units:
 		if int(units[unit]) <= 0:
 			continue
 		var row: HBoxContainer = Look.row(4)
-		row.add_child(who(unit, side))
+		row.add_child(who(unit, side, livery))
 		row.add_child(Look.label("×%d" % int(units[unit]), 22))
 		out.add_child(row)
 	return out

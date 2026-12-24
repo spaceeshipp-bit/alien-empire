@@ -35,6 +35,7 @@ const SLIP := 14.0  # a finger that moved less than this, in pixels, meant to ta
 const TAP_REACH := 40.0
 const ROADSIDE: Array = ["home", "rival", "guild", "deposit", "gate", "citadel"]
 const CITADEL_WIDE := 2100.0
+const BRINK := 125.0  # closer than this to a rim or a great road, a nest looks wrong
 const OFF_EDGE := 190.0  # a nest is drawn at least this far from a canyon's rim, in land units
 ## How torn, how high, how many craters, and the shade of the rock.
 const REGIONS: Dictionary = {
@@ -58,6 +59,7 @@ var zoom: float = START:
 		return lens.zoom
 var _armies: Dictionary = {}  # march id -> its row for columns, paths and marks
 var _size := Vector2.ONE  # of the world, in land units
+var _bare: RoadNet  # the roads as they would run without nests
 var _aside: Dictionary = {}  # spot of a nest by the rules -> where it's drawn, off a canyon's edge
 var _fights: Dictionary = {}  # site id -> BattleShow
 var _fight_layer := Node2D.new()
@@ -119,6 +121,7 @@ func setup(unit_config: RefCounted, map: Dictionary) -> void:
 		colors.append([at, look[3]])
 		marks.regions.append([at, S.t("region." + String(region["id"]))])
 	var roads := RoadNet.new(plan, _roadside, _nests)
+	_bare = RoadNet.new(plan, _roadside)
 	_detour = Detour.new(plan, _busy)
 	land.set_land(plan, roads, _busy, colors)
 	show_sites(map)
@@ -186,11 +189,17 @@ func show_sites(map: Dictionary) -> void:
 			paths.bars.append(land.plan.bridges[i] + [owners.get(holder, WorldArt.RIVAL)])
 
 
-## The rules know nothing of how the canyons wander. A nest of theirs on a brink is drawn beside it, and so is whatever comes there.
+## The rules know nothing of how the canyons wander. A nest of theirs on a brink or on a great road is drawn beside it, and so is whatever comes there.
 func _step_aside(spot: Vector2) -> void:
 	if _aside.has(spot):
 		return
-	_aside[spot] = land.plan.off_edge(spot, OFF_EDGE)
+	# In a tight spot the rim comes first, for the road can swing past too
+	_aside[spot] = land.plan.off_edge(spot, func(at: Vector2, edge: float) -> float:
+		var free: float = edge / OFF_EDGE if edge > BRINK else 0.3 * edge / BRINK
+		if free <= 0.3:
+			return free
+		var road: float = _bare.off_trunks(at, RoadNet.NEST)
+		return minf(free, road / RoadNet.NEST if road > BRINK else 0.3 + 0.35 * road / BRINK), OFF_EDGE)
 
 
 ## rows: what the empire's thrones() returns, after show_sites().

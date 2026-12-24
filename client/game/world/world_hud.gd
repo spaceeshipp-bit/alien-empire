@@ -18,7 +18,7 @@ signal card_closed
 
 const RaidLog := preload("res://game/raid_log.gd")
 const Matchups := preload("res://game/matchups.gd")
-const UnitPicture := preload("res://game/unit_picture.gd")
+const UnitPortrait := preload("res://game/unit_portrait.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
 const WorldText := preload("res://game/world/world_text.gd")
 const Clock := preload("res://game/world/clock.gd")
@@ -432,8 +432,7 @@ func _army_chips(there: Dictionary, whose: String) -> Control:
 			var chip := HBoxContainer.new()
 			chip.mouse_filter = Control.MOUSE_FILTER_STOP
 			LongPress.attach(chip, func() -> void: unit_info_pressed.emit(id))
-			var picture: Control = UnitPicture.make(id, 46)
-			picture.material = WorldArt.material(whose)
+			var picture: Control = UnitPortrait.make(id, 46, whose)
 			chip.add_child(picture)
 			chip.add_child(_label("×%d" % int(there[id]), 22))
 			row.add_child(chip)
@@ -657,7 +656,7 @@ func _unit_row(id: String) -> Control:
 	about.add_theme_constant_override("separation", 10)
 	about.mouse_filter = Control.MOUSE_FILTER_STOP
 	LongPress.attach(about, func() -> void: unit_info_pressed.emit(id))
-	about.add_child(UnitPicture.make(id, ROW))
+	about.add_child(UnitPortrait.make(id, ROW))
 	about.add_child(_icon(Art.icon(config.unit(id).unit_class), 24))
 	var words := VBoxContainer.new()
 	words.alignment = BoxContainer.ALIGNMENT_CENTER

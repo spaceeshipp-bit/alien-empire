@@ -74,12 +74,39 @@ class FakeBattle:
 		return []
 
 
+## The world the tests play in. Another one on every run, and named in every failure.
+static var _seed: int = 0
+
+
+## A new empire in the world of this run.
+static func _new_world() -> RefCounted:
+	var empire: RefCounted = EmpireRun.current()
+	if empire != null:
+		empire.new_game(EmpireRun.config(), _seed, EmpireRun.now())
+	return empire
+
+
+## tools/map_sweep.gd: the checks of the map alone, in one world after another.
+static func map_checks(host: Node, world_seed: int) -> PackedStringArray:
+	var failures := PackedStringArray()
+	_seed = world_seed
+	await _the_region(host, func(got: Variant, wanted: Variant, what: String) -> void:
+		if got != wanted:
+			failures.append("%s: got %s, expected %s (world seed %d)" % [what, got, wanted, _seed]))
+	return failures
+
+
 ## Runs every check with host as the parent for screens. Returns what failed.
 static func run(host: Node) -> PackedStringArray:
 	var failures := PackedStringArray()
+	_seed = randi_range(1, 1000000)
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--world-seed="):
+			_seed = int(arg.get_slice("=", 1))
+	print("Client tests: world seed %d (the same again: --world-seed=%d)" % [_seed, _seed])
 	var expect := func(got: Variant, wanted: Variant, what: String) -> void:
 		if got != wanted:
-			failures.append("%s: got %s, expected %s" % [what, got, wanted])
+			failures.append("%s: got %s, expected %s (world seed %d)" % [what, got, wanted, _seed])
 
 	preload("res://empire/empire_tests.gd").run(expect)
 	_remove_save()
@@ -648,7 +675,7 @@ static func _the_region(host: Node, expect: Callable) -> void:
 		camera.free()
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.reset()
-	var empire: RefCounted = EmpireRun.current()
+	var empire: RefCounted = _new_world()
 	var world: Dictionary = empire.world()
 	world["regions"] = EmpireRun.rules()["map"]["regions"]
 	var view := RegionView.new()
@@ -924,7 +951,7 @@ static func _a_fight_replayed(host: Node, expect: Callable) -> void:
 static func _orders_on_the_map(host: Node, expect: Callable) -> void:
 	EmpireRun.close("user://empire_test.json")
 	EmpireRun.reset()
-	var empire: RefCounted = EmpireRun.current()
+	var empire: RefCounted = _new_world()
 	expect.call(EmpireRun.problem, "", "the empire starts")
 	if empire == null:
 		return
@@ -970,9 +997,9 @@ static func _orders_on_the_map(host: Node, expect: Callable) -> void:
 ## Who becomes an enemy is said before the attack, on their card and on the map; a gate says when its garrison leaves.
 static func _enemies_and_garrisons(host: Node, expect: Callable) -> void:
 	EmpireRun.close(EMPIRE_SAVE)
-	EmpireRun.reset()
 	Garrison.dismissed.clear()
-	var empire: RefCounted = EmpireRun.current()
+	EmpireRun.reset()
+	var empire: RefCounted = _new_world()
 	for b: Dictionary in empire._s["buildings"]:
 		if str(b["type"]) == "command_nexus":
 			b["level"] = 6
@@ -1049,7 +1076,7 @@ static func _enemies_and_garrisons(host: Node, expect: Callable) -> void:
 static func _veterans_on_screen(host: Node, expect: Callable) -> void:
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.reset()
-	var empire: RefCounted = EmpireRun.current()
+	var empire: RefCounted = _new_world()
 	var shell := Shell.new()
 	host.add_child(shell)
 	var words := func(root: Node) -> String:
@@ -1201,7 +1228,7 @@ static func _the_ground(host: Node, expect: Callable) -> void:
 static func _the_base(host: Node, expect: Callable) -> void:
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.reset()
-	var empire: RefCounted = EmpireRun.current()
+	var empire: RefCounted = _new_world()
 	expect.call(EmpireRun.problem, "", "the empire starts")
 	for reason: String in Empire.REASONS:
 		expect.call(S.has("reason." + reason), true, "words for the refusal " + reason)
@@ -1309,7 +1336,7 @@ static func _the_thrones(expect: Callable) -> void:
 	var Moment: GDScript = load("res://game/base/throne_moment.gd")
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.reset()
-	EmpireRun.current()
+	_new_world()
 	EmpireRun.save()
 	var own: Array = [EmpireRun._path, EmpireRun.current().nexus(), EmpireRun.current()._s["started"]]
 	for day: int in EmpireRun.TRIALS:
@@ -1352,7 +1379,7 @@ static func _the_thrones(expect: Callable) -> void:
 static func _the_base_at_war(host: Node, expect: Callable) -> void:
 	EmpireRun.close(EMPIRE_SAVE)
 	EmpireRun.reset()
-	var empire: RefCounted = EmpireRun.current()
+	var empire: RefCounted = _new_world()
 	var shell := Shell.new()
 	host.add_child(shell)
 	expect.call([shell._alarm.is_visible_in_tree(), shell.under_attack()], [false, false], "no alarm in peace")
