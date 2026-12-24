@@ -257,6 +257,12 @@ func _make_painted() -> void:
 		return
 	if type == "command_nexus":
 		_add_beam(Feet.AT[key][1], 520.0 + float(Feet.AT[key][2]) * 0.75)
+	if type == "resonance_chamber":  # its heart takes the color of the note that plays
+		var heart: Sprite2D = Art.light_sprite(Art.GLOW)
+		heart.position = Feet.AT[key][1]
+		heart.visible = false
+		_extras.add_child(heart)
+		_moves.append(["note", heart, 1.0, 1.7, Vector2.ONE * 1.3])
 	if type == "rift_gate":
 		var tear_at: Array = Dress.TEAR.get(int(key.get_slice("_", 2)), Dress.TEAR[15])
 		var side: float = float(tear_at[1])
@@ -284,6 +290,8 @@ func _move_painted() -> void:
 			"still":
 				shown.scale = (m[4] as Vector2) * (1.0 + 0.03 * sin(_time * 1.9))
 				shown.modulate.a = 0.85 + 0.15 * sin(_time * 3.1)
+			"note":
+				shown.scale = (m[4] as Vector2) * (1.0 + 0.14 * sin(_time * float(m[3])))
 			"turn":  # slower lightning behind the first
 				shown.rotation = _time * float(m[3])
 				shown.modulate.a = 0.35 + 0.2 * sin(_time * 1.7)
@@ -326,6 +334,10 @@ func _move(delta: float) -> void:
 
 ## Colors the Resonance Chamber's glass by the note that plays ("" for none).
 func show_note(note: String) -> void:
+	for m: Array in _moves:
+		if m[0] == "note":
+			(m[1] as Sprite2D).visible = not note.is_empty()
+			(m[1] as Sprite2D).modulate = NOTE_COLORS.get(note, NOTE_COLORS[""])
 	if _glass == null:
 		return
 	var color: Color = NOTE_COLORS.get(note, NOTE_COLORS[""])

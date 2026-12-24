@@ -175,16 +175,14 @@ The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city 
 
   | Screen | Frame | Draws | Video memory | Scripts |
   | --- | --- | --- | --- | --- |
-  | Base, new | 157 ms | 146 | 40 MB | |
-  | Base, Nexus 12, under attack | 227 ms | 207 | 53 MB | 0.5 ms |
+  | Base, day 21, painted | 143 ms | 114 | 41 MB | |
+  | Base, day 21, old look | 176 ms | 165 | 47 MB | |
+  | Base, day 7, under attack, painted | | 163 | 66 MB (at 1440 by 2560) | |
   | Battle, before the first wave | 236 ms | 43 | 20 MB | |
   | Sector map (opened after the base, whose textures were still loaded) | 155 ms | 147 | 61 MB | |
 
-- **Proposed budget for the new look**, to confirm on a low-end phone (the Performance test now has a base case):
-  - at most 200 draws, 64 MB of video memory and no more than today's frame cost;
-  - one 512 px image per building and look (1.4 MB in memory each), 768 px for the Nexus, the Rift Gate and the Resonance Chamber (3.1 MB each);
-  - painted ground in one picture a terrace, together at most 20 MB in memory; nothing else may cover the whole screen.
-- **What you see is true:** the Warehouse yard fills with the stock, the note playing colors the Resonance Chamber, and a bubble over a building always means something to do there. A yellow one is full or urgent.
+- **Budget:** at most 200 draws and 64 MB of video memory on a phone's 720 px layout. All painted textures are compressed (`compress/mode=2`): the ground takes about 13 MB, a building 0.3 to 1.6 MB. They add about 18 MB to the download.
+- **What you see is true:** the note playing colors the Resonance Chamber, the turrets on the wall are as many as the towers owned, and a bubble over a building always means something to do there. A yellow one is full or urgent.
 
 ### Keeping it cheap
 

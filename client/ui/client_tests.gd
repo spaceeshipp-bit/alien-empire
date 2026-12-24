@@ -1191,7 +1191,7 @@ static func _the_ground(host: Node, expect: Callable) -> void:
 	host.add_child(view)
 	view.show_building({"id": "w", "type": "warehouse", "level": 1})
 	view.show_stock({"alloy": 1.0})
-	expect.call([view._body.texture == tall, view._light.visible, view._anim.hframes, view._shadow.visible, view._extras.get_child_count()], [true, true, 4, false, 1], "painted pictures fill the slots; the stand-in's shadow and parts go, and its own glow comes")
+	expect.call([view._body.texture == tall, view._light.visible, view._anim.hframes, view._shadow.visible, view._extras.get_child_count()], [true, true, 4, false, 0], "painted pictures fill the slots; the stand-in's shadow and parts go")
 	expect.call(view.top() < Dress.top("warehouse", 0) - 60.0, true, "a taller picture grows upward")
 	Plan.swapped = {}
 	view.queue_free()
