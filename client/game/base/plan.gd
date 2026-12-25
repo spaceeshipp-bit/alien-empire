@@ -92,7 +92,8 @@ const OPENS := {
 ## All of them, most needed first: the order empty plots are offered in.
 const TYPES := ["command_nexus", "alloy_extractor", "fusion_reactor", "warehouse", "barracks", "watchtower", "rift_gate",
 		"research_lab", "hospital", "vehicle_factory", "relay_hall", "airfield", "resonance_chamber",
-		"foundry", "deep_shelter", "march_command", "command_academy", "salvage_yard", "veil_spire"]
+		"foundry", "deep_shelter", "march_command", "command_academy", "salvage_yard", "veil_spire",
+		"listening_post", "defense_grid", "glassworks", "drift_engine", "war_room", "interrogation_block", "siege_cannon", "drone_bay", "simulation_dome", "guild_depot"]
 const PRODUCES := {"alloy_extractor": "alloy", "fusion_reactor": "energy"}
 const TRAINS := ["barracks", "vehicle_factory", "airfield"]
 
@@ -177,6 +178,11 @@ static func icon(id: String) -> Texture2D:
 	return Art.texture("res://art/buildings/icons/%s.svg" % id)
 
 
+## Where buildings of this type stand, in the order they are built.
+static func spots(type: String) -> Array:
+	return [LATER[type]] if LATER.has(type) else SPOTS.get(type, [])
+
+
 ## {building id: its position} for Empire.buildings().
 static func places(buildings: Array) -> Dictionary:
 	var used: Dictionary = {}
@@ -185,8 +191,8 @@ static func places(buildings: Array) -> Dictionary:
 		var type: String = b["type"]
 		var n: int = used.get(type, 0)
 		used[type] = n + 1
-		if SPOTS.has(type) and n < (SPOTS[type] as Array).size():
-			out[b["id"]] = SPOTS[type][n]
+		if n < spots(type).size():
+			out[b["id"]] = spots(type)[n]
 	return out
 
 
@@ -215,8 +221,8 @@ static func plots(buildings: Array) -> Array:
 	var out: Array = []
 	for type: String in TYPES:
 		var n: int = used.get(type, 0)
-		if n < (SPOTS[type] as Array).size():
-			out.append([type, SPOTS[type][n]])
+		if n < spots(type).size():
+			out.append([type, spots(type)[n]])
 	return out
 
 

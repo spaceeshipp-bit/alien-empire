@@ -34,6 +34,16 @@ const POOLS := {
 	"command_academy": [[Vector2(0, 60), 250.0, 0.6]],
 	"veil_spire": [[Vector2(0, 30), 260.0, 0.75]],
 	"salvage_yard": [[Vector2(-20, 50), 230.0, 0.55]],
+	"listening_post": [[Vector2(30, 50), 220.0, 0.45]],
+	"defense_grid": [[Vector2(0, 40), 240.0, 0.7]],
+	"glassworks": [[Vector2(70, 70), 220.0, 0.75]],
+	"drift_engine": [[Vector2(0, 60), 420.0, 0.7]],
+	"war_room": [[Vector2(0, 60), 230.0, 0.6]],
+	"interrogation_block": [[Vector2(0, 50), 230.0, 0.85]],
+	"siege_cannon": [[Vector2(0, 40), 200.0, 0.4]],
+	"drone_bay": [[Vector2(20, 70), 220.0, 0.6]],
+	"simulation_dome": [[Vector2(30, 60), 230.0, 0.7]],
+	"guild_depot": [[Vector2(20, 70), 230.0, 0.7]],
 }
 ## Light shows what it falls on: the ground's own picture, in the light's color.
 const POOL := """shader_type canvas_item;

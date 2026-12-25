@@ -86,7 +86,7 @@ func build() -> void:
 			live(func() -> void: line.text = Clock.short(maxi(0, ends - EmpireRun.now())))
 	for o: Dictionary in empire().buildable():
 		var type: String = o["type"]
-		if Plan.SPOTS.has(type) and str(o["blocked"]).is_empty():
+		if Plan.TYPES.has(type) and str(o["blocked"]).is_empty():
 			_card(grid, "Plot_" + type, type, 1, S.t("building." + type), "", "ready", func() -> void: shell.show_plot.emit(type))
 
 

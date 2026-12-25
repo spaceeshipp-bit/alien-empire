@@ -1379,8 +1379,8 @@ static func _veterans_on_screen(host: Node, expect: Callable) -> void:
 ## Who walks and flies over the painted base stays off the names, all of them shown, on the opening zoom.
 static func _names_stay_clear(host: Node, expect: Callable) -> void:
 	var names: Dictionary = {}
-	for type: String in Plan.SPOTS:
-		for at: Vector2 in Plan.SPOTS[type]:
+	for type: String in Plan.TYPES:
+		for at: Vector2 in Plan.spots(type):
 			var view := BuildingView.new()
 			host.add_child(view)
 			view.show_building({"id": "n", "type": type, "level": 15})
@@ -1413,7 +1413,8 @@ static func _the_ground(host: Node, expect: Callable) -> void:
 		for at: Vector2 in Plan.SPOTS[type]:
 			lots.append([type, at, Dress.half(type)])
 	for later: String in Plan.LATER:
-		lots.append(["the foundation for " + later, Plan.LATER[later], 130.0])
+		lots.append([later, Plan.LATER[later], Dress.half(later)])
+	expect.call([Plan.TYPES.size(), Plan.TYPES.all(func(type: String) -> bool: return ResourceLoader.exists("res://art/buildings/%s_15.webp" % type) and Dress.PAINTED.has(type) and S.t("building." + type) != "building." + type)], [Plan.SPOTS.size() + Plan.LATER.size(), true], "every building with a place has a picture, a color and a name")
 	expect.call([Look.percent(975, 2), Look.percent(1000, 2), Look.percent(50, 2), Look.percent(1000), Look.percent(150)], ["9.75", "10", "0.5", "10", "1.5"], "percents without needless zeros")
 	var opens: Array = Plan.OPENS["west"] + Plan.OPENS["east"]
 	expect.call(opens.reduce(func(all: Array, one: Array) -> Array: return all + one, []).all(func(type: String) -> bool: return Plan.LATER.has(type)), true, "only what stands on a side's terrace opens it")
@@ -1454,6 +1455,12 @@ static func _the_falls(host: Node, expect: Callable) -> void:
 	Detail.hold(false)
 	var colony := ColonyView.new()
 	host.add_child(colony)
+	colony.show_buildings([], {"barracks": {"blocked": ""}, "war_room": {"blocked": "needs"}})
+	expect.call([colony._plots.keys(), colony.views.size()], [["barracks", "war_room"], 0], "the base shows only what the rules offer, though every picture is there")
+	colony.show_buildings([{"id": "w", "type": "war_room", "level": 10}], {})
+	expect.call([colony._plots.size(), colony.views["w"].position], [0, Plan.LATER["war_room"]], "a building of the sides stands on its foundation")
+	(colony.views["w"] as Node).free()
+	colony.views.erase("w")
 	var falls: Node2D = colony.find_child("Falls", true, false)
 	expect.call(falls != null, true, "the painted base has its falls")
 	if falls == null:

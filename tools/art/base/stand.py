@@ -45,11 +45,18 @@ SEALED = {"west": ((-430, 1165, 330, 330), (-590, 2110, 540, 420), (-590, 3150, 
 # How wide each building stands at its last look, in the base's units, and how much of that its ground is deep.
 WIDE = {"command_nexus": (492, 0.30), "rift_gate": (480, 0.17), "alloy_extractor": (304, 0.31), "fusion_reactor": (306, 0.28), "barracks": (352, 0.24), "warehouse": (306, 0.29), "hospital": (352, 0.27), "vehicle_factory": (348, 0.30),
         "relay_hall": (306, 0.29), "research_lab": (322, 0.27), "watchtower": (286, 0.27), "airfield": (408, 0.32), "resonance_chamber": (344, 0.30),
-        "foundry": (336, 0.30), "deep_shelter": (350, 0.26), "march_command": (376, 0.30), "command_academy": (356, 0.33), "veil_spire": (206, 0.30), "salvage_yard": (376, 0.30)}
+        "foundry": (336, 0.30), "deep_shelter": (350, 0.26), "march_command": (376, 0.30), "command_academy": (356, 0.33), "veil_spire": (206, 0.30), "salvage_yard": (376, 0.30),
+        "listening_post": (330, 0.30), "defense_grid": (350, 0.30), "glassworks": (340, 0.30), "drift_engine": (560, 0.30), "war_room": (360, 0.32),
+        "interrogation_block": (300, 0.28), "siege_cannon": (266, 0.32), "drone_bay": (370, 0.30), "simulation_dome": (350, 0.31), "guild_depot": (350, 0.30)}
+# What reaches out over its foot on one side stands by its foot, not by its middle.
+LEANS = {"siege_cannon", "listening_post"}
 
 
+# Metal that would stand out too pale on its terrace.
+DARKER = {"interrogation_block": 0.70, "drift_engine_1": 0.68, "drift_engine_5": 0.80, "siege_cannon": 0.86, "listening_post_1": 0.86}
 HIGHER = {"veil_spire_1": 0.78, "veil_spire_5": 0.82, "veil_spire_10": 0.98, "veil_spire_15": 1.04,  # it grows upward, not outward
-          "foundry_5": 0.90, "foundry_10": 1.12}
+          "foundry_5": 0.90, "foundry_10": 1.12,
+          "interrogation_block_1": 0.88, "interrogation_block_5": 0.92, "interrogation_block_10": 1.10}
 
 
 def ground(pictures: Path) -> None:
@@ -291,6 +298,9 @@ def body_of(cell: Image.Image) -> tuple[Image.Image, tuple]:
 def building(cell: Image.Image, type_: str, look: str, share: float) -> str:
     body, box = body_of(cell)
     wide, deep = WIDE[type_][0] * share, WIDE[type_][1]
+    if type_ in LEANS:
+        foot = np.flatnonzero((np.asarray(body)[round(body.height * 0.72):, :, 3] > 90).sum(0) > body.height * 0.02)
+        box = (int(foot[0]), box[1], int(foot[-1]) + 1, box[3])
     k = wide * PX / (box[2] - box[0])
     body = body.resize((round(body.width * k), round(body.height * k)), Image.LANCZOS)
     middle, bottom = (box[0] + box[2]) / 2 * k, box[3] * k
@@ -319,6 +329,7 @@ def building(cell: Image.Image, type_: str, look: str, share: float) -> str:
     metal = grade(a[..., :3], alpha, 0.25)
     colored = np.clip((metal.max(2) - metal.min(2) - 0.12) / 0.14, 0, 1)[..., None]
     metal *= np.array([0.90, 1.0, 1.13]) * (1 - colored) + colored  # as cool as the ground
+    metal *= DARKER.get(f"{type_}_{look}", DARKER.get(type_, 1.0)) * (1 - colored) + colored
     metal = metal + (metal * metal * (3 - 2 * metal) - metal) * 0.35
     rgb = rimmed(metal, alpha, accent, max(2, round(1.3 * PX)), np.full(alpha.shape, 0.55))
     out = alpha + shade * (1 - alpha)
@@ -343,7 +354,8 @@ def buildings(pictures: Path) -> None:
         fours.add(type_)
         n = whole.width // 2
         for k, look in enumerate((1, 5, 10, 15)):
-            cells[f"{type_}_{look}"] = cleaned(type_, whole.crop((k % 2 * n, k // 2 * n, k % 2 * n + n, k // 2 * n + n)))
+            left, row = k % 2 * n, parted(whole, k % 2 * n, n)  # a tall one may reach up past the middle
+            cells[f"{type_}_{look}"] = cleaned(type_, look, whole.crop((left, row * (k // 2), left + n, whole.height if k // 2 else row)))
     again = {}
     for sheet in sorted(pictures.glob("again*.json")):
         whole = Image.open(sheet.with_suffix(".png"))
@@ -362,7 +374,14 @@ def buildings(pictures: Path) -> None:
                                  f"const PX := {PX}  # pixels to a unit of the base\nconst AT := {{\n" + "\n".join(rows) + "\n}\n", encoding="utf-8")
 
 
-def cleaned(type_: str, cell: Image.Image) -> Image.Image:
+def parted(sheet: Image.Image, left: int, n: int) -> int:
+    """The row between the upper and the lower building of a column: the empty one nearest to the middle."""
+    full = (np.asarray(sheet.getchannel("A").crop((left, 0, left + n, sheet.height))) > 60).sum(1)
+    near = np.abs(np.arange(sheet.height) - n)
+    return int(np.argmin(full * 1e4 + near + (near > n * 0.35) * 1e9))
+
+
+def cleaned(type_: str, look: int, cell: Image.Image) -> Image.Image:
     """What the painter left to mend."""
     a = np.asarray(cell, np.float32) / 255
     rgb, alpha = a[..., :3].copy(), a[..., 3].copy()
@@ -374,6 +393,13 @@ def cleaned(type_: str, cell: Image.Image) -> Image.Image:
         haze = ndi(np.maximum(haze * np.clip(ndi(broad, 14) * 6, 0, 1), broad), 1.6)
         down = np.arange(len(alpha), dtype=np.float32)[:, None] / len(alpha)
         alpha *= 1 - np.clip(haze * 1.6, 0, 1) * np.clip((0.575 - down) / 0.02, 0, 1)  # farther down is the metal, white-hot
+    if type_ == "drift_engine" and look == 1:  # its shaft hangs down into the pit: only what is over the edge shows
+        y, x = np.mgrid[0:alpha.shape[0], 0:alpha.shape[1]].astype(np.float32) / alpha.shape[1]
+        rim = 0.683 - ((x - 0.485) / 0.1) ** 2 * 0.016
+        alpha *= 1 - np.clip((y - rim) / 0.006, 0, 1) * (np.abs(x - 0.474) < 0.098)
+    if type_ == "interrogation_block":  # dark, but for the violet light in its slits
+        lamp = np.clip((rgb.min(2) - 0.62) / 0.2, 0, 1) * np.clip((rgb[..., 2] - rgb[..., 1] - 0.005) / 0.03, 0, 1) * alpha
+        rgb = 1 - (1 - rgb * (1 - lamp[..., None] * np.array([0.22, 0.45, 0.0], np.float32))) * (1 - np.clip(ndi(lamp, 8) * 1.3 + ndi(lamp, 34) * 1.6, 0, 0.9)[..., None] * np.array([0.42, 0.24, 1.0], np.float32))
     if type_ == "command_academy":  # its light was too weak to be known by
         gold = np.clip((rgb.min(2) - 0.42) / 0.2, 0, 1) * np.clip((rgb[..., 0] - rgb[..., 2] - 0.10) / 0.1, 0, 1) * alpha
         glow = np.array([1.0, 0.70, 0.20], np.float32)
