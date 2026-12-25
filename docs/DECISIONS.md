@@ -860,6 +860,12 @@ The owner liked the glowing falls of [base_cascade.jpg](art/concept/base_cascade
 - **Painted, then moved:** a shader runs the painted light downward instead of scrolling a texture. In low detail they stand still.
 - **Cost:** 1 draw call, about 2 MB of video memory, 7.5 credits. A first pair by the bridge came out of barrels like drain pipes and was painted again.
 
+## D-110: The approved look
+
+- **Decision (2026-12-25):** the owner looked through 74 numbered pictures and approved the look. Numbers 1 to 53 are the reference for art: the 13 live buildings, the six and the ten new ones, the wide base, the crater bases and sites, the world, the units and the Chorus. The sheets and the list are in [art/approved](art/approved/README.md).
+- **What follows from it:** an approved picture is not repainted or replaced without the owner's yes; a new version is shown next to it first. The first Fallen Ship and the level-15 Foundry and Deep Shelter stay as they are. Faults, such as a white background, are still fixed.
+- **Nothing is deleted:** also the owner's wish. New versions go beside the old ones.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |
