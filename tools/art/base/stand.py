@@ -48,8 +48,7 @@ WIDE = {"command_nexus": (492, 0.30), "rift_gate": (480, 0.17), "alloy_extractor
         "foundry": (336, 0.30), "deep_shelter": (350, 0.26), "march_command": (376, 0.30), "command_academy": (356, 0.33), "veil_spire": (206, 0.30), "salvage_yard": (376, 0.30)}
 
 
-HIGHER = {"veil_spire_1": 0.78, "veil_spire_5": 0.82, "veil_spire_10": 0.98, "veil_spire_15": 1.04,  # it grows upward, not outward
-          "foundry_5": 0.90, "foundry_10": 1.12}
+HIGHER = {"veil_spire_1": 0.78, "veil_spire_5": 0.82, "veil_spire_10": 0.98, "veil_spire_15": 1.04}  # it grows upward, not outward
 
 
 def ground(pictures: Path) -> None:
