@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cuts the painted energy falls out for the game (docs/ART.md, "The base"): what the painter changed, and nothing else.
 
-  python3 tools/art/base/falls.py <folder with gulf.png and front.png, painted over the ground as in prompts.json>
+  python3 tools/art/base/falls.py <folder with gulf.png, front.png and sides.png, painted over the ground as in prompts.json>
 
 falls.webp is the painting of each fall with the rock and mist it lights, see-through where the ground stays as it was.
 falls_flow.png, a quarter as large, says what moves: red is falling light, green how far down it is, blue the mist at its foot.
@@ -14,19 +14,25 @@ from pathlib import Path
 import numpy as np
 from finish import ART
 from PIL import Image, ImageDraw, ImageFilter
+from stand import SIDE_TILES, ALL
 
 OUT = ART / "base"
 PX = 1.25  # as in stand.py
-WHOLE = (-130, -250, 2560, 4800)
-FRAMES = {"gulf": (560, 1300, 1760, 2200), "front": (1250, 2250, 2350, 3717)}  # what each picture shows, in the base's units
+WHOLE = ALL
+FRAMES = {"gulf": (560, 1300, 1760, 2200), "front": (1250, 2250, 2350, 3717),
+	"sides": ((-700, 1230, 100, 2030), (-1100, 3350, -300, 4150), (2980, 1500, 3780, 2300))}  # what each picture shows, in the base's units
 # name: picture, what of the base it covers, its place on the sheet, the way down as x, y, half its width, and where the mist starts
 FALLS = {
 	"nexus_east": ("gulf", (1330, 1560, 1670, 2050), (464, 0), ((1512, 1634, 34), (1490, 1720, 42), (1470, 1850, 50), (1462, 2010, 52)), 1890),
 	"nexus_west": ("gulf", (830, 1550, 1090, 1950), (896, 0), ((888, 1610, 18), (905, 1700, 22), (928, 1810, 24), (938, 1905, 26)), 1830),
 	"reactors": ("front", (1880, 2520, 2240, 3170), (0, 0), ((2016, 2590, 34), (2030, 2720, 40), (2036, 2880, 44), (2050, 3080, 70)), 2940),
 	"town": ("front", (1380, 3410, 1600, 3640), (896, 512), ((1465, 3448, 26), (1467, 3520, 28), (1470, 3622, 32)), 3560),
+	"ears": ("sides", (-420, 1390, -190, 1780), (1224, 0), ((-300, 1470, 22), (-306, 1600, 26), (-315, 1745, 32)), 1660),
+	"drift": ("sides", (-850, 3520, -560, 3950), (1224, 492), ((-700, 3600, 30), (-703, 3740, 38), (-705, 3900, 46)), 3790),
+	"cell": ("sides", (3270, 1810, 3510, 2230), (1512, 0), ((3380, 1890, 22), (3386, 2010, 26), (3395, 2150, 32)), 2060),
 }
-SHEET = (1224, 820)
+PANELS = {"ears": 0, "drift": 1, "cell": 2}  # sides.png shows three places, two by two, 1000 pixels each, 20 between them
+SHEET = (1816, 1108)
 
 
 def lum(a: np.ndarray) -> np.ndarray:
@@ -67,14 +73,24 @@ def main(pictures: Path) -> None:
 	ground = Image.new("RGB", (round(WHOLE[2] * PX), round(WHOLE[3] * PX)))
 	for i in range(8):
 		tile = Image.open(OUT / f"ground_{i}.webp").convert("RGB")
-		ground.paste(tile, (i % 2 * ground.width // 2, i // 2 * ground.height // 4))
+		ground.paste(tile, (1562 + i % 2 * 1600, i // 2 * 1500))
+	for side, left in (("west", 0), ("east", 4762 - 4)):
+		for i, (top, _) in enumerate(SIDE_TILES):
+			tile = Image.open(OUT / f"ground_{side}_{i}.webp").convert("RGB")
+			ground.paste(tile, (left, round((top - WHOLE[1]) * PX)))
 	sheet = np.zeros((SHEET[1], SHEET[0], 4))
 	flow = np.zeros((SHEET[1], SHEET[0], 3))
 	for name, (picture, covers, put, way, mist) in FALLS.items():
 		print(name)
-		fx0, fy0, fx1, fy1 = pixels(FRAMES[picture])
+		panel = PANELS.get(name)
+		fx0, fy0, fx1, fy1 = pixels(FRAMES[picture] if panel is None else FRAMES[picture][panel])
 		under = np.asarray(ground.crop((fx0, fy0, fx1, fy1)), float) / 255
-		painted = Image.open(pictures / f"{picture}.png").convert("RGB").resize((fx1 - fx0, fy1 - fy0), Image.LANCZOS)
+		painted = Image.open(pictures / f"{picture}.png").convert("RGB")
+		if panel is not None:
+			k = painted.width / 2020
+			x, y = panel % 2 * 1020, panel // 2 * 1020
+			painted = painted.crop((round(x * k), round(y * k), round((x + 1000) * k), round((y + 1000) * k)))
+		painted = painted.resize((fx1 - fx0, fy1 - fy0), Image.LANCZOS)
 		x0, y0, x1, y1 = (v - (fx0, fy0)[i % 2] for i, v in enumerate(pixels(covers)))
 		new = fitted(under, painted, (x0, y0, x1, y1))
 		old = under[y0:y1, x0:x1]

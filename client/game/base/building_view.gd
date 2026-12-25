@@ -269,6 +269,13 @@ func _make_painted() -> void:
 		heart.visible = false
 		_extras.add_child(heart)
 		_moves.append(["note", heart, 1.0, 1.7, Vector2.ONE * 1.3])
+	if Dress.LIFE.has(type):
+		var how: Array = Dress.LIFE[type]
+		var light: Sprite2D = Art.light_sprite(Art.RING if how[0] == "ring" else Art.GLOW)
+		light.position = Dress.ARENA if how[0] == "ring" else Feet.AT[key][1]
+		light.modulate = (Dress.PAINTED[type] as Dictionary)["color"]
+		_extras.add_child(light)
+		_moves.append([how[0], light, float(Feet.AT[key][2]), how[1], Vector2.ONE * float(how[2])])
 	if type == "rift_gate":
 		var tear_at: Array = Dress.TEAR.get(int(key.get_slice("_", 2)), Dress.TEAR[15])
 		var side: float = float(tear_at[1])
@@ -298,6 +305,30 @@ func _move_painted() -> void:
 				shown.modulate.a = 0.85 + 0.15 * sin(_time * 3.1)
 			"note":
 				shown.scale = (m[4] as Vector2) * (1.0 + 0.14 * sin(_time * float(m[3])))
+			"strike":  # a hammer's blow: a flash that cools
+				var since: float = fposmod(_time, m[3])
+				shown.modulate.a = 0.22 + 0.78 * exp(-since * 5.0)
+				shown.scale = (m[4] as Vector2) * (0.8 + 0.5 * exp(-since * 7.0))
+			"weld":  # a torch: it flickers, stops, and starts again
+				var on: float = smoothstep(-0.1, 0.1, sin(_time * float(m[3])))
+				shown.modulate.a = on * (0.55 + 0.45 * sin(_time * 47.0) * sin(_time * 31.0))
+				shown.scale = m[4]
+			"signal":  # two short flashes, a pause
+				var beat: float = fposmod(_time, m[3])
+				shown.modulate.a = 0.15 + 0.7 * (exp(-beat * 9.0) + exp(-absf(beat - 0.32) * 12.0))
+				shown.scale = m[4]
+			"breath":
+				shown.modulate.a = 0.28 + 0.14 * sin(_time * float(m[3]))
+				shown.scale = m[4]
+			"ring":  # goes out over the arena
+				var gone: float = fposmod(_time / float(m[3]), 1.0)
+				shown.scale = (m[4] as Vector2) * Vector2(1.0, 0.62) * (0.25 + 0.75 * gone)
+				shown.modulate.a = 0.6 * (1.0 - gone)
+			"climb":  # winds up the mast, thinner toward its tip
+				var up: float = fposmod(_time / float(m[3]), 1.0)
+				shown.position = Vector2(sin(up * TAU * 3.0) * 62.0 * (1.0 - up * 0.85), -30.0 - up * (float(m[2]) - 50.0))
+				shown.scale = (m[4] as Vector2) * (1.0 - 0.55 * up)
+				shown.modulate.a = 0.75 * sin(up * PI)
 			"turn":  # slower lightning behind the first
 				shown.rotation = _time * float(m[3])
 				shown.modulate.a = 0.35 + 0.2 * sin(_time * 1.7)

@@ -7,6 +7,8 @@ const Info := preload("res://art/buildings/info.gd")
 const Art := preload("res://game/art.gd")
 
 const SIZE := Vector2(2300, 4400)
+## All of it, with the terraces on both sides.
+const AREA := Rect2(-1200, 0, 4700, 4400)
 ## The land the base stands on, back to front: raised terraces over the abyss. "deep"
 ## is how far down its cliff shows. "walled" ones carry the wall where they face outward.
 ## One big terrace instead of these, without bridges, makes one walled city: nothing else changes.
@@ -21,6 +23,13 @@ const TERRACES := [
 	{"id": "nexus", "at": Vector2(1150, 2180), "half": Vector2(280, 260), "deep": 230.0, "walled": false},
 	{"id": "yard", "at": Vector2(1150, 3000), "half": Vector2(720, 420), "deep": 150.0, "walled": true},
 	{"id": "gate", "at": Vector2(1150, 3960), "half": Vector2(640, 330), "deep": 230.0, "walled": true},
+	{"id": "ears", "at": Vector2(-430, 1180), "half": Vector2(310, 270), "deep": 150.0, "walled": true},
+	{"id": "glass", "at": Vector2(-595, 2125), "half": Vector2(505, 355), "deep": 150.0, "walled": true},
+	{"id": "drift", "at": Vector2(-590, 3160), "half": Vector2(505, 400), "deep": 150.0, "walled": true},
+	{"id": "drones", "at": Vector2(2800, 1120), "half": Vector2(330, 290), "deep": 150.0, "walled": true},
+	{"id": "cell", "at": Vector2(3400, 1625), "half": Vector2(230, 225), "deep": 150.0, "walled": true},
+	{"id": "staff", "at": Vector2(2870, 2175), "half": Vector2(460, 335), "deep": 150.0, "walled": true},
+	{"id": "guns", "at": Vector2(2940, 3105), "half": Vector2(545, 375), "deep": 150.0, "walled": true},
 ]
 ## From one terrace to the next: where each bridge starts and ends.
 const BRIDGES := [
@@ -31,6 +40,10 @@ const BRIDGES := [
 	[Vector2(770, 2180), Vector2(900, 2180)], [Vector2(1530, 2180), Vector2(1400, 2180)],
 	[Vector2(1150, 2410), Vector2(1150, 2610)],
 	[Vector2(1150, 3390), Vector2(1150, 3660)],
+	[Vector2(-140, 1230), Vector2(120, 1210)], [Vector2(-110, 2060), Vector2(110, 2070)], [Vector2(-100, 3100), Vector2(450, 3110)],
+	[Vector2(-400, 1430), Vector2(-430, 1790)], [Vector2(-560, 2430), Vector2(-590, 2780)],
+	[Vector2(2180, 1110), Vector2(2490, 1100)], [Vector2(2190, 2020), Vector2(2430, 2110)], [Vector2(1860, 3150), Vector2(2410, 3160)],
+	[Vector2(3190, 1990), Vector2(3300, 1800)], [Vector2(2690, 2470), Vector2(2740, 2830)],
 ]
 ## The way in, at the near edge: where an attack arrives.
 const GATE := Vector2(1150, 4290)
@@ -50,12 +63,36 @@ const SPOTS := {
 	"barracks": [Vector2(690, 3195)],
 	"hospital": [Vector2(1120, 3235)],
 	"research_lab": [Vector2(1560, 3225)],
+	"command_academy": [Vector2(740, 1360)],
+	"deep_shelter": [Vector2(310, 610)],
+	"veil_spire": [Vector2(1990, 610)],
+	"foundry": [Vector2(740, 3920)],
+	"march_command": [Vector2(1150, 3900)],
+	"salvage_yard": [Vector2(1560, 3920)],
 }
-## Leveled ground kept free for buildings the game doesn't have yet.
-const RESERVED := [Vector2(740, 1360), Vector2(310, 610), Vector2(1990, 610), Vector2(740, 3920), Vector2(1150, 3900), Vector2(1560, 3920)]
+## The sealed foundations on the terraces at both sides, and what will stand on them once the game has it.
+const LATER := {
+	"listening_post": Vector2(-430, 1165),
+	"glassworks": Vector2(-360, 2070),
+	"guild_depot": Vector2(-820, 2160),
+	"drift_engine": Vector2(-590, 3150),
+	"drone_bay": Vector2(2800, 1105),
+	"interrogation_block": Vector2(3400, 1630),
+	"war_room": Vector2(2640, 2150),
+	"simulation_dome": Vector2(3080, 2200),
+	"defense_grid": Vector2(2680, 3150),
+	"siege_cannon": Vector2(3180, 3020),
+}
+## Those terraces on each side, in the order stand.py has them, by what opens them: until one of these
+## stands there, a terrace lies dark.
+const OPENS := {
+	"west": [["listening_post"], ["glassworks", "guild_depot"], ["drift_engine"]],
+	"east": [["drone_bay"], ["interrogation_block"], ["war_room", "simulation_dome"], ["defense_grid", "siege_cannon"]],
+}
 ## All of them, most needed first: the order empty plots are offered in.
 const TYPES := ["command_nexus", "alloy_extractor", "fusion_reactor", "warehouse", "barracks", "watchtower", "rift_gate",
-		"research_lab", "hospital", "vehicle_factory", "relay_hall", "airfield", "resonance_chamber"]
+		"research_lab", "hospital", "vehicle_factory", "relay_hall", "airfield", "resonance_chamber",
+		"foundry", "deep_shelter", "march_command", "command_academy", "salvage_yard", "veil_spire"]
 const PRODUCES := {"alloy_extractor": "alloy", "fusion_reactor": "energy"}
 const TRAINS := ["barracks", "vehicle_factory", "airfield"]
 
@@ -126,7 +163,7 @@ static func stands_in(type: String, level: int) -> bool:
 static func _picture(name: String) -> Texture2D:
 	if swapped.has(name):
 		return swapped[name]
-	for kind: String in [".svg"] if old_look else [".webp", ".png", ".svg"]:
+	for kind: String in [".svg", ".webp"] if old_look else [".webp", ".png", ".svg"]:
 		if ResourceLoader.exists("res://art/buildings/" + name + kind):
 			return Art.texture("res://art/buildings/" + name + kind)
 	return null
@@ -151,6 +188,23 @@ static func places(buildings: Array) -> Dictionary:
 		if SPOTS.has(type) and n < (SPOTS[type] as Array).size():
 			out[b["id"]] = SPOTS[type][n]
 	return out
+
+
+## How dark each terrace of a side lies: 1 until something stands there.
+static func shut(side: String, buildings: Array) -> Vector4:
+	var out := Vector4.ZERO
+	for i in (OPENS[side] as Array).size():
+		var opened: bool = buildings.any(func(b: Dictionary) -> bool: return (OPENS[side][i] as Array).has(b["type"]))
+		out[i] = 0.0 if opened else 1.0
+	return out
+
+
+## Whether a foundation is there that waits for its building.
+static func foundation_at(at: Vector2) -> bool:
+	var all: Array = LATER.values()
+	for type: String in SPOTS:
+		all.append_array(SPOTS[type])
+	return all.any(func(spot: Vector2) -> bool: return ((at - spot) / Vector2(170, 130)).length() < 1.0)
 
 
 ## The next empty plot of each type: [[type, position]].

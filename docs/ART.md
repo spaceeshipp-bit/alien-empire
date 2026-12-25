@@ -159,14 +159,16 @@ To rebuild the art: `pip install bpy scipy pillow`, then in `tools/art/region/` 
 
 ### The base
 
-The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city of raised terraces over the violet abyss, joined by bridges, seen from above at a slant: 2300 by 4400 units, about two screens wide and nearly three tall where it opens, on the Nexus. The player drags and pinches to look around. It follows [`base_terrace_city.jpg`](art/concept/base_terrace_city.jpg) (D-065, D-068). The drawn base from before is in the Developer menu, as "Base, old look".
+The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city of raised terraces over the violet abyss, joined by bridges, seen from above at a slant: 4700 by 4400 units, about four screens wide and nearly three tall where it opens, on the Nexus. The player drags and pinches to look around. It follows [`base_terrace_city.jpg`](art/concept/base_terrace_city.jpg) (D-065, D-068). The drawn base from before is in the Developer menu, as "Base, old look".
 
 - **The ground is one painted place** (`client/art/base/ground_0..7.webp`): `tools/art/base/terraces.py` models the terraces, walls, bridges, foundations and cliffs at the places `plan.gd` gives, a painter works over three renders of it, and `stand.py ground` joins them, sinks the depths in fog and cuts the tiles. **To move a lot or change a wall, change the model and paint its frame again.** `terraces.py walls` writes where the walls run and turrets may stand (`walls.gd`). Over the painting move only drifting fog and thin rain (both off at low detail), and the light each building throws (`painted_ground.gd`).
-- **Energy falls** (`client/art/base/falls.webp`): painted into the ground's own picture, then `falls.py` keeps only what the painter changed: the outlet, the light, the rock it lights and the mist. `falls_flow.png` says which of it moves. `falls.gd` slides the painted light down in a shader, all four in one draw; low detail leaves them still. A new one: mark its place on a cut of the ground, paint it, add a row to `FALLS`.
+- **The sides** (`ground_west_*`, `ground_east_*`, D-071) are painted beside the finished middle: the painter gets a cut with today's city on one edge and the model on the other. `stand.py` finds the line on which both paintings show the same and joins them there; light and mist cross over slowly. The middle's far cliffs end in banks of fog.
+- **Sealed terraces:** `sealed.png` says which ground belongs to which terrace, and the side tiles' shader puts out its light until a building of `Plan.OPENS` stands there.
+- **Energy falls** (`client/art/base/falls.webp`): painted into the ground's own picture, then `falls.py` keeps only what the painter changed: the outlet, the light, the rock it lights and the mist. `falls_flow.png` says which of it moves. `falls.gd` slides the painted light down in a shader, all seven in one draw; low detail leaves them still. A new one: mark its place on a cut of the ground, paint it, add a row to `FALLS`.
 - **Painted buildings have no ground of their own.** `stand.py buildings` cuts them out and writes `feet.gd`: where each one's foot is, its glow, its height and its width.
 - **Names are never covered.** Squads, walkers, barges and craft keep to ways clear of them; a client test walks and flies all of those ways. In the town the tall buildings stand in the back row. Names lie over everything, also over what flies, and the bubbles of the front row stay below the names of the row behind.
 
-- **Buildings** (`client/art/buildings/`, drawn by `tools/art/buildings.py`): thirteen, each told apart by its outline, with a new look at levels 1, 5, 10 and 15.
+- **Buildings** (`client/art/buildings/`, drawn by `tools/art/buildings.py`): thirteen in play and six more ready for their rules, each told apart by its outline, with a new look at levels 1, 5, 10 and 15.
 - **To replace a building's art**, put pictures next to the `.svg` ones, as `.webp` or `.png`, at any size. They're used instead, with no change to code:
   - `<building>_<look>`: the building, without its shadow on the ground. It can be taller than the stand-in and grows upward from the same foot;
   - `<building>_<look>_shadow`: its shadow, under every building;
@@ -174,8 +176,9 @@ The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city 
   - `<building>_<look>_anim`: its moving parts, as frames side by side, 12 a second.
 
   The last three are drawn on the building's own canvas. Without the look in the name (`warehouse_shadow`), one serves all four looks. A painted building drops the stand-in's code-drawn lights and moving parts. Sizes, heights and those parts are in `client/game/base/dress.gd`.
-- **Where things stand** is data in `client/game/base/plan.gd`: the terraces, the bridges, the gate, every building's lot, and six lots kept free for buildings to come. One big terrace and no bridges makes one walled city. A test checks that every lot fits on its terrace with open ground around it.
+- **Where things stand** is data in `client/game/base/plan.gd`: the terraces, the bridges, the gate, every building's lot, and in `LATER` the lots of buildings to come. One big terrace and no bridges makes one walled city. A test checks that every lot fits on its terrace with open ground around it.
 - **The wall** (`rampart.gd`) follows every edge that faces outward, open at the bridges and the gate, and carries the towers the base really has, the first ones by the gate. At rest its light is a dim cyan. While an attack is on its way it turns red, the guns sweep and beacons swell. It never flashes.
+- **The button to every building** (`buildings_panel.gd`) is in the lower left corner; marks at the edge stay clear of it.
 - **Marks at the screen's edge** (`edge_marks.gd`) point to an attack at the gate and to buildings where a job is done, when they're out of sight. A tap goes there, and a job's mark goes once its building has been seen.
 - **Text and touch:** the build prompt gives no sizes, so Android's are used, at 2 px to 1 dp on the 720 px layout. Text is at least 22 px (11 sp), and building names stay 24 px on screen at any zoom. Buttons are at least 96 px (48 dp) tall, except in the top bar and the ranking rows, which are a little shorter (`look.gd`).
 - **What it costs now**, measured on the builder's machine, which has no graphics chip. The milliseconds only compare screens with each other; draws and memory are the same everywhere.
@@ -183,6 +186,7 @@ The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city 
   | Screen | Frame | Draws | Video memory | Scripts |
   | --- | --- | --- | --- | --- |
   | Base, day 21, painted | 143 ms | 114 | 41 MB | |
+  | Base, level 15 with the first six new buildings, painted | | 80 to 110 | 79 MB (at 1440 by 2560) | |
   | Base, day 21, old look | 176 ms | 165 | 47 MB | |
   | Base, day 7, under attack, painted | | 163 | 66 MB (at 1440 by 2560) | |
   | Battle, before the first wave | 236 ms | 43 | 20 MB | |

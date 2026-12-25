@@ -16,6 +16,7 @@ const Chances := preload("res://game/base/chances.gd")
 const Threats := preload("res://game/base/threats.gd")
 const Thrones := preload("res://game/base/thrones.gd")
 const Look := preload("res://game/base/look.gd")
+const Plan := preload("res://game/base/plan.gd")
 const S := preload("res://game/strings.gd")
 
 var _base: Node
@@ -41,6 +42,8 @@ func _open(scene: String) -> void:
 	_expect(there, "%s opens" % scene)
 	await _wait(0.5)
 	_base = current_scene
+	if _base.get("colony") != null:  # the first look at the city, from afar
+		_expect(await _until(func() -> bool: return not _base.colony.gliding()), "the view comes to rest")
 	_ui = null
 	for node: Node in current_scene.find_children("*", "Control", true, false):
 		if node.has_method("open_type"):
@@ -195,7 +198,31 @@ func _look_around() -> void:
 	_expect(await _until(func() -> bool: return colony.shown().has_point(colony.view_of("hospital").position)), "a tap goes there")
 	_expect(await _until(func() -> bool: return not _base.marks.has(hospital)), "seen, the mark is gone")
 	_expect(not _shell.covered(), "and nothing opened under the finger")
+	await _all_buildings()
 	_ended["_look_around"] = true
+
+
+## The button to every building: what's on it, the way to one of them, and what a sealed terrace says.
+func _all_buildings() -> void:
+	var colony: Node2D = _base.colony
+	var barracks: Dictionary = _building("barracks")
+	colony.look_at_place(colony.view_of("rift_gate").position, 0.5, true, 0.75)
+	await _press_node("Buildings")
+	_expect(_shell.open_name() == "buildings", "one tap lists every building")
+	var cards: int = _shell._panel.find_children("Building_*", "Button", true, false).size()
+	_expect(cards == _empire().buildings().size(), "each has a card")
+	await _shot("buildings")
+	await _press_node("Building_" + str(barracks["id"]))
+	_expect(_shell.open_name() == "building" and _says(_shell, S.t("building.barracks")), "a second tap opens one")
+	_expect(await _until(func() -> bool: return not colony.gliding() and colony.shown().has_point(colony.view_of("barracks").position)), "and the view goes there")
+	await _press_node("Close")
+	var places: Array = Plan.LATER.values()
+	colony.look_at_place(places[0], 0.5, true, 0.6)
+	await _until(func() -> bool: return _shell._toast_left <= 0.0 and _shell._toasts.is_empty())
+	await _touch(colony.to_screen(places[0]))
+	_expect(not _shell.covered() and _says(_shell, S.t("base.later")), "a sealed terrace says it opens later")
+	await _shot("sealed")
+	colony.look_at_place(colony.view_of("command_nexus").position, 0.5, true, 0.6)
 
 
 func _finger_down(index: int, at: Vector2, down: bool = true) -> void:
@@ -1157,8 +1184,8 @@ func _convoy() -> void:
 	_expect(_says(_shell, S.t("report.working", [Threats.owner_name(rival)])) and _says(_shell, S.t("report.meet").get_slice("{0}", 0)), "who works there, and that they can be met on the way home")
 	await _shot("convoy_scouted")
 	await _press_node("Close")
-	EmpireRun.skip(1200)
-	_shell.beat()
+	_expect(str(team["phase"]) == "busy" and str(team["to_site"]) == deposit, "they're still at it")
+	team["starts"] = int(team["starts"]) - 1200  # as if they had come sooner: in a skip, others could send them home first
 	e._leave(team)
 	_lands_in(team, 3000)
 	_shell.beat()
@@ -1232,7 +1259,8 @@ func _breached() -> void:
 
 
 ## Protection off, for a raid the test sends itself. The computer's own rivals are at their
-## daily limit, so nothing else lands on the base or changes what the checks look at.
+## daily limit, and the Chorus's next swarm is days away unless one is called, so nothing
+## else lands on the base, tops the alarm or changes what the checks look at.
 func _only_our_raids() -> void:
 	var e: RefCounted = _empire()
 	e._s["fell_at"] = 0  # the rest after a fall is over and the player was back since, or the armies a check sends would turn back
@@ -1242,6 +1270,8 @@ func _only_our_raids() -> void:
 	for i in 50:
 		for on: String in ["home", ""]:
 			e._s["raids"].append({"at": e.clock(), "by": "", "on": on})
+	if int(e._s["invasion"]["arrives"]) == 0:
+		e._s["invasion"]["next_at"] = maxi(int(e._s["invasion"]["next_at"]), e.clock() + 3 * 86400)
 
 
 ## Rivals raid when they like once the protection is gone, so what the base has

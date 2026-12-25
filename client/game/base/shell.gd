@@ -9,8 +9,11 @@ extends Control
 signal news(events: Array)
 ## Something the player did went through; read the state again.
 signal acted
-## The guide wants a building pointed out; the base screen glides to it.
-signal show_building(type: String)
+## A building to point out, by its type or its id; the base screen glides to it.
+signal show_building(what: String)
+
+## The list wants an empty plot shown.
+signal show_plot(type: String)
 
 const EmpireRun := preload("res://game/empire_run.gd")
 const Look := preload("res://game/base/look.gd")
@@ -19,6 +22,7 @@ const Plan := preload("res://game/base/plan.gd")
 const Palette := preload("res://art/palette.gd")
 const S := preload("res://game/strings.gd")
 const Panel_ := preload("res://game/base/panel.gd")
+const BuildingsPanel := preload("res://game/base/buildings_panel.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
 const Art := preload("res://game/art.gd")
 const Raids := preload("res://game/base/raids.gd")
@@ -40,6 +44,7 @@ const PANELS := {
 	"reports": "res://game/base/reports_panel.gd",
 	"guild": "res://game/base/guild_panel.gd",
 	"building": "res://game/base/building_panel.gd",
+	"buildings": "res://game/base/buildings_panel.gd",
 	"plot": "res://game/base/plot_panel.gd",
 	"ranks": "res://game/base/ranks_panel.gd",
 	"lost": "res://game/base/lost_panel.gd",
@@ -68,6 +73,7 @@ var quiet: bool = false:
 			quiet = value
 			if is_node_ready():
 				_guide.refresh()
+				_show_list()
 				_show_alarm()
 				_show_chances()
 				_place_toast()
@@ -75,6 +81,8 @@ var quiet: bool = false:
 var _chips: Dictionary = {}  # resource -> [label, bar]
 var _builders: Label
 var _badge: Label
+var _list: Button  # on the base: every building on one page
+var _list_badge: Label
 ## What's coming, most pressing first (threats.gd), without what the player let go.
 var threats: Array = []
 var _alarm_key: Array = []  # the ids the bar shows, how many there are, and how many march in the first
@@ -117,6 +125,7 @@ func _ready() -> void:
 	_make_top()
 	_make_vignette()
 	_make_alarm()
+	_make_list()
 	_guide = Guide.new()
 	_guide.shell = self
 	add_child(_guide)
@@ -210,7 +219,7 @@ func _process(delta: float) -> void:
 func beat() -> void:
 	var events: Array = EmpireRun.tick()
 	refresh()
-	if _panel != null and _panel_name in ["alarm", "chances", "thrones"] and _panel.outdated():
+	if _panel != null and _panel_name in ["alarm", "chances", "thrones", "buildings"] and _panel.outdated():
 		_stale = true  # built again as soon as no finger is on it
 	if not events.is_empty():
 		_tell(events)
@@ -429,6 +438,34 @@ func _make_nav() -> void:
 			_badge.position += Vector2(12, 0)
 			_badge.visible = false
 			b.add_child(_badge)
+
+
+## The way to any building: a button in the corner by the navigation, with how many of them have nothing to do.
+func _make_list() -> void:
+	_list = Look.button("", func() -> void: open("buildings"), Palette.YOU)
+	_list.name = "Buildings"
+	_list.custom_minimum_size.x = Look.MIN_TOUCH
+	_list.size = Vector2.ONE * Look.MIN_TOUCH
+	_list.add_theme_stylebox_override("normal", Look.box(Color(0.04, 0.08, 0.15, 0.92), 18, Color(Palette.YOU, 0.55), 2, 6))
+	_list.icon = Plan.icon("list")
+	_list.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_list.add_theme_constant_override("icon_max_width", 54)
+	_list.tooltip_text = S.t("buildings.title")
+	add_child(_list)
+	_list_badge = Look.label("", 22, Color.BLACK)
+	_list_badge.add_theme_stylebox_override("normal", Look.box(Palette.EYE, 14, Color.TRANSPARENT, 0, 8))
+	_list_badge.position = Vector2(64, -14)
+	_list.add_child(_list_badge)
+
+
+func _show_list() -> void:
+	_list.visible = current == "base" and not (quiet or covered())
+	if not _list.visible:
+		return
+	_list.position = Vector2(10, size.y - low() - Look.MIN_TOUCH - 10)
+	var idle: int = BuildingsPanel.waiting()
+	_list_badge.visible = idle > 0
+	_list_badge.text = str(idle)
 
 
 ## What's coming, over everything: the most pressing threat with its answers one tap each, and the next ones under it.
@@ -745,6 +782,7 @@ func refresh() -> void:
 	_show_alarm()
 	_show_chances()
 	_guide.refresh()
+	_show_list()
 
 
 ## Enemy marches on their way to you, soonest first, without those that turn back at a base just broken into.
@@ -788,14 +826,19 @@ func show_site(id: String) -> void:
 func open_type(type: String) -> void:
 	for b: Dictionary in EmpireRun.current().buildings():
 		if str(b["type"]) == type:
-			if current == "base":
-				show_building.emit(type)
-				open("building", str(b["id"]))
-			else:
-				EmpireRun.open_panel = str(b["id"])
-				go("base")
+			open_building(str(b["id"]))
 			return
 	toast(S.t("base.not_built", [S.t("building." + type)]))
+
+
+## Glides to a building and opens its panel, on the base.
+func open_building(id: String) -> void:
+	if current == "base":
+		show_building.emit(id)
+		open("building", id)
+	else:
+		EmpireRun.open_panel = id
+		go("base")
 
 
 ## Opens an empty plot of the base, or its building if it stands by now.

@@ -860,6 +860,17 @@ The owner liked the glowing falls of [base_cascade.jpg](art/concept/base_cascade
 - **Painted, then moved:** a shader runs the painted light downward instead of scrolling a texture. In low detail they stand still.
 - **Cost:** 1 draw call, about 2 MB of video memory, 7.5 credits. A first pair by the bridge came out of barrels like drain pipes and was painted again.
 
+## D-071: The city twice as wide
+
+The owner wanted more kinds of buildings and loved the plan for sixteen. (D-070 is on another branch.) The approved pictures are in [art/approved](art/approved/README.md) (D-110).
+
+- **Six stand on lots the city already had** (Foundry, Deep Shelter, March Command, Command Academy, Salvage Yard, Veil Spire), **ten on seven new terraces**, three in the west and four in the east. Nothing that stood before has moved.
+- **A terrace whose building isn't open lies dark:** its lamps are off and its lots sealed. It lights up when its first building stands. A tap on a sealed lot says "Opens later".
+- **Players see a new building only when the rules offer it.** The first six have their pictures, places and names ready before that. The Foundry and the Deep Shelter got a second, grander level 15, because the first hardly differed from level 1 at phone size.
+- **Every building in two taps:** a button in the corner by the navigation opens a page with all of them. Each card says whether the building is idle, can go up a level, or how long its work takes. The number on the button counts idle ones only: some building can nearly always go up a level, and a number that never goes away says nothing.
+- **The first look** at the base starts from far off, where both sides show, and glides in to the Nexus. Once for each player; a finger stops it; low detail skips it.
+- **All ground stays loaded.** It fits, so nothing can be missing during a fast scroll.
+
 ## D-110: The approved look
 
 - **Decision (2026-12-25):** the owner looked through 74 numbered pictures and approved the look. Numbers 1 to 53 are the reference for art: the 13 live buildings, the six and the ten new ones, the wide base, the crater bases and sites, the world, the units and the Chorus. The sheets and the list are in [art/approved](art/approved/README.md).
@@ -870,6 +881,14 @@ The owner liked the glowing falls of [base_cascade.jpg](art/concept/base_cascade
 
 - **Decision (2026-12-25):** the owner confirmed the full base with all 29 kinds of building, 33 buildings in all, each in its place: [base_full_layout.jpg](art/approved/base_full_layout.jpg). No building moves without the owner's yes.
 - **What the picture is:** the ground, the 13 live kinds and the first six new ones are the game's own render. The later ten were laid on it from their approved paintings, on the lots `plan.gd` keeps for them (`LATER`), so their size and light may still shift a little when they are built in.
+
+## D-120: Graphics go through Higgsfield and Hyper3D
+
+- **Decision (2026-12-25):** the owner wants all graphics made with Higgsfield, and with Hyper3D for models, rigs and animation. Approved pictures stay as they are (D-110); this is for new work and for units that move.
+- **The recipe**, proven on the Aegis Walker, with its commands in [tools/art/hyper3d](../tools/art/hyper3d/README.md): paint the unit from three sides in Higgsfield, make the model and its skeleton in Hyper3D, bind each metal part to one bone, and animate it in Godot.
+- **Machines get their own skeleton.** Hyper3D's human skeleton and its ready-made walk bent the Walker's armor like cloth. A skeleton described part by part, with every point bound to one bone, keeps the metal stiff. The human skeleton and the ready-made animations are for people, such as Troopers.
+- **The map keeps drawing pictures.** A model has about 37,000 triangles, and the heaviest map view has about 104,000 in all. So the walk is rendered from 16 sides into a sheet, which stays one draw call. A real model is for close views.
+- **The command tool, not the Godot add-on.** Hyper3D's add-on for the Godot editor makes models with a person at the editor and a browser; it doesn't rig. The command tool does both.
 
 ## Open questions for the owner
 

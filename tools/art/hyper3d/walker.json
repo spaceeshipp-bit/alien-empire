@@ -1,0 +1,31 @@
+{
+  "unit": "aegis_walker",
+  "date": "2026-12-25",
+  "higgsfield": {
+    "three_quarter": "36bfd649-0bbc-463d-8fd0-08637e2eef03",
+    "front": "c81e80d6-23f4-4554-931b-db3e32599296",
+    "side": "556ce48e-c917-42f0-af08-0d82ce91f58b"
+  },
+  "model": {
+    "id": "100cdfec-1722-4123-87d5-b22de649759b",
+    "prompt": "two-legged armored war machine, spherical body with a round glowing cyan lens, two upright gun pods, mechanical legs with clawed feet, dark worn gunmetal steel with scratched bright edges"
+  },
+  "skeleton": {
+    "id": "eca3b146-8314-4b89-ba2b-037d2195f769",
+    "bones": [
+      "pelvis",
+      "body",
+      "gun_L",
+      "gun_R",
+      "thigh_L",
+      "link_L",
+      "shin_L",
+      "foot_L",
+      "thigh_R",
+      "link_R",
+      "shin_R",
+      "foot_R"
+    ],
+    "description": "A rigid two-legged war machine, not a person. No arms, no hands, no fingers, no head, no neck. Root bone 'pelvis' at the hip block between the legs. One child bone 'body' for the whole spherical torso with the lens, rigid. Two child bones of 'body': 'gun_L' and 'gun_R', one for each upright gun pod, each pod rigid, pivot at the side of the sphere. Two legs, children of 'pelvis', each a chain of four rigid bones following the visible round mechanical joints: 'thigh' from the hip disc down and forward to the front knee disc, 'link' the short piece from the front knee disc back to the rear knee disc, 'shin' from the rear knee disc down to the ankle disc, 'foot' the clawed foot from the ankle disc to the claw tips. Left and right legs mirrored: thigh_L, link_L, shin_L, foot_L, thigh_R, link_R, shin_R, foot_R. Every metal part moves stiffly with one bone only."
+  }
+}

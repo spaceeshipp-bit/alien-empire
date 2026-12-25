@@ -1131,12 +1131,17 @@ def _i_throne(d):
     d.oval(0, 4, 0, 2.4, fill="#ff5a5f", stroke=INK, sw=0.8, squash=1.0)
 
 
+def _i_list(d):  # a town from above, as a page
+    for x, y, c in ((-6.5, -6, YOU), (6.5, -6, YOU), (-6.5, 7, YOU), (6.5, 7, "#ffe14d")):
+        d.flat([(x - 5.5, y + 5), (x - 5.5, y - 1), (x, y - 6), (x + 5.5, y - 1), (x + 5.5, y + 5)], fill=c, stroke=INK, sw=1)
+
+
 def _i_lab(d):
     d.path("M-4 -11 L4 -11 M-2.5 -11 L-2.5 -3 L-9 8 Q-10 11 -7 11 L7 11 Q10 11 9 8 L2.5 -3 L2.5 -11", stroke="#4aa8ff", sw=2.2)
     d.path("M-5.5 4 L5.5 4", stroke="#4aa8ff", sw=2.2)
 
 
-ICONS = {"lab": _i_lab, "alloy": _i_alloy, "energy": _i_energy, "xenite": _i_xenite, "glass": _i_glass, "base": _i_base, "map": _i_map,
+ICONS = {"list": _i_list, "lab": _i_lab, "alloy": _i_alloy, "energy": _i_energy, "xenite": _i_xenite, "glass": _i_glass, "base": _i_base, "map": _i_map,
          "reports": _i_reports, "guild": _i_guild, "army": _i_army, "clock": _i_clock, "builder": _i_builder, "alert": _i_alert,
          "up": _i_up, "shelter": _i_shelter, "strike": _i_strike, "ranks": _i_ranks, "recall": _i_recall, "gear": _i_gear, "gate": _i_gate, "letgo": _i_letgo, "hull": _i_hull, "core": _i_core, "convoy": _i_convoy, "throne": _i_throne}
 
