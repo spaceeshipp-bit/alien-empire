@@ -851,6 +851,15 @@ Provisional numbers. The balance work found that raids on a 4-hour player hardly
 - **The Warehouse's columns** show the resource closest to its limit, not an average: what is full is what gets lost.
 - **The drawn base stays** in the Developer menu, for comparing.
 
+## D-069: Energy falls in the terrace city
+
+The owner liked the glowing falls of [base_cascade.jpg](art/concept/base_cascade.jpg) and asked for them in the terrace city, with its layout unchanged.
+
+- **Four, not many:** two on either side of the Nexus's long bridge, which the first view shows; the tallest below the Reactors; a small one between the town and the gate. They come out of outlets in the rock, light it, and end in mist. None is over a lot, a building or a name.
+- **They show something true:** they are as bright as the Reactors' levels add up to, full at 30. Nobody has to read them; the Reactors' panels have the numbers. No rule changed.
+- **Painted, then moved:** a shader runs the painted light downward instead of scrolling a texture. In low detail they stand still.
+- **Cost:** 1 draw call, about 2 MB of video memory, 7.5 credits. A first pair by the bridge came out of barrels like drain pipes and was painted again.
+
 ## D-070: The Fallen Ship on the map
 
 The owner said yes to the Fallen Ship ([map_base_fallen_ship.jpg](art/concept/map_base_fallen_ship.jpg)) as a rare late-game look for a base. The crater stays the normal one.

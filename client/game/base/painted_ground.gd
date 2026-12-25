@@ -4,6 +4,7 @@ extends "res://game/base/colony_ground.gd"
 ## works over the model, and stand.py makes these tiles of it. Where things stand is plan.gd's.
 
 const Alive := preload("res://game/base/alive.gd")
+const Falls := preload("res://game/base/falls.gd")
 const Walls := preload("res://art/base/walls.gd")
 
 const WHOLE := Rect2(-130, -250, 2560, 4800)  # what the tiles cover, as in stand.py
@@ -71,6 +72,8 @@ void fragment() {
 	COLOR = vec4(vec3(0.42, 0.52, 0.66) * light * 0.22, 1.0);
 }"""
 
+var falls: Falls
+
 static var _banks: Texture2D
 
 
@@ -101,6 +104,8 @@ func _build() -> void:
 		tile.position = WHOLE.position + Vector2(i % 2 * WHOLE.size.x / 2.0, i / 2 * WHOLE.size.y / 4.0)
 		tile.scale = Vector2.ONE / PX
 		add_child(tile)
+	falls = Falls.new(_fog_banks())  # the fog drifts before them
+	add_child(falls)
 	if Detail.low:
 		return
 	var fog := Sprite2D.new()
