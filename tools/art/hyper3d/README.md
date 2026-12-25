@@ -11,4 +11,4 @@ How a moving unit is made (D-120). First done for the Aegis Walker.
 
 Prices seen on 2026-12-25: 0.5 credit a model. Rigging costs a few credits; read the balance before and after.
 
-`walker.json` has the prompts and ids. The models are not in the repo yet: each is about 5 MB.
+`walker.json` has the prompts and ids. The Walker's model is in `tools/art/source/walker/`, and `tools/art/region/walker.py` draws the map's sheet from it: 32 frames a step, from 16 sides.
