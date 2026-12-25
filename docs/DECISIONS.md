@@ -866,6 +866,11 @@ The owner liked the glowing falls of [base_cascade.jpg](art/concept/base_cascade
 - **What follows from it:** an approved picture is not repainted or replaced without the owner's yes; a new version is shown next to it first. The first Fallen Ship stays as it is. The level-15 Foundry and Deep Shelter on the sheet are the second, grander paintings, and the War Room (wireframe globe) and Listening Post are their second paintings too: those are the approved ones. Faults, such as a white background, are still fixed.
 - **Nothing is deleted:** also the owner's wish. New versions go beside the old ones.
 
+## D-111: The base layout is final
+
+- **Decision (2026-12-25):** the owner confirmed the full base with all 29 kinds of building, 33 buildings in all, each in its place: [base_full_layout.jpg](art/approved/base_full_layout.jpg). No building moves without the owner's yes.
+- **What the picture is:** the ground, the 13 live kinds and the first six new ones are the game's own render. The later ten were laid on it from their approved paintings, on the lots `plan.gd` keeps for them (`LATER`), so their size and light may still shift a little when they are built in.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

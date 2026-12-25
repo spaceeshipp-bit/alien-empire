@@ -13,6 +13,8 @@ On 2026-12-25 the owner looked through these eight numbered sheets and approved 
 | [`7_units_and_chorus.jpg`](7_units_and_chorus.jpg) | 46–53 | Troops, vehicles, the Chorus and the Rift battle |
 | [`8_not_chosen.jpg`](8_not_chosen.jpg) | 54–74 | Older ideas and ones not chosen |
 
+**The base layout:** [`base_full_layout.jpg`](base_full_layout.jpg) shows all 29 kinds of building in their final places (D-111).
+
 **Rules**
 
 - An approved picture is not repainted or replaced without the owner's yes. A new version is shown next to the approved one first.
