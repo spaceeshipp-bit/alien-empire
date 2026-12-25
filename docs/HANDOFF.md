@@ -1,5 +1,75 @@
 # Builder handoff
 
+**Read this section first. Saved 2026-12-25.** The parts below it, from 2026-12-22, still hold for M0, M1 and M2.
+
+## To continue
+
+Say: "Continue Alien Empire on branch `ccr-edeea856-qdqkn8`. Read `docs/HANDOFF.md` first."
+
+Then read, in this order: this section, [GAME_DIRECTION.md](GAME_DIRECTION.md) (what the owner wants), [the approved look](art/approved/README.md), [milestones/EMPIRE.md](milestones/EMPIRE.md) (the rules' contract), [BUILDINGS.md](BUILDINGS.md), and [DECISIONS.md](DECISIONS.md) from D-060 on.
+
+### What the owner has settled
+
+- A tense, competitive 4X war game, played 3 to 5 hours a day on average. The lane battles are a side mode inside the base (the Rift).
+- **The look is approved** (D-110) and **the base layout is final** (D-111). Nothing is repainted, replaced or moved without the owner's yes. New versions are shown beside the old ones.
+- **Nothing is deleted**: files, pictures or branches.
+- **All graphics go through Higgsfield, and Hyper3D** for models, skeletons and animation (D-120).
+- Nothing merges into `main` before M0 passes on the owner's phone. Work is pushed only to the session branch. No pull requests unless asked.
+- Pictures of other projects stay out: the digging game ("Dig" in Higgsfield), the December 19 groups and the eight alien maps.
+
+### What is on this branch and ready to play
+
+- The base twice as wide, with all 29 kinds of building in their final places. The sixteen new ones are drawn but hidden until the rules offer them.
+- Panels for the Deep Shelter, the Salvage Yard and the Veil Spire, which can't open before the rules below are merged.
+- Three touch checks that failed now and then are fixed; the faults were in the checks. "12 hours catch up quickly" fails only on an overloaded machine: 365 ms on a calm one, limit 3,000.
+- The phone file is `aetd-m0-debug.apk`, from the newest green CI run of this branch.
+
+### What is not merged yet
+
+The work of the other branches is in [`handoff/branches.bundle`](handoff/branches.bundle), because only this branch may be pushed. To get them all back, with their history:
+
+```
+git fetch --unshallow   # only if the clone is shallow
+git fetch docs/handoff/branches.bundle 'refs/heads/*:refs/heads/*'
+```
+
+| Branch | What it holds | State |
+| --- | --- | --- |
+| `wt-rules` | The later buildings' rules (all closed), the panels for the Foundry, March Command and the Command Academy, and the critic's fixes D-100 to D-106 | 1,935 rule checks pass. The client and touch tests haven't run on it. |
+| `wt-sim` | Faster first research, troops lost for good, earning the Fallen Ship (D-066, D-067) | Rule checks pass. The last numbers for losses and the ship are not measured. |
+| `wt-art` | The heavier second Fallen Ship beside the first, the Walker's walking sheet, a draft of debris fields | Work in progress; see its last commits. |
+| `wt-play` | The critic's fixes alone; all of it is in `wt-rules` | Kept for its history |
+
+**D-106 is not settled.** It makes marches shorter, the way home twice as fast, and gives the third march slot at Nexus 6. It works in the live game without a switch. Orders per 10 minutes went from 1.2 to 2.6 on day 7, but speed-ups won by day 14 rose from 52 to 88 hours, which was not wanted. It also clashes with March Command, which gives its third slot at level 8. Tune it, or revert its commit (dcdbb7e), before a merge.
+
+### Next steps, in order
+
+1. **Merge the rules.** Settle D-106, then merge `wt-rules`, then `wt-sim`. `building_panel.gd` needs one `WINGS` list of all six panels. Keep both sides in `DECISIONS.md`. Never merge the config bundle by hand: run `python3 tools/gen_battles.py`. Then the full checks. `handoff/empire_only.gd` runs only the rule checks: `godot --headless --path client --script <its full path>`.
+2. **Measure.** Losses for good and the ship: 4 worlds each at 1, 4 and 12 hours a day; the commands are at the end of EMPIRE.md on `wt-sim`. The first try let slightly too many raids break in (27% against a limit of 26%, and 30% against 25%). If they still miss, lower `graves.per_level_bp` first. Then 60 days with all buildings open.
+3. **The Walker on the map.** Show the owner today's walker and the new one side by side. Only then switch, and make the other units by the same recipe ([tools/art/hyper3d](../tools/art/hyper3d/README.md)).
+4. **Screens still missing:** panels for the Listening Post, Defense Grid, Glassworks and the last seven; earning the Fallen Ship; the warning before troops are lost for good; the research times; sending a march for debris.
+5. **Open the buildings**, one or two at a time, each only with its rules, panel, picture and texts.
+6. **Going online:** [milestones/ONLINE.md](milestones/ONLINE.md).
+
+### Waiting on the owner
+
+- Which Fallen Ship: the first, or the heavier warship? The first stays until the owner chooses.
+- Which phone they use, and whether the base and the map feel smooth on it.
+- The M0 phone check ("Owner actions outstanding", below).
+- Before release: Higgsfield's and Hyper3D's commercial-use terms.
+
+### Setting up a new machine
+
+- Godot 4.7.2 (`docs/ENGINEERING.md`). Never build the sim library locally; CI does.
+- Hyper3D: `npm install --global @hyper3d/cli`, then its sign-in, which the owner approves by link. Higgsfield is a connector on the owner's account.
+- The source paintings are in [tools/art/source](../tools/art/source/README.md).
+- The work was split among agents, each in its own git worktree: rules, base, map, balance, later buildings, critic. A few heavy runs at once make the timing checks fail.
+- `handoff/critic_trials.tar.gz` has the critic's play trials (`sum.sh` in it sums one up), and `handoff/rules_trials.tar.gz` the logs of the 60-day trials.
+
+---
+
+# The handoff of 2026-12-22
+
 Updated 2026-12-22. Read this first, then `docs/ENGINEERING.md` (the standing rules and quality bar), `docs/milestones/M0.md` and `M2.md`, `docs/DECISIONS.md` and the "Working rules for the AI builder" in `docs/BUILD_PROMPT.md`. This file is the current plan only: replace each step as it lands. Commits are named by subject, because cherry-picks give them new IDs on the milestone branch.
 
 ## Where things stand
