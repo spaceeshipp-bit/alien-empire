@@ -21,7 +21,7 @@ from vehicles import CELL, DUST, SPAN, TURNS, paint, ring
 
 OLD = Path(__file__).resolve().parents[3] / "client/art/region/vehicles.webp"
 FRAMES = 8
-SIZE = 0.345  # Blender units for one of the file's: as tall as the walker it stands beside
+SIZE = 0.33  # Blender units for one of the file's: the guns stay inside the cell from every side
 FLOOR = -0.95  # where its feet are in the file
 STRIDE = 0.23  # how far a foot is planted before and behind its hip
 PLANTED = 0.6  # of a step
