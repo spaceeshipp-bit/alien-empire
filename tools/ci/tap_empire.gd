@@ -162,6 +162,9 @@ func _at_home() -> void:
 ## Drags, a pinch, a finger on a slide, and the mark at the edge for a job done out of sight.
 func _look_around() -> void:
 	var colony: Node2D = _base.colony
+	for b: Dictionary in _empire()._s["buildings"]:  # still at it when the view is elsewhere: seen done, it gets no mark
+		if str(b["type"]) == "hospital":
+			b["ends"] = _empire().clock() + 1800
 	var nexus: Vector2 = colony.view_of("command_nexus").position
 	colony.look_at_place(nexus, 0.5, true)
 	var middle: Vector2 = colony.middle
