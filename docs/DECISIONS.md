@@ -870,6 +870,7 @@ The owner said yes to the Fallen Ship ([map_base_fallen_ship.jpg](art/concept/ma
 - **Whose it is:** the open reactor burns blue for you, orange for a rival, green for a guildmate. Sign, name, level, enemy marks and the coming-attack sign are as on a crater.
 - **A landmark:** a quarter wider than a crater, and from orbit a small ship in its owner's sign, where other rivals are dots. So everyone sees who has one, which makes its owner a target. That fits a competitive game, but the owner may want to hear it.
 - **Fights beside it:** troops on top of a hull looked wrong, so battles for it show on the open ground behind it.
+- **A heavier one, not in the game:** the owner approved the first ship as shown, so it stays. A second, closer to the picture (a broad armored hull in two clear halves, gun decks, a command tower, the reactor as one big ring), waits in `tools/art/region/heavy_ship/` until the owner picks. To put it in: `git apply tools/art/region/heavy_ship/switch.patch`, copy its `client/` over `client/`, its `paint/` and `ship.py` over those in `tools/art/region/`, and its prompts into `prompts.json`; then import. The first stays in the history at 2bd7135. It is 36% wider than a crater instead of 26%.
 
 ## Open questions for the owner
 
