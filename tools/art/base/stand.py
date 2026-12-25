@@ -56,7 +56,7 @@ LEANS = {"siege_cannon", "listening_post"}
 DARKER = {"interrogation_block": 0.70, "drift_engine_1": 0.68, "drift_engine_5": 0.80, "siege_cannon": 0.86, "listening_post_1": 0.86}
 HIGHER = {"veil_spire_1": 0.78, "veil_spire_5": 0.82, "veil_spire_10": 0.98, "veil_spire_15": 1.04,  # it grows upward, not outward
           "foundry_5": 0.90, "foundry_10": 1.12,
-          "interrogation_block_5": 0.76, "interrogation_block_10": 1.10}
+          "interrogation_block_1": 0.88, "interrogation_block_5": 0.92, "interrogation_block_10": 1.10}
 
 
 def ground(pictures: Path) -> None:
