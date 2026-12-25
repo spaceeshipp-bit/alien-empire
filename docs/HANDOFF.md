@@ -8,7 +8,7 @@ Say: "Continue Alien Empire on branch `ccr-edeea856-qdqkn8`. Read `docs/HANDOFF.
 
 Then read, in this order: this section, [GAME_DIRECTION.md](GAME_DIRECTION.md) (what the owner wants), [the approved look](art/approved/README.md), [milestones/EMPIRE.md](milestones/EMPIRE.md) (the rules' contract), [BUILDINGS.md](BUILDINGS.md), and [DECISIONS.md](DECISIONS.md) from D-060 on.
 
-**Where it stopped (2026-12-25):** everything is pushed and the last build passed: run [51736148087](https://github.com/spaceeshipp-bit/alien-empire/actions/runs/51736148087) has the phone file. The owner was asked whether to start on the Trooper (step 3 below), which uses Higgsfield and Hyper3D credits, and will get back on it. Don't start it before their yes. `handoff/film/` has the scene and script that filmed the walk in the game at 60 frames a second; its paths are those of the old machine.
+**Where it stopped (2026-12-25):** everything is pushed and the last build passed: run [51736148087](https://github.com/spaceeshipp-bit/alien-empire/actions/runs/51736148087) has the phone file. The owner then said that six kinds of troops are too many and that each should have six evolutions. Suggested, not yet answered: keep the Trooper, Aegis Walker, Breacher and Hornet, and switch off the Bulwark and Ghost with their files kept. The first pictures of the evolutions are in `art/concept/evolutions/`. Don't animate a unit or change the rules before the owner has picked. `handoff/film/` has the scene and script that filmed the walk in the game at 60 frames a second; its paths are those of the old machine.
 
 ### What the owner has settled
 
