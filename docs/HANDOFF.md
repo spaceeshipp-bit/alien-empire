@@ -21,6 +21,7 @@ Then read, in this order: this section, [GAME_DIRECTION.md](GAME_DIRECTION.md) (
 
 - The base twice as wide, with all 29 kinds of building in their final places. The sixteen new ones are drawn but hidden until the rules offer them.
 - Panels for the Deep Shelter, the Salvage Yard and the Veil Spire, which can't open before the rules below are merged.
+- The heavier Fallen Ship and the walking Aegis Walker on the map (D-121). The owner saw the walk and likes it.
 - Three touch checks that failed now and then are fixed; the faults were in the checks. "12 hours catch up quickly" fails only on an overloaded machine: 365 ms on a calm one, limit 3,000.
 - The phone file is `aetd-m0-debug.apk`, from the newest green CI run of this branch.
 
@@ -37,7 +38,7 @@ git fetch docs/handoff/branches.bundle 'refs/heads/*:refs/heads/*'
 | --- | --- | --- |
 | `wt-rules` | The later buildings' rules (all closed), the panels for the Foundry, March Command and the Command Academy, and the critic's fixes D-100 to D-106 | 1,935 rule checks pass. The client and touch tests haven't run on it. |
 | `wt-sim` | Faster first research, troops lost for good, earning the Fallen Ship (D-066, D-067) | Rule checks pass. The last numbers for losses and the ship are not measured. |
-| `wt-art` | A draft of debris fields (`tools/art/region/debris_wip/debris.patch`); the rest of it is on this branch | The patch has never been run. |
+| `wt-art` | Nothing more: all of it is on this branch, so it isn't in the bundle. `tools/art/region/debris_wip/debris.patch` is a draft of debris fields | The patch has never been run. |
 | `wt-play` | The critic's fixes alone; all of it is in `wt-rules` | Kept for its history |
 
 **D-106 is not settled.** It makes marches shorter, the way home twice as fast, and gives the third march slot at Nexus 6. It works in the live game without a switch. Orders per 10 minutes went from 1.2 to 2.6 on day 7, but speed-ups won by day 14 rose from 52 to 88 hours, which was not wanted. It also clashes with March Command, which gives its third slot at level 8. Tune it, or revert its commit (dcdbb7e), before a merge.
