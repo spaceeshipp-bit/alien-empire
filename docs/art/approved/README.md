@@ -6,7 +6,7 @@ On 2026-12-25 the owner looked through these eight numbered sheets and approved 
 | --- | --- | --- |
 | [`1_buildings_now.jpg`](1_buildings_now.jpg) | 1–13 | The buildings in the game, at levels 1, 5, 10 and 15 |
 | [`2_buildings_first_six.jpg`](2_buildings_first_six.jpg) | 14–19 | Foundry, Deep Shelter, March Command, Command Academy, Salvage Yard, Veil Spire |
-| [`3_buildings_later_ten.jpg`](3_buildings_later_ten.jpg) | 20–29 | The later ten, first paintings. The white background of the Interrogation Block's level 15 is a fault to remove, not part of the look |
+| [`3_buildings_later_ten.jpg`](3_buildings_later_ten.jpg) | 20–29 | The later ten. The War Room and Listening Post are their second paintings. The white background of the Interrogation Block's level 15 is a fault to remove, not part of the look |
 | [`4_base_layout.jpg`](4_base_layout.jpg) | 30–32 | The wide base, the terrace city and the energy falls |
 | [`5_map_bases.jpg`](5_map_bases.jpg) | 33–40 | Crater bases, sites and the first Fallen Ship |
 | [`6_world_map.jpg`](6_world_map.jpg) | 41–45 | The world and the two thrones |
