@@ -15,6 +15,12 @@ const LONG := 67.0  # land units a cell shows
 ## The rows of the picture. Infiltrators ride as the troopers do; a turret stands for any gun in a battle.
 const ROWS := {"trooper_squad": 0, "ghost_infiltrator": 0, "bulwark_mech": 1, "breacher_titan": 2, "aegis_walker": 3, "hornet_gunship": 4, "turret": 5, "hauler": 6}
 const EXTRAS := 7  # the row of the dust and the beast
+## The walker that takes steps (tools/art/region/walker.py): its picture has all of the above, and under it a row for each
+## frame of a step. Off until the owner picks it over today's.
+static var walks: bool = false
+const WALK_ROW := 8
+const FRAMES := 8
+const STEP := 15.0  # land units one step covers, for a machine of size 1
 ## How large each of them is drawn. None is more than a fifth of a base across: the sign beside a column says what the machines are too small to.
 const SIZES := [1.0, 1.1, 1.35, 1.05, 1.15, 1.0, 1.0]
 ## The machines' tint is their owner's lights, its alpha how near they are; dust and beasts are drawn as they come.
@@ -23,11 +29,13 @@ const LIGHT := 4.0
 const SHADER := "shader_type canvas_item;
 render_mode blend_premul_alpha;
 uniform vec3 haze;
+uniform float rows = 8.0;
 varying vec4 tint;
 void vertex() { tint = COLOR; }
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
-	if (UV.y > 7.0 / 8.0) {
+	float row = floor(UV.y * rows);
+	if (row == 7.0) {
 		float light = step(3.5, tint.r);
 		vec3 color = c.rgb * (tint.rgb - vec3(4.0 * light));
 		COLOR = vec4(color * c.a * tint.a, c.a * tint.a * (1.0 - light));
@@ -52,7 +60,7 @@ const CHORUS_DUST := Color(0.52, 0.30, 0.80)
 var lens: Lens
 ## [{"path": PackedVector2Array, "far": how far along it each point is, "gone": how far the head is, "count", "mix": [kinds], "swarm"}]
 var armies: Array = []
-var _sheet: Texture2D = load(Land.DIR + "vehicles.webp")
+var _sheet: Texture2D = sheet()
 var shine: Array = []  # [box, color]: light under places
 static var _material: ShaderMaterial = null
 
@@ -68,7 +76,17 @@ static func lamps() -> ShaderMaterial:
 		_material.shader = Shader.new()
 		_material.shader.code = SHADER
 		_material.set_shader_parameter("haze", Vector3(HAZE.r, HAZE.g, HAZE.b) * 1.6)
+	_material.set_shader_parameter("rows", 16.0 if walks else 8.0)
 	return _material
+
+
+static func sheet() -> Texture2D:
+	return load(Land.DIR + ("vehicles_walk.webp" if walks else "vehicles.webp"))
+
+
+## Which frame of its step a machine is in after some way over the land, so that its feet stay where they're put.
+static func frame_of(kind: int, gone: float) -> int:
+	return posmod(floori(gone / (STEP * SIZES[kind]) * FRAMES), FRAMES)
 
 
 ## The machines of a column, the heaviest first: as many of each kind as its share of the army, one at least.
@@ -125,9 +143,10 @@ static func draw_glow(on: CanvasItem, sheet: Texture2D, at: Vector2, size: float
 	on.draw_texture_rect_region(sheet, Rect2(at + Vector2(0, size * 0.06) - wide / 2.0, wide), Rect2(0, CELL * EXTRAS, CELL, CELL), Color(lights.r + LIGHT, lights.g + LIGHT, lights.b + LIGHT, strong))
 
 
-static func draw_machine(on: CanvasItem, sheet: Texture2D, at: Vector2, size: float, kind: int, turn: int, lights: Color, fade: float) -> void:
+static func draw_machine(on: CanvasItem, sheet: Texture2D, at: Vector2, size: float, kind: int, turn: int, lights: Color, fade: float, frame: int = 0) -> void:
 	size *= SIZES[kind]
-	on.draw_texture_rect_region(sheet, Rect2(at - Vector2.ONE * size / 2.0, Vector2.ONE * size), Rect2(turn * CELL, kind * CELL, CELL, CELL), Color(lights, 0.35 + 0.65 * fade))
+	var row: int = WALK_ROW + frame if walks and kind == ROWS["aegis_walker"] else kind
+	on.draw_texture_rect_region(sheet, Rect2(at - Vector2.ONE * size / 2.0, Vector2.ONE * size), Rect2(turn * CELL, row * CELL, CELL, CELL), Color(lights, 0.35 + 0.65 * fade))
 
 
 static func draw_beast(on: CanvasItem, sheet: Texture2D, at: Vector2, long: float, right: bool, tint: Color) -> void:
@@ -155,7 +174,7 @@ static func along(path: PackedVector2Array, far: PackedFloat32Array, gone: float
 func _draw() -> void:
 	var clock: float = Time.get_ticks_msec() / 1000.0
 	var window: Rect2 = get_viewport_rect().grow(60.0)
-	var seen: Array = []  # [spot on screen, size, direction, kind, seed]
+	var seen: Array = []  # [spot on screen, size, direction, kind, seed, nearness, lights, frame of its step]
 	var beasts: Array = []  # [spot on screen, size, whether it goes right, nearness]
 	for army: Dictionary in armies:
 		if army.get("hidden", false) or army["busy"] or lens.nearness(army["at"]) < 0.2 or not window.grow(400.0).has_point(lens.to_screen(army["at"])):
@@ -179,7 +198,7 @@ func _draw() -> void:
 			var near: float = lens.nearness(here[0])
 			if near < 0.24 or not window.has_point(at):
 				continue
-			seen.append([at, scale_at(lens, here[0]), here[1], army["mix"][i % army["mix"].size()], i * 1.7, near, WorldArt.LIGHTS[army["side"]]])
+			seen.append([at, scale_at(lens, here[0]), here[1], army["mix"][i % army["mix"].size()], i * 1.7, near, WorldArt.LIGHTS[army["side"]], frame_of(army["mix"][i % army["mix"].size()], gone + i * STEP * 0.37)])
 	seen.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)
 	for one: Array in shine:
 		draw_texture_rect_region(_sheet, one[0], Rect2(0, CELL * EXTRAS, CELL, CELL), Color(one[1].r + LIGHT, one[1].g + LIGHT, one[1].b + LIGHT, one[1].a))
@@ -200,7 +219,7 @@ func _draw() -> void:
 			draw_contact(self, _sheet, one[0], LONG * one[1] * SIZES[one[3]], smoothstep(0.24, 0.6, one[5]))
 	for one: Array in seen:
 		if one[3] >= 0:
-			draw_machine(self, _sheet, one[0], LONG * one[1], one[3], turn_of(one[2]), one[6], smoothstep(0.24, 0.6, one[5]))
+			draw_machine(self, _sheet, one[0], LONG * one[1], one[3], turn_of(one[2]), one[6], smoothstep(0.24, 0.6, one[5]), one[7])
 	beasts.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)
 	for one: Array in beasts:
 		draw_beast(self, _sheet, one[0], BEAST * float(one[1]), one[2], Color(1.5, 1.4, 1.7).lerp(HAZE * 1.6, 0.5 * smoothstep(0.6, 0.3, one[3])))

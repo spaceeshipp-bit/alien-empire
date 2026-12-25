@@ -110,22 +110,29 @@ def cut_out(places: Path) -> dict[str, Image.Image]:
     return pictures
 
 
-def armies(vehicles: Image.Image, beast: Image.Image) -> Image.Image:
-    """The rendered vehicles, with a faint halo around their lamps, and the Chorus beast in the last row."""
-    cars = np.asarray(vehicles.convert("RGBA"), float)
-    steel = cars[:-96, :, :3]
+def shine(cars: np.ndarray) -> np.ndarray:
+    """Rendered machines, 96 pixels a cell, with grain and a faint halo around their lamps."""
+    cars = cars.copy()
+    steel = cars[..., :3]
     lit = np.clip((np.minimum(steel[..., 1], steel[..., 2]) - steel[..., 0]) / 255 * 4 - 0.3, 0, 1)
     mask = Image.fromarray((lit * 255).astype(np.uint8))
     core, halo = (np.asarray(mask.filter(ImageFilter.GaussianBlur(r)), float)[..., None] / 255 for r in (0.8, 2.2))
     grain = np.random.default_rng(3).normal(1.0, 0.04, lit.shape)[..., None]
     lit = lit[..., None]
-    shine = np.array([0.0, 1.0, 1.0]) * 255
-    cars[:-96, :, :3] = (steel * grain * (1 - lit) + shine * (lit * (0.7 + 0.3 * core) + (1 - lit) * halo * 0.3)).clip(0, 255)
+    cyan = np.array([0.0, 1.0, 1.0]) * 255
+    cars[..., :3] = (steel * grain * (1 - lit) + cyan * (lit * (0.7 + 0.3 * core) + (1 - lit) * halo * 0.3)).clip(0, 255)
     # A shadow fades before its cell ends
     y, x = np.mgrid[:lit.shape[0], :lit.shape[1]] % 96
     edge = np.clip((np.minimum.reduce([x, y, 95 - x, 95 - y]) - 1) / 16, 0, 1)
-    shadow = cars[:-96, :, :3].max(axis=2) < 26
-    cars[:-96, :, 3] *= np.where(shadow & (cars[:-96, :, 3] < 235), edge, 1.0)
+    shadow = cars[..., :3].max(axis=2) < 26
+    cars[..., 3] *= np.where(shadow & (cars[..., 3] < 235), edge, 1.0)
+    return cars
+
+
+def armies(vehicles: Image.Image, beast: Image.Image) -> Image.Image:
+    """The rendered vehicles, and the Chorus beast in the last row."""
+    cars = np.asarray(vehicles.convert("RGBA"), float).copy()
+    cars[:-96] = shine(cars[:-96])
     out = Image.fromarray(cars.astype(np.uint8))
     out.paste(beast.resize((192, 96), Image.LANCZOS), (96, out.height - 96))
     return out

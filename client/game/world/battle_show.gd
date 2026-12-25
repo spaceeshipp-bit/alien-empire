@@ -14,7 +14,6 @@ const Detail := preload("res://game/detail.gd")
 const S := preload("res://game/strings.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
 const Columns := preload("res://game/region/columns.gd")
-const Land := preload("res://game/region/land.gd")
 const Rank := preload("res://game/base/rank.gd")
 
 const FIGHT_S := 4.2
@@ -38,7 +37,7 @@ var report: Dictionary = {}
 var _time: float = 0.0
 var _sides: Array = []  # [yours, theirs]: {"color", "whose", "sent", "lost", "at", "pictures"}
 var _layers: Array = []  # a layer for each side's pictures, as each has its own livery
-var _sheet: Texture2D = load(Land.DIR + "vehicles.webp")
+var _sheet: Texture2D = Columns.sheet()
 var _over := Node2D.new()
 var _shots: Array = []  # [from, to, color, born]
 var _bursts: Array = []  # [at, color, born, how large]
