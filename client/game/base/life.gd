@@ -26,7 +26,7 @@ const BARGE_SPEED := 58.0
 ## The rounds the craft fly, their corners rounded.
 const ROUNDS := [[Vector2(1095, 1100), Vector2(1095, 1800), Vector2(40, 1800), Vector2(40, 1100)], [Vector2(-20, 1000), Vector2(-20, 3700), Vector2(2320, 3700), Vector2(2320, 1000)],
 		[Vector2(2250, 1800), Vector2(2250, 2780), Vector2(850, 2780), Vector2(850, 1800)], [Vector2(2250, 250), Vector2(2250, 1000), Vector2(10, 1000), Vector2(10, 250)],
-		[Vector2(-1180, 1560), Vector2(-1180, 2640), Vector2(-20, 2640), Vector2(-20, 1560)], [Vector2(2340, 1520), Vector2(3560, 2640), Vector2(3560, 2640), Vector2(2340, 2640)]]
+		[Vector2(-1180, 1560), Vector2(-1180, 2640), Vector2(-20, 2640), Vector2(-20, 1560)], [Vector2(2340, 2640), Vector2(3560, 2640), Vector2(3560, 3640), Vector2(2340, 3640)]]
 const CRAFT_SPEED := 92.0
 
 var air: bool = false

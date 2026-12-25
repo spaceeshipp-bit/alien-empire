@@ -168,7 +168,7 @@ The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city 
 - **Painted buildings have no ground of their own.** `stand.py buildings` cuts them out and writes `feet.gd`: where each one's foot is, its glow, its height and its width.
 - **Names are never covered.** Squads, walkers, barges and craft keep to ways clear of them; a client test walks and flies all of those ways. In the town the tall buildings stand in the back row. Names lie over everything, also over what flies, and the bubbles of the front row stay below the names of the row behind.
 
-- **Buildings** (`client/art/buildings/`, drawn by `tools/art/buildings.py`): thirteen in play and six more ready for their rules, each told apart by its outline, with a new look at levels 1, 5, 10 and 15.
+- **Buildings** (`client/art/buildings/`, drawn by `tools/art/buildings.py`): thirteen in play and sixteen more ready for their rules, each told apart by its outline, with a new look at levels 1, 5, 10 and 15.
 - **To replace a building's art**, put pictures next to the `.svg` ones, as `.webp` or `.png`, at any size. They're used instead, with no change to code:
   - `<building>_<look>`: the building, without its shadow on the ground. It can be taller than the stand-in and grows upward from the same foot;
   - `<building>_<look>_shadow`: its shadow, under every building;
@@ -176,7 +176,7 @@ The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city 
   - `<building>_<look>_anim`: its moving parts, as frames side by side, 12 a second.
 
   The last three are drawn on the building's own canvas. Without the look in the name (`warehouse_shadow`), one serves all four looks. A painted building drops the stand-in's code-drawn lights and moving parts. Sizes, heights and those parts are in `client/game/base/dress.gd`.
-- **Where things stand** is data in `client/game/base/plan.gd`: the terraces, the bridges, the gate, every building's lot, and in `LATER` the lots of buildings to come. One big terrace and no bridges makes one walled city. A test checks that every lot fits on its terrace with open ground around it.
+- **Where things stand** is data in `client/game/base/plan.gd`: the terraces, the bridges, the gate, every building's lot, and in `LATER` the ten lots on the terraces that open later. One big terrace and no bridges makes one walled city. A test checks that every lot fits on its terrace with open ground around it.
 - **The wall** (`rampart.gd`) follows every edge that faces outward, open at the bridges and the gate, and carries the towers the base really has, the first ones by the gate. At rest its light is a dim cyan. While an attack is on its way it turns red, the guns sweep and beacons swell. It never flashes.
 - **The button to every building** (`buildings_panel.gd`) is in the lower left corner; marks at the edge stay clear of it.
 - **Marks at the screen's edge** (`edge_marks.gd`) point to an attack at the gate and to buildings where a job is done, when they're out of sight. A tap goes there, and a job's mark goes once its building has been seen.
@@ -186,7 +186,7 @@ The base (`client/scenes/base.gd`, `client/game/base/`, D-053, D-063) is a city 
   | Screen | Frame | Draws | Video memory | Scripts |
   | --- | --- | --- | --- | --- |
   | Base, day 21, painted | 143 ms | 114 | 41 MB | |
-  | Base, level 15 with the first six new buildings, painted | | 80 to 110 | 79 MB (at 1440 by 2560) | |
+  | Base, level 15 with all 29 kinds of building, painted | | 55 to 110 | 85 MB (at 1440 by 2560) | |
   | Base, day 21, old look | 176 ms | 165 | 47 MB | |
   | Base, day 7, under attack, painted | | 163 | 66 MB (at 1440 by 2560) | |
   | Battle, before the first wave | 236 ms | 43 | 20 MB | |
