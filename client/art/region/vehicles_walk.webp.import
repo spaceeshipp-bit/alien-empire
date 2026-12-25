@@ -3,11 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bsihubs5ol331"
-valid=false
+path.s3tc="res://.godot/imported/vehicles_walk.webp-2c6b858cf3639a575a5e5b558b6312f7.s3tc.ctex"
+path.etc2="res://.godot/imported/vehicles_walk.webp-2c6b858cf3639a575a5e5b558b6312f7.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://art/region/vehicles_walk.webp"
+dest_files=["res://.godot/imported/vehicles_walk.webp-2c6b858cf3639a575a5e5b558b6312f7.s3tc.ctex", "res://.godot/imported/vehicles_walk.webp-2c6b858cf3639a575a5e5b558b6312f7.etc2.ctex"]
 
 [params]
 

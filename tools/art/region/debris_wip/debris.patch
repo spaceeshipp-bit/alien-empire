@@ -1,0 +1,725 @@
+diff --git a/b/client/game/region/debris.gd b/b/client/game/region/debris.gd
+new file mode 100644
+index 0000000..c6d086b
+--- /dev/null
++++ b/client/game/region/debris.gd
+@@ -0,0 +1,125 @@
++extends Node2D
++## What fights leave in the field, for the Salvage Yard to fetch: burnt-out machines and dead beasts on
++## scorched ground, with a little smoke. The machines are those that march on the map (columns.gd), so all
++## heaps together are one draw. Without a Yard there are none.
++
++const Lens := preload("res://game/region/lens.gd")
++const Land := preload("res://game/region/land.gd")
++const Detail := preload("res://game/detail.gd")
++const Columns := preload("res://game/region/columns.gd")
++
++const WIDE := 150.0  # land units a heap takes
++const MOST := 7  # wrecks in a heap
++const EACH := 260  # debris for one more wreck
++const SOOT := Color(0.035, 0.03, 0.03)
++const SMOKE := Color(0.20, 0.185, 0.18)
++const EMBER := Color(1.0, 0.36, 0.08)
++const GLASS := Color(0.62, 0.30, 1.0)  # what still glows in the Chorus's dead
++const LYING := Vector2(1.0, 0.62)  # a machine on its side is flatter
++## A wreck has no lamps left: what shone is dark, its paint is burnt.
++const CODE := "shader_type canvas_item;
++render_mode blend_premul_alpha;
++varying vec4 tint;
++void vertex() { tint = COLOR; }
++void fragment() {
++	vec4 c = texture(TEXTURE, UV);
++	float light = step(3.5, tint.r);
++	vec3 color = tint.rgb - vec3(4.0 * light);
++	if (UV.y > 7.0 / 8.0 && UV.x < 1.0 / 16.0) {
++		COLOR = vec4(c.rgb * color * c.a * tint.a, c.a * tint.a * (1.0 - light));
++	} else {
++		float gray = dot(c.rgb, vec3(0.3, 0.55, 0.15));
++		COLOR = vec4(mix(vec3(gray), c.rgb * vec3(1.0, 0.85, 0.75), 0.35) * color * c.a * tint.a, c.a * tint.a);
++	}
++}"
++
++var lens: Lens
++## [{"tile", "at": its spot on the land, "debris", "chorus", "ends", "taker", "taken_at"}]
++var fields: Array = []
++var _sheet: Texture2D = load(Land.DIR + "vehicles.webp")
++
++
++func _init() -> void:
++	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
++	var burnt := ShaderMaterial.new()
++	burnt.shader = Shader.new()
++	burnt.shader.code = CODE
++	material = burnt
++
++
++## When a heap is gone: taken by a rival, or its time is over.
++static func gone_at(field: Dictionary) -> int:
++	return int(field["taken_at"]) if int(field["taken_at"]) > 0 else int(field["ends"])
++
++
++## The heap under a spot on the screen, or {}.
++func at_point(point: Vector2, reach: float) -> Dictionary:
++	for field: Dictionary in fields:
++		if lens.nearness(field["at"]) > 0.27 and lens.to_screen(field["at"]).distance_to(point) < maxf(reach, WIDE * 0.5 * Columns.scale_at(lens, field["at"])):
++			return field
++	return {}
++
++
++## The wrecks of a heap: [where, in heaps, kind (-1 for a beast), side of it that shows, how it lies, size]. Always the same for one tile.
++static func wrecks(field: Dictionary) -> Array:
++	var dice := RandomNumberGenerator.new()
++	dice.seed = hash(field["tile"])
++	var count: int = clampi(2 + int(field["debris"]) / EACH, 3, MOST)
++	var beasts: int = clampi(roundi(float(count) * int(field["chorus"]) / maxi(int(field["debris"]), 1)), 0, count)
++	if int(field["chorus"]) > 0:
++		beasts = maxi(beasts, 1)
++	var out: Array = []
++	for i in count:
++		var way := Vector2.from_angle(TAU * i / count + dice.randf_range(-0.35, 0.35)) * (dice.randf_range(0.24, 0.42) if i > 0 else 0.06)
++		var kind: int = [0, 1, 2, 3, 0, 1][dice.randi() % 6]
++		out.append([way, -1 if i < beasts else kind, dice.randi() % Columns.TURNS, dice.randf_range(0.35, 0.95) * (1.0 if dice.randf() < 0.5 else -1.0), dice.randf_range(0.9, 1.15)])
++	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)
++	return out
++
++
++func _draw() -> void:
++	var clock: float = Time.get_ticks_msec() / 1000.0
++	var window: Rect2 = get_viewport_rect().grow(120.0)
++	for field: Dictionary in fields:
++		var near: float = lens.nearness(field["at"])
++		var at: Vector2 = lens.to_screen(field["at"])
++		if near < 0.24 or not window.has_point(at):
++			continue
++		_heap(field, at, Columns.scale_at(lens, field["at"]), smoothstep(0.24, 0.5, near), clock)
++	draw_set_transform(Vector2.ZERO)
++
++
++func _heap(field: Dictionary, at: Vector2, size: float, fade: float, clock: float) -> void:
++	var odd: float = float(hash(field["tile"]) % 100)
++	var wide: float = WIDE * size
++	var glows: bool = int(field["chorus"]) > 0
++	# The ground is burnt, darkest in the middle, and torn out to one side
++	_puff(at, Vector2(1.75, 1.05) * wide, odd, Color(SOOT, 0.62 * fade))
++	for i in 3:
++		var way := Vector2.from_angle(odd + i * 2.2) * Vector2(0.42, 0.42 * Lens.SQUASH) * wide
++		_puff(at + way, Vector2(0.95, 0.42) * wide, way.angle(), Color(SOOT, 0.55 * fade))
++	for one: Array in wrecks(field):
++		var spot: Vector2 = at + Vector2(one[0].x, one[0].y * Lens.SQUASH) * wide
++		var long: float = Columns.LONG * size * one[4]
++		_puff(spot + Vector2(0.06, 0.09) * long, Vector2(1.2, 0.6) * long, 0.0, Color(0.01, 0.01, 0.01, 0.75 * fade))
++		draw_set_transform(spot, one[3] * (0.35 if one[1] < 0 else 1.0), LYING)
++		if one[1] < 0:
++			draw_texture_rect_region(_sheet, Rect2(-long * 0.62, -long * 0.31, long * 1.24, long * 0.62), Rect2(Columns.CELL, Columns.CELL * Columns.EXTRAS, Columns.CELL * 2.0, Columns.CELL), Color(0.62, 0.5, 0.8, fade))
++		else:
++			long *= Columns.SIZES[one[1]]
++			draw_texture_rect_region(_sheet, Rect2(-long / 2.0, -long / 2.0, long, long), Rect2(one[2] * Columns.CELL, one[1] * Columns.CELL, Columns.CELL, Columns.CELL), Color(0.55, 0.5, 0.47, fade))
++	# Embers, then the smoke over all of it
++	for i in 2:
++		var way := Vector2.from_angle(odd * 1.7 + i * 2.6) * Vector2(0.24, 0.24 * Lens.SQUASH) * wide
++		var beat: float = 0.7 + 0.3 * sin(clock * 5.0 + odd + i * 2.0)
++		var light: Color = GLASS if glows and i == 0 else EMBER
++		_puff(at + way, Vector2(0.30, 0.20) * wide, 0.0, Color(light.r + Columns.LIGHT, light.g + Columns.LIGHT, light.b + Columns.LIGHT, 0.42 * beat * fade))
++	for i in 3 if Detail.low else 7:
++		var life: float = fposmod(clock * 0.11 + odd + i / (3.0 if Detail.low else 7.0), 1.0)
++		var big: float = (0.22 + 0.55 * life) * wide
++		_puff(at + Vector2(0.10 + 0.38 * life, -0.08 - 0.95 * life) * wide, Vector2(big, big), 0.0, Color(SMOKE, 0.40 * minf(1.0, life * 5.0) * (1.0 - life) * fade))
++
++
++func _puff(at: Vector2, size: Vector2, turn: float, color: Color) -> void:
++	draw_set_transform(at, turn)
++	draw_texture_rect_region(_sheet, Rect2(-size / 2.0, size), Rect2(0, Columns.CELL * Columns.EXTRAS, Columns.CELL, Columns.CELL), color)
+diff --git a/client/game/region/marks.gd b/client/game/region/marks.gd
+index 7c07651..0bf81ea 100644
+--- a/client/game/region/marks.gd
++++ b/client/game/region/marks.gd
+@@ -5,12 +5,15 @@ extends Node2D
+ const Lens := preload("res://game/region/lens.gd")
+ const Places := preload("res://game/region/places.gd")
+ const Columns := preload("res://game/region/columns.gd")
++const Debris := preload("res://game/region/debris.gd")
++const EmpireRun := preload("res://game/empire_run.gd")
++const S := preload("res://game/strings.gd")
+ const Ink := preload("res://game/region/ink.gd")
+ const Clock := preload("res://game/world/clock.gd")
+ const Palette := preload("res://art/palette.gd")
+ const WorldArt := preload("res://game/world/world_art.gd")
+ 
+-const SIDES: Dictionary = {"yours": Color(0.45, 0.86, 1.0), "guild": Color(0.42, 0.92, 0.6), "rival": Color(1.0, 0.62, 0.25), "chorus": Color(0.82, 0.55, 1.0), "": Color(0.80, 0.78, 0.74), "gate": Color(1.0, 0.82, 0.42)}
++const SIDES: Dictionary = {"yours": Color(0.45, 0.86, 1.0), "guild": Color(0.42, 0.92, 0.6), "rival": Color(1.0, 0.62, 0.25), "chorus": Color(0.82, 0.55, 1.0), "": Color(0.80, 0.78, 0.74), "gate": Color(1.0, 0.82, 0.42), "debris": Color(0.74, 0.84, 0.92)}
+ const INK := Color(0.02, 0.02, 0.035, 0.82)
+ const PX := 16
+ const FACE := 42.0  # the picture of the unit that leads an army
+@@ -32,6 +35,7 @@ const RANK: Dictionary = {"home": 0, "citadel": 1, "camp": 2, "rival": 3, "guild
+ var lens: Lens
+ var places: Places
+ var armies: Array = []
++var debris: Array = []  # what lies in the field, as debris.gd has it
+ var regions: Array = []  # [middle, name]
+ var notes: Array = []  # siege lines: [spot, words, color, whether ours]
+ var fights: Array = []  # what being fought over covers
+@@ -102,6 +106,8 @@ func _draw() -> void:
+ 		var box: Rect2 = _plate(at, [Vector2(0, -lift), Vector2(0, -lift - 26), Vector2(52, -lift - 4), Vector2(-52, -lift - 4)], "danger" if one["danger"] else one["side"], color, words + ("  " + one["words"] if picked else ""), one["danger"] or picked, 0, String(one.get("leader", "")))
+ 		if box.has_area():
+ 			_ink.box(Rect2(at.x - 0.75, box.end.y, 1.5, maxf(0.0, at.y - high - box.end.y)), Color(color, 0.8))
++	for heap: Dictionary in debris:
++		_name_debris(heap, window)
+ 	var near: Array = places.shown.duplicate()
+ 	for site: Dictionary in near:  # nothing is written across your own base
+ 		if site["kind"] == "home":
+@@ -137,6 +143,20 @@ func _draw() -> void:
+ 		draw_string(font, one[0], one[1], HORIZONTAL_ALIGNMENT_LEFT, -1, one[2], one[3])
+ 
+ 
++## How long a heap still lies there; in the taker's color, with its name, when someone else is coming for it.
++func _name_debris(heap: Dictionary, window: Rect2) -> void:
++	var at: Vector2 = lens.to_screen(heap["at"])
++	if lens.nearness(heap["at"]) < 0.27 or not window.grow(-8.0).has_point(at):
++		return
++	var high: float = Debris.WIDE * Columns.scale_at(lens, heap["at"])
++	var left: String = Clock.ticking(maxi(0, Debris.gone_at(heap) - EmpireRun.now()))
++	var ways: Array = [Vector2(0, high * 0.42 + 10), Vector2(0, high * 0.42 + 36), Vector2(0, -high * 0.5 - 10), Vector2(high * 0.6 + 26, 0), Vector2(-high * 0.6 - 26, 0)]
++	if int(heap["taken_at"]) <= 0:
++		_plate(at, ways, "debris", SIDES["debris"], left, true)
++	elif high < 60.0 or not _plate(at, ways, "rival", SIDES["rival"], S.t("world.debris.taker_in", [heap["name"], left]), false).has_area():
++		_plate(at, ways, "rival", SIDES["rival"], left, true)
++
++
+ static func _urgent(one: Dictionary) -> int:
+ 	return 2 if one["danger"] else 1 if one["side"] == "yours" else 0
+ 
+@@ -256,6 +276,8 @@ static func sign_of(side: String, r: float) -> PackedVector2Array:
+ 			points = [Vector2(0, -r * 1.25), Vector2(r * 0.65, 0), Vector2(0, r * 1.25), Vector2(-r * 0.65, 0)]
+ 		"danger":
+ 			points = [Vector2(0, -r * 1.1), Vector2(r * 1.15, r * 0.9), Vector2(-r * 1.15, r * 0.9)]
++		"debris":  # a splinter
++			points = [Vector2(-r * 1.1, r * 0.2), Vector2(r * 0.1, -r * 1.2), Vector2(r * 1.1, -r * 0.1), Vector2(-r * 0.2, r * 1.0)]
+ 		"gate":
+ 			for i in 14:
+ 				points.append(Vector2.from_angle(TAU * i / 14.0) * r * 0.95)
+diff --git a/client/game/region/region_view.gd b/client/game/region/region_view.gd
+index 6195370..30f56cf 100644
+--- a/client/game/region/region_view.gd
++++ b/client/game/region/region_view.gd
+@@ -14,6 +14,7 @@ const RoadNet := preload("res://game/region/road_net.gd")
+ const Detail := preload("res://game/detail.gd")
+ const Places := preload("res://game/region/places.gd")
+ const Columns := preload("res://game/region/columns.gd")
++const Debris := preload("res://game/region/debris.gd")
+ const Paths := preload("res://game/region/paths.gd")
+ const Marks := preload("res://game/region/marks.gd")
+ const ThroneWar := preload("res://game/region/throne_war.gd")
+@@ -48,6 +49,7 @@ var land := Land.new()
+ var places := Places.new()
+ var paths := Paths.new()
+ var columns := Columns.new()
++var debris := Debris.new()
+ var war := ThroneWar.new()
+ var marks := Marks.new()
+ var whole := WorldPicture.new()
+@@ -77,9 +79,9 @@ func _init() -> void:
+ 	lens = land.lens
+ 	lens.set_zoom(START)
+ 	add_child(land)
+-	for one: Node2D in [paths, columns, places, war, _fight_layer, marks, whole]:
++	for one: Node2D in [paths, debris, columns, places, war, _fight_layer, marks, whole]:
+ 		add_child(one)
+-	for one: Node in [places, paths, columns, war, marks]:
++	for one: Node in [places, paths, debris, columns, war, marks]:
+ 		one.set("lens", lens)
+ 	marks.places = places
+ 	war.places = places
+@@ -210,6 +212,30 @@ func show_thrones(rows: Array, now: int) -> void:
+ 	marks.notes = war.notes
+ 
+ 
++## rows: the "field" of what the empire's salvage() returns, after show_sites().
++func show_debris(rows: Array) -> void:
++	debris.fields = []
++	for row: Dictionary in rows:
++		var tile := Vector2i(int(row["x"]), int(row["y"]))
++		debris.fields.append(row.merged({"tile": tile, "at": _heap_spot(tile), "name": WorldText.site_name(sites[row["taker"]]) if sites.has(row["taker"]) else ""}))
++	marks.debris = debris.fields
++
++
++## On its tile; where a place stands there too, on the open ground before it.
++func _heap_spot(tile: Vector2i) -> Vector2:
++	var spot: Vector2 = spot_at(tile)
++	for site: Dictionary in places.within(Rect2(spot, Vector2.ZERO).grow(4.0)):
++		return spot + Vector2(-0.55, 0.5) * maxf(Places.width(site), Debris.WIDE)
++	return spot
++
++
++func debris_spot(tile: Vector2i) -> Vector2:
++	for field: Dictionary in debris.fields:
++		if field["tile"] == tile:
++			return field["at"]
++	return spot_at(tile)
++
++
+ ## marches: what the empire returns. now: whole seconds.
+ func show_marches(marches: Array, now: int) -> void:
+ 	_take_marches(marches)
+@@ -240,7 +266,7 @@ func show_marches(marches: Array, now: int) -> void:
+ 		row["swarm"] = whose == WorldArt.CHORUS
+ 		row["count"] = _vehicles(march)
+ 		row["leader"] = "" if whose == WorldArt.CHORUS else WorldArt.leader(config, march.get("army", {}))
+-		row["mix"] = [Columns.ROWS["hornet_gunship"]] if march["order"] == "scout" else Columns.machines(_supply(march), row["count"], march["order"] == "gather", march.get("army", {}))
++		row["mix"] = [Columns.ROWS["hornet_gunship"]] if march["order"] == "scout" else Columns.machines(_supply(march), row["count"], march["order"] in ["gather", "salvage"], march.get("army", {}))
+ 		row["count"] = mini(row["count"], row["mix"].size()) if not _supply(march).is_empty() else row["count"]
+ 		row["due"] = WorldText.due(march)
+ 		row["words"] = "" if whose == WorldArt.CHORUS else S.t("world.march." + ("back" if row["back"] else String(march["order"]) + (".wreck" if row["busy"] and sites.get(march["to_site"], {}).get("kind", "") == "wreck" and march["order"] == "hold" else ".busy" if row["busy"] else "")))
+@@ -393,6 +419,11 @@ func pick_tile(tile: Vector2i) -> void:
+ 	marks.tile = spot_at(tile)
+ 
+ 
++func pick_debris(tile: Vector2i) -> void:
++	pick_nothing()
++	marks.tile = debris_spot(tile)
++
++
+ func pick_nothing() -> void:
+ 	marks.chosen = ""
+ 	marks.army = null
+@@ -432,6 +463,10 @@ func pick_at(at: Vector2) -> void:
+ 			best_share = share
+ 			place = site["id"]
+ 			beside = lens.to_screen(site["at"]).distance_to(at)
++	var heap: Dictionary = debris.at_point(at, TAP_REACH)
++	if not heap.is_empty() and lens.to_screen(heap["at"]).distance_to(at) < minf(best, beside):
++		debris_tapped.emit(heap["tile"])
++		return
+ 	if hit != null and best < beside:  # an army just setting out doesn't hide its base
+ 		march_tapped.emit(hit)
+ 		return
+@@ -498,7 +533,7 @@ func _process(delta: float) -> void:
+ 	var above: float = 1.0 - smoothstep(WHOLE.y, WHOLE.x, lens.zoom)  # how far out we are
+ 	whole.modulate.a = above
+ 	whole.visible = above > 0.0
+-	for one: Node in [land, paths, columns, places, war, marks, _fight_layer]:
++	for one: Node in [land, paths, debris, columns, places, war, marks, _fight_layer]:
+ 		one.set("visible", above < 1.0)
+ 	if above > 0.0:
+ 		whole.queue_redraw()
+@@ -514,7 +549,7 @@ func _process(delta: float) -> void:
+ 	marks.fights.append_array(_fights.values().map(func(show: BattleShow) -> Rect2: return show.field()))
+ 	marks.fights.append_array(covered)
+ 	columns.shine = places.shine()
+-	for one: Node2D in [paths, columns, marks]:
++	for one: Node2D in [paths, debris, columns, marks]:
+ 		one.queue_redraw()
+ 
+ 
+diff --git a/client/game/world/map_base.gd b/client/game/world/map_base.gd
+index 36645fd..8580a3a 100644
+--- a/client/game/world/map_base.gd
++++ b/client/game/world/map_base.gd
+@@ -8,6 +8,7 @@ signal site_tapped(site_id: String)
+ signal march_tapped(march_id: Variant)
+ signal battle_tapped(report_id: String)
+ signal ground_tapped(tile: Vector2i)
++signal debris_tapped(tile: Vector2i)
+ 
+ const WorldArt := preload("res://game/world/world_art.gd")
+ const WorldText := preload("res://game/world/world_text.gd")
+@@ -71,6 +72,20 @@ func show_thrones(_rows: Array, _now: int) -> void:
+ 	pass
+ 
+ 
++## The debris that lies in the field, as the Salvage Yard sees it; [] without one.
++func show_debris(_rows: Array) -> void:
++	pass
++
++
++## Where the debris on a tile is drawn.
++func debris_spot(tile: Vector2i) -> Vector2:
++	return spot_at(tile)
++
++
++func pick_debris(tile: Vector2i) -> void:
++	pick_tile(tile)
++
++
+ func find_march(id: Variant) -> Dictionary:
+ 	for one: Dictionary in _marches:
+ 		if one["id"] == id:
+diff --git a/client/game/world/world_art.gd b/client/game/world/world_art.gd
+index bf9c63f..d6e2c82 100644
+--- a/client/game/world/world_art.gd
++++ b/client/game/world/world_art.gd
+@@ -63,7 +63,7 @@ static func color(whose: String) -> Color:
+ 
+ 
+ static func icon(id: String) -> Texture2D:
+-	return Art.texture(DIR + "icons/%s.svg" % {"hold": "camp", "siege": "attack"}.get(id, id))  # troops holding a gate camp there
++	return Art.texture(DIR + "icons/%s.svg" % {"hold": "camp", "siege": "attack", "salvage": "gather"}.get(id, id))  # troops holding a gate camp there
+ 
+ 
+ ## Whose a site is. owners: site id of a base -> "yours", "guild" or "rival", for camps
+diff --git a/client/game/world/world_hud.gd b/client/game/world/world_hud.gd
+index 3e78f71..cc25e5c 100644
+--- a/client/game/world/world_hud.gd
++++ b/client/game/world/world_hud.gd
+@@ -297,6 +297,32 @@ func show_ground(tile: Vector2i, tiles_away: int) -> void:
+ 	_add_orders(column, ["camp"])
+ 
+ 
++## Debris in the field. row: as the Salvage Yard has it. taker: who else is coming for it, or "". mine: when an army
++## of yours that is on its way gets there, 0 for none. room: what the Yard can still take.
++func show_debris(tile: Vector2i, tiles_away: int, row: Dictionary, taker: String, mine: int, room: int, refused: String, now: int) -> void:
++	var column: VBoxContainer = _open_card(WorldArt.icon("salvage"), S.t("world.debris"), S.t("world.ground_at", [tile.x, tile.y, tiles_away]), Palette.TEXT)
++	column.add_child(_wrapped(S.t("world.debris.holds", [Clock.number(int(row["debris"]))]) + ("  " + S.t("world.debris.chorus", [Clock.number(int(row["chorus"]))]) if int(row["chorus"]) > 0 else ""), 22, Palette.TEXT))
++	if taker.is_empty():
++		var line := _label("", 24)
++		line.name = "Ends"
++		column.add_child(line)
++		_timers.append([line, "world.debris.ends", int(row["ends"])])
++	else:
++		var warning: Control = _warning(" ")
++		warning.name = "Taker"
++		column.add_child(warning)
++		_timers.append([warning.get_child(1), "world.debris.taker", int(row["taken_at"]), taker])
++	if mine > 0:
++		var line := _label("", 22, Palette.YOU)
++		line.name = "Mine"
++		column.add_child(line)
++		_timers.append([line, "world.debris.mine", mine])
++	if room < int(row["debris"]):
++		column.add_child(_wrapped(S.t("world.debris.room", [Clock.number(room)]) if room > 0 else S.t("world.debris.no_room"), 20, Palette.RIVAL))
++	tick(now)
++	_add_orders(column, ["salvage"], {"salvage": refused} if not refused.is_empty() else {})
++
++
+ func show_march(march: Dictionary, whose: String, danger: bool, from: String, to: String, leader: String, now: int, site: Dictionary = {}, orders: Array = [], refused: Dictionary = {}) -> void:
+ 	var accent: Color = Palette.DANGER if danger else WorldArt.color(whose)
+ 	var at_wreck: bool = site.get("kind", "") == "wreck" and march["phase"] == "busy"
+@@ -321,6 +347,8 @@ func show_march(march: Dictionary, whose: String, danger: bool, from: String, to
+ 			column.add_child(row)
+ 	elif march["order"] != "scout":
+ 		column.add_child(_wrapped(S.t("world.march.unknown"), 21, Palette.MUTED))
++	if int(march.get("debris", 0)) > 0:
++		column.add_child(_label(S.t("world.march.debris", [Clock.number(int(march["debris"]))]), 21))
+ 	if at_wreck:
+ 		_add_wreck(column, site, now)
+ 	var due: int = WorldText.due(march)
+@@ -363,7 +391,7 @@ func _add_wreck(column: VBoxContainer, site: Dictionary, now: int) -> void:
+ func tick(now: int) -> void:
+ 	for entry: Array in _timers:
+ 		if is_instance_valid(entry[0]):
+-			(entry[0] as Label).text = S.t(entry[1], [Clock.ticking(maxi(0, entry[2] - now)), Clock.at(entry[2], now)])
++			(entry[0] as Label).text = S.t(entry[1], [Clock.ticking(maxi(0, entry[2] - now)), Clock.at(entry[2], now)] + (entry as Array).slice(3))
+ 
+ 
+ func _add_orders(column: VBoxContainer, orders: Array, refused: Dictionary = {}) -> void:
+@@ -598,7 +626,7 @@ func show_preview(preview: Dictionary, now: int, reason: String) -> void:
+ 			_matchup.add_child(_gap(16))
+ 	var seconds: int = int(preview.get("seconds", 0))
+ 	_facts.text = "" if seconds <= 0 else S.t("world.travel", [Clock.ticking(seconds), Clock.at(now + seconds, now)])
+-	if _order in ["attack", "gather"] and int(preview.get("carry", 0)) > 0:
++	if _order in ["attack", "gather", "salvage"] and int(preview.get("carry", 0)) > 0:
+ 		_facts.text += "  ·  " + S.t("world.carry", [Clock.number(int(preview["carry"]))])
+ 	if used > 0 and not reason.is_empty():
+ 		_facts.text = reason
+diff --git a/client/scenes/world.gd b/client/scenes/world.gd
+index d56c7f5..f79e351 100644
+--- a/client/scenes/world.gd
++++ b/client/scenes/world.gd
+@@ -45,6 +45,7 @@ var _clock: float = 0.0
+ var _site: String = ""  # the site the card is about
+ var _site_state: Array = []  # and what it was like when the card opened
+ var _tile := Vector2i(-1, -1)  # or the bare tile
++var _debris: Dictionary = {}  # or the debris on that tile
+ var _march: Variant = null  # or the army
+ var _order: String = ""  # while choosing who goes
+ var _last_army: Dictionary = {}
+@@ -74,6 +75,7 @@ func _ready() -> void:
+ 	_view.site_tapped.connect(open_site)
+ 	_view.march_tapped.connect(open_march)
+ 	_view.ground_tapped.connect(open_ground)
++	_view.debris_tapped.connect(open_debris)
+ 	_view.battle_tapped.connect(func(report_id: String) -> void:
+ 		if _shell != null:
+ 			_shell.call("open", "reports", report_id)
+@@ -137,6 +139,8 @@ func _process(_delta: float) -> void:
+ ## A fight that was just settled plays where it happened. One out of sight, or long over, is only told.
+ func _on_news(events: Array) -> void:
+ 	for event: Dictionary in events:
++		if event["kind"] == "debris_taken":
++			_say(S.t("world.debris.taken", [event["name"]]))
+ 		if event["kind"] != "battle":
+ 			continue
+ 		for report: Dictionary in _empire.reports():
+@@ -152,6 +156,7 @@ func _refresh() -> void:
+ 	var now: int = EmpireRun.now()
+ 	_view.show_sites(_empire.world())
+ 	_view.show_thrones(_empire.thrones(), now)
++	_view.show_debris(_field())
+ 	_view.show_marches(_on_the_way(), now)
+ 	var entries: Array = []
+ 	for march: Dictionary in _empire.marches():
+@@ -163,10 +168,26 @@ func _refresh() -> void:
+ 	_hud.tick(now)
+ 	if _march != null and _view.find_march(_march).is_empty() or not _site.is_empty() and not _view.sites.has(_site):
+ 		close()  # it got home, or it's gone
++	elif not _debris.is_empty() and _heap(_tile).is_empty():
++		close()
+ 	elif not _order.is_empty():
+ 		_preview()
+ 	elif not _site.is_empty() and _state(_site) != _site_state:
+ 		open_site(_site)  # it opened, or someone took it
++	elif not _debris.is_empty() and _heap(_tile) != _debris:
++		open_debris(_tile)
++
++
++## What fights left in the field: only an empire with a Salvage Yard sees any.
++func _field() -> Array:
++	return _empire.salvage().get("field", []) if _empire.has_method("salvage") else []
++
++
++func _heap(tile: Vector2i) -> Dictionary:
++	for row: Dictionary in _field():
++		if Vector2i(int(row["x"]), int(row["y"])) == tile:
++			return row
++	return {}
+ 
+ 
+ ## What a card about a place depends on.
+@@ -225,6 +246,7 @@ func close() -> void:
+ func _forget() -> void:
+ 	_site = ""
+ 	_tile = Vector2i(-1, -1)
++	_debris = {}
+ 	_march = null
+ 	_order = ""
+ 
+@@ -280,6 +302,36 @@ func open_ground(tile: Vector2i) -> void:
+ 	_uncover(_view.spot_at(tile))
+ 
+ 
++func open_debris(tile: Vector2i) -> void:
++	var row: Dictionary = _heap(tile)
++	if row.is_empty():
++		return
++	_forget()
++	_tile = tile
++	_debris = row
++	var mine: int = 0
++	for march: Dictionary in _empire.marches():
++		if march["order"] == "salvage" and march["phase"] == "out" and _view.whose_march(march) == WorldArt.YOURS and Vector2i(int(march["to"][0]), int(march["to"][1])) == tile:
++			mine = int(march["arrives"]) if mine == 0 else mini(mine, int(march["arrives"]))
++	var why: String = _empire.preview("salvage", [tile.x, tile.y], {}).get("blocked", "")
++	_hud.show_debris(tile, _tiles_away(tile), row, _taker(row), mine, _yard_room(), S.t("reason." + why) if why not in ["", "empty_army"] else "", EmpireRun.now())
++	_view.pick_debris(tile)
++	_uncover(_view.debris_spot(tile))
++
++
++## Who else is coming for debris, or "".
++func _taker(row: Dictionary) -> String:
++	if int(row["taken_at"]) <= 0:
++		return ""
++	return WorldText.site_name(_view.sites[row["taker"]]) if _view.sites.has(row["taker"]) else S.t("site.rival")
++
++
++## How much more debris the Yard takes.
++func _yard_room() -> int:
++	var yard: Dictionary = _empire.salvage()
++	return maxi(0, int(yard["store"]) - int(yard["debris"]))
++
++
+ ## at: the place of yours it holds, if it was opened from there.
+ func open_march(id: Variant, at: String = "") -> void:
+ 	var march: Dictionary = _view.find_march(id)
+@@ -320,10 +372,10 @@ func choose_army(order: String) -> void:
+ 		if int(troops.get(id, {}).get("home", 0)) > 0:
+ 			home[id] = int(troops[id]["home"])
+ 	var prey: Dictionary = _view.find_march(_march) if order == "ambush" else {}
+-	var target: String = S.t("world.march.way", [_place(prey, "from"), _place(prey, "to")]) if not prey.is_empty() else S.t("world.ground_at", [_tile.x, _tile.y, _tiles_away(_tile)]) if _site.is_empty() else WorldText.site_name(_view.sites[_site])
++	var target: String = S.t("world.march.way", [_place(prey, "from"), _place(prey, "to")]) if not prey.is_empty() else S.t("world.debris.at", [Clock.number(int(_debris["debris"])), _tiles_away(_tile)]) if not _debris.is_empty() else S.t("world.ground_at", [_tile.x, _tile.y, _tiles_away(_tile)]) if _site.is_empty() else WorldText.site_name(_view.sites[_site])
+ 	_hud.show_army(order, target, home, _last_army, _empire.commanders().filter(func(one: Dictionary) -> bool: return String(one["busy"]).is_empty()))
+ 	_preview()
+-	_uncover(_view.where(prey, _clock) if not prey.is_empty() else _view.spot_of(_site) if not _site.is_empty() else _view.spot_at(_tile))
++	_uncover(_view.where(prey, _clock) if not prey.is_empty() else _view.spot_of(_site) if not _site.is_empty() else _view.debris_spot(_tile))
+ 
+ 
+ func _preview() -> void:
+@@ -361,6 +413,8 @@ func _risks(said: Dictionary) -> Array:
+ 	elif _order == "ambush":
+ 		var odds: int = int(said.get("odds_bp", -1))
+ 		out.append(_odds(odds) if odds >= 0 else [S.t("world.risk.unseen"), Palette.RIVAL])
++	elif _order == "salvage":
++		out.append_array(_debris_risks(said, now))
+ 	var foe: Dictionary = {}
+ 	if _order == "attack":
+ 		foe = _foe(_site)
+@@ -396,6 +450,21 @@ func _risks(said: Dictionary) -> Array:
+ 	return out
+ 
+ 
++## Whether an army sent for debris gets any: who is there first, and what the Yard has room for.
++func _debris_risks(said: Dictionary, now: int) -> Array:
++	var row: Dictionary = _heap(_tile)
++	if row.is_empty() or int(said["seconds"]) <= 0:
++		return []
++	var lands: int = now + int(said["seconds"])
++	if int(row["taken_at"]) > 0 and int(row["taken_at"]) <= lands:
++		return [[S.t("world.risk.debris_taken", [_taker(row), Clock.ticking(lands - int(row["taken_at"]))]), Palette.DANGER]]
++	if int(row["ends"]) <= lands:
++		return [[S.t("world.risk.debris_gone"), Palette.DANGER]]
++	if mini(int(said["carry"]), int(row["debris"])) > _yard_room():
++		return [[S.t("world.debris.room", [Clock.number(_yard_room())]) if _yard_room() > 0 else S.t("world.debris.no_room"), Palette.RIVAL]]
++	return []
++
++
+ ## The rival an attack on a site is up against, or {}.
+ func _foe(id: String) -> Dictionary:
+ 	var site: Dictionary = _view.sites.get(id, {})
+diff --git a/client/strings/en.json b/client/strings/en.json
+index e232491..c1d6fba 100644
+--- a/client/strings/en.json
++++ b/client/strings/en.json
+@@ -1051,6 +1051,17 @@
+     "world.about.gate": "An ancient gate, held by the Chorus. Whoever takes and holds it makes every army of their side stronger.",
+     "world.about.citadel": "The heart of this war. It is still sealed. Whoever holds it once it opens rules this half of the world.",
+     "world.about.ground": "Set up camp here. Your army holds this spot, and marches from it reach nearby targets sooner.",
++    "world.debris": "Debris",
++    "world.debris.at": "{0} debris  ·  {1} tiles away",
++    "world.debris.holds": "{0} debris from a fight. Your Salvage Yard makes resources of it.",
++    "world.debris.chorus": "{0} of it is the Chorus's and can become glass.",
++    "world.debris.ends": "Gone in {0}, at {1}",
++    "world.debris.taker": "{2} is coming for it and takes it all in {0}, at {1}.",
++    "world.debris.taker_in": "{0} {1}",
++    "world.debris.mine": "Your army gets there in {0}, at {1}",
++    "world.debris.room": "Your Yard has room for {0} more. The rest is lost.",
++    "world.debris.no_room": "Your Yard is full. What you bring is lost.",
++    "world.debris.taken": "{0} took the debris first.",
+     "world.ground": "Open ground",
+     "world.ground_at": "{0}, {1} · {2} tiles away",
+     "world.tile": "{0}, {1}",
+@@ -1062,6 +1073,7 @@
+     "world.order.attack": "Attack",
+     "world.order.scout": "Scout",
+     "world.order.gather": "Gather",
++    "world.order.salvage": "Fetch debris",
+     "world.order.ambush": "Ambush",
+     "world.order.camp": "Set up camp",
+     "world.order.reinforce": "Reinforce",
+@@ -1070,6 +1082,7 @@
+     "world.sent.attack": "Your army is on its way.",
+     "world.sent.scout": "Your scout is on its way.",
+     "world.sent.gather": "Your troops are off to gather.",
++    "world.sent.salvage": "Your army is off to fetch the debris.",
+     "world.sent.ambush": "Your army is off to cut them off.",
+     "world.sent.camp": "Your army is off to set up camp.",
+     "world.sent.reinforce": "Your reinforcements are on their way.",
+@@ -1098,6 +1111,9 @@
+     "world.march.scout.busy": "Scouting",
+     "world.march.gather": "Off to gather",
+     "world.march.gather.busy": "Gathering",
++    "world.march.salvage": "Off to fetch debris",
++    "world.march.salvage.busy": "Loading debris",
++    "world.march.debris": "Carries {0} debris",
+     "world.march.camp": "Off to set up camp",
+     "world.march.camp.busy": "In camp",
+     "world.march.hold": "Off to hold a gate",
+@@ -1141,6 +1157,8 @@
+     "world.stale": "This report is {0} min old. Things have likely changed.",
+     "world.risk.unseen": "Nobody knows how strong this army is.",
+     "world.risk.unscouted": "Unscouted. You don't know what's waiting there.",
++    "world.risk.debris_taken": "{0} gets there {1} before you and takes it all.",
++    "world.risk.debris_gone": "It will be gone before this army gets there.",
+     "world.odds.strong": "Strong odds, if they're still as we saw them.",
+     "world.odds.even": "An even fight. Expect heavy losses.",
+     "world.odds.against": "The odds are against you.",
+diff --git a/client/ui/client_tests.gd b/client/ui/client_tests.gd
+index 7c9a651..a971e78 100644
+--- a/client/ui/client_tests.gd
++++ b/client/ui/client_tests.gd
+@@ -223,6 +223,7 @@ static func run(host: Node) -> PackedStringArray:
+ 	_many_threats_at_once(host, expect)
+ 	await _orders_on_the_map(host, expect)
+ 	await _a_camp_in_the_way(host, expect)
++	await _debris_in_the_field(host, expect)
+ 	return failures
+ 
+ 
+@@ -1164,6 +1165,80 @@ static func _orders_on_the_map(host: Node, expect: Callable) -> void:
+ 	EmpireRun.close()
+ 
+ 
++## What a fight left in the field: seen only with a Salvage Yard, with how long it lies there and who else wants it, and
++## a march sent for it, on the real rules.
++static func _debris_in_the_field(host: Node, expect: Callable) -> void:
++	EmpireRun.close(EMPIRE_SAVE)
++	EmpireRun.reset()
++	var e: RefCounted = EmpireRun.current()
++	for yard: bool in [false, true]:
++		e.new_game((load("res://empire/wings_tests.gd") as GDScript)._config(["salvage_yard"] if yard else []), _seed, EmpireRun.now())
++		for b: Dictionary in e._s["buildings"]:
++			if str(b["type"]) == "command_nexus":
++				b["level"] = 10
++		if yard:
++			e._s["buildings"].append({"id": e._new_id("b"), "type": "salvage_yard", "level": 10, "slot": 31, "starts": 0, "ends": 0, "held": 0})
++		var scene: Node = (load("res://scenes/world.tscn") as PackedScene).instantiate()
++		scene.last_army_path = "user://last_army_test.json"
++		host.add_child(scene)
++		await host.get_tree().process_frame
++		var home: Array = e._spot("home")
++		var tile := Vector2i(int(home[0]), int(home[1]))
++		for step: Vector2i in [Vector2i(0, 2), Vector2i(2, 0), Vector2i(0, -2), Vector2i(-2, 0), Vector2i(2, 2)]:
++			if e.preview("camp", [tile.x + step.x, tile.y + step.y], {"trooper_squad": 1})["blocked"] == "":
++				tile += step
++				break
++		var now: int = EmpireRun.now()
++		var rival: Dictionary = e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")[0]
++		var row: Dictionary = {"x": tile.x, "y": tile.y, "debris": 900, "chorus": 300, "ends": now + 1800, "taker": "", "taken_at": 0}
++		if yard:
++			e.Salvage._mine(e)["field"].append(row)
++		scene._refresh()
++		scene.open_debris(tile)
++		if not yard:
++			expect.call([scene._view.debris.fields, scene._hud.card_open()], [[], false], "without a Yard the map knows no debris")
++			scene.free()
++			continue
++		expect.call(scene._view.debris.fields.map(func(one: Dictionary) -> Vector2i: return one["tile"]), [tile], "it lies on its tile")
++		expect.call([scene._hud.card_open(), scene.find_child("Ends", true, false) != null, scene.find_child("Taker", true, false) != null], [true, true, false], "the card says how long it lies there")
++		var view: Node = scene._view
++		view.look_at_land(view.debris_spot(tile), 1.0)
++		var tapped: Array = []
++		view.debris_tapped.connect(func(at: Vector2i) -> void: tapped.append(at))
++		view.pick_at(view.to_screen(view.debris_spot(tile)))
++		expect.call(tapped, [tile], "and a tap finds it")
++		# A rival is quicker than any army of ours
++		row["taker"] = rival["id"]
++		row["taken_at"] = now + 1
++		scene._refresh()
++		var words: Node = scene.find_child("Taker", true, false)
++		expect.call(words != null and (words.get_child(1) as Label).text.contains(WorldText.site_name(rival)), true, "who else is coming is said by name")
++		scene.choose_army("salvage")
++		scene._hud.set_army({"trooper_squad": 1})
++		expect.call(scene._risks(e.preview("salvage", [tile.x, tile.y], {"trooper_squad": 1}))[0][1], Palette.DANGER, "and that it's there before you")
++		row["taker"] = ""
++		row["taken_at"] = 0
++		scene._refresh()
++		expect.call((scene.find_child("Send", true, false) as Button).disabled, false, "nothing stands in the way")
++		(scene.find_child("Send", true, false) as Button).pressed.emit()
++		var out: Array = e.marches().filter(func(m: Dictionary) -> bool: return m["order"] == "salvage")
++		expect.call([out.size(), scene._hud.card_open()], [1, false], "the army is off to fetch it")
++		if out.size() == 1:
++			scene.open_debris(tile)
++			expect.call(scene.find_child("Mine", true, false) != null, true, "the card knows of it")
++			EmpireRun.skip(int(out[0]["arrives"]) - EmpireRun.now())
++			EmpireRun.tick()
++			scene._refresh()
++			var back: Dictionary = e.marches().filter(func(m: Dictionary) -> bool: return m["order"] == "salvage")[0]
++			expect.call([int(back.get("debris", 0)) > 0, back["phase"]], [true, "back"], "it comes home with debris")
++			scene.open_march(back["id"])
++			expect.call(scene._hud.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text == S.t("world.march.debris", [Clock.number(int(back["debris"]))])), true, "and its card says how much")
++		scene.free()
++	DirAccess.remove_absolute("user://last_army_test.json")
++	EmpireRun.reset()
++	EmpireRun.close()
++
++
+ ## A camp on a bridge that sends a march the long way round is said on the army screen: whose it is and what it costs.
+ static func _a_camp_in_the_way(host: Node, expect: Callable) -> void:
+ 	EmpireRun.close(EMPIRE_SAVE)
