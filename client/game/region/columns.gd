@@ -16,11 +16,11 @@ const LONG := 67.0  # land units a cell shows
 const ROWS := {"trooper_squad": 0, "ghost_infiltrator": 0, "bulwark_mech": 1, "breacher_titan": 2, "aegis_walker": 3, "hornet_gunship": 4, "turret": 5, "hauler": 6}
 const EXTRAS := 7  # the row of the dust and the beast
 ## The walker that takes steps (tools/art/region/walker.py): its picture has all of the above, and under it a row for each
-## frame of a step. Off until the owner picks it over today's.
-static var walks: bool = false
+## frame of a step. The owner chose it over the still one (D-121); off shows that one.
+static var walks: bool = true
 const WALK_ROW := 8
-const FRAMES := 8
-const STEP := 15.0  # land units one step covers, for a machine of size 1
+const FRAMES := 32
+const STEP := 14.4  # land units one step covers, for a machine of size 1
 ## How large each of them is drawn. None is more than a fifth of a base across: the sign beside a column says what the machines are too small to.
 const SIZES := [1.0, 1.1, 1.35, 1.05, 1.15, 1.0, 1.0]
 ## The machines' tint is their owner's lights, its alpha how near they are; dust and beasts are drawn as they come.
@@ -76,7 +76,7 @@ static func lamps() -> ShaderMaterial:
 		_material.shader = Shader.new()
 		_material.shader.code = SHADER
 		_material.set_shader_parameter("haze", Vector3(HAZE.r, HAZE.g, HAZE.b) * 1.6)
-	_material.set_shader_parameter("rows", 16.0 if walks else 8.0)
+	_material.set_shader_parameter("rows", float(WALK_ROW + FRAMES) if walks else 8.0)
 	return _material
 
 

@@ -870,7 +870,41 @@ The owner said yes to the Fallen Ship ([map_base_fallen_ship.jpg](art/concept/ma
 - **Whose it is:** the open reactor burns blue for you, orange for a rival, green for a guildmate. Sign, name, level, enemy marks and the coming-attack sign are as on a crater.
 - **A landmark:** a quarter wider than a crater, and from orbit a small ship in its owner's sign, where other rivals are dots. So everyone sees who has one, which makes its owner a target. That fits a competitive game, but the owner may want to hear it.
 - **Fights beside it:** troops on top of a hull looked wrong, so battles for it show on the open ground behind it.
-- **A heavier one, not in the game:** the owner approved the first ship as shown, so it stays. A second, closer to the picture (a broad armored hull in two clear halves, gun decks, a command tower, the reactor as one big ring), waits in `tools/art/region/heavy_ship/` until the owner picks. To put it in: `git apply tools/art/region/heavy_ship/switch.patch`, copy its `client/` over `client/`, its `paint/` and `ship.py` over those in `tools/art/region/`, and its prompts into `prompts.json`; then import. The first stays in the history at 2bd7135. It is 36% wider than a crater instead of 26%.
+- **The heavier ship is the one in the game** (D-121): a broad armored hull in two clear halves, gun decks, a command tower, the reactor as one big ring. It is 36% wider than a crater instead of 26%. The first one's files are in `tools/art/region/first_ship/`.
+## D-071: The city twice as wide
+
+The owner wanted more kinds of buildings and loved the plan for sixteen. (D-070 is on another branch.) The approved pictures are in [art/approved](art/approved/README.md) (D-110).
+
+- **Six stand on lots the city already had** (Foundry, Deep Shelter, March Command, Command Academy, Salvage Yard, Veil Spire), **ten on seven new terraces**, three in the west and four in the east. Nothing that stood before has moved.
+- **A terrace whose building isn't open lies dark:** its lamps are off and its lots sealed. It lights up when its first building stands. A tap on a sealed lot says "Opens later".
+- **Players see a new building only when the rules offer it.** All sixteen have their pictures, places and names ready before that; a client test holds that none shows early. The Foundry and the Deep Shelter got a second, grander level 15, because the first hardly differed from level 1 at phone size.
+- **Every building in two taps:** a button in the corner by the navigation opens a page with all of them. Each card says whether the building is idle, can go up a level, or how long its work takes. The number on the button counts idle ones only: some building can nearly always go up a level, and a number that never goes away says nothing.
+- **The first look** at the base starts from far off, where both sides show, and glides in to the Nexus. Once for each player; a finger stops it; low detail skips it.
+- **All ground stays loaded.** It fits, so nothing can be missing during a fast scroll.
+
+## D-110: The approved look
+
+- **Decision (2026-12-25):** the owner looked through 74 numbered pictures and approved the look. Numbers 1 to 53 are the reference for art: the 13 live buildings, the six and the ten new ones, the wide base, the crater bases and sites, the world, the units and the Chorus. The sheets and the list are in [art/approved](art/approved/README.md).
+- **What follows from it:** an approved picture is not repainted or replaced without the owner's yes; a new version is shown next to it first. The first Fallen Ship stays as it is. The level-15 Foundry and Deep Shelter on the sheet are the second, grander paintings, and the War Room (wireframe globe) and Listening Post are their second paintings too: those are the approved ones. Faults, such as a white background, are still fixed.
+- **Nothing is deleted:** also the owner's wish. New versions go beside the old ones.
+
+## D-111: The base layout is final
+
+- **Decision (2026-12-25):** the owner confirmed the full base with all 29 kinds of building, 33 buildings in all, each in its place: [base_full_layout.jpg](art/approved/base_full_layout.jpg). No building moves without the owner's yes.
+- **What the picture is:** the ground, the 13 live kinds and the first six new ones are the game's own render. The later ten were laid on it from their approved paintings, on the lots `plan.gd` keeps for them (`LATER`), so their size and light may still shift a little when they are built in.
+
+## D-120: Graphics go through Higgsfield and Hyper3D
+
+- **Decision (2026-12-25):** the owner wants all graphics made with Higgsfield, and with Hyper3D for models, rigs and animation. Approved pictures stay as they are (D-110); this is for new work and for units that move.
+- **The recipe**, proven on the Aegis Walker, with its commands in [tools/art/hyper3d](../tools/art/hyper3d/README.md): paint the unit from three sides in Higgsfield, make the model and its skeleton in Hyper3D, bind each metal part to one bone, and animate it in Godot.
+- **Machines get their own skeleton.** Hyper3D's human skeleton and its ready-made walk bent the Walker's armor like cloth. A skeleton described part by part, with every point bound to one bone, keeps the metal stiff. The human skeleton and the ready-made animations are for people, such as Troopers.
+- **The map keeps drawing pictures.** A model has about 37,000 triangles, and the heaviest map view has about 104,000 in all. So the walk is rendered from 16 sides into a sheet, which stays one draw call. A real model is for close views.
+- **The command tool, not the Godot add-on.** Hyper3D's add-on for the Godot editor makes models with a person at the editor and a browser; it doesn't rig. The command tool does both.
+
+## D-121: The heavier Fallen Ship and the walking Walker
+
+- **Decision (2026-12-25):** the owner chose the heavier warship as the Fallen Ship on the map, and the new walking Aegis Walker in place of today's there. This changes what D-110 says about the first ship. Both were compared side by side: [ships](handoff/ships_side_by_side.png), [walkers](handoff/walker_side_by_side.png).
+- **Both are live.** The heaviest view with three ships has 112,424 triangles (limit 115,000), after ships change to simpler models as far off as craters do. The walk has 32 pictures a step, because 8 looked jerky to the owner; the map's sheet grew from 1.5 to 7.5 MB of video memory. The first ship and the still walker keep their files; `walks` in `columns.gd` shows the still one.
 
 ## Open questions for the owner
 

@@ -858,10 +858,10 @@ static func _a_fallen_ship(host: Node, view: Node, empire: RefCounted, expect: C
 		if site["kind"] not in ["rival", "guild"]:
 			continue
 		var at: Vector2 = view.spot_of(site["id"])
-		var way: String = forts.lie(at, 554.0, hash(site["id"]))
+		var way: String = forts.lie(at, 598.0, hash(site["id"]))
 		ways[way] = int(ways.get(way, 0)) + 1
-		var room: Array = forts.SHIPS.keys().map(func(other: String) -> float: return forts._free(at, 554.0, other))
-		if forts._free(at, 554.0, way) < minf(60.0, room.max()):
+		var room: Array = forts.SHIPS.keys().map(func(other: String) -> float: return forts._free(at, 598.0, other))
+		if forts._free(at, 598.0, way) < minf(60.0, room.max()):
 			expect.call(way, "the other way", "the furrow of %s runs into a canyon" % site["id"])
 	expect.call(ways.size() == 2 and ways.values().min() * 5 > ways.values().max(), true, "two ships seldom look the same: %s" % ways)
 	# The card shows it, in its owner's light
@@ -1098,7 +1098,7 @@ static func _a_fight_replayed(host: Node, expect: Callable) -> void:
 	expect.call(Columns.machines({"trooper_squad": 60, "bulwark_mech": 30, "breacher_titan": 1}, 6, false), [2, 1, 1, 0, 0, 0], "a machine for each kind that marches, the heaviest first")
 	expect.call(Columns.machines({"trooper_squad": 16, "breacher_titan": 15}, 5, false, {"trooper_squad": 8, "breacher_titan": 1}), [2, 0, 0, 0, 0], "never more of a kind than there are")
 	var walker: int = Columns.ROWS["aegis_walker"]
-	expect.call([Columns.frame_of(walker, 0.0), Columns.frame_of(walker, Columns.STEP * Columns.SIZES[walker] * 1.51), Columns.walks], [0, 4, false], "a walker's steps follow the ground, once it's chosen")
+	expect.call([Columns.frame_of(walker, 0.0), Columns.frame_of(walker, Columns.STEP * Columns.SIZES[walker] * 1.51), Columns.walks], [0, Columns.FRAMES / 2, true], "the walker takes steps, and they follow the ground")
 	expect.call([Columns.machines({}, 4, false), Columns.machines({"trooper_squad": 9}, 4, true)], [[0], [0, 6, 0, 6]], "carriers for an army nobody has seen, and haulers with whoever gathers")
 	expect.call(BattleShow.pictures_of(sides["you"]), {"trooper_squad": 6, "bulwark_mech": 1}, "pictures by numbers, one at least")
 	var show := BattleShow.new()
@@ -1441,8 +1441,8 @@ static func _veterans_on_screen(host: Node, expect: Callable) -> void:
 ## Who walks and flies over the painted base stays off the names, all of them shown, on the opening zoom.
 static func _names_stay_clear(host: Node, expect: Callable) -> void:
 	var names: Dictionary = {}
-	for type: String in Plan.SPOTS:
-		for at: Vector2 in Plan.SPOTS[type]:
+	for type: String in Plan.TYPES:
+		for at: Vector2 in Plan.spots(type):
 			var view := BuildingView.new()
 			host.add_child(view)
 			view.show_building({"id": "n", "type": type, "level": 15})
@@ -1474,10 +1474,13 @@ static func _the_ground(host: Node, expect: Callable) -> void:
 	for type: String in Plan.SPOTS:
 		for at: Vector2 in Plan.SPOTS[type]:
 			lots.append([type, at, Dress.half(type)])
-	for at: Vector2 in Plan.RESERVED:
-		lots.append(["a lot kept free", at, 130.0])
+	for later: String in Plan.LATER:
+		lots.append([later, Plan.LATER[later], Dress.half(later)])
+	expect.call([Plan.TYPES.size(), Plan.TYPES.all(func(type: String) -> bool: return ResourceLoader.exists("res://art/buildings/%s_15.webp" % type) and Dress.PAINTED.has(type) and S.t("building." + type) != "building." + type)], [Plan.SPOTS.size() + Plan.LATER.size(), true], "every building with a place has a picture, a color and a name")
 	expect.call([Look.percent(975, 2), Look.percent(1000, 2), Look.percent(50, 2), Look.percent(1000), Look.percent(150)], ["9.75", "10", "0.5", "10", "1.5"], "percents without needless zeros")
-	expect.call(Plan.RESERVED.size() >= 6, true, "room for six more buildings")
+	var opens: Array = Plan.OPENS["west"] + Plan.OPENS["east"]
+	expect.call(opens.reduce(func(all: Array, one: Array) -> Array: return all + one, []).all(func(type: String) -> bool: return Plan.LATER.has(type)), true, "only what stands on a side's terrace opens it")
+	expect.call([Plan.shut("east", []), Plan.shut("east", [{"type": "simulation_dome"}, {"type": "barracks"}])], [Vector4(1, 1, 1, 1), Vector4(1, 1, 0, 1)], "a terrace lies dark until a building stands there")
 	for i in lots.size():
 		var on: int = ground.terrace_at(lots[i][1])
 		for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
@@ -1514,6 +1517,12 @@ static func _the_falls(host: Node, expect: Callable) -> void:
 	Detail.hold(false)
 	var colony := ColonyView.new()
 	host.add_child(colony)
+	colony.show_buildings([], {"barracks": {"blocked": ""}, "war_room": {"blocked": "needs"}})
+	expect.call([colony._plots.keys(), colony.views.size()], [["barracks", "war_room"], 0], "the base shows only what the rules offer, though every picture is there")
+	colony.show_buildings([{"id": "w", "type": "war_room", "level": 10}], {})
+	expect.call([colony._plots.size(), colony.views["w"].position], [0, Plan.LATER["war_room"]], "a building of the sides stands on its foundation")
+	(colony.views["w"] as Node).free()
+	colony.views.erase("w")
 	var falls: Node2D = colony.find_child("Falls", true, false)
 	expect.call(falls != null, true, "the painted base has its falls")
 	if falls == null:

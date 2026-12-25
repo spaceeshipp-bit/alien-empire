@@ -397,6 +397,10 @@ func _scouted(known: Dictionary) -> void:
 				parts.append("%d %s" % [int(towers[id]), _other_name(id)])
 		heading(S.t("report.towers"))
 		note(", ".join(parts), Palette.TEXT)
+	for panel: GDScript in BuildingPanel.WINGS.values():
+		var line: String = panel.scouted(known)
+		if not line.is_empty():
+			note(line, Palette.TEXT)
 	if not (known.get("resources", {}) as Dictionary).is_empty():
 		heading(S.t("report.stock"))
 		add_child(Look.price(known["resources"], {}, 23))

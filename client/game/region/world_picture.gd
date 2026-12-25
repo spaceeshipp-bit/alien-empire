@@ -11,8 +11,9 @@ const S := preload("res://game/strings.gd")
 const EDGE := 6.0  # around the round land, in pixels
 const VOICES: Dictionary = {"war_voice": Color(1.0, 0.42, 0.32), "ward_voice": Color(0.70, 0.88, 1.0)}
 
-static var SHIP: Array = [PackedVector2Array([Vector2(0, 11), Vector2(-2.6, 2), Vector2(-1.6, -9), Vector2(1.6, -9), Vector2(2.6, 2)]),
-	PackedVector2Array([Vector2(0, 3), Vector2(-7.5, -4), Vector2(-7.5, -6.5), Vector2(0, -2)]), PackedVector2Array([Vector2(0, 3), Vector2(7.5, -4), Vector2(7.5, -6.5), Vector2(0, -2)])]
+static var SHIP: Array = [PackedVector2Array([Vector2(-4, -11), Vector2(4, -11), Vector2(5.5, 0), Vector2(-5.5, 0)]),  # its stern, the decks on its sides, and the bow that broke off
+	PackedVector2Array([Vector2(-9.5, -6.5), Vector2(9.5, -6.5), Vector2(9.5, -1.5), Vector2(-9.5, -1.5)]),
+	PackedVector2Array([Vector2(-6.5, 3.8), Vector2(4, 2.2), Vector2(4.6, 8), Vector2(1.5, 11), Vector2(-3, 10.5)])]
 
 var _view: Node2D  # region_view.gd
 var _size: float = 1.0  # of the world, in land units
@@ -112,7 +113,7 @@ static func _around(at: Vector2, r: float, corners: int) -> PackedVector2Array:
 	return out
 
 
-## A Fallen Ship is a landmark even from here: a small ship, nose down as it lies, in the sign of its owner.
+## A Fallen Ship is a landmark even from here: a small warship, broken in two, in the sign of its owner.
 func _ship(at: Vector2, side: String, color: Color) -> void:
 	_ink.shape(_around(at, 15.0, 12), Marks.INK)
 	if side != "":

@@ -5,6 +5,7 @@ extends Node2D
 
 signal picked(view: BuildingView)
 signal bubble(view: BuildingView)
+signal sealed  # a tap on a foundation nothing can be built on yet
 signal plot(type: String)
 
 const Ground := preload("res://game/base/colony_ground.gd")
@@ -21,12 +22,14 @@ const Dress := preload("res://game/base/dress.gd")
 const Detail := preload("res://game/detail.gd")
 const S := preload("res://game/strings.gd")
 
-const ZOOM := [0.33, 1.6]  # from the whole width to one building
+const ZOOM := [0.25, 1.6]  # from half the city to one building
 const START_ZOOM := 0.6  # the Nexus with what stands around it
+const AFAR := 0.27  # the whole width of the city, almost
 const CLOSE := 0.75  # near enough to look at one building
 const FAST := 260.0  # base pixels a second: a finger put down on a faster slide stops it, and taps nothing
 const SLIP := 14.0  # how far a finger may move and still be tapping
 const ROOM := Vector2(130, 150)  # how much of the abyss shows beyond the base
+const SIDES := [420.0, 4150.0]  # at the far left and right there is nothing to see above and below these
 const HAULERS := 9
 const HAULER_SPEED := 64.0
 
@@ -42,6 +45,7 @@ var _air := Node2D.new()
 var _spills := Node2D.new()  # the light painted buildings throw on the ground, all in one
 var _craft: Life
 var _falls: PaintedGround.Falls
+var _painted: PaintedGround
 var _plots: Dictionary = {}  # type -> Node2D
 var _haulers: Array = []
 var _drones: Array = []
@@ -50,6 +54,8 @@ var _moved: float = 0.0
 var _speed := Vector2.ZERO
 var _glide_to: Variant = null
 var _glide_zoom: float = 0.0  # 0: the zoom stays
+var _hold: float = 0.0  # before a glide sets out
+var _pace: float = 9.0  # of a glide: how much of the way it takes in a second
 var _at := Vector2.INF  # the middle a frame ago, while gliding
 var _time: float = 0.0
 
@@ -58,7 +64,8 @@ func _init() -> void:
 	var ground: Ground = Ground.new() if Plan.old_look else PaintedGround.new()
 	add_child(ground)
 	if ground is PaintedGround:
-		_falls = (ground as PaintedGround).falls
+		_painted = ground
+		_falls = _painted.falls
 	rampart.setup(ground.walls())
 	add_child(rampart)
 	_stage.y_sort_enabled = true
@@ -106,6 +113,7 @@ func show_buildings(buildings: Array, buildable: Dictionary) -> void:
 	_spills.queue_redraw()
 	if _falls != null:
 		_falls.show_power(buildings)
+		_painted.show_open(buildings)
 	if _craft != null:
 		_craft.sites = views.values().filter(func(v: BuildingView) -> bool: return v.upgrading()).map(func(v: BuildingView) -> Vector2: return v.position)
 	var open: Dictionary = {}
@@ -209,6 +217,10 @@ func to_screen(at: Vector2) -> Vector2:
 ## Glides so that a place in the base sits at this share of the open area's height.
 ## near: the zoom to be at then, or 0 for the one there is.
 func look_at_place(at: Vector2, share: float = 0.5, jump: bool = false, near: float = 0.0) -> void:
+	if _hold > 0.0 or _pace < 9.0:  # the first look at the city, cut short
+		near = near if near > 0.0 else START_ZOOM
+		_hold = 0.0
+		_pace = 9.0
 	_glide_zoom = near
 	var target: Vector2 = at + Vector2(0, (0.5 - share) * _area.size.y / (near if near > 0.0 else zoom))
 	_speed = Vector2.ZERO
@@ -220,6 +232,21 @@ func look_at_place(at: Vector2, share: float = 0.5, jump: bool = false, near: fl
 		_place()
 	else:
 		_glide_to = target
+
+
+## The first look at the city: all of it, from far off, then slowly in to the Nexus. A finger stops it.
+func look_from_afar() -> void:
+	zoom = AFAR
+	middle = Plan.NEXUS
+	_place()
+	_glide_to = Plan.NEXUS
+	_glide_zoom = START_ZOOM
+	_hold = 1.1
+	_pace = 2.4
+
+
+func gliding() -> bool:
+	return _glide_to != null
 
 
 ## The same, from near enough to see it well.
@@ -241,10 +268,14 @@ func _place() -> void:
 			for child in plot.get_children():
 				(child as CanvasItem).queue_redraw()
 	var half: Vector2 = _area.size / 2.0 / zoom
-	var least: Vector2 = half - ROOM
-	var most: Vector2 = Plan.SIZE - half + ROOM
-	middle.x = clampf(middle.x, least.x, most.x) if least.x < most.x else Plan.SIZE.x / 2.0
-	middle.y = clampf(middle.y, least.y, most.y) if least.y < most.y else Plan.SIZE.y / 2.0
+	var land := Rect2(Vector2.ZERO, Plan.SIZE) if Plan.old_look else Plan.AREA
+	var least: Vector2 = land.position + half - ROOM
+	var most: Vector2 = land.end - half + ROOM
+	middle.x = clampf(middle.x, least.x, most.x) if least.x < most.x else land.get_center().x
+	var aside: float = smoothstep(900.0, 1700.0, absf(middle.x - Plan.NEXUS.x))
+	least.y = lerpf(least.y, SIDES[0] + half.y, aside)
+	most.y = lerpf(most.y, SIDES[1] - half.y, aside)
+	middle.y = clampf(middle.y, least.y, most.y) if least.y < most.y else (least.y + most.y) / 2.0
 	position = (_area.get_center() - middle * zoom).round()
 
 
@@ -260,6 +291,8 @@ func touch(event: InputEvent) -> void:
 			_touches[t.index] = t.position
 			_speed = Vector2.ZERO
 			_glide_to = null
+			_hold = 0.0
+			_pace = 9.0
 		else:
 			var tapped: bool = _touches.size() == 1 and _touches.has(t.index) and _moved < SLIP
 			_touches.erase(t.index)
@@ -312,6 +345,8 @@ func _tap(at: Vector2) -> void:
 		if ((at - (_plots[type] as Node2D).position) / (Vector2(108, 96) * Dress.USUAL)).length() < 1.0:
 			plot.emit(type)
 			return
+	if not Plan.old_look and Plan.foundation_at(at):
+		sealed.emit()
 
 
 ## A flash where something just happened: a finished upgrade, a collected load.
@@ -379,20 +414,24 @@ func _add_life() -> void:
 
 
 func _process(delta: float) -> void:
-	if _glide_to != null:
-		var share: float = 1.0 - exp(-delta * 9.0)
+	if _hold > 0.0:
+		_hold -= delta
+	elif _glide_to != null:
+		var share: float = 1.0 - exp(-delta * _pace)
 		middle = middle.lerp(_glide_to, share)
 		if _glide_zoom > 0.0:
 			zoom = lerpf(zoom, _glide_zoom, share)
-		var there: bool = middle.distance_to(_glide_to) < 1.0
+		var near: bool = _glide_zoom <= 0.0 or absf(zoom - _glide_zoom) < 0.004
+		var there: bool = near and middle.distance_to(_glide_to) < 1.0
 		if there and _glide_zoom > 0.0:
 			zoom = _glide_zoom
 		var aimed: Vector2 = middle
 		_place()
-		var held: bool = _at == middle and aimed != middle
+		var held: bool = near and _at == middle and aimed != middle
 		_at = middle
 		if there or held:  # there, or held back by the base's edge
 			_glide_to = null
+			_pace = 9.0
 			_at = Vector2.INF
 			if _glide_zoom > 0.0:
 				zoom = _glide_zoom

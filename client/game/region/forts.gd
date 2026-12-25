@@ -9,14 +9,15 @@ const DIR := "res://art/region/"
 ## kind: [land units across, at size 1, how far its light and shadow fall, in land units, where on the sheet of those]
 const MODELS: Dictionary = {"home": [440.0, 760.0, 0], "rival": [360.0, 640.0, 1], "guild": [350.0, 640.0, 2], "deposit": [260.0, 500.0, 3], "nest": [250.0, 460.0, 4],
 	"gate": [230.0, 520.0, 5], "camp": [180.0, 360.0, 6], "rift": [320.0, 420.0, 7], "wreck": [290.0, 500.0, 8],
-	"ship": [440.0, 1200.0, 9], "broadside": [440.0, 1200.0, 10]}
+	"ship": [492.0, 1250.0, 9], "broadside": [492.0, 1250.0, 10]}
 ## The Fallen Ship, the rare look of a base (D-070), in its two ways to lie: which way on the land the furrow runs
 ## that it plowed, in degrees. As HALVES in tools/art/region/ship.py. One model serves every side.
-const SHIPS: Dictionary = {"ship": -67.0, "broadside": -150.0}
+const SHIPS: Dictionary = {"ship": -67.0, "broadside": -143.0}
 const FURROW := 1.2  # how far out the ship first touched the ground, in widths
 ## side: what shines blue on a ship takes this color instead
 const TONES: Dictionary = {"rival": Color(1.0, 0.34, 0.07), "guild": Color(0.24, 1.0, 0.42)}
 const FINE: Array = [260.0, 135.0, 60.0]  # pixels: places drawn wider than this use the model of that size
+const SHIP_FINE := 1.36  # a ship is that much wider than a crater: it changes models as far off as they do
 const SIZES: Array = ["", "_mid", "_far", "_tiny"]
 ## A base gets its next buildings, guns and walls at these levels. As in tools/art/region/sites.py.
 const GROWS: Array = [1, 4, 9, 15]
@@ -50,6 +51,9 @@ void vertex() {
 	if (at.y < -5.5) {
 		stand = eye + ray * (eye.y / (eye.y - world.y));
 		stand += (world.xyz - stand) * 0.05 - normalize(ray) * 14.0;
+	}
+	if (COLOR.g > 0.5) {  // a ship's reactor reaches down into the hole: in front of the floor there
+		stand = eye + ray * min(1.0, eye.y / (eye.y - world.y)) - normalize(ray) * 22.0;
 	}
 	vec4 seen = PROJECTION_MATRIX * VIEW_MATRIX * vec4(stand, 1.0);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * world;
@@ -188,7 +192,7 @@ func stand(rows: Array) -> void:
 	_shown = rows
 	var crowds: Dictionary = {}
 	for row: Array in rows:
-		var which: Array = [row[0], FINE.filter(func(least: float) -> bool: return row[3] < least).size()]
+		var which: Array = [row[0], FINE.filter(func(least: float) -> bool: return row[3] < least * (SHIP_FINE if SHIPS.has(row[0]) else 1.0)).size()]
 		if not crowds.has(which):
 			crowds[which] = []
 		crowds[which].append(row)

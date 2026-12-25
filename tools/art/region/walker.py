@@ -20,7 +20,7 @@ from studio import eye, light, node, picture
 from vehicles import CELL, DUST, SPAN, TURNS, paint, ring
 
 OLD = Path(__file__).resolve().parents[3] / "client/art/region/vehicles.webp"
-FRAMES = 8
+FRAMES = 32  # of a step: at the closest zoom a foot moves about a pixel from one to the next
 SIZE = 0.33  # Blender units for one of the file's: the guns stay inside the cell from every side
 FLOOR = -0.95  # where its feet are in the file
 STRIDE = 0.23  # how far a foot is planted before and behind its hip

@@ -17,10 +17,14 @@ const KZ := 0.74  # how much of a height the slant shows, as in tools/art/buildi
 const BIG := {"command_nexus": 1.75, "rift_gate": 1.75}
 const USUAL := 1.34
 ## Half a building's footprint across, in the base's units.
-const HALF := {"command_nexus": 128.0, "rift_gate": 134.0, "resonance_chamber": 126.0, "watchtower": 84.0}
+const HALF := {"command_nexus": 128.0, "rift_gate": 134.0, "resonance_chamber": 126.0, "watchtower": 84.0, "veil_spire": 90.0,
+		"drift_engine": 210.0, "interrogation_block": 112.0}
 ## How tall it stands, for what floats over it.
 const TALL := {"command_nexus": 190.0, "rift_gate": 170.0, "resonance_chamber": 130.0, "watchtower": 150.0, "relay_hall": 150.0, "research_lab": 128.0,
-		"fusion_reactor": 92.0, "vehicle_factory": 112.0, "airfield": 110.0, "alloy_extractor": 108.0}
+		"fusion_reactor": 92.0, "vehicle_factory": 112.0, "airfield": 110.0, "alloy_extractor": 108.0,
+		"foundry": 150.0, "deep_shelter": 100.0, "march_command": 160.0, "command_academy": 130.0, "veil_spire": 260.0, "salvage_yard": 120.0,
+		"listening_post": 200.0, "defense_grid": 190.0, "glassworks": 190.0, "drift_engine": 260.0, "war_room": 190.0,
+		"interrogation_block": 170.0, "siege_cannon": 170.0, "drone_bay": 170.0, "simulation_dome": 180.0, "guild_depot": 190.0}
 ## The Nexus's beam, seen from anywhere in the base: its foot, width and height.
 const BEAM := [Vector2(0, -70), 0.5, 5.4]
 ## Lights that breathe: where (from the footprint's middle), size, color, pace.
@@ -52,6 +56,43 @@ const PAINTED := {
 	"relay_hall": {"color": Color(0.15, 1.0, 0.55)},
 	"resonance_chamber": {"color": Color(1.0, 0.40, 0.85)},
 	"research_lab": {"color": Color(0.60, 1.0, 0.20)},
+	"foundry": {"color": Color(1.0, 0.72, 0.42)},
+	"deep_shelter": {"color": Color(1.0, 0.86, 0.62)},
+	"march_command": {"color": Color(1.0, 0.26, 0.10)},
+	"command_academy": {"color": Color(1.0, 0.84, 0.46)},
+	"veil_spire": {"color": Color(0.80, 0.76, 1.0)},
+	"salvage_yard": {"color": Color(0.84, 1.0, 0.16)},
+	"listening_post": {"color": Color(0.10, 0.82, 0.74)},
+	"defense_grid": {"color": Color(0.16, 0.42, 1.0)},
+	"glassworks": {"color": Color(1.0, 0.30, 0.52)},
+	"drift_engine": {"color": Color(0.12, 0.45, 1.0)},
+	"war_room": {"color": Color(1.0, 0.48, 0.20)},
+	"interrogation_block": {"color": Color(0.62, 0.50, 1.0)},
+	"siege_cannon": {"color": Color(1.0, 0.10, 0.14)},
+	"drone_bay": {"color": Color(0.20, 0.95, 0.86)},
+	"simulation_dome": {"color": Color(0.70, 0.58, 1.0)},
+	"guild_depot": {"color": Color(1.0, 0.66, 0.16)},
+}
+## Where the Academy's arena is, in all its looks.
+const ARENA := Vector2(-14, -2)
+## What moves on these painted buildings, where they glow the most: how, how long it takes, how large.
+const LIFE := {
+	"foundry": ["strike", 1.7, 1.0],
+	"deep_shelter": ["breath", 0.9, 1.1],
+	"march_command": ["signal", 2.6, 0.8],
+	"command_academy": ["ring", 3.2, 1.1],
+	"veil_spire": ["climb", 4.2, 0.6],
+	"salvage_yard": ["weld", 1.3, 0.55],
+	"listening_post": ["breath", 1.6, 0.8],
+	"defense_grid": ["signal", 3.4, 0.9],
+	"glassworks": ["breath", 0.8, 1.0],
+	"drift_engine": ["breath", 0.5, 1.8],
+	"war_room": ["breath", 1.1, 1.1],
+	"interrogation_block": ["signal", 5.0, 0.6],
+	"siege_cannon": ["strike", 4.6, 0.7],
+	"drone_bay": ["signal", 1.9, 0.7],
+	"simulation_dome": ["breath", 0.6, 1.2],
+	"guild_depot": ["breath", 1.3, 0.9],
 }
 ## The tear in the Rift Gate's ring for each look: its middle from the foot and its width, in the base's units.
 const TEAR := {1: [Vector2(0, -120), 200.0], 5: [Vector2(0, -170), 256.0], 10: [Vector2(0, -158), 310.0], 15: [Vector2(0, -166), 325.0]}

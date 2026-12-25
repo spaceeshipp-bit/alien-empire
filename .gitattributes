@@ -13,3 +13,6 @@
 *.aar binary
 *.zip binary
 *.tpz binary
+*.bundle binary
+*.gz binary
+*.glb binary

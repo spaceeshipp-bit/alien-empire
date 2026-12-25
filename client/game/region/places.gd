@@ -15,9 +15,12 @@ const LOOKS: Dictionary = {"home": [420.0, 0.86, 0.06], "rival": [340.0, 0.88, 0
 	"citadel": [700.0, 0.0, 0.0]}  # a citadel is part of the horizon (land.gd)
 ## A base that is a Fallen Ship: how much wider than a crater, its picture's shape as in LOOKS, and its lamps as in LAMPS.
 const SHIP := "fallen_ship"
-const SHIP_WIDE := 1.26
+const SHIP_WIDE := 1.36
 const SHIP_LOOK: Array = [0.0, 0.92, 0.09]
-const SHIP_LAMPS: Array = [[Vector2(0.01, -0.01), 0.34, Color(0.05, 0.24, 0.32), 0.10], [Vector2(0.0, 0.0), 0.95, Color(0.025, 0.14, 0.19), 0.15]]
+## Its lamps lie where each way to lie has its reactor, as big as the ring in its torn face.
+const SHIP_LAMPS: Dictionary = {
+	"ship": [[Vector2(0.055, -0.16), 0.42, Color(0.06, 0.28, 0.37), 0.12], [Vector2(0.03, -0.08), 1.0, Color(0.03, 0.17, 0.23), 0.15]],
+	"broadside": [[Vector2(-0.13, -0.10), 0.42, Color(0.06, 0.28, 0.37), 0.12], [Vector2(-0.07, -0.04), 1.0, Color(0.03, 0.17, 0.23), 0.15]]}
 ## Colonies grow with their level, up to this one.
 const GROWN := 20.0
 const CELL := 4096.0
@@ -302,7 +305,7 @@ func _draw_glow() -> void:
 		if shown[i]["kind"] == "citadel" or size < 40.0 and Detail.low:
 			continue
 		var odd: float = hash(shown[i]["id"]) % 100
-		for lamp: Array in (SHIP_LAMPS if is_ship(shown[i]) else LAMPS[shown[i]["kind"]]):
+		for lamp: Array in (SHIP_LAMPS[body(shown[i])] if is_ship(shown[i]) else LAMPS[shown[i]["kind"]]):
 			var beat: float = 0.5 + 0.25 * sin(clock * 7.3 + odd + lamp[0].x * 40.0) + 0.25 * sin(clock * 17.1 + odd)
 			var wide_px: float = size * float(lamp[1])
 			_glow.draw_texture_rect(Art.halo(), Rect2(lens.to_screen(shown[i]["at"]) + lamp[0] * size - Vector2.ONE * wide_px / 2.0, Vector2.ONE * wide_px), false,

@@ -10,6 +10,7 @@ const Advice := preload("res://game/base/advice.gd")
 const Stepper := preload("res://game/base/stepper.gd")
 const Research := preload("res://game/base/research.gd")
 const Campaign := preload("res://game/campaign.gd")
+const WINGS := {"deep_shelter": preload("res://game/base/shelter_panel.gd"), "salvage_yard": preload("res://game/base/salvage_panel.gd"), "veil_spire": preload("res://game/base/veil_panel.gd")}
 
 var _picked: String = ""  # the commander for the Rift
 var _spelled_out: bool = false  # the Rift's numbers, in words too
@@ -30,7 +31,7 @@ func building() -> Dictionary:
 
 
 func tall() -> bool:
-	return str(building().get("type", "")) == "research_lab" and int(building()["level"]) > 0
+	return (str(building().get("type", "")) == "research_lab" or WINGS.has(str(building().get("type", "")))) and int(building()["level"]) > 0
 
 
 func build() -> void:
@@ -85,6 +86,9 @@ func build() -> void:
 			_upgrade(b)
 			_next_nexus(b)
 			shelter(self)
+		"deep_shelter", "salvage_yard", "veil_spire":
+			WINGS[type].show(self)
+			_upgrade(b)
 
 
 # --- The upgrade ------------------------------------------------------------------

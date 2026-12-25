@@ -25,7 +25,7 @@ from mathutils.bvhtree import BVHTree
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
-from ship import HALVES, SHIPS, WIDE, hulls, opening
+from ship import HALVES, REACTOR, SHIPS, WIDE, hulls, opening
 from sites import PLACES, six_sided, torn
 from studio import light, node, picture
 
@@ -35,14 +35,14 @@ SHEETS = {"forts.webp": (2048, 2432), "ships.webp": (2048, 1024)}
 ## kind: [x, y, size on the sheet, how far the land around it is lit, how much the paint shows], the last two in Blender units
 SPOTS = {"home": (0, 0, 1536, 7.6, 6.2), "rival": (0, 1536, 896, 6.4, 5.4), "guild": (896, 1536, 896, 6.4, 5.2), "deposit": (1536, 0, 512, 5.0, 3.7),
          "nest": (1536, 512, 512, 4.6, 3.6), "gate": (1536, 1024, 512, 5.2, 3.6), "camp": (1792, 1536, 256, 3.6, 2.7), "rift": (1792, 1792, 256, 4.2, 3.5), "wreck": (1792, 2048, 256, 5.0, 4.0),
-         "ship": (0, 0, 1024, 12.0, 8.5), "broadside": (1024, 0, 1024, 12.0, 9.6)}
+         "ship": (0, 0, 1024, 12.5, 9.4), "broadside": (1024, 0, 1024, 12.5, 9.8)}
 PLACES = PLACES | SHIPS
-SUNK = {"home": 1.92, "rival": 1.58, "guild": 1.52, "deposit": 1.0, "rift": 0.85, "ship": 1.92, "broadside": 1.92}  # these lie in the ground: how wide its hole is
+SUNK = {"home": 1.92, "rival": 1.58, "guild": 1.52, "deposit": 1.0, "rift": 0.85, "ship": 2.15, "broadside": 2.15}  # these lie in the ground: how wide its hole is
 CELL = 400  # of a place on the ground sheet, 3 to a row
 ## The light in the middle of a sunken base, which climbs its walls: how strong, and its color.
 CLIMBS = {"home": (0.62, (0.10, 0.75, 1.0)), "rival": (0.60, (1.0, 0.34, 0.06)), "guild": (0.34, (0.12, 0.9, 0.35)), "rift": (0.5, (0.5, 0.14, 1.0)), "ship": (0.62, (0.10, 0.75, 1.0)), "broadside": (0.62, (0.10, 0.75, 1.0))}
 ## Triangles for each of forts.gd's SIZES: near, middle, far, tiny.
-DETAIL = {"home": (None, 4600, 1300, 300), "rival": (None, 3600, 1000, 260), "guild": (None, 3600, 1000, 260), "ship": (7600, 4200, 1400, 340), "broadside": (7600, 4200, 1400, 340), "": (None, 1700, 800, 130)}
+DETAIL = {"home": (None, 4600, 1300, 300), "rival": (None, 3600, 1000, 260), "guild": (None, 3600, 1000, 260), "ship": (11500, 5600, 2000, 460), "broadside": (11500, 5600, 2000, 460), "": (None, 1700, 800, 130)}
 SIZES = ("", "_mid", "_far", "_tiny")
 EYE = Vector((0, -math.sqrt(0.5), math.sqrt(0.5)))
 MIDDLE = 0.10  # what the paint's picture is centered on, above the ground
@@ -210,9 +210,6 @@ def lay_paint(kind: str, obj, color: np.ndarray, at: np.ndarray, normal: np.ndar
     known = (np.abs(normal).sum(axis=2) > 0.5) & (np.abs(at).sum(axis=2) > 1e-6)
     sees = seen_by_painter(obj, at, normal, known)
     painted = on_paint(kind, paint, at)
-    if kind == "ship":  # its furrow was dug deeper and longer after the painting
-        way = math.radians(HALVES[kind][0])
-        sees *= np.clip((3.0 - at[..., 0] * math.cos(way) - at[..., 1] * math.sin(way)) / 0.3, 0, 1)
     # What the paint can't reach takes the difference that paint made near it to what is of the same color: rock from rock
     kin = color / np.maximum(color.sum(axis=2, keepdims=True), 0.15) * 1.6
     good = np.argwhere(sees > 0.9)
@@ -313,6 +310,7 @@ def cover(kind: str, obj, sheet: Image.Image, ground: Image.Image) -> None:
         dark = np.maximum(dark, cracks)
         spill = np.maximum(spill, light_in_them)
     if kind in SHIPS:
+        color, shine = reactor(kind, color, shine, at)
         dark = 1 - (1 - dark) * (1 - scar(kind, span))
     alpha = np.where(shine > 0.02, 0.55 + 0.45 * shine, 0.5)
     sheet.paste(Image.fromarray((np.dstack([color, alpha]) * 255).clip(0, 255).astype(np.uint8), "RGBA"), (x, y))
@@ -334,12 +332,26 @@ def climb(kind: str, color: np.ndarray, at: np.ndarray, normal: np.ndarray) -> n
     return np.clip(flat + (flat * 2.2 + 0.035) * light[..., None] * np.array(tone), 0, 1) ** (1 / 2.2)
 
 
+def reactor(kind: str, color: np.ndarray, shine: np.ndarray, at: np.ndarray) -> tuple:
+    """Draws the rings of light on a ship's reactor. Blue enough all over to take the color of its owner."""
+    u, v, w = hulls(kind)[0].within(at[..., 0], at[..., 1], at[..., 2])
+    out, turn = np.hypot(v, w - 0.345) / REACTOR, np.arctan2(w - 0.345, v)
+    face = (np.abs(u - 0.02) < 0.012) & (out < 1.01) & (np.abs(at).sum(axis=2) > 0)
+    ridge = lambda a, b: np.clip((out - a) / 0.025, 0, 1) * np.clip((b - out) / 0.025, 0, 1)
+    spokes = 1 - 0.75 * (np.abs(((turn * 12 / math.tau) % 1) - 0.5) > 0.44)
+    light = np.maximum.reduce([np.clip((0.42 - out) / 0.05, 0, 1) * (1.15 - 0.6 * out), ridge(0.50, 0.66) * 0.80, ridge(0.76, 0.93) * spokes * 0.72])[..., None]
+    hot = np.clip(1 - out / 0.36, 0, 1)[..., None] ** 0.7
+    lit = np.array([0.10, 0.80, 0.98]) * (1 - hot) + np.array([0.60, 1.0, 1.0]) * hot
+    drawn = np.array([0.02, 0.13, 0.18]) * (1 - light.clip(0, 1)) + lit * light.clip(0, 1)
+    return np.where(face[..., None], drawn, color), np.where(face, light[..., 0].clip(0, 1) * 0.9, shine)
+
+
 def armor(kind: str, color: np.ndarray, at: np.ndarray) -> np.ndarray:
     """A hull is paler and colder than the rock it lies in, or the two run together at the size of a phone."""
     mask = np.zeros(color.shape[:2])
-    for hull, (back, front) in zip(hulls(kind), ((-2.2, 0.15), (-0.2, 1.5))):
+    for hull, (back, front) in zip(hulls(kind), ((-2.1, 0.15), (-0.2, 1.4))):
         u, v, w = hull.within(at[..., 0], at[..., 1], at[..., 2])
-        wide = np.where((u < -0.3) | (back > -1), 0.80 if back > -1 else 1.22, 0.60)
+        wide = 0.75 if back > -1 else np.where((u > -0.84) & (u < -0.02), 1.18, 0.75)
         mask = np.maximum(mask, np.clip((w - 0.10) / 0.12, 0, 1) * np.clip((wide - np.abs(v)) / 0.05, 0, 1) * ((u > back) & (u < front)))
     warm = np.clip((color[..., 0] - color[..., 2]) / np.maximum(color.max(axis=2), 0.02) * 3 - 0.6, 0, 1)
     mask *= (1 - warm * 0.7) * np.clip((0.85 - color.max(axis=2)) / 0.3, 0, 1)
@@ -362,7 +374,7 @@ def scar(kind: str, span: float) -> np.ndarray:
     half = WIDE * (1.25 - 0.75 * t) * (1 + 0.10 * rough(5))
     track = np.clip((half - np.abs(side)) / 0.16, 0, 1) * (far > 1.6) * np.clip((1 - t) / 0.45, 0, 1)
     track *= np.clip(0.62 + 0.24 * along + 0.10 * rough(2.5), 0, 0.85)
-    burned = np.clip((3.3 + 0.35 * rough(14) - np.hypot(x, y)) / 1.4, 0, 1) * np.clip(0.30 + 0.12 * rough(4), 0, 0.6)
+    burned = np.clip((3.6 + 0.35 * rough(14) - np.hypot(x, y)) / 1.4, 0, 1) * np.clip(0.30 + 0.12 * rough(4), 0, 0.6)
     return np.maximum(track, burned)
 
 
@@ -392,9 +404,17 @@ def land_paint(kind: str, obj, paint: np.ndarray, span: float) -> tuple:
     return wide, np.clip(heat[..., None] * np.array([0.85, 0.42, 1.0]) + halo[..., None] * np.array([0.42, 0.12, 0.75]), 0, 1)
 
 
+def on_reactor(kind: str, x: float, y: float, z: float) -> bool:
+    if kind not in SHIPS:
+        return False
+    u, v, w = hulls(kind)[0].within(x, y, z)
+    return abs(u - 0.03) < 0.025 and math.hypot(v, w - 0.345) < REACTOR + 0.05
+
+
 def write(obj, kind: str, name: str, place: tuple) -> None:
     """A plain .obj in land units: x right, y up, z toward the player. UVs are on the shared sheet; a point's red is
-    the stage of growth it belongs to, in quarters."""
+    the stage of growth it belongs to, in quarters; its green says it's on a ship's reactor (forts.gd draws that in front
+    of the floor of the hole it reaches down into)."""
     mesh = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     mesh.calc_loop_triangles()
     uvs = mesh.uv_layers.active.data
@@ -411,7 +431,7 @@ def write(obj, kind: str, name: str, place: tuple) -> None:
             key = (round(p.x * 100, 1), round(p.z * 100, 1), round(-p.y * 100, 1), stages[tri.polygon_index].value / 4, round((x + u * size) / wide, 5), round(1 - (y + (1 - v) * size) / tall, 5))
             if key not in known:
                 known[key] = len(known) + 1
-                lines.append("v %g %g %g %g 0 0" % key[:4])
+                lines.append("v %g %g %g %g %d 0" % (*key[:4], on_reactor(kind, p.x, p.y, p.z)))
                 looks.append("vt %g %g" % key[4:])
             face.append("%d/%d" % (known[key], known[key]))
         faces.append("f " + " ".join(face))
