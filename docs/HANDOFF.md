@@ -6,9 +6,34 @@
 
 Say: "Continue Alien Empire on branch `ccr-edeea856-qdqkn8`. Read `docs/HANDOFF.md` first."
 
-Then read, in this order: this section, [GAME_DIRECTION.md](GAME_DIRECTION.md) (what the owner wants), [the approved look](art/approved/README.md), [milestones/EMPIRE.md](milestones/EMPIRE.md) (the rules' contract), [BUILDINGS.md](BUILDINGS.md), and [DECISIONS.md](DECISIONS.md) from D-060 on.
+Then read, in this order: this section, [GAME_DIRECTION.md](GAME_DIRECTION.md) (what the owner wants), [the approved look](art/approved/README.md), [milestones/EMPIRE.md](milestones/EMPIRE.md) (the rules' contract), `docs/BUILDINGS.md` (only on `wt-rules` until it is merged; see "What is not merged yet"), and [DECISIONS.md](DECISIONS.md) from D-060 on.
 
-**Where it stopped (2026-12-25):** everything is pushed and the last build passed: run [51736148087](https://github.com/spaceeshipp-bit/alien-empire/actions/runs/51736148087) has the phone file. The owner then said that six kinds of troops are too many and that each should have six evolutions. Suggested, not yet answered: keep the Trooper, Aegis Walker, Breacher and Hornet, and switch off the Bulwark and Ghost with their files kept. The first pictures of the evolutions are in `art/concept/evolutions/`. Don't animate a unit or change the rules before the owner has picked. `handoff/film/` has the scene and script that filmed the walk in the game at 60 frames a second; its paths are those of the old machine.
+### Where it stopped (2026-12-25)
+
+**On hold: the owner is deciding about the troops ("hold, let me decide").** Draw nothing, build no unit and change no troop rules until they answer.
+
+- Everything is pushed. The newest phone file is in run [51736148087](https://github.com/spaceeshipp-bit/alien-empire/actions/runs/51736148087): the smooth walking Aegis Walker, the heavier Fallen Ship, and "Too late. Your troops turned back." Only documents and idea pictures changed after it.
+- The owner said: six kinds of troops are too many, and each should have six evolutions.
+- Ideas for the evolutions, numbered, not approved and not in the game: [Trooper T1 to T6](art/concept/evolutions/trooper.jpg), [Aegis Walker A1 to A6](art/concept/evolutions/walker.jpg), [Breacher B1 to B6](art/concept/evolutions/breacher.jpg), [Hornet H1 to H6](art/concept/evolutions/hornet.jpg). The job ids are in [ASSET_LOG.md](ASSET_LOG.md).
+
+**What the owner has to answer**
+
+1. Which troops stay? Suggested: Trooper, Aegis Walker, Breacher, Hornet. The Bulwark and the Ghost would be switched off, and all their files kept.
+2. Which looks change? Suggested: T1 and T2 are too alike, and so are A2 and A3; A5 and A6 grew arms and should have only guns; H5 has two rotors after H4 has four.
+3. The Trooper on the map is a small six-wheeled carrier today. Suggested: soldiers on foot, drawn larger than life.
+
+**The plan once they have answered**
+
+1. Record the answer as a decision, with what was turned down.
+2. Redraw the looks they want changed in Higgsfield, 1.5 credits a sheet. Show them, and get a yes on every look.
+3. Agree on what brings an evolution. Suggested: the level of the building that trains the troop. Then write its rules: what each evolution costs and adds, next to weapons research and veteran ranks, which exist.
+4. Make the Trooper first, all six looks, by the recipe in [tools/art/hyper3d](../tools/art/hyper3d/README.md) with 32 frames a step. Show it walking beside today's carrier, and replace nothing before a yes. Check the memory on phones: six looks at the Walker's size don't fit in one sheet.
+5. Then the other troops, one at a time, each shown first. A2 is close to the Walker already on the map.
+6. If troops are switched off, move their jobs (carrying loot, hunting big machines), balance the fights again, look at old saves, rivals, commanders, the Rift and the texts, and run all checks. Do this together with the unmerged rules below, so the balance is measured once.
+
+Work that doesn't wait for this answer is under "Next steps, in order", from step 1. The owner hasn't asked for it to start.
+
+`handoff/film/` has the scene and script that filmed the walk in the game at 60 frames a second; its paths are those of the old machine.
 
 ### What the owner has settled
 
@@ -49,13 +74,14 @@ git fetch docs/handoff/branches.bundle 'refs/heads/*:refs/heads/*'
 
 1. **Merge the rules.** Settle D-106, then merge `wt-rules`, then `wt-sim`. `building_panel.gd` needs one `WINGS` list of all six panels. Keep both sides in `DECISIONS.md`. Never merge the config bundle by hand: run `python3 tools/gen_battles.py`. Then the full checks. `handoff/empire_only.gd` runs only the rule checks: `godot --headless --path client --script <its full path>`.
 2. **Measure.** Losses for good and the ship: 4 worlds each at 1, 4 and 12 hours a day; the commands are at the end of EMPIRE.md on `wt-sim`. The first try let slightly too many raids break in (27% against a limit of 26%, and 30% against 25%). If they still miss, lower `graves.per_level_bp` first. Then 60 days with all buildings open.
-3. **The other units.** The Walker walks on the map and the heavier Fallen Ship is in (D-121). Make the Trooper, Bulwark, Breacher, Infiltrator and Hornet by the same recipe ([tools/art/hyper3d](../tools/art/hyper3d/README.md)), 32 frames a step: 8 looked jerky to the owner. The Walker's own rows take 1536x3072 of the sheet, and phones are safe only up to 4096 a side, so the next unit needs its own sheet or smaller cells. Show each beside today's.
+3. **The troops.** On hold for the owner's answer; the plan is under "Where it stopped". The Walker's own rows take 1536x3072 of the map's sheet, and phones are safe only up to 4096 a side, so the next unit needs its own sheet or smaller cells.
 4. **Screens still missing:** panels for the Listening Post, Defense Grid, Glassworks and the last seven; earning the Fallen Ship; the warning before troops are lost for good; the research times; sending a march for debris.
 5. **Open the buildings**, one or two at a time, each only with its rules, panel, picture and texts.
 6. **Going online:** [milestones/ONLINE.md](milestones/ONLINE.md).
 
 ### Waiting on the owner
 
+- Which troops stay and how their evolutions look ("Where it stopped", above).
 - Which phone they use, and whether the base and the map feel smooth on it.
 - The M0 phone check ("Owner actions outstanding", below).
 - Before release: Higgsfield's and Hyper3D's commercial-use terms.
