@@ -1233,6 +1233,7 @@
     "garrison.gate": "the relic gate",
     "garrison.mark": "leaves {0}",
     "news.gate_ending": "Your garrison leaves {0} in {1}",
+    "news.too_late": "Nothing was left there. Your troops are coming home.",
     "throne.truce": "At least half your army is in the war for a throne, so nobody sets out for your base. Raids already on their way still come.",
     "world.wounded": "{0} wounded",
     "world.leader": "Led by {0}, level {1}",

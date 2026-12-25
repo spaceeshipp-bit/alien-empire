@@ -308,7 +308,10 @@ func _tell(events: Array) -> void:
 				toast(S.t(key, [Thrones.title(str(e["throne"])), int(e["window"])]))
 			"goal_done":
 				toast(S.t(key, [GuildPanel.reward_words(e)]))
-			"march_arrived", "attack_incoming", "boost_started":
+			"march_arrived":  # the map shows the rest
+				if e.get("gone", false) and str(e["order"]) != "ambush":
+					toast(S.t("news.too_late"))
+			"attack_incoming", "boost_started":
 				pass  # the map and the alarm show these
 			_:
 				if S.has(key):

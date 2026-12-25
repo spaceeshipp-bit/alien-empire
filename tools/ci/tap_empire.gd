@@ -365,9 +365,17 @@ func _on_the_map() -> void:
 	_expect(out.size() == 1, "the army marches")
 	await _wait(0.5)
 	await _shot("march")
+	_only_we_reach(str(out[0]["to_site"]))
 	_expect(await _later(func() -> bool: return _reports_of("battle").size() > 0), "it fights")
 	_expect(_shell.unread_reports() >= 2 and _shell._badge.visible, "the reports wait, with a badge")
 	_ended["_on_the_map"] = true
+
+
+## Neighbors on their way to a site turn back. One who gets there first leaves nothing to fight, as the game means it.
+func _only_we_reach(site: String) -> void:
+	for march: Dictionary in _empire()._s["marches"].values():
+		if str(march["owner"]) != "home" and str(march["to_site"]) == site and str(march["phase"]) == "out":
+			_empire()._go_home(march)
 
 
 func _reports_of(kind: String) -> Array:
