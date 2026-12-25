@@ -18,7 +18,7 @@ const S := preload("res://game/strings.gd")
 const Ui := preload("res://ui/ui_kit.gd")
 const Detail := preload("res://game/detail.gd")
 
-const NEWS_ROW := 74.0  # short news shows here above the navigation, and would cover a mark
+const NEWS_ROW := 112.0  # short news and the button to every building are here above the navigation: a mark would be under them
 ## Away longer than this, and the base says what happened meanwhile.
 const AWAY_S := 300
 ## A bubble turns loud when the store is this full.
@@ -52,9 +52,8 @@ func _ready() -> void:
 	add_child(colony)
 	colony.picked.connect(func(view: BuildingView) -> void: _open_building(view))
 	colony.bubble.connect(_on_bubble)
-	colony.plot.connect(func(type: String) -> void:
-		colony.look_closely(colony.plot_at(type), 0.2)
-		shell.open("plot", type))
+	colony.plot.connect(_open_plot)
+	colony.sealed.connect(func() -> void: shell.toast(S.t("base.later")))
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	marks = EdgeMarks.new()  # under the sheets
@@ -65,7 +64,8 @@ func _ready() -> void:
 	layer.add_child(shell)
 	shell.acted.connect(redraw)
 	shell.news.connect(_on_news)
-	shell.show_building.connect(show_type)
+	shell.show_building.connect(show_one)
+	shell.show_plot.connect(_open_plot)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	redraw()
@@ -98,6 +98,9 @@ func _open_first() -> void:
 		shell.open("lost")
 	elif EmpireRun.away_seconds >= AWAY_S and not EmpireRun.away_told:
 		shell.open("away")
+	elif not EmpireRun.did.has("saw_city") and not Detail.low:
+		EmpireRun.mark_done("saw_city")
+		colony.look_from_afar()
 	EmpireRun.away_told = true
 
 
@@ -311,8 +314,14 @@ func _go_to_mark(mark: Dictionary) -> void:
 	colony.look_closely(mark["at"], 0.5)
 
 
-func show_type(type: String) -> void:
-	_show(colony.view_of(type))
+## what: a building's type or its id.
+func show_one(what: String) -> void:
+	_show(colony.views[what] if colony.views.has(what) else colony.view_of(what))
+
+
+func _open_plot(type: String) -> void:
+	colony.look_closely(colony.plot_at(type), 0.2)
+	shell.open("plot", type)
 
 
 ## Glides to a building, high enough that its sheet doesn't cover it.

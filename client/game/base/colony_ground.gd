@@ -64,7 +64,7 @@ func _build() -> void:
 	for type: String in Plan.SPOTS:
 		for at: Vector2 in Plan.SPOTS[type]:
 			_draw_lot(stone, at, Dress.half(type) + 26.0, false)
-	for at: Vector2 in Plan.RESERVED:
+	for at: Vector2 in Plan.LATER.values():
 		_draw_lot(stone, at, 156.0, true)
 	_draw_props(stone)
 	_add(stone)
@@ -163,7 +163,7 @@ static func paths() -> Array:
 			for at: Vector2 in Plan.SPOTS[type]:
 				if _on(t, at) and at.distance_to(hub) > 60.0:
 					out.append(PackedVector2Array([at, Vector2(at.x, hub.y), hub] if absf(at.y - hub.y) > 40.0 else [at, hub]))
-		for at: Vector2 in Plan.RESERVED:
+		for at: Vector2 in Plan.LATER.values():
 			if _on(t, at) and at.distance_to(hub) > 60.0:
 				out.append(PackedVector2Array([at, Vector2(at.x, hub.y), hub] if absf(at.y - hub.y) > 40.0 else [at, hub]))
 		for at: Vector2 in ends:

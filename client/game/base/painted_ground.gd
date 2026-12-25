@@ -8,7 +8,10 @@ const Falls := preload("res://game/base/falls.gd")
 const Walls := preload("res://art/base/walls.gd")
 
 const WHOLE := Rect2(-130, -250, 2560, 4800)  # what the tiles cover, as in stand.py
+const ALL := Rect2(-1380, -250, 5060, 4800)  # with the terraces on both sides
 const PX := 1.25
+const SIDE_TILES := [370.0, 1570.0, 2770.0]  # where the three on each side start; above and below them is only fog
+const SIDES_END := 4000.0
 const VOID := Color(0.036, 0.034, 0.060)
 ## The lamps of each building that reach the ground: where from its foot, how far, how strong.
 const POOLS := {
@@ -25,6 +28,12 @@ const POOLS := {
 	"watchtower": [[Vector2(-30, 80), 170.0, 0.5]],
 	"airfield": [[Vector2(0, 70), 260.0, 0.45]],
 	"resonance_chamber": [[Vector2(0, 50), 230.0, 0.8]],
+	"foundry": [[Vector2(20, 60), 260.0, 1.0]],
+	"deep_shelter": [[Vector2(75, 75), 190.0, 0.34]],
+	"march_command": [[Vector2(60, 60), 250.0, 0.7], [Vector2(-140, 20), 120.0, 0.5]],
+	"command_academy": [[Vector2(0, 60), 250.0, 0.6]],
+	"veil_spire": [[Vector2(0, 30), 260.0, 0.75]],
+	"salvage_yard": [[Vector2(-20, 50), 230.0, 0.55]],
 }
 ## Light shows what it falls on: the ground's own picture, in the light's color.
 const POOL := """shader_type canvas_item;
@@ -72,7 +81,26 @@ void fragment() {
 	COLOR = vec4(vec3(0.42, 0.52, 0.66) * light * 0.22, 1.0);
 }"""
 
+## A terrace nobody has opened yet: its lamps out, cold, and dark. sealed.png says which ground is whose.
+const DARK := """shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D marks : filter_linear;
+uniform vec4 shut = vec4(1.0);
+uniform vec4 covers;
+void fragment() {
+	vec3 c = texture(TEXTURE, UV).rgb;
+	vec2 at = (covers.xy + UV * covers.zw) * vec2(1.0, 0.5);
+	float dark = dot(vec4(texture(marks, at).rgb, texture(marks, at + vec2(0.0, 0.5)).r), shut);
+	float least = min(c.r, min(c.g, c.b));
+	float most = max(c.r, max(c.g, c.b));
+	float lamp = smoothstep(0.12, 0.3, most - least);
+	vec3 cold = mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), vec3(least), lamp) * vec3(0.50, 0.57, 0.72);
+	COLOR = vec4(mix(c, cold, clamp(dark, 0.0, 1.0)), 1.0);
+}"""
+
 var falls: Falls
+var _sides: Dictionary = {}  # "west", "east" -> the materials of its tiles
+var _shut: Dictionary = {}  # which of a side's terraces lie dark
 
 static var _banks: Texture2D
 
@@ -85,14 +113,14 @@ static func art(name: String) -> Texture2D:
 static func pools() -> ShaderMaterial:
 	var out: ShaderMaterial = Alive.made(POOL)
 	out.set_shader_parameter("ground", art("ground_low"))
-	out.set_shader_parameter("covers", Vector4(WHOLE.position.x, WHOLE.position.y, WHOLE.size.x, WHOLE.size.y))
+	out.set_shader_parameter("covers", Vector4(ALL.position.x, ALL.position.y, ALL.size.x, ALL.size.y))
 	return out
 
 
 func _build() -> void:
-	var all := Rect2(-BLEED, Plan.SIZE + BLEED * 2.0)
-	for side: Rect2 in [Rect2(all.position, Vector2(all.size.x, WHOLE.position.y - all.position.y)), Rect2(all.position.x, WHOLE.end.y, all.size.x, all.end.y - WHOLE.end.y),
-			Rect2(all.position, Vector2(WHOLE.position.x - all.position.x, all.size.y)), Rect2(WHOLE.end.x, all.position.y, all.end.x - WHOLE.end.x, all.size.y)]:  # only around the painting: rarely in sight
+	var all: Rect2 = ALL.grow(BLEED.x)
+	for side: Rect2 in [Rect2(all.position, Vector2(all.size.x, ALL.position.y - all.position.y)), Rect2(all.position.x, ALL.end.y, all.size.x, all.end.y - ALL.end.y),
+			Rect2(all.position, Vector2(ALL.position.x - all.position.x, all.size.y)), Rect2(ALL.end.x, all.position.y, all.end.x - ALL.end.x, all.size.y)]:  # only around the painting: rarely in sight
 		var far := Polygon2D.new()
 		far.color = VOID
 		far.polygon = PackedVector2Array([side.position, Vector2(side.end.x, side.position.y), side.end, Vector2(side.position.x, side.end.y)])
@@ -104,6 +132,7 @@ func _build() -> void:
 		tile.position = WHOLE.position + Vector2(i % 2 * WHOLE.size.x / 2.0, i / 2 * WHOLE.size.y / 4.0)
 		tile.scale = Vector2.ONE / PX
 		add_child(tile)
+	_add_sides()
 	falls = Falls.new(_fog_banks())  # the fog drifts before them
 	add_child(falls)
 	if Detail.low:
@@ -111,17 +140,68 @@ func _build() -> void:
 	var fog := Sprite2D.new()
 	fog.texture = Art.texture("res://art/base/deep.png")
 	fog.centered = false
-	fog.position = WHOLE.position
-	fog.scale = WHOLE.size / fog.texture.get_size()
+	fog.position = ALL.position
+	fog.scale = ALL.size / fog.texture.get_size()
 	var how: ShaderMaterial = Alive.made(FOG)
 	how.set_shader_parameter("banks", _fog_banks())
 	fog.material = how
 	add_child(fog)
 
 
+## The terraces to the left and right of the first ones, and the fog above and below them, which needs no detail.
+func _add_sides() -> void:
+	var low: Texture2D = art("ground_low")
+	for side: String in ["west", "east"]:
+		var left: float = ALL.position.x if side == "west" else WHOLE.end.x - 4.0 / PX
+		var how: Array = []
+		for i in SIDE_TILES.size():
+			var tile := Sprite2D.new()
+			tile.texture = art("ground_%s_%d" % [side, i])
+			tile.centered = false
+			tile.position = Vector2(left, SIDE_TILES[i])
+			tile.scale = Vector2.ONE / PX
+			var dark: ShaderMaterial = Alive.made(DARK)
+			dark.set_shader_parameter("marks", Art.texture("res://art/base/sealed.png"))
+			var at: Vector2 = (tile.position - ALL.position) / ALL.size
+			var share: Vector2 = tile.texture.get_size() / PX / ALL.size
+			dark.set_shader_parameter("covers", Vector4(at.x, at.y, share.x, share.y))
+			tile.material = dark
+			how.append(dark)
+			add_child(tile)
+		_sides[side] = how
+		var wide: float = WHOLE.position.x - ALL.position.x
+		for fog: Rect2 in [Rect2(left, ALL.position.y, wide, SIDE_TILES[0] - ALL.position.y), Rect2(left, SIDES_END, wide, ALL.end.y - SIDES_END)]:
+			var far := Sprite2D.new()
+			var scaled: Vector2 = low.get_size() / ALL.size
+			far.texture = low
+			far.region_enabled = true
+			far.region_rect = Rect2((fog.position - ALL.position) * scaled, fog.size * scaled)
+			far.centered = false
+			far.position = fog.position
+			far.scale = Vector2.ONE / scaled
+			add_child(far)
+
+
+## buildings: as Empire.buildings() gives them. A terrace's lamps come on when the first building stands there.
+func show_open(buildings: Array) -> void:
+	for side: String in _sides:
+		var now: Vector4 = Plan.shut(side, buildings)
+		if _shut.get(side) == now:
+			continue
+		var was: Vector4 = _shut.get(side, now)
+		_shut[side] = now
+		var put := func(shut: Vector4) -> void:
+			for how: ShaderMaterial in _sides[side]:
+				how.set_shader_parameter("shut", shut)
+		if was == now or Detail.low or not is_inside_tree():
+			put.call(now)
+		else:
+			create_tween().tween_method(put, was, now, 1.6)
+
+
 static func rain() -> Polygon2D:
 	var out := Polygon2D.new()
-	out.polygon = PackedVector2Array([WHOLE.position, Vector2(WHOLE.end.x, WHOLE.position.y), WHOLE.end, Vector2(WHOLE.position.x, WHOLE.end.y)])
+	out.polygon = PackedVector2Array([ALL.position, Vector2(ALL.end.x, ALL.position.y), ALL.end, Vector2(ALL.position.x, ALL.end.y)])
 	out.material = Alive.made(RAIN)
 	return out
 

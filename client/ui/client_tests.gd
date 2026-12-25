@@ -1412,10 +1412,12 @@ static func _the_ground(host: Node, expect: Callable) -> void:
 	for type: String in Plan.SPOTS:
 		for at: Vector2 in Plan.SPOTS[type]:
 			lots.append([type, at, Dress.half(type)])
-	for at: Vector2 in Plan.RESERVED:
-		lots.append(["a lot kept free", at, 130.0])
+	for later: String in Plan.LATER:
+		lots.append(["the foundation for " + later, Plan.LATER[later], 130.0])
 	expect.call([Look.percent(975, 2), Look.percent(1000, 2), Look.percent(50, 2), Look.percent(1000), Look.percent(150)], ["9.75", "10", "0.5", "10", "1.5"], "percents without needless zeros")
-	expect.call(Plan.RESERVED.size() >= 6, true, "room for six more buildings")
+	var opens: Array = Plan.OPENS["west"] + Plan.OPENS["east"]
+	expect.call(opens.reduce(func(all: Array, one: Array) -> Array: return all + one, []).all(func(type: String) -> bool: return Plan.LATER.has(type)), true, "only what stands on a side's terrace opens it")
+	expect.call([Plan.shut("east", []), Plan.shut("east", [{"type": "simulation_dome"}, {"type": "barracks"}])], [Vector4(1, 1, 1, 1), Vector4(1, 1, 0, 1)], "a terrace lies dark until a building stands there")
 	for i in lots.size():
 		var on: int = ground.terrace_at(lots[i][1])
 		for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:

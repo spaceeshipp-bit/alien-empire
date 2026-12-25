@@ -11,21 +11,22 @@ const LOW := 0.6
 const MARCH := 26.0  # base pixels a second
 ## None of them ever stands on a building's name: a client test walks all of these ways.
 ## There and back: from, to, ranks across, ranks deep.
-const SQUADS := [[Vector2(918, 3062), Vector2(944, 3062), 4, 2], [Vector2(1336, 3068), Vector2(1354, 3068), 4, 2], [Vector2(990, 4150), Vector2(1030, 4190), 4, 3], [Vector2(1300, 4190), Vector2(1270, 4150), 4, 3]]
+const SQUADS := [[Vector2(918, 3062), Vector2(944, 3062), 4, 2], [Vector2(1336, 3068), Vector2(1354, 3068), 4, 2], [Vector2(970, 4212), Vector2(1030, 4232), 4, 2], [Vector2(1330, 4232), Vector2(1280, 4212), 4, 2]]
 const WALKERS := [
-	[Vector2(915, 3130), Vector2(905, 3330)], [Vector2(1314, 3340), Vector2(1322, 3180)], [Vector2(812, 2196), Vector2(884, 2206)], [Vector2(664, 1200), Vector2(652, 1500)],
-	[Vector2(1742, 1410), Vector2(1737, 1180)], [Vector2(664, 2320), Vector2(590, 2430)], [Vector2(850, 710), Vector2(945, 790)], [Vector2(700, 4110), Vector2(850, 4120)],
+	[Vector2(915, 3130), Vector2(905, 3330)], [Vector2(1314, 3340), Vector2(1322, 3180)], [Vector2(812, 2196), Vector2(884, 2206)],
+	[Vector2(1742, 1410), Vector2(1737, 1180)], [Vector2(664, 2320), Vector2(590, 2430)], [Vector2(850, 710), Vector2(945, 790)],
 ]
 const BIG := 2.1
 ## The way the barges go, through the gaps between the terraces.
-const ROAD: Array[Vector2] = [Vector2(1010, 1060), Vector2(1000, 1760), Vector2(560, 1715), Vector2(20, 1700), Vector2(20, 2690), Vector2(330, 2730), Vector2(300, 3560), Vector2(960, 3560), Vector2(1350, 3560), Vector2(2010, 3600), Vector2(2045, 2690), Vector2(2280, 2600),
-		Vector2(2280, 1700), Vector2(1730, 1715), Vector2(1238, 1760), Vector2(1238, 1060), Vector2(1010, 1060)]
+const ROAD: Array[Vector2] = [Vector2(1035, 1060), Vector2(1030, 1760), Vector2(560, 1715), Vector2(20, 1700), Vector2(20, 2690), Vector2(330, 2730), Vector2(300, 3560), Vector2(960, 3560), Vector2(1350, 3560), Vector2(2010, 3600), Vector2(2045, 2690), Vector2(2280, 2600),
+		Vector2(2280, 1700), Vector2(1730, 1715), Vector2(1238, 1760), Vector2(1238, 1060), Vector2(1035, 1060)]
 const TEAM := Color(0.25, 0.92, 1.0)
 const BARGES := 4
 const BARGE_SPEED := 58.0
 ## The rounds the craft fly, their corners rounded.
-const ROUNDS := [[Vector2(850, 1100), Vector2(850, 1800), Vector2(40, 1800), Vector2(40, 1100)], [Vector2(-20, 1000), Vector2(-20, 3700), Vector2(2320, 3700), Vector2(2320, 1000)],
-		[Vector2(2250, 1800), Vector2(2250, 2780), Vector2(850, 2780), Vector2(850, 1800)], [Vector2(2200, 250), Vector2(2200, 1000), Vector2(100, 1000), Vector2(100, 250)]]
+const ROUNDS := [[Vector2(1095, 1100), Vector2(1095, 1800), Vector2(40, 1800), Vector2(40, 1100)], [Vector2(-20, 1000), Vector2(-20, 3700), Vector2(2320, 3700), Vector2(2320, 1000)],
+		[Vector2(2250, 1800), Vector2(2250, 2780), Vector2(850, 2780), Vector2(850, 1800)], [Vector2(2250, 250), Vector2(2250, 1000), Vector2(10, 1000), Vector2(10, 250)],
+		[Vector2(-1180, 1560), Vector2(-1180, 2640), Vector2(-20, 2640), Vector2(-20, 1560)], [Vector2(2340, 1520), Vector2(3560, 2640), Vector2(3560, 2640), Vector2(2340, 2640)]]
 const CRAFT_SPEED := 92.0
 
 var air: bool = false
