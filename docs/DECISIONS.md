@@ -890,6 +890,11 @@ The owner wanted more kinds of buildings and loved the plan for sixteen. (D-070 
 - **The map keeps drawing pictures.** A model has about 37,000 triangles, and the heaviest map view has about 104,000 in all. So the walk is rendered from 16 sides into a sheet, which stays one draw call. A real model is for close views.
 - **The command tool, not the Godot add-on.** Hyper3D's add-on for the Godot editor makes models with a person at the editor and a browser; it doesn't rig. The command tool does both.
 
+## D-121: The heavier Fallen Ship and the walking Walker
+
+- **Decision (2026-12-25):** the owner chose the heavier warship as the Fallen Ship on the map, and the new walking Aegis Walker in place of today's there. This changes what D-110 says about the first ship. Both were compared side by side: [ships](handoff/ships_side_by_side.png), [walkers](handoff/walker_side_by_side.png).
+- **Before they go live:** the ship passes the triangle limit and the client tests; the Walker is watched in motion. The first ship and the old Walker keep their files.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |
