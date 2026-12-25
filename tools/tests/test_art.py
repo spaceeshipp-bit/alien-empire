@@ -205,8 +205,9 @@ def test_the_regions_pictures_are_there_and_logged():
     assert painted == set(prompts["paint"]) == {file.stem.split("_")[0] for file in (folder / "forts").glob("*.obj")}
     log = (REPO / "docs/ASSET_LOG.md").read_text()
     assert "tools/art/region/paint/" in log
-    for name in ("places/", "places.webp", "ground.webp", "cliff.webp", "rocks.webp", "sky.webp", "vehicles.webp", "forts/", "forts.webp", "forts_ground.webp"):
+    for name in ("places/", "places.webp", "ground.webp", "cliff.webp", "rocks.webp", "sky.webp", "vehicles.webp", "forts/", "forts.webp", "ships.webp", "forts_ground.webp"):
         assert f"client/art/region/{name}" in log, name
+    assert "client/art/world/fallen_ship.webp" in log
 
 
 def test_the_map_and_its_builder_agree_on_bases():
@@ -218,3 +219,12 @@ def test_the_map_and_its_builder_agree_on_bases():
     ways = [float(a) for a in re.search(r"GATES: Array = \[([^]]+)", game)[1].split(",")]
     built = [float(a) for a in re.search(r"for a in \(([^)]+)\)\]  # the breaches", builder)[1].split(",")]
     assert ways == [-a for a in built]
+
+
+def test_the_map_and_its_builder_agree_on_how_a_ship_lies():
+    """The furrow runs the same way in the model and where the game keeps it off the canyons."""
+    game = re.search(r"SHIPS: Dictionary = \{([^}]+)\}", (REPO / "client/game/region/forts.gd").read_text())[1]
+    builder = re.search(r"HALVES = \{(.+?)\}", (REPO / "tools/art/region/ship.py").read_text())[1]
+    lies = {kind: -float(way) for kind, way in re.findall(r'"(\w+)": (-?[\d.]+)', game)}
+    assert lies == {kind: float(way) for kind, way in re.findall(r'"(\w+)": \((-?[\d.]+),', builder)}
+    assert len(lies) == 2

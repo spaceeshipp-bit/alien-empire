@@ -13,6 +13,11 @@ const JsonFile := preload("res://sim/core/json_file.gd")
 const LOOKS: Dictionary = {"home": [420.0, 0.86, 0.06], "rival": [340.0, 0.88, 0.09], "guild": [330.0, 0.80, 0.04], "deposit": [235.0, 0.74, 0.0], "nest": [195.0, 0.95, 0.16],
 	"gate": [270.0, 0.95, 0.24], "camp": [180.0, 0.68, 0.0], "rift": [250.0, 0.66, 0.02], "wreck": [300.0, 0.52, 0.05], "monster": [135.0, 0.70, 0.0],
 	"citadel": [700.0, 0.0, 0.0]}  # a citadel is part of the horizon (land.gd)
+## A base that is a Fallen Ship: how much wider than a crater, its picture's shape as in LOOKS, and its lamps as in LAMPS.
+const SHIP := "fallen_ship"
+const SHIP_WIDE := 1.26
+const SHIP_LOOK: Array = [0.0, 0.92, 0.09]
+const SHIP_LAMPS: Array = [[Vector2(0.01, -0.01), 0.34, Color(0.05, 0.24, 0.32), 0.10], [Vector2(0.0, 0.0), 0.95, Color(0.025, 0.14, 0.19), 0.15]]
 ## Colonies grow with their level, up to this one.
 const GROWN := 20.0
 const CELL := 4096.0
@@ -46,6 +51,7 @@ void fragment() {
 """
 
 var lens: Lens
+var _lies: Dictionary = {}  # id -> [spot, which of the ships it is]
 var forts: Forts  # in the land; it draws the models
 var citadels: Array = []  # as in land.gd
 var on_horizon: Dictionary = {}  # citadel id -> where it stands on the screen (land.gd keeps it)
@@ -83,7 +89,7 @@ func show_sites(now: Array) -> Array:
 		var id: String = site["id"]
 		left.erase(id)
 		var before: Dictionary = sites.get(id, {})
-		if before.is_empty() or before["at"] != site["at"] or before["kind"] != site["kind"]:
+		if before.is_empty() or before["at"] != site["at"] or before["kind"] != site["kind"] or is_ship(before) != is_ship(site):
 			if not before.is_empty():
 				_take_away(before)
 				changed.append([before["at"], room(before)])
@@ -115,9 +121,29 @@ func within(around: Rect2) -> Array:
 	return out
 
 
+## Whether a base has the rare look. The rules say so; without a word from them it's a crater.
+static func is_ship(site: Dictionary) -> bool:
+	return site.get("look", "") == SHIP and site["kind"] in ["home", "rival", "guild"]
+
+
+static func shape(site: Dictionary) -> Array:
+	return SHIP_LOOK if is_ship(site) else LOOKS[site["kind"]]
+
+
+## The model a place has in the land.
+func body(site: Dictionary) -> String:
+	if not is_ship(site):
+		return site["kind"]
+	var known: Array = _lies.get(site["id"], [])
+	if known.is_empty() or known[0] != site["at"]:
+		known = [site["at"], forts.lie(site["at"], width(site), hash(site["id"]))]
+		_lies[site["id"]] = known
+	return known[1]
+
+
 ## How wide a place is on the land.
 static func width(site: Dictionary) -> float:
-	var out: float = LOOKS[site["kind"]][0]
+	var out: float = LOOKS[site["kind"]][0] if not is_ship(site) else LOOKS["home"][0] * SHIP_WIDE
 	return out * lerpf(0.84, 1.16, clampf(float(site["level"]) / GROWN, 0.0, 1.0)) if site["kind"] in ["home", "rival", "guild"] else out
 
 
@@ -126,9 +152,15 @@ static func walls(site: Dictionary) -> float:
 	return width(site) if site["kind"] in ["home", "rival", "guild"] else 0.0
 
 
+## Where a fight for a Fallen Ship shows: a hull fills the hole, so on the open ground behind it, on the side the
+## furrow leaves free. In front of it a card or a notice would cover the fight.
+func beside_ship(site: Dictionary) -> Vector2:
+	return site["at"] + Vector2(0.45 if body(site) == "broadside" else -0.45, -0.72) * width(site)
+
+
 ## How much open ground a place needs around it.
 static func room(site: Dictionary) -> float:
-	return 1650.0 if site["kind"] == "citadel" else width(site) * 0.66  # armies camp around a citadel
+	return 1650.0 if site["kind"] == "citadel" else width(site) * (0.9 if is_ship(site) else 0.66)  # armies camp around a citadel
 
 
 ## How wide a site looks now, in pixels.
@@ -152,7 +184,7 @@ func _make_room(all: Array) -> Array:
 	for site: Dictionary in all:
 		var at: Vector2 = lens.to_screen(site["at"])
 		var wide_px: float = _alone(site)
-		var look: Array = LOOKS[site["kind"]]
+		var look: Array = shape(site)
 		var half: float = 0.0 if site["kind"] == "citadel" else float(look[1]) / 2.0
 		var up: float = wide_px * (half + float(look[2]))
 		var down: float = wide_px * (half - float(look[2]))
@@ -179,7 +211,7 @@ func _make_room(all: Array) -> Array:
 
 
 static func _weight(site: Dictionary) -> int:
-	return 9 if site["kind"] == "home" else (5 if site["side"] == "yours" else 0) + int({"citadel": 8, "gate": 4, "wreck": 4, "rival": 3, "guild": 3, "nest": 2, "rift": 2, "camp": 2, "deposit": 1}.get(site["kind"], 0))
+	return 9 if site["kind"] == "home" else (5 if site["side"] == "yours" else 0) + int({"citadel": 8, "gate": 4, "wreck": 4, "rival": 3, "guild": 3, "nest": 2, "rift": 2, "camp": 2, "deposit": 1}.get(site["kind"], 0)) + int(is_ship(site))
 
 
 func sheet() -> Texture2D:
@@ -193,7 +225,7 @@ func piece(name: String) -> Rect2:
 
 ## Where a place shown now is on the screen.
 func box(site: Dictionary) -> Rect2:
-	var look: Array = LOOKS[site["kind"]]
+	var look: Array = shape(site)
 	var size: Vector2 = Vector2(1.0, look[1]) * wide(site)
 	return Rect2(lens.to_screen(site["at"]) - Vector2(size.x / 2.0, size.y / 2.0 + float(look[2]) * size.x), size)
 
@@ -215,7 +247,7 @@ func see(window: Rect2) -> void:
 	shown = _make_room(all)
 	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"].y < b["at"].y)
 	forts.stand(shown.filter(func(site: Dictionary) -> bool: return Forts.MODELS.has(site["kind"])).map(func(site: Dictionary) -> Array:
-		return [site["kind"], site["at"], wide(site) / (lens.zoom * lens.nearness(site["at"])), wide(site), float(hash(site["id"]) % 97) / 97.0, int(site["level"])]))
+		return [body(site), site["at"], wide(site) / (lens.zoom * lens.nearness(site["at"])), wide(site), float(hash(site["id"]) % 97) / 97.0, int(site["level"]), site["side"]]))
 	while _sprites.size() < shown.size():
 		var sprite := Sprite2D.new()
 		sprite.material = _paint
@@ -258,6 +290,11 @@ func shine() -> Array:  # [box, color]
 	return out
 
 
+## A ship's lamps are blue as baked, or in its owner's color.
+static func _tinted(color: Color, site: Dictionary) -> Color:
+	return Forts.TONES[site["side"]] * color.b if is_ship(site) and Forts.TONES.has(site["side"]) else color
+
+
 func _draw_glow() -> void:
 	var clock: float = Time.get_ticks_msec() / 1000.0
 	for i in shown.size():
@@ -265,8 +302,8 @@ func _draw_glow() -> void:
 		if shown[i]["kind"] == "citadel" or size < 40.0 and Detail.low:
 			continue
 		var odd: float = hash(shown[i]["id"]) % 100
-		for lamp: Array in LAMPS[shown[i]["kind"]]:
+		for lamp: Array in (SHIP_LAMPS if is_ship(shown[i]) else LAMPS[shown[i]["kind"]]):
 			var beat: float = 0.5 + 0.25 * sin(clock * 7.3 + odd + lamp[0].x * 40.0) + 0.25 * sin(clock * 17.1 + odd)
 			var wide_px: float = size * float(lamp[1])
 			_glow.draw_texture_rect(Art.halo(), Rect2(lens.to_screen(shown[i]["at"]) + lamp[0] * size - Vector2.ONE * wide_px / 2.0, Vector2.ONE * wide_px), false,
-				Color(lamp[2], (0.5 + 0.35 * smoothstep(0.8, 0.4, lens.nearness(shown[i]["at"]))) * (1.0 - float(lamp[3]) * beat)))
+				Color(_tinted(lamp[2], shown[i]), (0.5 + 0.35 * smoothstep(0.8, 0.4, lens.nearness(shown[i]["at"]))) * (1.0 - float(lamp[3]) * beat)))

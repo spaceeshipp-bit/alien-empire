@@ -25,6 +25,7 @@ const WorldText := preload("res://game/world/world_text.gd")
 const Clock := preload("res://game/world/clock.gd")
 const Rank := preload("res://game/base/rank.gd")
 const Garrison := preload("res://game/base/garrison.gd")
+const Places := preload("res://game/region/places.gd")
 
 ## Room the shared frame takes (game/base/shell.gd): resources above, navigation below.
 const TOP := 92.0
@@ -247,6 +248,8 @@ func show_site(site: Dictionary, whose: String, tiles_away: int, orders: Array, 
 		_timers.append([back, "world.respawns", int(site["respawns"])])
 		tick(now)
 		return
+	if Places.is_ship(site):
+		_add_ship(column, whose)
 	var known: Dictionary = site.get("known", {})
 	if not known.is_empty():
 		_add_report(column, known, whose, now)
@@ -271,6 +274,21 @@ func show_site(site: Dictionary, whose: String, tiles_away: int, orders: Array, 
 	if int(site.get("leaves_at", 0)) > now:  # friends hold it
 		column.add_child(_wrapped(Garrison.words(site["id"], int(site["leaves_at"])), 21, Palette.EYE))
 	_add_orders(column, orders, refused)
+
+
+## A base with the rare look: a picture of it in its owner's light, and what it is.
+func _add_ship(column: VBoxContainer, whose: String) -> void:
+	var picture := TextureRect.new()
+	picture.name = "Ship"
+	picture.texture = load("res://art/world/fallen_ship.webp")
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.custom_minimum_size.y = 190
+	picture.clip_contents = true
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.material = Places.Forts.ship_light(whose)
+	column.add_child(picture)
+	column.add_child(_wrapped(S.t("world.look.fallen_ship"), 21, Palette.TEXT))
 
 
 func show_ground(tile: Vector2i, tiles_away: int) -> void:

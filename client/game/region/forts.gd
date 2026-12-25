@@ -8,7 +8,14 @@ const Lens := preload("res://game/region/lens.gd")
 const DIR := "res://art/region/"
 ## kind: [land units across, at size 1, how far its light and shadow fall, in land units, where on the sheet of those]
 const MODELS: Dictionary = {"home": [440.0, 760.0, 0], "rival": [360.0, 640.0, 1], "guild": [350.0, 640.0, 2], "deposit": [260.0, 500.0, 3], "nest": [250.0, 460.0, 4],
-	"gate": [230.0, 520.0, 5], "camp": [180.0, 360.0, 6], "rift": [320.0, 420.0, 7], "wreck": [290.0, 500.0, 8]}
+	"gate": [230.0, 520.0, 5], "camp": [180.0, 360.0, 6], "rift": [320.0, 420.0, 7], "wreck": [290.0, 500.0, 8],
+	"ship": [440.0, 1200.0, 9], "broadside": [440.0, 1200.0, 10]}
+## The Fallen Ship, the rare look of a base (D-070), in its two ways to lie: which way on the land the furrow runs
+## that it plowed, in degrees. As HALVES in tools/art/region/ship.py. One model serves every side.
+const SHIPS: Dictionary = {"ship": -67.0, "broadside": -150.0}
+const FURROW := 1.2  # how far out the ship first touched the ground, in widths
+## side: what shines blue on a ship takes this color instead
+const TONES: Dictionary = {"rival": Color(1.0, 0.34, 0.07), "guild": Color(0.24, 1.0, 0.42)}
 const FINE: Array = [260.0, 135.0, 60.0]  # pixels: places drawn wider than this use the model of that size
 const SIZES: Array = ["", "_mid", "_far", "_tiny"]
 ## A base gets its next buildings, guns and walls at these levels. As in tools/art/region/sites.py.
@@ -17,10 +24,18 @@ const GROWS: Array = [1, 4, 9, 15]
 const GATES: Array = [128.0, 52.0, -24.0, -112.0]
 const OUTSIDE := 0.62  # from a base's middle to just outside its rim, in widths
 
+## Gives what shines blue another color.
+const DYE := """
+vec3 dye(vec3 color, vec4 tone) {
+	float most = max(color.g, color.b);
+	return mix(color, tone.rgb * most * 1.1, tone.a * smoothstep(0.22, 0.55, (min(color.g * 1.15, color.b) - color.r) / max(most, 0.02)));
+}
+"""
 ## What lies below the ground is drawn as if just above it, in its own order, so no hole need be cut in the land.
 const CODE := """
 uniform sampler2D look : source_color, filter_linear_mipmap;
 varying float odd;
+varying flat vec4 tone;
 void vertex() {
 	// A point's red is its stage of growth: what the place hasn't grown yet folds away to nothing
 	vec3 at = COLOR.r > INSTANCE_CUSTOM.y + 0.1 ? vec3(0.0, -500.0, 0.0) : VERTEX;
@@ -28,6 +43,7 @@ void vertex() {
 	spot = world.xyz;
 	tint = shade(world.xz);
 	odd = INSTANCE_CUSTOM.x * 40.0;
+	tone = INSTANCE_CUSTOM.z > 0.75 ? vec4(%s, 1.0) : INSTANCE_CUSTOM.z > 0.25 ? vec4(%s, 1.0) : vec4(0.0);
 	vec3 eye = INV_VIEW_MATRIX[3].xyz;
 	vec3 ray = world.xyz - eye;
 	vec3 stand = world.xyz;
@@ -41,6 +57,7 @@ void vertex() {
 }
 void fragment() {
 	vec4 seen = texture(look, UV);
+	seen.rgb = dye(seen.rgb, tone);
 	float shine = clamp((seen.a - 0.53) / 0.47, 0.0, 1.0);
 	vec3 color = grade(seen.rgb, tint);
 	float beat = 0.86 + 0.14 * sin(clock * 6.0 + odd + spot.x * 0.05) * sin(clock * 2.3 + odd + spot.z * 0.03);
@@ -55,11 +72,13 @@ const FLOOR := """
 uniform sampler2D look : source_color, filter_linear_mipmap;
 varying vec2 out_there;
 varying flat vec2 edge;  // which way the nearest canyon lies, and how far off, in halves of this picture's width
+varying flat vec4 tone;
 void vertex() {
 	out_there = VERTEX.xz * 2.0;
 	edge = INSTANCE_CUSTOM.zw;
+	tone = COLOR.a < 0.75 ? vec4(COLOR.rgb, 1.0) : vec4(0.0);
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	UV = (UV + INSTANCE_CUSTOM.xy) * vec2(1.0 / 3.0);
+	UV = (UV + INSTANCE_CUSTOM.xy) * vec2(1.0 / 3.0, 1.0 / 4.0);
 }
 void fragment() {
 	vec4 seen = texture(look, UV);
@@ -67,11 +86,13 @@ void fragment() {
 	// Nothing falls on the open canyon
 	float past = dot(out_there, vec2(cos(edge.x), sin(edge.x))) - edge.y;
 	clear *= max(1.0 - smoothstep(-0.14, 0.06, past), 1.0 - smoothstep(0.60, 0.70, length(out_there)));
-	ALBEDO = seen.rgb * 0.42 * clear;
+	ALBEDO = dye(seen.rgb, tone) * 0.42 * clear;
 	ALPHA = seen.a * 0.82 * clear;
 }
 """
 
+var _stone: ShaderMaterial
+var _keep: Callable
 var _many: Dictionary = {}  # kind -> a MultiMeshInstance3D for each of SIZES
 var _floor := MultiMeshInstance3D.new()
 var _shown: Array = []
@@ -80,17 +101,65 @@ var _edges: Dictionary = {}  # spot -> as edge_near gave it
 var edge_near: Callable
 
 
-## paint: what makes a material of shader code and pictures (land.gd).
-func setup(common: String, ground: String, paint: Callable) -> void:
-	var stone: ShaderMaterial = paint.call(common.replace("cull_disabled", "cull_back") % "" + ground + CODE, {"look": "forts.webp"})
+## paint: what makes a material of shader code and pictures (land.gd). keep: what hears of one made here.
+func setup(common: String, ground: String, paint: Callable, keep: Callable) -> void:
+	_keep = keep
+	_stone = paint.call(common.replace("cull_disabled", "cull_back") % "" + ground + DYE + CODE % [_vec(TONES["guild"]), _vec(TONES["rival"])], {"look": "forts.webp"})
 	for kind: String in MODELS:
-		_many[kind] = []
-		for far: String in SIZES:
-			_many[kind].append(_crowd(load(DIR + "forts/%s%s.obj" % [kind, far]), stone))
+		if not SHIPS.has(kind):
+			_bring(kind, _stone)
 	var flat := PlaneMesh.new()
 	flat.size = Vector2.ONE
-	_floor = _crowd(flat, paint.call(common % ", depth_draw_never, blend_premul_alpha" + FLOOR, {"look": "forts_ground.webp"}))
+	_floor = _crowd(flat, paint.call(common % ", depth_draw_never, blend_premul_alpha" + DYE + FLOOR, {"look": "forts_ground.webp"}))
 	_floor.sorting_offset = -50.0
+
+
+static func _vec(color: Color) -> String:
+	return "vec3(%f, %f, %f)" % [color.r, color.g, color.b]
+
+
+## For a picture of a ship in a panel: its blue light in its owner's color.
+static func ship_light(side: String) -> ShaderMaterial:
+	if not TONES.has(side):
+		return null
+	var code := Shader.new()
+	code.code = "shader_type canvas_item;\n" + DYE + "void fragment() {\n	COLOR.rgb = dye(COLOR.rgb, vec4(%s, 1.0));\n}\n" % _vec(TONES[side])
+	var out := ShaderMaterial.new()
+	out.shader = code
+	return out
+
+
+func _bring(kind: String, paint: Material) -> void:
+	_many[kind] = []
+	for far: String in SIZES:
+		_many[kind].append(_crowd(load(DIR + "forts/%s%s.obj" % [kind, far]), paint))
+
+
+## Ships are so rare that their models and picture are only loaded when the first is in sight.
+func _bring_ships() -> void:
+	var paint: ShaderMaterial = _stone.duplicate()
+	paint.set_shader_parameter("look", load(DIR + "ships.webp"))
+	_keep.call(paint)
+	for kind: String in SHIPS:
+		_bring(kind, paint)
+
+
+## Which way a ship lies at a spot: as its own number has it, unless the furrow behind it would run into a canyon.
+func lie(spot: Vector2, wide: float, own: int) -> String:
+	var ways: Array = SHIPS.keys()
+	var first: String = ways[posmod(own, ways.size())]
+	if _free(spot, wide, first) < 60.0:
+		ways.sort_custom(func(a: String, b: String) -> bool: return _free(spot, wide, a) > _free(spot, wide, b))
+		return ways[0]
+	return first
+
+
+## How far a ship's furrow stays from the nearest canyon.
+func _free(spot: Vector2, wide: float, way: String) -> float:
+	var out: float = INF
+	for far: float in [0.55, 0.85, FURROW]:
+		out = minf(out, edge_near.call(spot + Vector2.from_angle(deg_to_rad(SHIPS[way])) * wide * far, 600.0)[1])
+	return out
 
 
 func _crowd(mesh: Mesh, material: Material) -> MultiMeshInstance3D:
@@ -112,7 +181,7 @@ static func stage(level: int) -> int:
 	return maxi(0, GROWS.filter(func(from: int) -> bool: return level >= from).size() - 1)
 
 
-## rows: [kind, spot, width in land units, width in pixels, a number of its own from 0 to 1, level].
+## rows: [kind, spot, width in land units, width in pixels, a number of its own from 0 to 1, level, side].
 func stand(rows: Array) -> void:
 	if rows == _shown:
 		return
@@ -123,7 +192,9 @@ func stand(rows: Array) -> void:
 		if not crowds.has(which):
 			crowds[which] = []
 		crowds[which].append(row)
-	for kind: String in MODELS:
+	if not _many.has("ship") and rows.any(func(row: Array) -> bool: return SHIPS.has(row[0])):
+		_bring_ships()
+	for kind: String in _many:
 		for far in SIZES.size():
 			var mine: Array = crowds.get([kind, far], [])
 			var body: MultiMeshInstance3D = _many[kind][far]
@@ -134,7 +205,7 @@ func stand(rows: Array) -> void:
 			for i in mine.size():
 				body.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * mine[i][2] / MODELS[kind][0]), Vector3(mine[i][1].x, 0, mine[i][1].y)))
 				body.multimesh.set_instance_color(i, Color.WHITE)
-				body.multimesh.set_instance_custom_data(i, Color(mine[i][4], stage(mine[i][5]) / 4.0, 0, 0))
+				body.multimesh.set_instance_custom_data(i, Color(mine[i][4], stage(mine[i][5]) / 4.0, 0.0 if not SHIPS.has(kind) else 1.0 if mine[i][6] == "guild" else 0.5 if mine[i][6] == "rival" else 0.0, 0))
 	_floor.visible = not rows.is_empty()
 	if _floor.multimesh.instance_count < rows.size():
 		_floor.multimesh.instance_count = rows.size()
@@ -147,6 +218,7 @@ func stand(rows: Array) -> void:
 				_edges.clear()
 			_edges[rows[i][1]] = edge_near.call(rows[i][1], 1000.0)
 		var edge: Array = _edges[rows[i][1]]
+		_floor.multimesh.set_instance_color(i, Color(TONES[rows[i][6]], 0.5) if SHIPS.has(rows[i][0]) and TONES.has(rows[i][6]) else Color.WHITE)
 		_floor.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(wide, 1, wide)), Vector3(rows[i][1].x, 5.0, rows[i][1].y)))
 		_floor.multimesh.set_instance_custom_data(i, Color(int(model[2]) % 3, int(model[2]) / 3, edge[0], edge[1] * 2.0 / wide))
 

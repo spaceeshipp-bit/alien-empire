@@ -1039,6 +1039,7 @@
     "world.sealed": "Sealed",
     "world.level_of": "Level {0} · {1}",
     "world.away": "{0} tiles away",
+    "world.look.fallen_ship": "Fallen Ship: a fortress built into a warship that crashed here.",
     "world.about.home": "Your troops start from here. Go in to build, train and heal.",
     "world.about.rival": "Nobody has scouted this base yet. Send a scout to see its army and towers.",
     "world.about.guild": "A guildmate. Troops you send as reinforcements help defend this base.",

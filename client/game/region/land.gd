@@ -255,7 +255,7 @@ func _init() -> void:
 	_banks.material_override = _material(BANKS % ", depth_draw_never", {})
 	_banks.sorting_offset = 100.0
 	add_child(_banks)
-	forts.setup(COMMON, SHADES, _material)
+	forts.setup(COMMON, SHADES, _material, func(paint: ShaderMaterial) -> void: _materials.append(paint))
 	add_child(forts)
 	for one: MeshInstance3D in [_abyss, _sky]:
 		one.extra_cull_margin = 16384.0

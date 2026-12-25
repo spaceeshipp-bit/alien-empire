@@ -11,6 +11,9 @@ const S := preload("res://game/strings.gd")
 const EDGE := 6.0  # around the round land, in pixels
 const VOICES: Dictionary = {"war_voice": Color(1.0, 0.42, 0.32), "ward_voice": Color(0.70, 0.88, 1.0)}
 
+static var SHIP: Array = [PackedVector2Array([Vector2(0, 11), Vector2(-2.6, 2), Vector2(-1.6, -9), Vector2(1.6, -9), Vector2(2.6, 2)]),
+	PackedVector2Array([Vector2(0, 3), Vector2(-7.5, -4), Vector2(-7.5, -6.5), Vector2(0, -2)]), PackedVector2Array([Vector2(0, 3), Vector2(7.5, -4), Vector2(7.5, -6.5), Vector2(0, -2)])]
+
 var _view: Node2D  # region_view.gd
 var _size: float = 1.0  # of the world, in land units
 var _seen: float = 1.0  # as much of it as fits the screen
@@ -48,6 +51,10 @@ func _draw() -> void:
 	for site: Dictionary in _view.places.sites.values():
 		var at: Vector2 = to_screen(site["at"])
 		match String(site["kind"]):
+			"rival" when _view.places.is_ship(site):
+				_ship(at, "rival", Marks.SIDES["rival"])
+			"guild" when _view.places.is_ship(site):
+				_ship(at, "guild", Marks.SIDES["guild"])
 			"rival":
 				_ink.box(Rect2(at - Vector2.ONE * 1.6, Vector2.ONE * 3.2), Color(Marks.SIDES["rival"], 0.85))
 			"guild", "camp":
@@ -71,9 +78,13 @@ func _draw() -> void:
 	if _view.sites.has(_view.home_id):
 		var home: Vector2 = to_screen(_view.spot_of(_view.home_id))
 		var color: Color = Marks.Palette.DANGER if danger else Marks.SIDES["yours"]
-		_ink.shape(_around(home, 5.0, 6), color)
-		_ink.outline(_around(home, 10.0, 6), 2.0, color)
-		words.append([home + Vector2(0, 24), S.t("world.home"), 16, Marks.SIDES["yours"]])
+		var ship: bool = _view.places.is_ship(_view.places.sites[_view.home_id])
+		if ship:
+			_ship(home, "", color)
+		else:
+			_ink.shape(_around(home, 5.0, 6), color)
+		_ink.outline(_around(home, 14.0 if ship else 10.0, 6), 2.0, color)
+		words.append([home + Vector2(0, 30 if ship else 24), S.t("world.home"), 16, Marks.SIDES["yours"]])
 	for region: Array in _view.marks.regions:
 		words.append([to_screen(region[0]), region[1], 15, Color(0.88, 0.89, 0.94)])
 	var taken: Array = []
@@ -99,6 +110,18 @@ static func _around(at: Vector2, r: float, corners: int) -> PackedVector2Array:
 	for i in corners:
 		out.append(at + Vector2.from_angle(TAU * i / corners) * r)
 	return out
+
+
+## A Fallen Ship is a landmark even from here: a small ship, nose down as it lies, in the sign of its owner.
+func _ship(at: Vector2, side: String, color: Color) -> void:
+	_ink.shape(_around(at, 15.0, 12), Marks.INK)
+	if side != "":
+		var points: PackedVector2Array = Marks.sign_of(side, 14.0)
+		for i in points.size():
+			points[i] += at
+		_ink.outline(points, 1.4, Color(color, 0.75))
+	for part: PackedVector2Array in SHIP:
+		_ink.shape(Transform2D(0.4, at) * part, color.lightened(0.2))
 
 
 func _sign(at: Vector2, side: String, r: float) -> void:

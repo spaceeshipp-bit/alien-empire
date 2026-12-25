@@ -813,8 +813,68 @@ static func _the_region(host: Node, expect: Callable) -> void:
 				covered.append([signs[i], signs[k]])
 	expect.call(signs.size() > 5, true, "signs over the places")
 	expect.call(covered, [], "no sign covers another")
+	await _a_fallen_ship(host, view, empire, expect)
 	view.free()
 	EmpireRun.close(EMPIRE_SAVE)
+
+
+## A base with the rare look is a ship in the land, whoever owns it, and everything else about it stays as it was.
+static func _a_fallen_ship(host: Node, view: Node, empire: RefCounted, expect: Callable) -> void:
+	var Places: GDScript = view.Places
+	var map: Dictionary = empire.world()
+	var by: Dictionary = {}
+	for site: Dictionary in map["sites"]:
+		site.erase("look")
+		if site["kind"] in ["home", "rival", "guild", "nest"] and not by.has(site["kind"]):
+			by[site["kind"]] = site
+	view.show_sites(map)
+	var plain: Dictionary = {}
+	for kind: String in by:
+		plain[kind] = Places.width(view.places.sites[by[kind]["id"]])
+	expect.call(by.keys().map(func(kind: String) -> String: return view.places.body(view.places.sites[by[kind]["id"]])), by.keys(), "without a word from the rules a base is a crater")
+	for look: String in ["fallen_ship", "crater"]:
+		for kind: String in by:
+			by[kind]["look"] = look
+		view.show_sites(map)
+		for kind: String in by:
+			var site: Dictionary = view.places.sites[by[kind]["id"]]
+			var ship: bool = look == "fallen_ship" and kind != "nest"
+			expect.call([view.places.body(site) in view.places.Forts.SHIPS, Places.width(site) > plain[kind], Places.walls(site) > plain[kind]], [ship, ship, ship], "%s as %s" % [kind, look])
+		if look == "crater":
+			continue
+		view.look_at_land(view.spot_of("home"), 0.42)
+		for i in 3:
+			await host.get_tree().process_frame
+		var drawn: Dictionary = view.land.forts._many
+		expect.call(view.land.forts.SHIPS.keys().all(func(way: String) -> bool: return drawn.has(way)), true, "the models are loaded with the first ship in sight")
+		var fight: Vector2 = view.places.beside_ship(view.places.sites["home"])
+		var apart: float = fight.distance_to(view.spot_of("home")) / Places.width(view.places.sites["home"])
+		expect.call(apart > 0.6 and apart < 0.9, true, "a fight for it shows on the cleared ground beside it, not on the hull")
+	# Its furrow keeps off the canyons where one of the two ways to lie allows it, and both ways are seen
+	var forts: Node = view.land.forts
+	var ways: Dictionary = {}
+	for site: Dictionary in map["sites"]:
+		if site["kind"] not in ["rival", "guild"]:
+			continue
+		var at: Vector2 = view.spot_of(site["id"])
+		var way: String = forts.lie(at, 554.0, hash(site["id"]))
+		ways[way] = int(ways.get(way, 0)) + 1
+		var room: Array = forts.SHIPS.keys().map(func(other: String) -> float: return forts._free(at, 554.0, other))
+		if forts._free(at, 554.0, way) < minf(60.0, room.max()):
+			expect.call(way, "the other way", "the furrow of %s runs into a canyon" % site["id"])
+	expect.call(ways.size() == 2 and ways.values().min() * 5 > ways.values().max(), true, "two ships seldom look the same: %s" % ways)
+	# The card shows it, in its owner's light
+	var scene: Node = load("res://scenes/world.tscn").instantiate()
+	host.add_child(scene)
+	for whose: String in ["rival", "home"]:
+		for look: String in ["fallen_ship", "crater"]:
+			by[whose]["look"] = look
+			scene._hud.show_site(by[whose], "yours" if whose == "home" else "rival", 3, [], {}, "", EmpireRun.now())
+			var picture: Node = scene._hud._card.find_child("Ship", true, false)
+			expect.call(picture != null, look == "fallen_ship", "%s's card as %s" % [whose, look])
+			if picture != null:
+				expect.call(picture.material != null, whose == "rival", "a rival's burns orange, yours blue")
+	scene.free()
 
 
 ## Roads bend but never kink, run into each other at a slant, cross no abyss, and are the same for everyone.

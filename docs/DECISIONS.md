@@ -851,6 +851,17 @@ Provisional numbers. The balance work found that raids on a 4-hour player hardly
 - **The Warehouse's columns** show the resource closest to its limit, not an average: what is full is what gets lost.
 - **The drawn base stays** in the Developer menu, for comparing.
 
+## D-070: The Fallen Ship on the map
+
+The owner said yes to the Fallen Ship ([map_base_fallen_ship.jpg](art/concept/map_base_fallen_ship.jpg)) as a rare late-game look for a base. The crater stays the normal one.
+
+- **Only a look.** The rules say `look` on a base's site, `crater` or `fallen_ship`; if it's missing, it's a crater. The map gives it no advantage. How it's earned is the rules' matter and not shown yet.
+- **Part of the land:** the ship lies broken in two in the crater it made, behind it a furrow with thrown-up banks and drag marks. Its light, shadow and paint are made like the crater's.
+- **Two ways to lie,** one with the bow to the player, one across. The site's id picks, so a base always looks the same; near a canyon the one whose furrow stays on firm ground wins.
+- **Whose it is:** the open reactor burns blue for you, orange for a rival, green for a guildmate. Sign, name, level, enemy marks and the coming-attack sign are as on a crater.
+- **A landmark:** a quarter wider than a crater, and from orbit a small ship in its owner's sign, where other rivals are dots. So everyone sees who has one, which makes its owner a target. That fits a competitive game, but the owner may want to hear it.
+- **Fights beside it:** troops on top of a hull looked wrong, so battles for it show on the open ground behind it.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

@@ -167,7 +167,7 @@ func show_sites(map: Dictionary) -> void:
 			side = ""
 		if int(site.get("respawns", 0)) > 0 and site["kind"] in ["nest", "monster"]:
 			continue  # cleared: nothing is there now
-		rows.append({"id": id, "kind": site["kind"], "side": side, "level": int(site["level"]), "name": WorldText.site_name(site), "at": spot_of(id)})
+		rows.append({"id": id, "kind": site["kind"], "side": side, "level": int(site["level"]), "name": WorldText.site_name(site), "at": spot_of(id), "look": site.get("look", "")})
 		if site["kind"] == "rival":
 			rows[-1]["foe"] = Enemies.grade(site)
 		elif site["kind"] == "gate" and Garrison.is_near(int(site.get("leaves_at", 0))):
@@ -316,6 +316,8 @@ func show_battle(report: Dictionary) -> bool:
 	var at: Vector2 = spot_at(Vector2i(int(report["x"]), int(report["y"])))
 	if lens.zoom < WHOLE.x or lens.nearness(at) < 0.45 or not get_viewport_rect().grow(-40.0).has_point(to_screen(at)):
 		return false
+	if places.is_ship(places.sites.get(id, {"kind": ""})):
+		at = places.beside_ship(places.sites[id])
 	if _fights.has(id):
 		_fights[id].free()
 	var other: String = report["them"]["site"]

@@ -1,4 +1,4 @@
-"""Makes the places of the map as light 3D models that stand in the land itself (sites.py has their shapes).
+"""Makes the places of the map as light 3D models that stand in the land itself (sites.py and ship.py have their shapes).
 Needs `pip install bpy numpy pillow scipy`.
 
 python tools/art/region/forts.py look [kind ...]    renders each from the game's own eye, to be painted over (home:mountain: on the other seat)
@@ -8,8 +8,8 @@ python tools/art/region/forts.py shapes [kind ...]  the models only, with the su
 
 The map's camera never turns, so one painted picture of a model, taken from where the player looks, covers all
 that is ever clearly seen of it. paint/<kind>.webp is that picture; what it can't see keeps the baked light,
-brought to the paint's color. Writes to client/art/region/: forts/<kind>.obj, forts.webp (color; what glows
-has more alpha) and forts_ground.webp (shadow, lamplight and cracks on the land around each).
+brought to the paint's color. Writes to client/art/region/: forts/<kind>.obj, forts.webp and ships.webp (color;
+what glows has more alpha) and forts_ground.webp (shadow, lamplight and cracks on the land around each).
 """
 
 import math
@@ -25,23 +25,31 @@ from mathutils.bvhtree import BVHTree
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
+from ship import HALVES, SHIPS, WIDE, hulls, opening
 from sites import PLACES, six_sided, torn
 from studio import light, node, picture
 
 PAINT = Path(__file__).resolve().parent / "paint"
-SHEET = (2048, 2432)
+## The pictures the models take their surfaces from. The ships have their own, which is only loaded when one is about.
+SHEETS = {"forts.webp": (2048, 2432), "ships.webp": (2048, 1024)}
 ## kind: [x, y, size on the sheet, how far the land around it is lit, how much the paint shows], the last two in Blender units
 SPOTS = {"home": (0, 0, 1536, 7.6, 6.2), "rival": (0, 1536, 896, 6.4, 5.4), "guild": (896, 1536, 896, 6.4, 5.2), "deposit": (1536, 0, 512, 5.0, 3.7),
-         "nest": (1536, 512, 512, 4.6, 3.6), "gate": (1536, 1024, 512, 5.2, 3.6), "camp": (1792, 1536, 256, 3.6, 2.7), "rift": (1792, 1792, 256, 4.2, 3.5), "wreck": (1792, 2048, 256, 5.0, 4.0)}
-SUNK = {"home": 1.92, "rival": 1.58, "guild": 1.52, "deposit": 1.0, "rift": 0.85}  # these lie in the ground: how wide its hole is
+         "nest": (1536, 512, 512, 4.6, 3.6), "gate": (1536, 1024, 512, 5.2, 3.6), "camp": (1792, 1536, 256, 3.6, 2.7), "rift": (1792, 1792, 256, 4.2, 3.5), "wreck": (1792, 2048, 256, 5.0, 4.0),
+         "ship": (0, 0, 1024, 12.0, 8.5), "broadside": (1024, 0, 1024, 12.0, 9.6)}
+PLACES = PLACES | SHIPS
+SUNK = {"home": 1.92, "rival": 1.58, "guild": 1.52, "deposit": 1.0, "rift": 0.85, "ship": 1.92, "broadside": 1.92}  # these lie in the ground: how wide its hole is
 CELL = 400  # of a place on the ground sheet, 3 to a row
 ## The light in the middle of a sunken base, which climbs its walls: how strong, and its color.
-CLIMBS = {"home": (0.62, (0.10, 0.75, 1.0)), "rival": (0.60, (1.0, 0.34, 0.06)), "guild": (0.34, (0.12, 0.9, 0.35)), "rift": (0.5, (0.5, 0.14, 1.0))}
+CLIMBS = {"home": (0.62, (0.10, 0.75, 1.0)), "rival": (0.60, (1.0, 0.34, 0.06)), "guild": (0.34, (0.12, 0.9, 0.35)), "rift": (0.5, (0.5, 0.14, 1.0)), "ship": (0.62, (0.10, 0.75, 1.0)), "broadside": (0.62, (0.10, 0.75, 1.0))}
 ## Triangles for each of forts.gd's SIZES: near, middle, far, tiny.
-DETAIL = {"home": (None, 4600, 1300, 300), "rival": (None, 3600, 1000, 260), "guild": (None, 3600, 1000, 260), "": (None, 1700, 800, 130)}
+DETAIL = {"home": (None, 4600, 1300, 300), "rival": (None, 3600, 1000, 260), "guild": (None, 3600, 1000, 260), "ship": (7600, 4200, 1400, 340), "broadside": (7600, 4200, 1400, 340), "": (None, 1700, 800, 130)}
 SIZES = ("", "_mid", "_far", "_tiny")
 EYE = Vector((0, -math.sqrt(0.5), math.sqrt(0.5)))
 MIDDLE = 0.10  # what the paint's picture is centered on, above the ground
+
+
+def sheet_of(kind: str) -> str:
+    return "ships.webp" if kind in SHIPS else "forts.webp"
 
 
 def model(kind: str, seat: str = ""):
@@ -63,6 +71,9 @@ def look(kind: str, seat: str, to: Path) -> None:
     n = 72
     if kind in SUNK and not seat:
         shape = {"rival": torn, "guild": six_sided}.get(kind, lambda t: 1.0)
+        if kind in SHIPS:
+            n, own = 360, opening(kind)
+            shape = lambda t: own(t) / (SUNK[kind] * 1.24)  # noqa: E731
         hole = [(SUNK[kind] * 1.24 * shape(math.tau * i / n) * math.cos(math.tau * i / n), SUNK[kind] * 1.24 * shape(math.tau * i / n) * math.sin(math.tau * i / n), 0) for i in range(n)]
         solid(hole + [(x * 9, y * 9, 0) for x, y, _ in hole], [(n + i, n + (i + 1) % n, (i + 1) % n, i) for i in range(n)], "ground")
     else:
@@ -199,6 +210,9 @@ def lay_paint(kind: str, obj, color: np.ndarray, at: np.ndarray, normal: np.ndar
     known = (np.abs(normal).sum(axis=2) > 0.5) & (np.abs(at).sum(axis=2) > 1e-6)
     sees = seen_by_painter(obj, at, normal, known)
     painted = on_paint(kind, paint, at)
+    if kind == "ship":  # its furrow was dug deeper and longer after the painting
+        way = math.radians(HALVES[kind][0])
+        sees *= np.clip((3.0 - at[..., 0] * math.cos(way) - at[..., 1] * math.sin(way)) / 0.3, 0, 1)
     # What the paint can't reach takes the difference that paint made near it to what is of the same color: rock from rock
     kin = color / np.maximum(color.sum(axis=2, keepdims=True), 0.15) * 1.6
     good = np.argwhere(sees > 0.9)
@@ -293,9 +307,13 @@ def cover(kind: str, obj, sheet: Image.Image, ground: Image.Image) -> None:
         shine = np.maximum(shine * 0.6, np.clip((top - 0.72) / 0.2, 0, 1) * np.clip(((top - low) / np.maximum(top, 0.01) - 0.38) / 0.2, 0, 1))
         if kind in CLIMBS:
             color = climb(kind, color, at, normal)
+        if kind in SHIPS:
+            color = armor(kind, color, at)
         cracks, light_in_them = land_paint(kind, obj, paint, span)
         dark = np.maximum(dark, cracks)
         spill = np.maximum(spill, light_in_them)
+    if kind in SHIPS:
+        dark = 1 - (1 - dark) * (1 - scar(kind, span))
     alpha = np.where(shine > 0.02, 0.55 + 0.45 * shine, 0.5)
     sheet.paste(Image.fromarray((np.dstack([color, alpha]) * 255).clip(0, 255).astype(np.uint8), "RGBA"), (x, y))
     away = np.hypot(*np.meshgrid(np.linspace(-1, 1, CELL), np.linspace(-1, 1, CELL)))
@@ -316,6 +334,38 @@ def climb(kind: str, color: np.ndarray, at: np.ndarray, normal: np.ndarray) -> n
     return np.clip(flat + (flat * 2.2 + 0.035) * light[..., None] * np.array(tone), 0, 1) ** (1 / 2.2)
 
 
+def armor(kind: str, color: np.ndarray, at: np.ndarray) -> np.ndarray:
+    """A hull is paler and colder than the rock it lies in, or the two run together at the size of a phone."""
+    mask = np.zeros(color.shape[:2])
+    for hull, (back, front) in zip(hulls(kind), ((-2.2, 0.15), (-0.2, 1.5))):
+        u, v, w = hull.within(at[..., 0], at[..., 1], at[..., 2])
+        wide = np.where((u < -0.3) | (back > -1), 0.80 if back > -1 else 1.22, 0.60)
+        mask = np.maximum(mask, np.clip((w - 0.10) / 0.12, 0, 1) * np.clip((wide - np.abs(v)) / 0.05, 0, 1) * ((u > back) & (u < front)))
+    warm = np.clip((color[..., 0] - color[..., 2]) / np.maximum(color.max(axis=2), 0.02) * 3 - 0.6, 0, 1)
+    mask *= (1 - warm * 0.7) * np.clip((0.85 - color.max(axis=2)) / 0.3, 0, 1)
+    return np.clip(color ** 2.2 * (1 + mask[..., None] * 0.55) + mask[..., None] * np.array([0.022, 0.030, 0.038]), 0, 1) ** (1 / 2.2)
+
+
+def scar(kind: str, span: float) -> np.ndarray:
+    """How dark the ground is where the ship slid over it before it dug in, and where it burned it: streaks along its way."""
+    chance = np.random.default_rng(len(kind))
+    line = (np.arange(CELL) + 0.5) / CELL * span - span / 2
+    x, y = np.meshgrid(line, -line)
+    way = math.radians(HALVES[kind][0])
+    far, side = x * math.cos(way) + y * math.sin(way), -x * math.sin(way) + y * math.cos(way)
+
+    def rough(size: float) -> np.ndarray:
+        out = gaussian_filter(chance.standard_normal((CELL, CELL)), size)
+        return out / out.std()
+    along = np.interp(side + rough(9) * 0.03, np.linspace(-2, 2, 240), gaussian_filter(chance.standard_normal(240), 1.6) * 2.2)
+    t = np.clip((far - 1.6) / (span * 0.47 - 1.6), 0, 1)
+    half = WIDE * (1.25 - 0.75 * t) * (1 + 0.10 * rough(5))
+    track = np.clip((half - np.abs(side)) / 0.16, 0, 1) * (far > 1.6) * np.clip((1 - t) / 0.45, 0, 1)
+    track *= np.clip(0.62 + 0.24 * along + 0.10 * rough(2.5), 0, 0.85)
+    burned = np.clip((3.3 + 0.35 * rough(14) - np.hypot(x, y)) / 1.4, 0, 1) * np.clip(0.30 + 0.12 * rough(4), 0, 0.6)
+    return np.maximum(track, burned)
+
+
 def land_paint(kind: str, obj, paint: np.ndarray, span: float) -> tuple:
     """The cracks the painter ran over the open ground, and the light in them."""
     line = (np.arange(CELL) + 0.5) / CELL * span - span / 2
@@ -328,6 +378,8 @@ def land_paint(kind: str, obj, paint: np.ndarray, span: float) -> tuple:
     gray = look.mean(axis=2)
     around = gaussian_filter(gray * free, 7) / np.maximum(gaussian_filter(free, 7), 0.05)
     cracks = np.clip((around - gray) / np.maximum(around, 0.05) * 1.5 - 0.25, 0, 0.85) * free
+    if kind in SHIPS:  # painters like to add walls and pits out there; what's far off counts only behind the ship
+        cracks *= np.clip((2.75 - np.hypot(at[..., 0], at[..., 1])) / 0.4, 0, 1)
     if kind not in ("nest", "rift"):
         return cracks, np.zeros_like(look)
     # Their cracks burn violet, brightest near the middle, and light the ground beside them
@@ -348,6 +400,7 @@ def write(obj, kind: str, name: str, place: tuple) -> None:
     uvs = mesh.uv_layers.active.data
     stages = mesh.attributes["stage"].data
     x, y, size = place
+    wide, tall = SHEETS[sheet_of(kind)]
     known: dict = {}
     lines, looks, faces = [], [], []
     for tri in mesh.loop_triangles:
@@ -355,7 +408,7 @@ def write(obj, kind: str, name: str, place: tuple) -> None:
         for loop, vertex in zip(tri.loops, tri.vertices):
             p = mesh.vertices[vertex].co
             u, v = uvs[loop].uv
-            key = (round(p.x * 100, 1), round(p.z * 100, 1), round(-p.y * 100, 1), stages[tri.polygon_index].value / 4, round((x + u * size) / SHEET[0], 5), round(1 - (y + (1 - v) * size) / SHEET[1], 5))
+            key = (round(p.x * 100, 1), round(p.z * 100, 1), round(-p.y * 100, 1), stages[tri.polygon_index].value / 4, round((x + u * size) / wide, 5), round(1 - (y + (1 - v) * size) / tall, 5))
             if key not in known:
                 known[key] = len(known) + 1
                 lines.append("v %g %g %g %g 0 0" % key[:4])
@@ -386,12 +439,14 @@ def main(words: list) -> None:
         before = Image.open(file).convert("RGBA") if file.exists() else None
         return before if before and before.size == size else Image.new("RGBA", size)
 
-    sheet, ground = old("forts.webp", SHEET), old("forts_ground.webp", (CELL * 3, CELL * 3))
+    sheets = {name: old(name, size) for name, size in SHEETS.items() if any(sheet_of(kind) == name for kind in kinds)}
+    ground = old("forts_ground.webp", (CELL * 3, CELL * 4))
     lit = "shapes" not in words
     for kind in kinds:
-        build(kind, sheet, ground, lit)
+        build(kind, sheets[sheet_of(kind)], ground, lit)
     if lit:
-        sheet.save(OUT / "forts.webp", quality=92, method=6, exact=True)
+        for name, sheet in sheets.items():
+            sheet.save(OUT / name, quality=92, method=6, exact=True)
         ground.save(OUT / "forts_ground.webp", quality=90, method=6, exact=True)
 
 

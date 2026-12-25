@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://k4ad3tn1f2l0"
+path="res://.godot/imported/ship_mid.obj-e73a20dfefa8fb96e4eea36230010f85.mesh"
+
+[deps]
+
+files=["res://.godot/imported/ship_mid.obj-e73a20dfefa8fb96e4eea36230010f85.mesh"]
+
+source_file="res://art/region/forts/ship_mid.obj"
+dest_files=["res://.godot/imported/ship_mid.obj-e73a20dfefa8fb96e4eea36230010f85.mesh", "res://.godot/imported/ship_mid.obj-e73a20dfefa8fb96e4eea36230010f85.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false
