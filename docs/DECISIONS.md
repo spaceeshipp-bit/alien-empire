@@ -862,11 +862,11 @@ The owner liked the glowing falls of [base_cascade.jpg](art/concept/base_cascade
 
 ## D-071: The city twice as wide
 
-The owner wanted more kinds of buildings and loved the plan for sixteen. (D-070 is on another branch.)
+The owner wanted more kinds of buildings and loved the plan for sixteen. (D-070 is on another branch.) The approved pictures are in [art/approved](art/approved/README.md) (D-110).
 
 - **Six stand on lots the city already had** (Foundry, Deep Shelter, March Command, Command Academy, Salvage Yard, Veil Spire), **ten on seven new terraces**, three in the west and four in the east. Nothing that stood before has moved.
 - **A terrace whose building isn't open lies dark:** its lamps are off and its lots sealed. It lights up when its first building stands. A tap on a sealed lot says "Opens later".
-- **Players see a new building only when the rules offer it.** The first six have their pictures, places and names ready before that.
+- **Players see a new building only when the rules offer it.** The first six have their pictures, places and names ready before that. The Foundry and the Deep Shelter got a second, grander level 15, because the first hardly differed from level 1 at phone size.
 - **Every building in two taps:** a button in the corner by the navigation opens a page with all of them. Each card says whether the building is idle, can go up a level, or how long its work takes. The number on the button counts idle ones only: some building can nearly always go up a level, and a number that never goes away says nothing.
 - **The first look** at the base starts from far off, where both sides show, and glides in to the Nexus. Once for each player; a finger stops it; low detail skips it.
 - **All ground stays loaded.** It fits, so nothing can be missing during a fast scroll.
