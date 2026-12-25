@@ -37,7 +37,7 @@ git fetch docs/handoff/branches.bundle 'refs/heads/*:refs/heads/*'
 | --- | --- | --- |
 | `wt-rules` | The later buildings' rules (all closed), the panels for the Foundry, March Command and the Command Academy, and the critic's fixes D-100 to D-106 | 1,935 rule checks pass. The client and touch tests haven't run on it. |
 | `wt-sim` | Faster first research, troops lost for good, earning the Fallen Ship (D-066, D-067) | Rule checks pass. The last numbers for losses and the ship are not measured. |
-| `wt-art` | The heavier second Fallen Ship beside the first, the Walker's walking sheet, a draft of debris fields | Work in progress; see its last commits. |
+| `wt-art` | The heavier second Fallen Ship beside the first, the Walker's walking sheet, a draft of debris fields | Off or not in the game. Still to do: `battle_check`; the checks and the triangle count (limit 115,000) with the second ship installed; the walk watched in motion with `walks` on in `columns.gd`; slightly smaller walkers, because gun tips touch the edge in 14 of 128 cells. The debris patch has never been run. `walker.py` needs the model kept as `tools/art/source/walker/walker.glb`. |
 | `wt-play` | The critic's fixes alone; all of it is in `wt-rules` | Kept for its history |
 
 **D-106 is not settled.** It makes marches shorter, the way home twice as fast, and gives the third march slot at Nexus 6. It works in the live game without a switch. Orders per 10 minutes went from 1.2 to 2.6 on day 7, but speed-ups won by day 14 rose from 52 to 88 hours, which was not wanted. It also clashes with March Command, which gives its third slot at level 8. Tune it, or revert its commit (dcdbb7e), before a merge.
@@ -46,14 +46,15 @@ git fetch docs/handoff/branches.bundle 'refs/heads/*:refs/heads/*'
 
 1. **Merge the rules.** Settle D-106, then merge `wt-rules`, then `wt-sim`. `building_panel.gd` needs one `WINGS` list of all six panels. Keep both sides in `DECISIONS.md`. Never merge the config bundle by hand: run `python3 tools/gen_battles.py`. Then the full checks. `handoff/empire_only.gd` runs only the rule checks: `godot --headless --path client --script <its full path>`.
 2. **Measure.** Losses for good and the ship: 4 worlds each at 1, 4 and 12 hours a day; the commands are at the end of EMPIRE.md on `wt-sim`. The first try let slightly too many raids break in (27% against a limit of 26%, and 30% against 25%). If they still miss, lower `graves.per_level_bp` first. Then 60 days with all buildings open.
-3. **The Walker on the map.** Show the owner today's walker and the new one side by side. Only then switch, and make the other units by the same recipe ([tools/art/hyper3d](../tools/art/hyper3d/README.md)).
+3. **The Walker on the map.** The two are compared in [walker_side_by_side.png](handoff/walker_side_by_side.png). Switch only on the owner's yes, and make the other units by the same recipe ([tools/art/hyper3d](../tools/art/hyper3d/README.md)).
 4. **Screens still missing:** panels for the Listening Post, Defense Grid, Glassworks and the last seven; earning the Fallen Ship; the warning before troops are lost for good; the research times; sending a march for debris.
 5. **Open the buildings**, one or two at a time, each only with its rules, panel, picture and texts.
 6. **Going online:** [milestones/ONLINE.md](milestones/ONLINE.md).
 
 ### Waiting on the owner
 
-- Which Fallen Ship: the first, or the heavier warship? The first stays until the owner chooses.
+- Which Fallen Ship: the first, or the heavier warship ([side by side](handoff/ships_side_by_side.png))? The first stays until the owner chooses.
+- Whether the new Walker replaces today's on the map.
 - Which phone they use, and whether the base and the map feel smooth on it.
 - The M0 phone check ("Owner actions outstanding", below).
 - Before release: Higgsfield's and Hyper3D's commercial-use terms.
