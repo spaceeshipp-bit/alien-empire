@@ -3,7 +3,8 @@ extends SceneTree
 ## stage, as a Rift level. The player builds the stage's reference layout, and variants with more of each
 ## commander's towers, upgrades in turn, and uses the ability where it does the most.
 ##
-##   godot --headless --path client -s "$PWD/tools/rift_depth.gd" -- [levels=1,5,10,15] [rally.rate_bp=4000 ...]
+##   godot --headless --path client -s "$PWD/tools/rift_depth.gd" -- [levels=1,5,10,15] [heroes=bastion,hark] [rally.rate_bp=4000 ...]
+## Without heroes=, all fourteen, locked in the game or not.
 ##
 ## Needs the sim library of this version (sim/bin), and tools/sync_sim.py run.
 
@@ -32,11 +33,16 @@ func _init() -> void:
 		quit(1)
 		return
 	_e.new_game({}, 1, 1800000000)
+	for row: Dictionary in _e._c["commanders"]["list"]:
+		Rift.join(_e, row["id"])
 	for arg in OS.get_cmdline_user_args():  # try a number: rally.rate_bp=4000
 		if arg.contains("."):
 			var parts: PackedStringArray = arg.split("=")
 			_e._c["commanders"]["abilities"][parts[0].get_slice(".", 0)][parts[0].get_slice(".", 1)] = int(parts[1])
 	var names: Array = [""] + _e._s["commanders"].keys()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("heroes="):
+			names = [""] + Array(arg.trim_prefix("heroes=").split(","))
 	for level: int in levels:
 		for name: String in _e._s["commanders"]:
 			_e._s["commanders"][name]["level"] = level

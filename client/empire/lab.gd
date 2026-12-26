@@ -46,7 +46,7 @@ static func _cost(e: RefCounted, level: int) -> Dictionary:
 
 static func _seconds(e: RefCounted, level: int) -> int:
 	var rules: Dictionary = e._c["lab"]
-	return maxi(e._grow(rules["time_first_s"], rules["growth_bp"], level - 1) * FULL / (FULL + int(rules["speed_per_lab_level_bp"]) * e._level_of("research_lab")), 1)
+	return maxi(e._grow(rules["time_first_s"], rules["growth_bp"], level - 1) * FULL / (FULL + int(rules["speed_per_lab_level_bp"]) * e._level_of("research_lab")) * (FULL - e.Rift.at_home(e, HOME, "build")) / FULL, 1)
 
 
 static func blocked(e: RefCounted, node: String) -> String:

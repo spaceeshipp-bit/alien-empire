@@ -45,6 +45,8 @@ def check_empire(part: dict[str, Any], raids: dict[str, Any], towers: set[str], 
     for commander in commanders:
         if commander["ability"] not in part["commanders"]["abilities"]:
             errors.append(f"empire: {commander['id']} has unknown ability {commander['ability']}")
+        if (commander["passive"]["kind"] in ("troops", "siege")) != ("class" in commander["passive"]):
+            errors.append(f"empire: {commander['id']} needs a class exactly if its passive is for one kind of troops")
 
     nodes = [n["id"] for n in part["lab"]["nodes"]]
     if set(nodes) != {"light_weapons", "tech_weapons", "heavy_weapons", "garrison", "towers", "walls", "carry", "march_speed", "field_care", "production", "build_speed", "storage"} or len(nodes) != 12:
@@ -136,8 +138,9 @@ def check_empire(part: dict[str, Any], raids: dict[str, Any], towers: set[str], 
         for tower in commander["passive"]["towers"]:
             if tower not in towers:
                 errors.append(f"empire: commander {commander['id']} boosts unknown tower {tower}")
-        if commander["passive"]["max_bp"] > 1400:
-            errors.append(f"empire: commander {commander['id']} passes the build prompt's 14% limit on passives")
+        most = 1600 if commander["passive"]["kind"] in ("speed", "gather", "loot") else 1400  # those can't win a fight (docs/HEROES.md)
+        if commander["passive"]["max_bp"] > most:
+            errors.append(f"empire: commander {commander['id']} passes the {most // 100}% limit on its passive")
     for stage in [*part["rift"]["stages"], part["rift"]["boss_stage"]]:
         if stage not in stages:
             errors.append(f"empire: the Rift uses unknown stage {stage}")

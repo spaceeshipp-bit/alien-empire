@@ -398,7 +398,14 @@
       "description": "Who beats whom on the map (D-123). The lane battles have their own table in raids.json.",
       "type": "object",
       "additionalProperties": false,
-      "required": [ "swarm", "armored", "shielded", "air", "cloaked", "titan" ],
+      "required": [
+        "swarm",
+        "armored",
+        "shielded",
+        "air",
+        "cloaked",
+        "titan"
+      ],
       "patternProperties": {
         "^(swarm|armored|shielded|air|cloaked|titan)$": {
           "$ref": "raids.schema.json#/$defs/row"
@@ -2995,113 +3002,50 @@
         },
         "abilities": {
           "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "orbital_strike",
-            "emp_pulse",
-            "rally"
-          ],
-          "properties": {
-            "orbital_strike": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "cooldown_ms",
-                "radius_mt",
-                "damage_x100",
-                "duration_ms",
-                "rate_bp"
-              ],
-              "properties": {
-                "cooldown_ms": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
-                },
-                "radius_mt": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
-                },
-                "damage_x100": {
-                  "$ref": "common.schema.json#/$defs/x100"
-                },
-                "duration_ms": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
-                },
-                "rate_bp": {
-                  "$ref": "common.schema.json#/$defs/bp"
-                }
-              }
-            },
-            "emp_pulse": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "cooldown_ms",
-                "radius_mt",
-                "damage_x100",
-                "duration_ms",
-                "rate_bp"
-              ],
-              "properties": {
-                "cooldown_ms": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
-                },
-                "radius_mt": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
-                },
-                "damage_x100": {
-                  "$ref": "common.schema.json#/$defs/x100"
-                },
-                "duration_ms": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
-                },
-                "rate_bp": {
-                  "$ref": "common.schema.json#/$defs/bp"
-                }
-              }
-            },
-            "rally": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "cooldown_ms",
-                "radius_mt",
-                "damage_x100",
-                "duration_ms",
-                "rate_bp"
-              ],
-              "properties": {
-                "cooldown_ms": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
-                },
-                "radius_mt": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
-                },
-                "damage_x100": {
-                  "$ref": "common.schema.json#/$defs/x100"
-                },
-                "duration_ms": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
-                },
-                "rate_bp": {
-                  "$ref": "common.schema.json#/$defs/bp"
-                }
+          "minProperties": 1,
+          "maxProperties": 64,
+          "propertyNames": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "cooldown_ms",
+              "radius_mt",
+              "damage_x100",
+              "duration_ms",
+              "rate_bp"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "orbital_strike",
+                  "emp_pulse",
+                  "rally"
+                ]
+              },
+              "cooldown_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "radius_mt": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "damage_x100": {
+                "$ref": "common.schema.json#/$defs/x100"
+              },
+              "duration_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "rate_bp": {
+                "$ref": "common.schema.json#/$defs/bp"
               }
             }
           }
@@ -3115,6 +3059,7 @@
             "additionalProperties": false,
             "required": [
               "id",
+              "from_start",
               "passive",
               "ability"
             ],
@@ -3122,17 +3067,36 @@
               "id": {
                 "$ref": "common.schema.json#/$defs/id"
               },
+              "from_start": {
+                "type": "boolean"
+              },
               "passive": {
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "class",
+                  "kind",
                   "towers",
                   "first_bp",
                   "step_bp",
                   "max_bp"
                 ],
                 "properties": {
+                  "kind": {
+                    "enum": [
+                      "troops",
+                      "siege",
+                      "speed",
+                      "gather",
+                      "home_defense",
+                      "healing",
+                      "ambush",
+                      "hold",
+                      "loot",
+                      "chorus",
+                      "guild",
+                      "build"
+                    ]
+                  },
                   "class": {
                     "$ref": "common.schema.json#/$defs/id"
                   },

@@ -11,9 +11,17 @@ const DAY := 86400
 const HOME := "home"
 
 
+## A new colony has the first few. The others are locked in every colony until there's a way to win them (D-124).
 static func start(e: RefCounted) -> void:
 	for row: Dictionary in e._c["commanders"]["list"]:
-		e._s["commanders"][row["id"]] = {"level": 1, "xp": 0}
+		if row["from_start"]:
+			join(e, row["id"])
+
+
+## A commander becomes the player's, at level 1. Nothing in the game calls this for the locked ones yet.
+static func join(e: RefCounted, id: String) -> void:
+	if not e._s["commanders"].has(id) and not _row(e, id).is_empty():
+		e._s["commanders"][id] = {"level": 1, "xp": 0}
 
 
 static func _row(e: RefCounted, id: String) -> Dictionary:
@@ -41,14 +49,22 @@ static func passive_at(rules: Dictionary, row: Dictionary, level: int) -> int:
 	return mini(int(passive["first_bp"]) + level / int(rules["passive_step_levels"]) * int(passive["step_bp"]), passive["max_bp"])
 
 
+## The player's own.
 static func commanders(e: RefCounted) -> Array:
+	return everyone(e).filter(func(row: Dictionary) -> bool: return not row["locked"])
+
+
+## All there are, in the config's order. A locked one is shown as it would join: level 1.
+static func everyone(e: RefCounted) -> Array:
 	var out: Array = []
-	for id: String in e._s["commanders"]:
-		var row: Dictionary = _row(e, id)
-		var mine: Dictionary = e._s["commanders"][id]
+	for row: Dictionary in e._c["commanders"]["list"]:
+		var id: String = row["id"]
+		var locked: bool = not e._s["commanders"].has(id)
+		var mine: Dictionary = {"level": 1, "xp": 0} if locked else e._s["commanders"][id]
 		var top: bool = int(mine["level"]) >= _top_level(e)
-		out.append({"id": id, "level": mine["level"], "xp": mine["xp"], "xp_next": 0 if top else _xp_next(e, mine["level"]), "max_level": _top_level(e),
-			"passive": {"class": row["passive"]["class"], "towers": row["passive"]["towers"].duplicate(), "bp": _passive_bp(e, id)}, "ability": row["ability"], "busy": _march_of(e, id)})
+		out.append({"id": id, "locked": locked, "level": mine["level"], "xp": mine["xp"], "xp_next": 0 if top else _xp_next(e, mine["level"]), "max_level": _top_level(e),
+			"passive": {"kind": row["passive"]["kind"], "class": row["passive"].get("class", ""), "towers": row["passive"]["towers"].duplicate(), "bp": passive_at(e._c["commanders"], row, mine["level"])},
+			"ability": row["ability"], "busy": _march_of(e, id)})
 	return out
 
 
@@ -66,11 +82,28 @@ static func commander_blocked(e: RefCounted, id: String) -> String:
 	return "commander_busy" if _march_of(e, id) != "" else ""
 
 
-## What the commander leading an owner's march adds to units of a class, for the bonus pool.
-static func passive(e: RefCounted, owner: String, commander: String, unit_class: String) -> int:
-	if owner != HOME or commander == "" or _row(e, commander)["passive"]["class"] != unit_class:
+## What the commander leading an owner's march adds to units of a class, for the bonus pool. where is the kind of fight it is,
+## for those who are at their best in only one: "ambush", "hold", "chorus", "guild" or "".
+static func passive(e: RefCounted, owner: String, commander: String, unit_class: String, where: String = "") -> int:
+	if owner != HOME or not e._s["commanders"].has(commander):
 		return 0
-	return _passive_bp(e, commander)
+	var skill: Dictionary = _row(e, commander)["passive"]
+	return _passive_bp(e, commander) if skill.get("class", "") == unit_class or (where != "" and skill["kind"] == where) else 0
+
+
+## What the commander leading an owner's march adds to what only one kind of them does: "siege", "speed", "gather", "healing", "loot".
+static func skill(e: RefCounted, owner: String, commander: String, kind: String) -> int:
+	return _passive_bp(e, commander) if owner == HOME and e._s["commanders"].has(commander) and _row(e, commander)["passive"]["kind"] == kind else 0
+
+
+## The same of one who works at the base, as long as they lead nobody: "home_defense", "build", "chorus".
+static func at_home(e: RefCounted, owner: String, kind: String) -> int:
+	if owner != HOME:
+		return 0
+	for id: String in e._s["commanders"]:
+		if _row(e, id)["passive"]["kind"] == kind and _march_of(e, id) == "":
+			return _passive_bp(e, id)
+	return 0
 
 
 static func learn(e: RefCounted, id: String, xp: int) -> void:
@@ -109,7 +142,8 @@ static func battle(e: RefCounted, level: int, commander: String) -> Dictionary:
 		for tower: String in row["passive"]["towers"]:
 			spec["tower_bonus_bp"][tower] = _passive_bp(e, commander)
 		var ability: Dictionary = (rules["abilities"][row["ability"]] as Dictionary).duplicate()
-		ability["type"] = row["ability"]
+		ability["type"] = ability["kind"]
+		ability.erase("kind")
 		ability["damage_x100"] = int(ability["damage_x100"]) * (FULL + int(spec["all_towers_bp"])) / FULL
 		spec["ability"] = ability
 	return {"stage": stage(e, level), "rift": spec}

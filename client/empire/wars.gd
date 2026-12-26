@@ -364,7 +364,7 @@ static func _assault(e: RefCounted, id: String, war: Dictionary, guild: String, 
 	var attackers: Array = []
 	var by: Array = []  # [march, its stacks]
 	for march: Dictionary in line:
-		var stacks: Array = e._attack_stacks(march["owner"], march["army"], march["commander"], 0, false, false)
+		var stacks: Array = e._attack_stacks(march["owner"], march["army"], march["commander"], 0, false, false, "chorus" if war["ruler"] == "" else "")
 		by.append([march, stacks])
 		attackers.append_array(stacks)
 	var defenders: Array = []
@@ -376,7 +376,7 @@ static func _assault(e: RefCounted, id: String, war: Dictionary, guild: String, 
 				defenders.append(e._unit_stack(alien, war["units"][alien], power, power))
 	else:
 		for march: Dictionary in _garrison(e, id):  # no voice here: ruling doesn't help to keep it
-			var stand: int = FULL + e._pool(e._note(march["owner"], "defense_bp") + e._gates_of(march["owner"]) * int(e._c["gates"]["defense_bp_each"]) + e.Lab.bonus(e, march["owner"], "garrison"))
+			var stand: int = FULL + e._pool(e._note(march["owner"], "defense_bp") + e._gates_of(march["owner"]) * int(e._c["gates"]["defense_bp_each"]) + e.Lab.bonus(e, march["owner"], "garrison") + e._led_stand(march))
 			var stacks: Array = []
 			for unit: String in march["army"]:
 				stacks.append(e._unit_stack(unit, march["army"][unit], stand, FULL, e._owner_level(march["owner"]), e.Veterans.strength(e, march["owner"])))
@@ -405,7 +405,7 @@ static func _assault(e: RefCounted, id: String, war: Dictionary, guild: String, 
 	for side: Array in [by, held]:
 		for pair: Array in side:
 			var fallen: Dictionary = _fallen(pair[1])
-			var saved: Dictionary = e._wounded_of(fallen, e._lives_bp(pair[0]["owner"], rules["wounded_bp"]))
+			var saved: Dictionary = e._wounded_of(fallen, e._lives_bp(pair[0]["owner"], rules["wounded_bp"], pair[0]["commander"]))
 			pair[0]["army"] = e._minus(pair[0]["army"], fallen)
 			pair[0]["wounded"] = e._plus(pair[0]["wounded"], saved)
 			if (guild if side == by else war["ruler"]) == OURS:
@@ -418,8 +418,9 @@ static func _assault(e: RefCounted, id: String, war: Dictionary, guild: String, 
 				for unit: String in fallen:
 					e._count("war_dead", (int(fallen[unit]) - int(saved.get(unit, 0))) * int(e._sum(e._unit_cost(unit, e.nexus()))))
 			if side == by:
-				alive += e._supply_of(pair[0]["army"])
-				ours += e._supply_of(pair[0]["army"]) if pair[0]["owner"] == HOME else 0
+				var breaks: int = e._supply_of(pair[0]["army"]) * (FULL + e.Rift.skill(e, pair[0]["owner"], pair[0]["commander"], "siege")) / FULL
+				alive += breaks
+				ours += breaks if pair[0]["owner"] == HOME else 0
 	if war["ruler"] == "":
 		war["units"] = e._minus(war["units"], _fallen(defenders))
 	var bonus: int = FULL + _works_bp(e, "rams", war["works"].get(guild, 0)) + (_gates_held(e, id, guild) - 1) * int(rules["gate_bp"])

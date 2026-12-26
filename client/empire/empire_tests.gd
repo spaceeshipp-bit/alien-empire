@@ -28,6 +28,8 @@ static func run(expect: Callable) -> void:
 	_raids(expect)
 	_fairness(expect)
 	_rift(expect)
+	_heroes(expect)
+	_hero_skills(expect)
 	_rivals(expect)
 	_field(expect)
 	_joint_raids(expect)
@@ -754,6 +756,73 @@ static func _rift(expect: Callable) -> void:
 	expect.call([e.collect_rift(), e.collect_rift()], ["", "nothing_waiting"], "collected once")
 	expect.call(e.commanders()[1]["level"], e.commanders()[1]["max_level"], "commanders stop at the Nexus's limit")
 	expect.call([e.Rift.stage(e, 5), e.Rift.stage(e, 10), e.Rift.stage(e, 6) != e.Rift.stage(e, 5)], [e._c["rift"]["boss_stage"], e._c["rift"]["boss_stage"], true], "a boss every fifth level")
+
+
+## Fourteen commanders, eleven of them locked: in a new colony, in an old save, and whatever is asked of them.
+static func _heroes(expect: Callable) -> void:
+	var e: RefCounted = _game()
+	var ids: Array = e.Rift.everyone(e).map(func(row: Dictionary) -> String: return row["id"])
+	expect.call([ids.size(), ids.slice(0, 3)], [14, ["bastion", "tempest", "harrier"]], "fourteen in all, the first three in front")
+	expect.call(e.commanders().map(func(row: Dictionary) -> String: return row["id"]), ["bastion", "tempest", "harrier"], "a new colony has three")
+	expect.call([e.Rift.commander_blocked(e, "hark"), e.finish_rift(1, "hark", {"cleared": true})["blocked"], e.rift_battle(1, "hark")["rift"]], ["unknown", "unknown", {"difficulty_bp": 10000, "all_towers_bp": 0, "tower_bonus_bp": {}}], "a locked one leads nobody")
+	var tile: Array = e.WorldMap._near(e, e._spot("home"), 2, 5)
+	expect.call(e.send("camp", tile, {"aegis_walker": 1}, "hark"), "unknown", "and no march")
+	e.Rift.learn(e, "bastion", 250)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(e.save()))
+	var again := Empire.new()
+	expect.call([again.restore(saved, e.clock()), again.commanders().size(), again.commanders()[0]["level"], again.commanders()[0]["xp"]], ["", 3, e.commanders()[0]["level"], e.commanders()[0]["xp"]], "a save keeps its three, and what they know")
+	var kinds: Dictionary = {}
+	for row: Dictionary in e._c["commanders"]["list"]:
+		var id: String = row["id"]
+		kinds[row["passive"]["kind"]] = true
+		e.Rift.join(e, id)
+		var ability: Dictionary = e.rift_battle(1, id)["rift"]["ability"]
+		expect.call([["orbital_strike", "emp_pulse", "rally"].has(ability["type"]), ability.has("kind"), int(ability["radius_mt"]) > 0], [true, false, ability["type"] != "rally"], id + " brings an effect the lane battle has")
+	expect.call([e.commanders().size(), kinds.size()], [14, 12], "all of them, once there is a way, each with a job of its own")
+	e.Rift.join(e, "bastion")
+	expect.call(e.commanders()[0]["level"] > 1, true, "one who is there already forgets nothing")
+
+
+## What each of the eleven does, against the same without them.
+static func _hero_skills(expect: Callable) -> void:
+	var e: RefCounted = _grown(8)
+	_quiet(e)
+	var rival: String = _site(e, "rival")["id"]
+	for row: Dictionary in e._c["commanders"]["list"]:
+		if not row["from_start"]:
+			e._s["commanders"][row["id"]] = {"level": 15, "xp": 0}
+	for id: String in ["keystone", "knell", "loom"]:  # those who work at home are away for now
+		e._s["commanders"].erase(id)
+	var army: Dictionary = {"aegis_walker": 10, "breacher_titan": 1}
+	var hits := func(commander: String, where: String, unit: int, what: String) -> int: return e._attack_stacks("home", army, commander, 0, false, true, where)[unit][what]
+	var plain: int = hits.call("", "", 0, "attack_x100")
+	expect.call([hits.call("undertow", "", 0, "attack_x100"), hits.call("undertow", "ambush", 0, "attack_x100"), hits.call("knell", "ambush", 0, "attack_x100")], [plain, plain * 10800 / 10000, plain], "Undertow hits harder on the road only")
+	expect.call([hits.call("millstone", "", 1, "attack_x100"), hits.call("millstone", "", 1, "siege_bp"), hits.call("millstone", "", 0, "attack_x100"), hits.call("millstone", "", 0, "siege_bp")],
+		[hits.call("", "", 1, "attack_x100") * 10800 / 10000, hits.call("", "", 1, "siege_bp"), plain, hits.call("", "", 0, "siege_bp") * 10800 / 10000], "Millstone: the Breacher in every fight, the others against walls and towers")
+
+	var far: Array = [int(e._spot("home")[0]) + 12, int(e._spot("home")[1])]
+	var slow: int = e._travel_s("home", "camp", e._spot("home"), far, army, 2400)
+	var fast: int = e._travel_s("home", "camp", e._spot("home"), far, army, 2400, "hark")
+	expect.call([fast < slow, fast * 116 >= slow * 98], [true, true], "Hark is there sooner, by no more than it says")
+
+	var load: int = e._carry_of(army, 8, "home")
+	expect.call([e._led_carry(army, "home", "tally", "gather"), e._led_carry(army, "home", "tally", "loot"), e._led_carry(army, "home", "latch", "loot"), e._led_carry(army, rival, "latch", "loot")],
+		[load * 11600 / 10000, load, load * 11600 / 10000, e._carry_of(army, e._owner_level(rival), rival)], "Tally carries more from a deposit, Latch from a base")
+	expect.call(e.preview("gather", _site(e, "deposit")["id"], army, "tally")["carry"], load * 11600 / 10000, "and the screen that sends them says so")
+	expect.call([e._lives_bp("home", 5000, "suture"), e._lives_bp("home", 5000), e._lives_bp("home", 9900, "suture"), e._lives_bp(rival, 5000, "suture") < 5800], [5800, 5000, 10000, true], "Suture saves 8 more of 100")
+
+	var stands := func(commander: String, order: String) -> int: return e._led_stand({"owner": "home", "phase": "busy", "order": order, "commander": commander})
+	expect.call([stands.call("cairn", "camp"), stands.call("cairn", "gather"), stands.call("cairn", "reinforce"), stands.call("quorum", "reinforce"), stands.call("quorum", "camp"), stands.call("bastion", "camp"), e._led_stand(null)],
+		[800, 800, 0, 800, 0, 0, 0], "Cairn holds ground, Quorum stands by the guild")
+
+	var before: Dictionary = {"towers": e._stand("home", "towers"), "walls": e._walls_bp("home"), "build": e._seconds_of("barracks", 9), "study": e.Lab._seconds(e, 3), "guard": e._stand("home", "garrison")}
+	for id: String in ["keystone", "knell", "loom"]:
+		e._s["commanders"][id] = {"level": 15, "xp": 0}
+	expect.call([e._stand("home", "towers"), e._walls_bp("home"), e._stand("home", "garrison"), e._stand(rival, "towers")], [int(before["towers"]) + 800, int(before["walls"]) + 800, before["guard"], e._stand(rival, "towers", 0)], "Keystone: towers and walls, not the troops")
+	expect.call([e._seconds_of("barracks", 9), e.Lab._seconds(e, 3)], [int(before["build"]) * 9200 / 10000, int(before["study"]) * 9200 / 10000], "Loom: building and research")
+	expect.call([e.Rift.at_home(e, "home", "chorus"), e.Rift.at_home(e, rival, "chorus")], [800, 0], "Knell helps against an invasion")
+	expect.call(e.send("camp", e.WorldMap._near(e, e._spot("home"), 2, 5), {"aegis_walker": 1}, "keystone"), "", "she can lead a march")
+	expect.call([e._stand("home", "towers"), e._seconds_of("barracks", 9)], [before["towers"], int(before["build"]) * 9200 / 10000], "and then the base is on its own")
 
 
 ## A rival nearby, developed enough to touch the player, who does nothing by itself.

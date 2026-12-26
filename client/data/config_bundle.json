@@ -1,5 +1,5 @@
 {
- "config_hash": "1f61c6ae77b1d577043436237787840a7a005fb7c15afc912c07e3e614fa7ef0",
+ "config_hash": "474ee48d0083578c1caecc879f355577e8a5129cd9b0abb06adf6cdd8257cb59",
  "data": {
   "counters": {
    "counters": {
@@ -340,36 +340,129 @@
    ],
    "commanders": {
     "abilities": {
+     "all_together": {
+      "cooldown_ms": 75000,
+      "damage_x100": 0,
+      "duration_ms": 10000,
+      "kind": "rally",
+      "radius_mt": 0,
+      "rate_bp": 3500
+     },
+     "double_shift": {
+      "cooldown_ms": 45000,
+      "damage_x100": 0,
+      "duration_ms": 20000,
+      "kind": "rally",
+      "radius_mt": 0,
+      "rate_bp": 1200
+     },
      "emp_pulse": {
       "cooldown_ms": 30000,
       "damage_x100": 0,
       "duration_ms": 8000,
+      "kind": "emp_pulse",
       "radius_mt": 7000,
+      "rate_bp": 0
+     },
+     "grab_and_run": {
+      "cooldown_ms": 15000,
+      "damage_x100": 0,
+      "duration_ms": 3000,
+      "kind": "rally",
+      "radius_mt": 0,
+      "rate_bp": 3000
+     },
+     "hammerfall": {
+      "cooldown_ms": 45000,
+      "damage_x100": 80000,
+      "duration_ms": 0,
+      "kind": "orbital_strike",
+      "radius_mt": 1000,
+      "rate_bp": 0
+     },
+     "harpoon": {
+      "cooldown_ms": 12000,
+      "damage_x100": 9000,
+      "duration_ms": 0,
+      "kind": "orbital_strike",
+      "radius_mt": 700,
+      "rate_bp": 0
+     },
+     "lockdown": {
+      "cooldown_ms": 60000,
+      "damage_x100": 0,
+      "duration_ms": 3000,
+      "kind": "emp_pulse",
+      "radius_mt": 30000,
+      "rate_bp": 0
+     },
+     "low_note": {
+      "cooldown_ms": 20000,
+      "damage_x100": 0,
+      "duration_ms": 2000,
+      "kind": "emp_pulse",
+      "radius_mt": 9000,
       "rate_bp": 0
      },
      "orbital_strike": {
       "cooldown_ms": 45000,
       "damage_x100": 35000,
       "duration_ms": 0,
+      "kind": "orbital_strike",
       "radius_mt": 2500,
       "rate_bp": 0
+     },
+     "quickstep": {
+      "cooldown_ms": 30000,
+      "damage_x100": 0,
+      "duration_ms": 4000,
+      "kind": "rally",
+      "radius_mt": 0,
+      "rate_bp": 6000
      },
      "rally": {
       "cooldown_ms": 45000,
       "damage_x100": 0,
       "duration_ms": 8000,
+      "kind": "rally",
       "radius_mt": 0,
       "rate_bp": 2500
+     },
+     "rockfall": {
+      "cooldown_ms": 45000,
+      "damage_x100": 18000,
+      "duration_ms": 0,
+      "kind": "orbital_strike",
+      "radius_mt": 4000,
+      "rate_bp": 0
+     },
+     "sedate": {
+      "cooldown_ms": 15000,
+      "damage_x100": 0,
+      "duration_ms": 5000,
+      "kind": "emp_pulse",
+      "radius_mt": 1800,
+      "rate_bp": 0
+     },
+     "snare": {
+      "cooldown_ms": 45000,
+      "damage_x100": 0,
+      "duration_ms": 12000,
+      "kind": "emp_pulse",
+      "radius_mt": 1800,
+      "rate_bp": 0
      }
     },
     "levels_per_nexus": 2,
     "list": [
      {
       "ability": "orbital_strike",
+      "from_start": true,
       "id": "bastion",
       "passive": {
        "class": "armored",
        "first_bp": 500,
+       "kind": "troops",
        "max_bp": 800,
        "step_bp": 100,
        "towers": [
@@ -379,10 +472,12 @@
      },
      {
       "ability": "emp_pulse",
+      "from_start": true,
       "id": "tempest",
       "passive": {
        "class": "air",
        "first_bp": 500,
+       "kind": "troops",
        "max_bp": 800,
        "step_bp": 100,
        "towers": [
@@ -393,14 +488,171 @@
      },
      {
       "ability": "rally",
+      "from_start": true,
       "id": "harrier",
       "passive": {
        "class": "shielded",
        "first_bp": 500,
+       "kind": "troops",
        "max_bp": 800,
        "step_bp": 100,
        "towers": [
         "pulse_turret"
+       ]
+      }
+     },
+     {
+      "ability": "hammerfall",
+      "from_start": false,
+      "id": "millstone",
+      "passive": {
+       "class": "titan",
+       "first_bp": 500,
+       "kind": "siege",
+       "max_bp": 800,
+       "step_bp": 100,
+       "towers": [
+        "plasma_torch"
+       ]
+      }
+     },
+     {
+      "ability": "quickstep",
+      "from_start": false,
+      "id": "hark",
+      "passive": {
+       "first_bp": 1000,
+       "kind": "speed",
+       "max_bp": 1600,
+       "step_bp": 200,
+       "towers": [
+        "flak_battery"
+       ]
+      }
+     },
+     {
+      "ability": "double_shift",
+      "from_start": false,
+      "id": "tally",
+      "passive": {
+       "first_bp": 1000,
+       "kind": "gather",
+       "max_bp": 1600,
+       "step_bp": 200,
+       "towers": [
+        "pulse_turret"
+       ]
+      }
+     },
+     {
+      "ability": "lockdown",
+      "from_start": false,
+      "id": "keystone",
+      "passive": {
+       "first_bp": 500,
+       "kind": "home_defense",
+       "max_bp": 800,
+       "step_bp": 100,
+       "towers": [
+        "railgun"
+       ]
+      }
+     },
+     {
+      "ability": "sedate",
+      "from_start": false,
+      "id": "suture",
+      "passive": {
+       "first_bp": 500,
+       "kind": "healing",
+       "max_bp": 800,
+       "step_bp": 100,
+       "towers": [
+        "ion_disruptor"
+       ]
+      }
+     },
+     {
+      "ability": "harpoon",
+      "from_start": false,
+      "id": "undertow",
+      "passive": {
+       "first_bp": 500,
+       "kind": "ambush",
+       "max_bp": 800,
+       "step_bp": 100,
+       "towers": [
+        "flak_battery"
+       ]
+      }
+     },
+     {
+      "ability": "rockfall",
+      "from_start": false,
+      "id": "cairn",
+      "passive": {
+       "first_bp": 500,
+       "kind": "hold",
+       "max_bp": 800,
+       "step_bp": 100,
+       "towers": [
+        "railgun"
+       ]
+      }
+     },
+     {
+      "ability": "grab_and_run",
+      "from_start": false,
+      "id": "latch",
+      "passive": {
+       "first_bp": 1000,
+       "kind": "loot",
+       "max_bp": 1600,
+       "step_bp": 200,
+       "towers": [
+        "pulse_turret"
+       ]
+      }
+     },
+     {
+      "ability": "low_note",
+      "from_start": false,
+      "id": "knell",
+      "passive": {
+       "first_bp": 500,
+       "kind": "chorus",
+       "max_bp": 800,
+       "step_bp": 100,
+       "towers": [
+        "ion_disruptor"
+       ]
+      }
+     },
+     {
+      "ability": "all_together",
+      "from_start": false,
+      "id": "quorum",
+      "passive": {
+       "first_bp": 500,
+       "kind": "guild",
+       "max_bp": 800,
+       "step_bp": 100,
+       "towers": [
+        "pulse_turret"
+       ]
+      }
+     },
+     {
+      "ability": "snare",
+      "from_start": false,
+      "id": "loom",
+      "passive": {
+       "first_bp": 500,
+       "kind": "build",
+       "max_bp": 800,
+       "step_bp": 100,
+       "towers": [
+        "plasma_torch"
        ]
       }
      }
