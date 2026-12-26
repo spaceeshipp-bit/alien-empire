@@ -1,6 +1,6 @@
 # Builder handoff
 
-**Read this section first. Saved 2026-12-25.** The parts below it, from 2026-12-22, still hold for M0, M1 and M2.
+**Read this section first. Saved 2026-12-26.** The parts below it, from 2026-12-22, still hold for M0, M1 and M2.
 
 ## To continue
 
@@ -8,32 +8,23 @@ Say: "Continue Alien Empire on branch `ccr-edeea856-qdqkn8`. Read `docs/HANDOFF.
 
 Then read, in this order: this section, [GAME_DIRECTION.md](GAME_DIRECTION.md) (what the owner wants), [the approved look](art/approved/README.md), [milestones/EMPIRE.md](milestones/EMPIRE.md) (the rules' contract), `docs/BUILDINGS.md` (only on `wt-rules` until it is merged; see "What is not merged yet"), and [DECISIONS.md](DECISIONS.md) from D-060 on.
 
-### Where it stopped (2026-12-25)
+### Where it stopped (2026-12-26)
 
-**On hold: the owner is deciding about the troops ("hold, let me decide").** Draw nothing, build no unit and change no troop rules until they answer.
+**The army is settled: Aegis Walker, Bulwark, Hornet, Breacher (D-123), and the scout is the runner (D-122).** Both are in the game: the new strengths, the Walker as the first troop from the Barracks, Troopers and Ghosts retired with all files kept.
 
-- Everything is pushed. The newest phone file is in run [51736148087](https://github.com/spaceeshipp-bit/alien-empire/actions/runs/51736148087): the smooth walking Aegis Walker, the heavier Fallen Ship, and "Too late. Your troops turned back." Only documents and idea pictures changed after it.
-- The owner said: six kinds of troops are too many, and each should have six evolutions.
-- Ideas for the evolutions, numbered, not approved and not in the game: [Trooper T1 to T6](art/concept/evolutions/trooper.jpg), [Aegis Walker A1 to A6](art/concept/evolutions/walker.jpg), [Breacher B1 to B6](art/concept/evolutions/breacher.jpg), [Hornet H1 to H6](art/concept/evolutions/hornet.jpg). The job ids are in [ASSET_LOG.md](ASSET_LOG.md).
+- Evolution looks, **all 24 confirmed by the owner on 2026-12-26**: [Walker A1 to A6](art/concept/evolutions/walker_v3.jpg), [Bulwark K1 to K6](art/concept/evolutions/bulwark_v3.jpg), [Hornet H1 to H6](art/concept/evolutions/hornet_v3.jpg), [Breacher B1 to B6](art/concept/evolutions/breacher_v2.jpg). None is in the game yet: it still shows the first Walker.
 
 **What the owner has to answer**
 
-1. Which troops stay? Suggested: Trooper, Aegis Walker, Breacher, Hornet. The Bulwark and the Ghost would be switched off, and all their files kept.
-2. Which looks change? Suggested: T1 and T2 are too alike, and so are A2 and A3; A5 and A6 grew arms and should have only guns; H5 has two rotors after H4 has four.
-3. The Trooper on the map is a small six-wheeled carrier today. Suggested: soldiers on foot, drawn larger than life.
+1. What brings an evolution? Suggested: the level of the building that trains the troop, one evolution every few levels, purple as the sign of the late game.
+2. Purple is also the Chorus's color. On the map the lamps show whose an army is, so there the owner's color would stay and purple only show in portraits and in the base. Is that fine?
 
-4. ~~What does the scout look like?~~ Answered 2026-12-26: S3, the runner, and a little faster (D-122). It is in the game.
+**The plan after that**
 
-**The plan once they have answered**
-
-1. Record the answer as a decision, with what was turned down.
-2. Redraw the looks they want changed in Higgsfield, 1.5 credits a sheet. Show them, and get a yes on every look.
-3. Agree on what brings an evolution. Suggested: the level of the building that trains the troop. Then write its rules: what each evolution costs and adds, next to weapons research and veteran ranks, which exist.
-4. Make the Trooper first, all six looks, by the recipe in [tools/art/hyper3d](../tools/art/hyper3d/README.md) with 32 frames a step. Show it walking beside today's carrier, and replace nothing before a yes. Check the memory on phones: six looks at the Walker's size don't fit in one sheet.
-5. Then the other troops, one at a time, each shown first. A2 is close to the Walker already on the map.
-6. If troops are switched off, move their jobs (carrying loot, hunting big machines), balance the fights again, look at old saves, rivals, commanders, the Rift and the texts, and run all checks. Do this together with the unmerged rules below, so the balance is measured once.
-
-Work that doesn't wait for this answer is under "Next steps, in order", from step 1. The owner hasn't asked for it to start.
+1. Write the evolutions' rules: what each costs and adds, next to weapons research and veteran ranks. Measure the balance again.
+2. Make the Walker first, all six looks, by the recipe in [tools/art/hyper3d](../tools/art/hyper3d/README.md) with 32 frames a step. Show it walking beside today's, and replace nothing before a yes. Check the memory on phones: six looks at the Walker's size don't fit in one sheet.
+3. Then the Bulwark, the Hornet and the Breacher, one at a time, each shown first.
+4. The unmerged branches below change the same rules; merge them with the balance work, so it is measured once.
 
 `handoff/film/` has the scene and script that filmed the walk in the game at 60 frames a second; its paths are those of the old machine.
 

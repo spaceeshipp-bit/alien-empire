@@ -146,7 +146,8 @@ func _at_home() -> void:
 	EmpireRun.skip(3600)
 	_shell.beat()
 	_expect(int(_building("command_nexus")["level"]) == 2, "an hour later the Nexus is level 2")
-	_expect(int(_empire().troops()["trooper_squad"]["home"]) > 16, "and there are more Troopers")
+	var walkers: Dictionary = _empire().troops()["aegis_walker"]
+	_expect(int(walkers["home"]) + int(walkers["wounded"]) > 11, "and there are more Walkers")
 	_base.colony.look_at_place(_base.colony.plot_at("hospital"), 0.5, true)
 	await _touch(_base.colony.to_screen(_base.colony.plot_at("hospital")))
 	_expect(_shell.open_name() == "plot", "an empty plot shows what could stand there")
@@ -266,10 +267,10 @@ func _barracks() -> void:
 	_expect(_shell._guide._step == "train", "the guide moved on to training")
 	await _press_node("ShowMe")
 	await _shot("barracks")
-	var card: Node = _shell.find_child("Unit_trooper_squad", true, false)
+	var card: Node = _shell.find_child("Unit_aegis_walker", true, false)
 	await _press_node("Max", card)
 	await _press_node("Train", card)
-	_expect(int(_empire().troops()["trooper_squad"]["training"]) > 1, "Troopers are in training")
+	_expect(int(_empire().troops()["aegis_walker"]["training"]) > 1, "Walkers are in training")
 	await _press_node("Close")
 
 
@@ -316,7 +317,7 @@ func _lose_to_a_swarm() -> void:
 	for unit: String in _empire()._s["units"]:
 		kept[unit] = int(_empire()._s["units"][unit]["home"])
 		_empire()._s["units"][unit]["home"] = 0
-	_empire()._s["units"]["trooper_squad"]["home"] = 1
+	_empire()._s["units"]["aegis_walker"]["home"] = 1
 	if not bool(_empire().invasion()["coming"]):
 		_base.colony.look_at_place(_base.colony.view_of("watchtower").position, 0.5, true)  # the last fight left the view at the wall
 		await _wait(0.2)
@@ -496,7 +497,7 @@ func _news_under_a_finger() -> void:
 	var button: Button = _find("Commander_tempest", null)
 	var at: Vector2 = button.get_global_rect().get_center()
 	_press(at, true)
-	_empire()._s["healing"] = {"units": {"trooper_squad": 1}, "ends": _empire().clock() + 1}
+	_empire()._s["healing"] = {"units": {"aegis_walker": 1}, "ends": _empire().clock() + 1}
 	EmpireRun.skip(2)
 	_shell.beat()
 	await process_frame
@@ -663,7 +664,7 @@ func _commander(id: String) -> Dictionary:
 ## The app closed for three hours.
 func _come_back() -> void:
 	var level: int = int(_building("command_nexus")["level"])
-	var troops: int = int(_empire().troops()["trooper_squad"]["home"])
+	var troops: int = int(_empire().troops()["aegis_walker"]["home"])
 	EmpireRun.save()
 	EmpireRun.close()
 	var saved: Dictionary = SaveFile.read(EmpireRun.SAVE)
@@ -673,7 +674,7 @@ func _come_back() -> void:
 	await process_frame
 	await _open("Base")
 	_expect(_shell.open_name() == "away", "coming back tells what happened")
-	_expect(int(_building("command_nexus")["level"]) == level and int(_empire().troops()["trooper_squad"]["home"]) >= troops, "the colony is as it was left")
+	_expect(int(_building("command_nexus")["level"]) == level and int(_empire().troops()["aegis_walker"]["home"]) >= troops, "the colony is as it was left")
 	_expect(int(_building("alloy_extractor")["waiting"]) > 150, "and three hours of alloy wait")
 	await _shot("away")
 	await _press_node("Close")
@@ -685,7 +686,7 @@ func _come_back() -> void:
 func _under_attack() -> void:
 	var rivals: Array = _empire().world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")
 	_only_our_raids()
-	_empire()._depart(str(rivals[0]["id"]), "attack", _empire()._spot("home"), "home", {"trooper_squad": 60})
+	_empire()._depart(str(rivals[0]["id"]), "attack", _empire()._spot("home"), "home", {"aegis_walker": 40})
 	_shell.beat()
 	_expect(_shell.under_attack() and _base.colony.rampart.alarmed, "a rival is coming, and the wall wakes")
 	_expect(_shell._alarm.visible, "the alarm shows")
@@ -733,18 +734,18 @@ func _many_threats() -> void:
 	_only_our_raids()
 	var e: RefCounted = _empire()
 	_expect(await _later(func() -> bool: return _shell.own_marches().is_empty(), 60, 200), "nobody is out")
-	e._s["units"]["trooper_squad"]["home"] = 60
-	e._s["units"]["trooper_squad"]["sheltered"] = 0
+	e._s["units"]["aegis_walker"]["home"] = 40
+	e._s["units"]["aegis_walker"]["sheltered"] = 0
 	var spot: Array = e.WorldMap._near(e, e._spot("home"), 3, 7)
-	_expect(EmpireRun.command("send", ["camp", spot, {"trooper_squad": 14}]) == "", "an army sets out to camp")
+	_expect(EmpireRun.command("send", ["camp", spot, {"aegis_walker": 9}]) == "", "an army sets out to camp")
 	var camps: Callable = func() -> Array: return _shell.own_marches().filter(func(m: Dictionary) -> bool: return str(m["order"]) == "camp" and str(m["phase"]) == "busy")
 	_expect(await _later(func() -> bool: return not camps.call().is_empty(), 20, 60), "the camp stands")
 	var camp: String = camps.call()[0]["to_site"]
 	_expect(int(e.resources()["alloy"]["upkeep"]) > 0, "it costs upkeep")
 	var rivals: Array = e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")
 	_only_our_raids()
-	var base_raid: Dictionary = e._depart(str(rivals[0]["id"]), "attack", e._spot("home"), "home", {"trooper_squad": 20})
-	var camp_raid: Dictionary = e._depart(str(rivals[1]["id"]), "attack", e._spot(camp), camp, {"trooper_squad": 10})
+	var base_raid: Dictionary = e._depart(str(rivals[0]["id"]), "attack", e._spot("home"), "home", {"aegis_walker": 13})
+	var camp_raid: Dictionary = e._depart(str(rivals[1]["id"]), "attack", e._spot(camp), camp, {"aegis_walker": 10})
 	base_raid["arrives"] = e.clock() + 900
 	camp_raid["arrives"] = e.clock() + 1500
 	for m: Dictionary in [base_raid, camp_raid]:
@@ -782,7 +783,7 @@ func _many_threats() -> void:
 		base_raid["arrives"] = e.clock() + 9000
 		for m: Dictionary in [base_raid, camp_raid]:
 			e._index.march(m["id"])
-		e._s["units"]["trooper_squad"]["home"] = 60
+		e._s["units"]["aegis_walker"]["home"] = 40
 		_shell.open("alarm", id)
 		await _until(func() -> bool: return _shell._panel != null and not _shell.locked())
 		await _shot("answer_" + order)
@@ -837,7 +838,7 @@ func _fresh(troopers: int) -> void:
 	for unit: String in _empire()._s["units"]:
 		for part: String in ["home", "wounded", "sheltered"]:
 			_empire()._s["units"][unit][part] = 0
-	_empire()._s["units"]["trooper_squad"]["home"] = troopers
+	_empire()._s["units"]["aegis_walker"]["home"] = troopers
 	_shell.beat()
 	if _shell.covered():
 		await _press_node("Close")
@@ -896,7 +897,7 @@ func _together() -> void:
 	var e: RefCounted = _empire()
 	var since: int = e.clock()
 	var two: Array = _rivals().slice(0, 2).map(func(site: Dictionary) -> String: return str(site["id"]))
-	e.Rivals._raid(e, two.map(func(id: String) -> Dictionary: return {"site": e._s["sites"][id], "army": {"trooper_squad": 8}}))
+	e.Rivals._raid(e, two.map(func(id: String) -> Dictionary: return {"site": e._s["sites"][id], "army": {"aegis_walker": 8}}))
 	var pair: Array = _shell.attacks().map(func(m: Dictionary) -> Dictionary: return e._march(m["id"]))
 	_expect(pair.size() == 2, "two armies set out")
 	_lands_in(pair[0], 1800)
@@ -927,16 +928,16 @@ func _out_there() -> void:
 	var rivals: Array = _rivals()
 	# One another march is heading to may be taken before the team is there
 	var sought: Array = e._s["marches"].values().filter(func(m: Dictionary) -> bool: return m["phase"] != "back").map(func(m: Dictionary) -> String: return str(m["to_site"]))
-	var deposits: Array = e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "deposit" and not sought.has(str(site["id"])) and e.preview("gather", str(site["id"]), {"trooper_squad": 5})["blocked"] == "")
+	var deposits: Array = e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "deposit" and not sought.has(str(site["id"])) and e.preview("gather", str(site["id"]), {"aegis_walker": 5})["blocked"] == "")
 	deposits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Vector2(a["x"] - home[0], a["y"] - home[1]).length() < Vector2(b["x"] - home[0], b["y"] - home[1]).length())
 	var deposit: String = deposits[0]["id"]
-	_expect(EmpireRun.command("send", ["gather", deposit, {"trooper_squad": 5}]) == "", "a team goes gathering")
+	_expect(EmpireRun.command("send", ["gather", deposit, {"aegis_walker": 5}]) == "", "a team goes gathering")
 	var team: String = _shell.own_marches()[0]["id"]
 	_expect(await _later(func() -> bool: return str(e._march(team)["phase"]) == "busy", 20, 100), "it's at work")
 	e._march(team)["ends"] = e.clock() + 7200
 	e._index.march(team)
 	_only_our_raids()
-	var raid: Dictionary = e._depart(str(rivals[0]["id"]), "attack", e._spot(deposit), deposit, {"trooper_squad": 9})
+	var raid: Dictionary = e._depart(str(rivals[0]["id"]), "attack", e._spot(deposit), deposit, {"aegis_walker": 9})
 	_lands_in(raid, 3000)
 	_shell.beat()
 	_expect(await _alarm_is("deposit"), "a raid on the team is in the alarm")
@@ -953,7 +954,7 @@ func _out_there() -> void:
 	_expect(int(load.get("alloy", 0)) + int(load.get("energy", 0)) > 0, "with a load")
 	_lands_in(e._march(team), 1200)
 	_only_our_raids()
-	e._ambush(str(rivals[1]["id"]), e._march(team), {"trooper_squad": 40}, "", {"place": e._spot(deposit), "at": e.clock() + 600})
+	e._ambush(str(rivals[1]["id"]), e._march(team), {"aegis_walker": 26}, "", {"place": e._spot(deposit), "at": e.clock() + 600})
 	_shell.beat()
 	_expect(await _alarm_is("march"), "a rival is after the march, and the alarm says so")
 	_expect(_find("Answer_recall", _shell._answers) == null and _find("Answer_reinforce", _shell._answers) == null, "it can't be called back or reinforced any more")
@@ -970,11 +971,11 @@ func _out_there() -> void:
 	await _fresh(60)
 	since = e.clock()
 	var gate: String = e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "gate")[0]["id"]
-	var hold: Dictionary = e._depart("home", "attack", e._spot(gate), gate, {"trooper_squad": 10})
+	var hold: Dictionary = e._depart("home", "attack", e._spot(gate), gate, {"aegis_walker": 10})
 	hold.merge({"order": "hold", "phase": "busy", "starts": e.clock(), "arrives": e.clock(), "ends": e.clock() + 90000}, true)
 	e._index.march(hold["id"])
 	e._s["sites"][gate]["units"] = {}
-	raid = e._depart(str(rivals[0]["id"]), "attack", e._spot(gate), gate, {"trooper_squad": 12})
+	raid = e._depart(str(rivals[0]["id"]), "attack", e._spot(gate), gate, {"aegis_walker": 8})
 	_lands_in(raid, 40000)
 	_shell.beat()
 	_expect(await _alarm_is("gate"), "a raid on the gate is in the alarm")
@@ -997,12 +998,12 @@ func _lost_camp() -> void:
 	var e: RefCounted = _empire()
 	var since: int = e.clock()
 	var spot: Array = e.WorldMap._near(e, e._spot("home"), 3, 7)
-	_expect(EmpireRun.command("send", ["camp", spot, {"trooper_squad": 3}]) == "", "a few go camping")
+	_expect(EmpireRun.command("send", ["camp", spot, {"aegis_walker": 3}]) == "", "a few go camping")
 	var id: String = _shell.own_marches()[0]["id"]
 	_expect(await _later(func() -> bool: return str(e._march(id)["phase"]) == "busy", 20, 100), "the camp stands")
 	var camp: String = e._march(id)["to_site"]
 	_only_our_raids()
-	var raid: Dictionary = e._depart(str(_rivals()[0]["id"]), "attack", e._spot(camp), camp, {"trooper_squad": 12})
+	var raid: Dictionary = e._depart(str(_rivals()[0]["id"]), "attack", e._spot(camp), camp, {"aegis_walker": 8})
 	_lands_in(raid, 300)
 	_expect(await _later(func() -> bool: return not _fights("camp", since).is_empty(), 60, 30), "the raid lands")
 	var lost: Dictionary = _fights("camp", since)[0]
@@ -1134,7 +1135,7 @@ func _wreck() -> void:
 	_expect(await _later(func() -> bool: return Chances.clock(Chances.open()[0]).ends_with("left"), 60, 40), "it opens")
 	var rival: String = _rivals()[0]["id"]
 	_only_our_raids()
-	var after: Dictionary = e._depart(rival, "attack", e._spot(hull), hull, {"trooper_squad": 5})
+	var after: Dictionary = e._depart(rival, "attack", e._spot(hull), hull, {"aegis_walker": 5})
 	_lands_in(after, 3600)
 	_shell.beat()
 	_shell._guide.refresh()
@@ -1175,14 +1176,14 @@ func _convoy() -> void:
 	var e: RefCounted = _empire()
 	var since: int = e.clock()
 	var home: Array = e._spot("home")
-	var deposits: Array = e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "deposit" and str(site["owner"]).is_empty() and int(site["respawns"]) == 0)
+	var deposits: Array = e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "deposit" and str(site["owner"]).is_empty() and int(site["respawns"]) == 0 and int(site["amount"]) >= 1000)  # one nearly mined out gives a load nobody would want
 	deposits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Vector2(a["x"] - home[0], a["y"] - home[1]).length() < Vector2(b["x"] - home[0], b["y"] - home[1]).length())
 	var deposit: String = deposits[0]["id"]
 	var rival: String = ""
 	for site: Dictionary in _rivals():
 		if rival.is_empty() and int(site["level"]) >= e.nexus():
 			rival = site["id"]
-	var team: Dictionary = e._depart(rival, "gather", e._spot(deposit), deposit, {"trooper_squad": 6})
+	var team: Dictionary = e._depart(rival, "gather", e._spot(deposit), deposit, {"aegis_walker": 6})
 	team["arrives"] = e.clock()
 	e._start_gathering(team, e.clock())
 	team["ends"] = e.clock() + 7200
@@ -1198,6 +1199,7 @@ func _convoy() -> void:
 	_expect(str(team["phase"]) == "busy" and str(team["to_site"]) == deposit, "they're still at it")
 	team["starts"] = int(team["starts"]) - 1200  # as if they had come sooner: in a skip, others could send them home first
 	e._leave(team)
+	_expect(e._sum(team["load"]) >= 10 and e._army_known(team), "they carry a load worth taking, and our scouts know them (%s)" % [team["load"]])
 	_lands_in(team, 3000)
 	_shell.beat()
 	await _until(func() -> bool: return _shell._chances.visible and _shell._chances.get_child_count() == 1)
@@ -1219,11 +1221,11 @@ func _lose_a_raid() -> void:
 	var rivals: Array = _empire().world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")
 	rivals.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["level"]) > int(b["level"]))
 	_only_our_raids()
-	_empire()._s["units"]["trooper_squad"]["home"] = 40
-	_empire()._s["units"]["trooper_squad"]["wounded"] = int(_empire().hospital()["beds"])
+	_empire()._s["units"]["aegis_walker"]["home"] = 26
+	_empire()._s["units"]["aegis_walker"]["wounded"] = int(_empire().hospital()["beds"])
 	var target: String = ""
 	for site: Dictionary in rivals:
-		if EmpireRun.command("send", ["attack", str(site["id"]), {"trooper_squad": 10}]) == "":
+		if EmpireRun.command("send", ["attack", str(site["id"]), {"aegis_walker": 10}]) == "":
 			target = str(site["id"])
 			break
 	_expect(not target.is_empty(), "a raid sets out")
@@ -1233,7 +1235,7 @@ func _lose_a_raid() -> void:
 	_expect(await _later(func() -> bool: return not (raid.call()[0]["no_bed"] as Dictionary).is_empty(), 60, 400), "the wounded come home to a full Hospital")
 	await _nav("reports")
 	await _press_node("Report_" + str(raid.call()[0]["id"]))
-	var died: int = int(raid.call()[0]["no_bed"]["trooper_squad"])
+	var died: int = int(raid.call()[0]["no_bed"]["aegis_walker"])
 	_expect(_says(_shell, S.t("report.no_bed", [died])), "the report says %d died for want of a bed" % died)
 	await _shot("raid_lost")
 	await _press_node("GoNext")
@@ -1252,8 +1254,8 @@ func _attacked_by(level: String, count: int) -> void:
 
 func _breached() -> void:
 	_stands_at(100)
-	_empire()._s["units"]["trooper_squad"]["wounded"] = 0
-	_attacked_by("trooper_squad", 4000)
+	_empire()._s["units"]["aegis_walker"]["wounded"] = 0
+	_attacked_by("aegis_walker", 2700)
 	_shell.beat()
 	_expect(await _later(func() -> bool: return _shell.attacks().is_empty(), 60, 120), "a huge army lands")
 	var r: Dictionary = _reports_of("battle")[0]
@@ -1296,7 +1298,7 @@ func _stands_at(integrity: int) -> void:
 func _bad_night() -> void:
 	_stands_at(30)
 	for i in 3:
-		_attacked_by("trooper_squad", 4000)
+		_attacked_by("aegis_walker", 2700)
 	EmpireRun.save()
 	EmpireRun.close()
 	var saved: Dictionary = SaveFile.read(EmpireRun.SAVE)
@@ -1423,10 +1425,10 @@ func _take_a_gate() -> void:
 			e._leave(m)  # a rival may be on its way there as well
 	_expect(await _later(func() -> bool: return Thrones.gates(Thrones.of("war_voice")).any(func(g: Dictionary) -> bool: return g["yours"]), 30, 30), "and holds it")
 	var holder: Dictionary = e._holder(gate)
-	holder["army"] = {"trooper_squad": 60}  # enough that no rival takes it back before the siege
+	holder["army"] = {"aegis_walker": 40}  # enough that no rival takes it back before the siege
 	holder["ends"] = int(holder["ends"]) + 3 * 86400  # a garrison goes home after a day, and this check lays siege on two
 	e._index.march(holder["id"])
-	e._s["units"]["trooper_squad"]["home"] += 40
+	e._s["units"]["aegis_walker"]["home"] += 26
 	_shell.beat()
 
 
@@ -1443,7 +1445,7 @@ func _to_the_lines() -> void:
 	await _press_node("trial_to_war")
 	_calm_world()
 	await _until(func() -> bool: return not _shell.covered())
-	_expect(int(_empire()._s["units"]["trooper_squad"]["home"]) > 0, "the army is still there for the war")
+	_expect(int(_empire()._s["units"]["aegis_walker"]["home"]) > 0, "the army is still there for the war")
 
 
 func _join() -> void:
@@ -1459,7 +1461,7 @@ func _join() -> void:
 
 ## With everybody hurt, the throne leads to the Hospital.
 func _nobody_fit() -> void:
-	var squad: Dictionary = _empire()._s["units"]["trooper_squad"]
+	var squad: Dictionary = _empire()._s["units"]["aegis_walker"]
 	var before: Dictionary = _empire()._s["units"].duplicate(true)
 	for unit: String in before:
 		_empire()._s["units"][unit]["home"] = 0
@@ -1497,7 +1499,7 @@ func _lose_a_siege() -> void:
 
 func _win_the_throne() -> void:
 	_expect(await _later(func() -> bool: return Thrones.yours(Thrones.of("war_voice")).is_empty() and not _empire().marches().any(func(m: Dictionary) -> bool: return str(m["owner"]) == "home" and str(m["order"]) != "hold"), 60, 100), "the army comes home, and the garrison stays at the gate")
-	_empire()._s["units"]["trooper_squad"]["home"] += 40
+	_empire()._s["units"]["aegis_walker"]["home"] += 26
 	_war()["units"] = {}
 	_war()["units_max"] = {}
 	_war()["wall"] = 60
@@ -1546,11 +1548,11 @@ func _lose_the_throne() -> void:
 	var guild: String = e.guilds().filter(func(g: Dictionary) -> bool: return str(g["id"]) != "ours")[0]["id"]
 	var members: Array = e.Guilds.members(e)[guild]
 	var gate: String = Thrones.of("war_voice")["gates"][1]
-	var hold: Dictionary = e._depart(members[0], "attack", e._spot(gate), gate, {"trooper_squad": 600})  # so late that no other guild can take it back
+	var hold: Dictionary = e._depart(members[0], "attack", e._spot(gate), gate, {"aegis_walker": 400})  # so late that no other guild can take it back
 	e._s["sites"][gate]["units"] = {}
 	_lands_in(hold, 30)
 	_expect(await _later(func() -> bool: return str(e._holder(gate).get("owner", "")) == str(members[0]), 20, 20), "a rival takes a gate")
-	var siege: Dictionary = e._depart(members[1], "siege", e._spot("war_voice"), "war_voice", {"trooper_squad": 600})
+	var siege: Dictionary = e._depart(members[1], "siege", e._spot("war_voice"), "war_voice", {"aegis_walker": 400})
 	_lands_in(siege, 60)
 	_expect(await _later(func() -> bool: return _shell._moment != null, 120, 100), "they break the wall")
 	_expect(_moment("throne_taken") and str(war["ruler"]) == guild, "and the throne is theirs")

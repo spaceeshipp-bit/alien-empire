@@ -60,8 +60,8 @@ A base whose owner is offline defends with the troops at home, guild reinforceme
 | Core | Command Nexus | Base level; unlocks and caps the rest | Plan |
 | Economy | Alloy Extractor, Fusion Reactor, Xenite Refinery | The three resources | Plan |
 | Economy | Warehouse | Storage; keeps a fixed amount safe from raids | Plan |
-| Army | Barracks | Troopers and Ghosts | Plan |
-| Army | Vehicle Factory | Aegis, Bulwark, Breacher | New |
+| Army | Barracks | Aegis Walkers (D-123) | Plan |
+| Army | Vehicle Factory | Bulwark, Breacher | New |
 | Army | Airfield | Hornets | New |
 | Army | Hospital | Heals the wounded | Plan |
 | Army | March Command | How many marches at once, and their size | New |

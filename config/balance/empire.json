@@ -96,7 +96,7 @@
     "waiting_s": 3600,
     "buildings": [ "command_nexus", "alloy_extractor", "fusion_reactor", "warehouse", "barracks", "watchtower", "rift_gate" ],
     "resources": { "alloy": 4600, "energy": 2000, "glass": 20 },
-    "units": { "trooper_squad": 16 }
+    "units": { "aegis_walker": 11 }
   },
   "slots": 18,
   "builders": 2,
@@ -141,6 +141,7 @@
   "units": [
     {
       "id": "trooper_squad",
+      "retired": true,
       "building": "barracks",
       "building_level": 1,
       "cost": { "alloy": 26, "energy": 10 },
@@ -153,6 +154,7 @@
     },
     {
       "id": "ghost_infiltrator",
+      "retired": true,
       "building": "barracks",
       "building_level": 3,
       "cost": { "alloy": 52, "energy": 38 },
@@ -165,20 +167,21 @@
     },
     {
       "id": "aegis_walker",
-      "building": "vehicle_factory",
+      "building": "barracks",
       "building_level": 1,
-      "cost": { "alloy": 56, "energy": 34 },
-      "train_s": 22,
-      "load": 60,
-      "hp_x100": 35000,
-      "attack_x100": 1800,
-      "threat_bp": 20000,
-      "speed_bp": 9000
+      "supply": 3,
+      "cost": { "alloy": 36, "energy": 16 },
+      "train_s": 12,
+      "load": 50,
+      "hp_x100": 18000,
+      "attack_x100": 1400,
+      "threat_bp": 14000,
+      "speed_bp": 10000
     },
     {
       "id": "bulwark_mech",
       "building": "vehicle_factory",
-      "building_level": 2,
+      "building_level": 1,
       "cost": { "alloy": 80, "energy": 28 },
       "train_s": 26,
       "load": 120,
@@ -212,6 +215,14 @@
       "speed_bp": 7000
     }
   ],
+  "versus": {
+    "swarm": { "swarm": "neutral", "armored": "weak", "shielded": "neutral", "air": "neutral", "cloaked": "neutral", "titan": "neutral" },
+    "armored": { "swarm": "strong", "armored": "neutral", "shielded": "strong", "air": "weak", "cloaked": "neutral", "titan": "neutral" },
+    "shielded": { "swarm": "neutral", "armored": "weak", "shielded": "neutral", "air": "strong", "cloaked": "strong", "titan": "neutral" },
+    "air": { "swarm": "neutral", "armored": "strong", "shielded": "weak", "air": "neutral", "cloaked": "neutral", "titan": "strong" },
+    "cloaked": { "swarm": "weak", "armored": "neutral", "shielded": "neutral", "air": "neutral", "cloaked": "neutral", "titan": "neutral" },
+    "titan": { "swarm": "weak", "armored": "weak", "shielded": "weak", "air": "weak", "cloaked": "weak", "titan": "weak" }
+  },
   "fight": {
     "max_rounds": 60,
     "focus_bp": 10000,
@@ -296,6 +307,7 @@
     "slots": 2,
     "extra_slot_nexus": 15,
     "scout_speed_bp": 25000,
+    "scout_min_s": 45,
     "scout_slots": 1,
     "watchtower_levels_per_scout": 4,
     "scout_energy": 15,
@@ -432,11 +444,11 @@
     "weapons": [
       {
         "id": "light_weapons",
-        "units": [ "trooper_squad", "hornet_gunship" ]
+        "units": [ "trooper_squad", "aegis_walker" ]
       },
       {
         "id": "tech_weapons",
-        "units": [ "ghost_infiltrator", "aegis_walker" ]
+        "units": [ "ghost_infiltrator", "hornet_gunship" ]
       },
       {
         "id": "heavy_weapons",
@@ -733,7 +745,7 @@
       {
         "id": "harrier",
         "passive": {
-          "class": "swarm",
+          "class": "shielded",
           "towers": [ "pulse_turret" ],
           "first_bp": 500,
           "step_bp": 100,

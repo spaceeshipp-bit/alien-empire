@@ -992,7 +992,7 @@ static func _what_holds_raids_back(host: Node, expect: Callable) -> void:
 	expect.call(strip.call(), false, "no rest without a break-in")
 	e._s["fell_at"] = e.clock() - hour * 3 / 2  # half an hour off the hour, so that no second passing changes what is said
 	var rival: String = str(e.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")[0]["id"])
-	e._depart(rival, "attack", e._spot("home"), "home", {"trooper_squad": 60})
+	e._depart(rival, "attack", e._spot("home"), "home", {"aegis_walker": 60})
 	var march: Dictionary = e._s["marches"].values().back()
 	march["arrives"] = e.clock() + hour
 	shell.refresh()
@@ -1139,19 +1139,19 @@ static func _orders_on_the_map(host: Node, expect: Callable) -> void:
 	var home: Dictionary = scene._view.sites[scene._view.home_id]
 	var tile := Vector2i(int(home["x"]), int(home["y"]))
 	for step: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 1)]:
-		if empire.preview("camp", [tile.x + step.x, tile.y + step.y], {"trooper_squad": 1})["blocked"] == "":
+		if empire.preview("camp", [tile.x + step.x, tile.y + step.y], {"aegis_walker": 1})["blocked"] == "":
 			tile += step
 			break
 	scene.open_ground(tile)
 	scene.choose_army("camp")
-	(scene.find_child("trooper_squad_more", true, false) as Button).button_down.emit()
-	(scene.find_child("trooper_squad_more", true, false) as Button).button_up.emit()
+	(scene.find_child("aegis_walker_more", true, false) as Button).button_down.emit()
+	(scene.find_child("aegis_walker_more", true, false) as Button).button_up.emit()
 	var alone: Array = scene._risks({})
 	expect.call(alone.any(func(risk: Array) -> bool: return risk[0].contains("base")), true, "what stays at home is said before they leave")
 	(scene.find_child("Send", true, false) as Button).pressed.emit()
 	expect.call(mine.call().size(), 1, "the army left")
 	expect.call(scene._hud.card_open(), false, "and the card with it")
-	expect.call(scene._read_last_army(), {"trooper_squad": 1}, "the last army is kept")
+	expect.call(scene._read_last_army(), {"aegis_walker": 1}, "the last army is kept")
 	EmpireRun.skip(int(mine.call()[0]["arrives"]) - EmpireRun.now())
 	EmpireRun.tick()
 	scene._refresh()
@@ -1190,7 +1190,7 @@ static func _a_camp_in_the_way(host: Node, expect: Callable) -> void:
 		var y: int = bridges[i]["y"]
 		for step: Vector2i in [Vector2i(0, -5), Vector2i(5, 0), Vector2i(0, 5), Vector2i(-5, 0)]:
 			var to: Array = [x + step.x, y + step.y]
-			if goal.is_empty() and e._site_at([x, y]) == "" and e.preview("camp", to, {"trooper_squad": 1})["blocked"] == "":
+			if goal.is_empty() and e._site_at([x, y]) == "" and e.preview("camp", to, {"aegis_walker": 1})["blocked"] == "":
 				lengths = [e.Roads.way(e, from, to, [])["length"], e.Roads.way(e, from, to, [i]).get("length", 0)]
 				if int(lengths[1]) > int(lengths[0]) + 500:
 					goal = to
@@ -1206,21 +1206,21 @@ static func _a_camp_in_the_way(host: Node, expect: Callable) -> void:
 		scene._refresh()
 		scene.open_ground(Vector2i(int(goal[0]), int(goal[1])))
 		scene.choose_army(order)
-		scene._hud.set_army({"trooper_squad": 1})
+		scene._hud.set_army({"aegis_walker": 1})
 		return scene._hud._detour
 	expect.call(ask.call("camp").visible, false, "an open way says nothing")
 	var spot: Array = [bridges[held]["x"], bridges[held]["y"]]
 	e._s["sites"]["camp_there"] = {"kind": "camp", "x": spot[0], "y": spot[1], "level": 5, "owner": rival, "name": "", "known": {}}
 	e._index.site("camp_there")
 	var line: Button = ask.call("camp")
-	var longer: int = e._travel_s("home", "camp", from, goal, {"trooper_squad": 1}, lengths[1]) - e._travel_s("home", "camp", from, goal, {"trooper_squad": 1}, lengths[0])
+	var longer: int = e._travel_s("home", "camp", from, goal, {"aegis_walker": 1}, lengths[1]) - e._travel_s("home", "camp", from, goal, {"aegis_walker": 1}, lengths[0])
 	expect.call([line.visible, line.text], [true, S.t("world.detour", [e._site(rival)["name"], maxi(1, roundi(longer / 60.0))])], "who is in the way, and how much longer it takes")
 	var looked: Array = scene._detour._key
 	scene._refresh()
-	scene._hud.set_army({"trooper_squad": 2})
+	scene._hud.set_army({"aegis_walker": 2})
 	expect.call(is_same(looked, scene._detour._key), true, "the ways are looked for once, not every second")
 	expect.call(scene._detour.find(e, "scout", goal, {}, 60), {}, "nothing stops a scout")
-	expect.call(scene._detour.find(e, "attack", "camp_there", {"trooper_squad": 1}, e.preview("attack", "camp_there", {"trooper_squad": 1})["seconds"]), {}, "the camp isn't in the way to itself")
+	expect.call(scene._detour.find(e, "attack", "camp_there", {"aegis_walker": 1}, e.preview("attack", "camp_there", {"aegis_walker": 1})["seconds"]), {}, "the camp isn't in the way to itself")
 	expect.call(scene._view.paths.bars.size(), 1, "and the bridge is barred on the map")
 	line.pressed.emit()
 	expect.call([scene._site, scene._order], ["camp_there", ""], "a tap goes to the camp")
@@ -1273,7 +1273,7 @@ static func _enemies_and_garrisons(host: Node, expect: Callable) -> void:
 
 	# After a break-in, an army that will turn back is no alarm on the map and holds nothing up; one that lands after the rest is.
 	empire._s["fell_at"] = empire.clock()
-	empire._depart(id, "attack", empire._spot("home"), "home", {"trooper_squad": 60})
+	empire._depart(id, "attack", empire._spot("home"), "home", {"aegis_walker": 60})
 	var raid: Dictionary = empire._s["marches"].values().back()
 	var attacked := func() -> bool: return empire._attack_on_home().get("id", "") == raid["id"]
 	for turns: bool in [true, false]:
@@ -1290,7 +1290,7 @@ static func _enemies_and_garrisons(host: Node, expect: Callable) -> void:
 	# A gate of ours: in a war it stays, else it is said an hour before the end
 	var gate: String = empire.Wars.gates(empire, "war_voice")[0]
 	empire._site(gate)["units"] = {}
-	empire._depart("home", "attack", empire._spot(gate), gate, {"trooper_squad": 1}, "", {"arrives": empire.clock() + 1})
+	empire._depart("home", "attack", empire._spot(gate), gate, {"aegis_walker": 1}, "", {"arrives": empire.clock() + 1})
 	EmpireRun.skip(3)
 	EmpireRun.tick()
 	var march: Dictionary = empire._holder(gate)
@@ -1358,7 +1358,7 @@ static func _veterans_on_screen(host: Node, expect: Callable) -> void:
 	var id: String = str(empire.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")[0]["id"])
 	var rival: Dictionary = empire._site(id)
 	rival["level"] = 6
-	rival["units"] = {"trooper_squad": 14}
+	rival["units"] = {"aegis_walker": 14}
 	empire._s["veteran"]["since"] = EmpireRun.now() - 14 * 86400
 	empire._s["protected_until"] = 0
 	rival["protected_until"] = 0
@@ -1381,7 +1381,7 @@ static func _veterans_on_screen(host: Node, expect: Callable) -> void:
 	expect.call(stake.call({"bulwark_mech": 6}), S.t("rank.stake", [50, 15]), "a worthy rival: what it pays and costs")
 	expect.call(words.call(scene._hud).contains(S.t("rank.stake", [50, 15])), true, "on the card")
 	var least: int = ceili(empire.supply_limit(6) * 0.2)
-	expect.call(stake.call({"trooper_squad": 1}), S.t("rank.no.army", [least]), "too few to count")
+	expect.call(stake.call({"aegis_walker": 1}), S.t("rank.no.army", [least]), "too few to count")
 	expect.call(Rank.stake(empire.preview("attack", id, {"bulwark_mech": 6}), 2)[0], S.t("rank.no.low", [3]), "too small a colony")
 	empire._s["veteran"].merge({"honors": 4, "floor": 4}, true)
 	expect.call(stake.call({"bulwark_mech": 6}), S.t("rank.stake", [50, 4]), "never more than it can take")
@@ -1391,7 +1391,7 @@ static func _veterans_on_screen(host: Node, expect: Callable) -> void:
 
 	# The fight, its report and the moment
 	var known: Dictionary = empire._sight(id)
-	rival["units"] = {"trooper_squad": 1}
+	rival["units"] = {"aegis_walker": 1}
 	expect.call(empire.send("attack", id, {"bulwark_mech": 6}), "", "off to war")
 	EmpireRun.skip(int(empire.marches().filter(func(m: Dictionary) -> bool: return m["owner"] == "home")[0]["arrives"]) - EmpireRun.now())
 	EmpireRun.tick()
@@ -1572,7 +1572,7 @@ static func _the_base(host: Node, expect: Callable) -> void:
 	expect.call(Guide.step(), "collect", "the guide starts with collecting")
 	EmpireRun.skip(600)
 	EmpireRun.tick()
-	for step: Array in [["collect", [""]], ["upgrade", ["command_nexus"]], ["train", ["trooper_squad", 2]]]:
+	for step: Array in [["collect", [""]], ["upgrade", ["command_nexus"]], ["train", ["aegis_walker", 2]]]:
 		var args: Array = step[1]
 		for b: Dictionary in EmpireRun.current().buildings():
 			if (step[0] == "collect" and str(b["type"]) == "alloy_extractor") or str(b["type"]) == str(args[0]):
@@ -1637,7 +1637,7 @@ static func _threats(expect: Callable, Threats: GDScript) -> void:
 		var out: Dictionary = {"id": id, "owner": "r1", "order": "attack", "phase": "out", "hostile": true, "to_site": "", "departs": now, "arrives": now + 900, "army": {}, "army_known": false, "load": {}}
 		out.merge(more, true)
 		return out
-	var mine: Dictionary = {"owner": EmpireRun.HOME, "hostile": false, "phase": "busy", "army": {"trooper_squad": 1}}
+	var mine: Dictionary = {"owner": EmpireRun.HOME, "hostile": false, "phase": "busy", "army": {"aegis_walker": 1}}
 	var rows: Array = [
 		row.call("own_camp", mine.merged({"order": "camp", "to_site": "c1"})),
 		row.call("own_team", mine.merged({"order": "gather", "to_site": "d1", "load": {}})),
@@ -1673,7 +1673,7 @@ static func _the_thrones(expect: Callable) -> void:
 		if not works:
 			continue
 		var e: RefCounted = EmpireRun.current()
-		expect.call(e.nexus() >= mini(day, 9), true, "day %d is as far as its days" % day)
+		expect.call(e.nexus() >= mini(day - 1, 9), true, "day %d is as far as its days" % day)
 		expect.call(absi(e.clock() - EmpireRun.now()) < 60, true, "day %d is now" % day)
 		var ready: int = 0
 		for unit: String in e.troops():
@@ -1713,7 +1713,7 @@ static func _the_base_at_war(host: Node, expect: Callable) -> void:
 	expect.call([shell._alarm.is_visible_in_tree(), shell.under_attack()], [false, false], "no alarm in peace")
 	var rival: Dictionary = empire.world()["sites"].filter(func(site: Dictionary) -> bool: return str(site["kind"]) == "rival")[0]
 	empire._s["protected_until"] = 0
-	empire._depart(str(rival["id"]), "attack", empire._spot("home"), "home", {"trooper_squad": 60})
+	empire._depart(str(rival["id"]), "attack", empire._spot("home"), "home", {"aegis_walker": 60})
 	expect.call(shell.under_attack(), true, "a rival is on its way")
 	shell.refresh()
 	expect.call(shell._answers.visible, true, "the answers show with the alarm")

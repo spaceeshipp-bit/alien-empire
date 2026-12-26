@@ -15,6 +15,7 @@
     "economy",
     "army",
     "units",
+    "versus",
     "fight",
     "base_defense",
     "modifiers",
@@ -393,6 +394,17 @@
         }
       }
     },
+    "versus": {
+      "description": "Who beats whom on the map (D-123). The lane battles have their own table in raids.json.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "swarm", "armored", "shielded", "air", "cloaked", "titan" ],
+      "patternProperties": {
+        "^(swarm|armored|shielded|air|cloaked|titan)$": {
+          "$ref": "raids.schema.json#/$defs/row"
+        }
+      }
+    },
     "units": {
       "type": "array",
       "minItems": 1,
@@ -415,6 +427,16 @@
         "properties": {
           "id": {
             "$ref": "common.schema.json#/$defs/id"
+          },
+          "retired": {
+            "type": "boolean",
+            "description": "No longer trained. Those a colony has keep fighting, and the Chorus unit that fights like it stays."
+          },
+          "supply": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "On the map, instead of the one in raids.json."
           },
           "building": {
             "$ref": "common.schema.json#/$defs/id"
@@ -943,6 +965,7 @@
         "slots",
         "extra_slot_nexus",
         "scout_speed_bp",
+        "scout_min_s",
         "scout_slots",
         "watchtower_levels_per_scout",
         "scout_energy",
@@ -1002,6 +1025,11 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
+        },
+        "scout_min_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
         },
         "scout_speed_bp": {
           "$ref": "common.schema.json#/$defs/bp",

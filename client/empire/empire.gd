@@ -199,18 +199,19 @@ func _configure(config: Dictionary) -> void:
 		var raid: Dictionary = raid_units[unit["id"]]
 		var merged: Dictionary = unit.duplicate(true)
 		merged["class"] = classes[raid["alien"]]
-		merged["supply"] = raid["supply"]
+		merged["supply"] = unit.get("supply", raid["supply"])
+		merged["retired"] = unit.get("retired", false)
 		merged["siege_bp"] = raid["structure_bp"]
 		merged["max_per_army"] = raid["max_per_army"]
 		_units[unit["id"]] = merged
 		_aliens[raid["alien"]] = unit["id"]
 	for building: Dictionary in _c["buildings"]:
 		_buildings[building["id"]] = building
-	for a: String in data["raids"]["versus"]:
+	for a: String in _c["versus"]:
 		_unit_rows[a] = {}
 		_flat_row[a] = FULL
-		for b: String in data["raids"]["versus"][a]:
-			_unit_rows[a][b] = int(ratings[data["raids"]["versus"][a][b]])
+		for b: String in _c["versus"][a]:
+			_unit_rows[a][b] = int(ratings[_c["versus"][a][b]])
 	for tower: String in data["counters"]["counters"]:
 		_tower_rows[tower] = {}
 		for b: String in data["counters"]["counters"][tower]:
@@ -618,6 +619,10 @@ func troops() -> Dictionary:
 	for batch: Dictionary in _s["training"]:
 		out[batch["unit"]]["training"] = batch["count"]
 		out[batch["unit"]]["training_ends"] = batch["ends"]
+	for id: String in _units:  # a retired kind shows for as long as somebody has one
+		var row: Dictionary = out[id]
+		if _units[id]["retired"] and int(row["home"]) + int(row["away"]) + int(row["wounded"]) + int(row["sheltered"]) + int(row["training"]) == 0:
+			out.erase(id)
 	return out
 
 
@@ -626,8 +631,27 @@ func trainable() -> Array:
 	var out: Array = []
 	for id: String in _units:
 		var unit: Dictionary = _units[id]
+		if unit["retired"]:
+			continue
 		out.append({"unit": id, "building": unit["building"], "building_level": unit["building_level"], "cost": _unit_cost(id, nexus()), "train_s": _train_seconds(id, 1),
 			"supply": unit["supply"], "class": unit["class"], "load": _carry_of({id: 1}, nexus(), HOME), "max": _train_max(id), "blocked": _train_blocked(id, 1)})
+	return out
+
+
+## Which kinds of troops an army does well against on the map, and which it should fear: {"strong": [classes], "weak": [classes]}.
+func matchups(army: Dictionary) -> Dictionary:
+	var out: Dictionary = {"strong": [], "weak": []}
+	for theirs: String in _unit_rows:
+		var deals: int = 0
+		var takes: int = 0
+		for id: String in army:
+			var weight: int = int(army[id]) * int(_units[id]["supply"])
+			deals += weight * int(_unit_rows[_units[id]["class"]][theirs])
+			takes += weight * int(_unit_rows[theirs][_units[id]["class"]])
+		if deals * 5 >= takes * 6 and deals > 0:
+			out["strong"].append(theirs)
+		elif takes * 5 >= deals * 6 and takes > 0:
+			out["weak"].append(theirs)
 	return out
 
 
@@ -1138,7 +1162,7 @@ func _train_max(id: String) -> int:
 
 
 func _train_blocked(id: String, count: int) -> String:
-	if not _units.has(id):
+	if not _units.has(id) or _units[id]["retired"]:
 		return "unknown"
 	if count <= 0:
 		return "empty_army"
@@ -1405,7 +1429,7 @@ func _travel_s(owner: String, order: String, from: Array, to: Array, army: Dicti
 	var early: Array = rules["early_travel_bp"]
 	if _owner_level(owner) <= early.size():  # a beginner's marches are short
 		s = s * int(early[_owner_level(owner) - 1]) / FULL
-	return clampi(s, rules["min_s"], rules["max_s"])
+	return clampi(s, rules["scout_min_s"] if order == "scout" else rules["min_s"], rules["max_s"])
 
 
 func _position(march: Dictionary, now: int) -> Array:
@@ -1640,6 +1664,14 @@ func _friends(a: String, b: String) -> bool:
 	return a == b or (a != "" and b != "" and Guilds.of(self, a) == Guilds.of(self, b))
 
 
+## The biggest army an order can take there: a march's limit, or the room that's left where it would stay.
+func _most_to(order: String, target: Variant) -> int:
+	var most: int = supply_limit(nexus())
+	if order != "reinforce" or typeof(target) != TYPE_STRING or _site(target).is_empty():
+		return most
+	return mini(most, Wars.room(self, target) if _kind(target) == "citadel" else _room_at(target))
+
+
 func preview(order: String, target: Variant, army: Dictionary, commander: String = "") -> Dictionary:
 	army = _clean(army)
 	var known: Dictionary = {}
@@ -1657,7 +1689,7 @@ func preview(order: String, target: Variant, army: Dictionary, commander: String
 	var way: Dictionary = _way(HOME, order, _spot(HOME), place) if not place.is_empty() else {}
 	var sides: Array = _known_sides(target, known, commander) if order == "attack" and typeof(target) == TYPE_STRING and not place.is_empty() else []
 	var stake: Dictionary = Veterans.stake(self, sides, _supply_of(known), _rival_at(target)) if not sides.is_empty() else {}  # before the odds: they play the fight
-	return {"seconds": _travel_s(HOME, order, _spot(HOME), place, known, way["length"]) if not way.is_empty() else 0, "path": way.get("path", []), "supply": _supply_of(known), "supply_limit": supply_limit(nexus()),
+	return {"seconds": _travel_s(HOME, order, _spot(HOME), place, known, way["length"]) if not way.is_empty() else 0, "path": way.get("path", []), "supply": _supply_of(known), "supply_limit": _most_to(order, target),
 		"carry": _carry_of(known, nexus(), HOME), "blocked": _order_blocked(order, target, army, commander),
 		"odds_bp": _odds(sides[0], sides[1]) if not sides.is_empty() else -1, "honors": stake,
 		"makes_enemy": _makes_enemy(String(target) if _kind(String(target)) == "rival" else String(_holder(String(target)).get("owner", ""))) if order == "attack" and typeof(target) == TYPE_STRING and not place.is_empty() else {}}

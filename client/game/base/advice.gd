@@ -104,7 +104,7 @@ static func _counter(e: RefCounted, r: Dictionary) -> Dictionary:
 			main = id
 	if main.is_empty():
 		return {}
-	var versus: Dictionary = EmpireRun.config()["raids"]["versus"]
+	var versus: Dictionary = EmpireRun.rules()["versus"]
 	for t: Dictionary in e.trainable():
 		if str(versus[str(t["class"])][classes[main]]) != "strong":
 			continue

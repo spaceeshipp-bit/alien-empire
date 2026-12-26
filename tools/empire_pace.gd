@@ -19,7 +19,7 @@ const HOUR := 3600
 const DAY := 86400
 const VISIT := 300
 const RIFT_BATTLE := 180  # seconds a Rift level takes to play
-const MIX := {"trooper_squad": 30, "aegis_walker": 20, "ghost_infiltrator": 20, "bulwark_mech": 20, "hornet_gunship": 10}
+const MIX := {"aegis_walker": 45, "bulwark_mech": 30, "hornet_gunship": 25}
 
 var _e: RefCounted
 var _done: Array = []  # [second, what] of everything the player did

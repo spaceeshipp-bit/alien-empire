@@ -2,6 +2,7 @@ extends RefCounted
 ## The sector map's sprites, colors and small rules of who is who (docs/ART.md, "The
 ## sector map"). Whose something is always shows twice: by color, and by the shape of its badge.
 
+const EmpireRun := preload("res://game/empire_run.gd")
 const Art := preload("res://game/art.gd")
 const Palette := preload("res://art/palette.gd")
 
@@ -132,7 +133,7 @@ static func leader(config: RefCounted, army: Dictionary) -> String:
 	for id: String in army:
 		if config != null and not config.unit_ids().has(id):
 			continue
-		var weighs: int = int(army[id]) * (config.unit(id).supply if config != null else 1)
+		var weighs: int = int(army[id]) * EmpireRun.supply(id)
 		if weighs > most:
 			most = weighs
 			best = id

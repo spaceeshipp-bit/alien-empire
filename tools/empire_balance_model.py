@@ -52,10 +52,10 @@ class Rules:
         self.units: dict[str, dict[str, Any]] = {}
         for unit in self.c["units"]:
             raid = raid_units[unit["id"]]
-            self.units[unit["id"]] = dict(unit, **{"class": classes[raid["alien"]], "supply": raid["supply"], "siege_bp": raid["structure_bp"], "max_per_army": raid["max_per_army"]})
+            self.units[unit["id"]] = dict(unit, **{"class": classes[raid["alien"]], "supply": unit.get("supply", raid["supply"]), "siege_bp": raid["structure_bp"], "max_per_army": raid["max_per_army"]})
         self.unit_ids = list(self.units)
-        self.unit_rows = {a: {b: ratings[word] for b, word in row.items()} for a, row in raids["versus"].items()}
-        self.flat_row = {a: FULL for a in raids["versus"]}
+        self.unit_rows = {a: {b: ratings[word] for b, word in row.items()} for a, row in self.c["versus"].items()}
+        self.flat_row = {a: FULL for a in self.c["versus"]}
         self.tower_rows = {t: {b: (0 if cell["rating"] == "cant_hit" else ratings[cell["rating"]]) for b, cell in row.items()} for t, row in counters["counters"].items()}
         self.buildings = {b["id"]: b for b in self.c["buildings"]}
         self.fight = self.c["fight"]
@@ -259,7 +259,7 @@ class Rules:
 
     def unlocked_units(self, nexus: int) -> list[str]:
         """Units a colony whose buildings all sit at its Nexus level can train."""
-        return [u for u, unit in self.units.items() if self.buildings[unit["building"]]["unlock_nexus"] <= nexus and unit["building_level"] <= nexus]
+        return [u for u, unit in self.units.items() if not unit.get("retired") and self.buildings[unit["building"]]["unlock_nexus"] <= nexus and unit["building_level"] <= nexus]
 
 
 def wounded_of(fallen: dict[str, int], share_bp: int) -> dict[str, int]:

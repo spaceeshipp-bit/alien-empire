@@ -910,7 +910,27 @@ The owner wanted more kinds of buildings and loved the plan for sixteen. (D-070 
 
 - **Decision (2026-12-26):** the owner saw S2 (drone) and S3 (runner) moving on the map and chose S3, "maybe increase his speed a little bit".
 - **Look:** a scout on the map is the runner, at the size the owner saw, in 32 frames a stride from 16 sides. It stands in the right half of `vehicles_walk.webp`, so all armies stay one picture and one draw; that picture's video memory doubles, from 7.5 to 15 MB. It replaces the Hornet's picture for scouts only. The drone's files are kept.
-- **Speed:** `march.scout_speed_bp` goes from 20000 to 25000: 2.5 times an army's basic speed instead of twice. It holds for rivals' scouts too. The film also showed three times today's speed; that is not what was built.
+- **Speed:** `march.scout_speed_bp` goes from 20000 to 25000: 2.5 times an army's basic speed instead of twice. A scout's shortest trip is 45 seconds (`march.scout_min_s`), an army's stays 60; without that, short trips would not have become faster. It holds for rivals' scouts too. The film also showed three times today's speed; that is not what was built.
+
+## D-123: Four kinds of troops
+
+- **Decision (2026-12-26):** the army is the Aegis Walker, the Bulwark Mech, the Hornet Gunship and the Breacher Titan. The owner chose the four, asked for strengths and weaknesses to fit them, for the Walker to "take the place of the trooper" and look more athletic, and for the glow to turn purple after the third evolution.
+- **Who beats whom on the map** (`versus` in `empire.json`; the lane battles keep their own table in `raids.json`):
+
+| Troop | Job | Strong against | Weak against |
+| --- | --- | --- | --- |
+| Aegis Walker | Front line: cheap, quick to build. From the Barracks, from the start | Hornets, cloaked Chorus | Bulwarks |
+| Bulwark Mech | Heavy armor, carries the most. Vehicle Factory, Nexus 3 | Walkers, Chorus swarms | Hornets, Flak |
+| Hornet Gunship | The fastest army, flies over walls. Airfield, Nexus 4 | Bulwarks, Breachers | Walkers, Flak |
+| Breacher Titan | Breaks walls and towers, three times the damage; one an army. Vehicle Factory level 5 | Walls and towers | All troops |
+
+- **Measured in the model:** at equal supply each winner destroys 80 to 87% more of the other's worth than it loses. No army beats every other. At open ground the best mix is about 45% Walkers, 31% Bulwarks, 24% Hornets at level 5. An army with a Breacher takes every rival base tried; without one 40% at level 5 and none at level 9.
+- **Measured in the real game**, a sensible player over a week, two seeds, 4 hours a day: Nexus 6 on day 5 or 6 as before, 93 upgrades instead of 95. Such a player loses fewer fights than before (22 against 49 in seed 1), so the fights may have become easier to judge. Not settled; look at it with the balance work that is open.
+- **The Walker's numbers:** 3 supply instead of 5, 36 alloy and 16 energy, 12 seconds, 180 hit points, 14 attack, an army's basic speed. A new colony starts with 11 of them instead of 16 Troopers. Light weapons research is theirs, tech weapons the Hornet's. Harrier leads Walkers.
+- **Screens that read the lane battles' supply and strengths now read the map's:** the army picker, its "Beats / Loses to" line, the shelter, the map's columns and the next-step advice. "Fill" also stops at the room a guildmate has left; before, it could put together an army that couldn't be sent.
+- **Troopers and Ghosts are retired, not deleted** (`retired` in `empire.json`). Nobody trains them. Those in an old save keep fighting until they fall; rivals trade theirs in. The Chorus aliens that fight like them stay, and so do the Rift's own raids. All their files are kept.
+- **Turned down:** Troopers, Ghosts, and the Walker as a soldier with arms, rifle and shield (S1 to S6).
+- **Evolutions:** the looks are A1 to A6 (walker_v3), K1 to K6 (bulwark_v3), H1 to H6 (hornet_v3) and B1 to B6 (breacher_v2) in `docs/art/concept/evolutions/`. After the first round the owner found A2 and A3, K3 and K4, H2 and H3 too alike; one picture of each pair (A3, K4, H3) was redrawn. **The owner confirmed all 24 looks on 2026-12-26.** What brings an evolution, and what it adds, is not decided. The game still shows the first pictures.
 
 ## Open questions for the owner
 
