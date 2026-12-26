@@ -30,7 +30,29 @@ The game's files call heroes commanders. All fourteen have rules, a portrait and
 
 Bastion, Harrier and Tempest beat each other in a ring, as their troops do: Bulwarks beat Walkers, Walkers beat Hornets, Hornets beat Bulwarks (D-123).
 
-**What keeps it fair.** The bonuses are small, count toward the soft-capped pool, and reach no more than the build prompt's 8% for damage and defense. Speed, gathering and loot can't win a fight on their own, so they go higher, up to 16%. Undertow, Cairn, Knell and Quorum give the same 5% to 8% as the troop leaders, for every kind of troop but only in their own kind of fight. All numbers are first guesses and not measured.
+**What keeps it fair.** The bonuses are small, count toward the soft-capped pool, and reach no more than the build prompt's 8% for damage and defense. Speed, gathering and loot can't win a fight on their own, so they go higher, up to 16%. Undertow, Cairn, Knell and Quorum give the same 5% to 8% as the troop leaders, for every kind of troop but only in their own kind of fight. The bonuses on the map are first guesses and not measured.
+
+**How the Rift abilities compare.** The highest Rift level a sensible player clears on each stage with the hero at level 15 (`tools/rift_depth.gd levels=15`, 2026-12-26). The Rift goes through the four stages in turn, so the lowest number is where a player stops.
+
+| Hero | Landfall 1 | 2 | 3 | 4 | Stops at |
+| --- | --- | --- | --- | --- | --- |
+| Nobody | 11 | 7 | 10 | 13 | **7** |
+| Bastion | 39 | 34 | 43 | 47 | **34** |
+| Tempest | 38 | 36 | 45 | 44 | **36** |
+| Harrier | 41 | 34 | 41 | 46 | **34** |
+| Millstone | 43 | 35 | 46 | 46 | **35** |
+| Hark | 38 | 36 | 41 | 49 | **36** |
+| Tally | 41 | 33 | 39 | 49 | **33** |
+| Keystone | 39 | 35 | 41 | 44 | **35** |
+| Suture | 38 | 36 | 52 | 45 | **36** |
+| Undertow | 42 | 37 | 39 | 55 | **37** |
+| Cairn | 39 | 34 | 44 | 45 | **34** |
+| Latch | 41 | 35 | 40 | 47 | **35** |
+| Knell | 39 | 36 | 47 | 53 | **36** |
+| Quorum | 41 | 35 | 41 | 48 | **35** |
+| Loom | 41 | 35 | 42 | 39 | **35** |
+
+The new eleven stop between 33 and 37, today's three between 34 and 36, so none of them is needed to go deeper. On a single stage some stand out: Suture on the third, Undertow and Knell on the fourth, and Loom is weakest on the fourth. If the stages change, measure again.
 
 **Every hero has a cost.** One hero leads one march. Taking Hark for speed means not taking Bastion for strength, and Keystone helps only while she leads nobody.
 

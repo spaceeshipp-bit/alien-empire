@@ -39,10 +39,23 @@ func _run() -> void:
 		await _until(func() -> bool: return current_scene != null and current_scene.name == "Battle")
 		await _wait(1.0)
 		await _shot("battle_" + leader)
+		await _use(leader)
 		EmpireRun.rift_run = {}
 		change_scene_to_file(EmpireRun.BASE_SCENE)
 		await _shell_of("Base")
 	_done()
+
+
+## Both go off at a tap: one holds every alien on the map, the other is a boost for the towers.
+func _use(leader: String) -> void:
+	var battle: Node = current_scene
+	battle._hud.start_pressed.emit()
+	_expect(await _until(func() -> bool: return battle._hud.ability.ready_now() and battle._battle.aliens.size() > 2, 60.0), "aliens are on the map")
+	battle._on_ability()
+	_expect(not battle._hud.ability.aiming, "%s's ability needs no aim" % leader)
+	_expect(await _until(func() -> bool: return battle._battle.ability_ready_tick > battle._battle.tick, 5.0), "and goes off")
+	await _wait(0.3)
+	await _shot("battle_%s_used" % leader)
 
 
 func _shell_of(scene: String) -> void:
