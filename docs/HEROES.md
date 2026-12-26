@@ -1,12 +1,11 @@
 # Heroes
 
-Status: 2026-12-26, for the owner to judge. The game calls them commanders. Bastion, Tempest and Harrier have rules today (D-054) but no faces; the other eleven are new. **No look is approved yet, and none of the pictures is in the game.** The owner turned down the first Harrier and asked for 14 heroes in all.
+**The owner approved all 14 looks on 2026-12-26** ("all champions you made look phemominal"), with Harrier as the alien, idea 3B ("I like the alien for the harrier"). Nothing about these looks changes without the owner's yes (D-124). The pictures may go into the game.
 
-- All fourteen on one numbered sheet: [heroes_14.jpg](art/concept/heroes/heroes_14.jpg)
-- Three new ideas for Harrier, 3A, 3B and 3C, to pick from: [harrier_options.jpg](art/concept/heroes/harrier_options.jpg)
-- The first sheet, with the Harrier that was turned down: [heroes.jpg](art/concept/heroes/heroes.jpg)
+The game's files call heroes commanders. Bastion, Tempest and Harrier have rules today (D-054); the other eleven are new and stay locked. How heroes are won and how they grow is still open: [HERO_ENHANCEMENT.md](HERO_ENHANCEMENT.md) is the proposal.
 
-How heroes grow and how new ones are won is a separate proposal that comes next (`docs/HERO_ENHANCEMENT.md`).
+- **The approved fourteen on one numbered sheet: [heroes_approved.jpg](art/concept/heroes/heroes_approved.jpg)**
+- What led there: [the first eight](art/concept/heroes/heroes.jpg), with the Harrier that was turned down, [fourteen with Harrier open](art/concept/heroes/heroes_14.jpg), and [three ideas for Harrier](art/concept/heroes/harrier_options.jpg)
 
 ## The fourteen
 
@@ -45,11 +44,8 @@ Bastion, Harrier and Tempest beat each other in a ring, as their troops do: Bulw
 **2. Tempest.** The colony's best pilot, grounded twice for flying into storms and promoted once for coming back out. He reads the wind before he reads a report.
 *Look:* a lean man of thirty-five with a dark beard and a charcoal turban, in a flight suit. A folded rig with two ring fans rises from his back; copper coils spark on one gauntlet. *Outline:* a wide V over a narrow body.
 
-**3. Harrier.** Runs in front of the line so that the Walkers behind know where to go. The look decides the rest of the story:
-- **3A, the machine.** A Walker that lost its squad, came back alone and built itself two shields from what was left of them. *Look:* a lean war machine whose forearms are two blade-shaped shields taller than its body; it holds them together like the bow of a ship. *Outline:* an arrowhead.
-- **3B, the alien.** It came out of the Rift running, saw which side was losing, and turned around. *Look:* dark creased hide, a harness from the colony, and a long scarred prow of black bone where a face would be, with two points of light under its rim. *Outline:* a low arrow with long arms.
-- **3C, the human.** The last soldier of the first line. The mask was welded shut on the day the line fell, and nobody has been asked to open it. *Look:* scorched black armor, a mantle cut from destroyed machines, a machine's leg as a hooked spear. *Outline:* a tall column under a hook.
-- *Turned down by the owner on 2026-12-26:* the runner with cornrows, steel legs and a red pennant. Her files are kept.
+**3. Harrier.** It runs in front of the line so that the Walkers behind know where to go. Every scar on the bone is from the front; it has never been hit from behind. Nobody gave it the order. It saw a line that was about to break, ran past it, and the line followed.
+*Look:* a lean alien with dark creased hide, in a harness from the colony, bent forward to run. A long scarred prow of black bone, cracked once and stapled, where a face would be, with two points of light under its rim. *Outline:* a low arrow with long arms.
 
 **4. Millstone.** A siege machine older than the colony. It was ordered to shut down when the last war ended, and answered that the wall was still standing.
 *Look:* a huge, hunched iron body on its knuckles, a tiny helmet of a head with one slit of light, a toothed steel wheel on its back. *Outline:* a boulder with a wheel.
@@ -86,16 +82,16 @@ Bastion, Harrier and Tempest beat each other in a ring, as their troops do: Bulw
 
 ## Reading them at a glance
 
-- **Next to the troops:** troops are bare gunmetal, cyan for evolutions 1 to 3 and purple for 4 to 6. Heroes keep only small cyan lights, never purple, and most have one material no troop has: skin, canvas, pale cloth, ceramic, a red pennant.
-- **Next to each other:** four people (two women, two men), one native being, two machines, one mind made of thousands of machines, five strange beings, and Harrier, open. All outlines were compared side by side, filled in black, with the three Harrier options among them: no two alike. The portraits were compared at 56 pixels.
+- **Next to the troops:** troops are bare gunmetal, cyan for evolutions 1 to 3 and purple for 4 to 6. Heroes keep only small cyan lights, never purple, and most have one material no troop has: skin, canvas, pale cloth, ceramic, bone.
+- **Next to each other:** four people (two women, two men), one native being, two machines, one mind made of thousands of machines, and six strange beings. All outlines were compared side by side, filled in black: no two alike. The portraits were compared at 56 pixels. Harrier and Knell are both dark beasts with a big shape on top, but one is a low wedge with two white lights and the other two upright prongs with a single cyan one.
 
 ## For the owner to know
 
 - **Hark's people are new to the story.** Nothing written so far says that anyone lived here before the Chorus.
-- **The five strangers** (Undertow, Cairn, Latch, Knell, Loom), and Harrier if it becomes 3B, came through the Rift. That is new to the story too, and it would explain why heroes can be called at the Rift Gate. It stays out of the game's text until the owner agrees.
+- **Did the strange ones come through the Rift?** That is an idea for Undertow, Cairn, Latch, Knell and Loom, and it would explain why heroes can be called at the Rift Gate. It is new to the story, so it stays out of the game's text until the owner answers, and Harrier's story above doesn't say where it comes from.
 - The names are ordinary words picked for this game. They were not searched for in other games or as trademarks.
-- Weak spots: Millstone's portrait is dark at the smallest size, because its head is small under the wheel. Suture's top arm holds an odd, crossed tool. Latch's gold eye is lost at the smallest size. Suture and Loom both have a pale, blank head with a cyan light, one of ceramic and one of stone. 3C carries a tall pole like Hark, and is nearer to a familiar reaper than the other two. Quorum's tail leaves the picture on the left.
+- Weak spots: Millstone's portrait is dark at the smallest size, because its head is small under the wheel. Suture's top arm holds an odd, crossed tool. Latch's gold eye is lost at the smallest size. Suture and Loom both have a pale, blank head with a cyan light, one of ceramic and one of stone. In Harrier's portrait the two lights are drawn a little larger than in the figure, or they would be lost at the smallest size. Quorum's tail leaves the picture on the left.
 
 ## The files
 
-`tools/art/source/heroes/` holds the full figures and the portraits made from them; `hark_not_chosen.webp` is a second idea for Hark's head, `harrier.webp` the Harrier that was turned down, and `harrier_3a.webp` to `harrier_3c.webp` the new ones, whose portraits wait until one is chosen. `tools/art/heroes.py` puts the sheets together. The jobs are in [ASSET_LOG.md](ASSET_LOG.md).
+`tools/art/source/heroes/` holds the full figures and the portraits made from them; `hark_not_chosen.webp` is a second idea for Hark's head, Harrier is `harrier_3b.webp` with `harrier_3b_bust.webp`; `harrier.webp` with its portrait is the one that was turned down, `harrier_3a.webp` and `harrier_3c.webp` are the ideas not chosen. They are kept. `tools/art/heroes.py` puts the sheets together. The jobs are in [ASSET_LOG.md](ASSET_LOG.md).

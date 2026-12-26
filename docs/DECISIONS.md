@@ -932,6 +932,14 @@ The owner wanted more kinds of buildings and loved the plan for sixteen. (D-070 
 - **Turned down:** Troopers, Ghosts, and the Walker as a soldier with arms, rifle and shield (S1 to S6).
 - **Evolutions:** the looks are A1 to A6 (walker_v3), K1 to K6 (bulwark_v3), H1 to H6 (hornet_v3) and B1 to B6 (breacher_v2) in `docs/art/concept/evolutions/`. After the first round the owner found A2 and A3, K3 and K4, H2 and H3 too alike; one picture of each pair (A3, K4, H3) was redrawn. **The owner confirmed all 24 looks on 2026-12-26.** What brings an evolution, and what it adds, is not decided. The game still shows the first pictures.
 
+## D-124: Fourteen heroes, looks approved
+
+Date: 2026-12-26 · Status: looks decided by the owner; how heroes are won and grow is open
+
+- **The owner approved the looks of all 14 heroes** ("all champions you made look phemominal"): Bastion, Tempest, Harrier, Millstone, Hark, Tally, Keystone, Suture, Undertow, Cairn, Latch, Knell, Quorum, Loom. They are on `docs/art/concept/heroes/heroes_approved.jpg`; who they are and what they do is in [HEROES.md](HEROES.md). Nothing about these looks changes without the owner's yes. The pictures may go into the game.
+- **Harrier is the alien, 3B** ("I like the alien for the harrier"). Turned down: the first Harrier, a runner with steel legs. Not chosen: the machine 3A and the human 3C. All files are kept.
+- **Still open:** how heroes are won and grow ([HERO_ENHANCEMENT.md](HERO_ENHANCEMENT.md), a proposal). Until the owner decides, the eleven new ones stay locked in every colony, and Bastion, Tempest and Harrier stay as they are. Their skills' numbers are first guesses. Whether some of them came through the Rift, and whether Hark's people lived here first, is for the owner to say; the game's texts leave it out.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |
