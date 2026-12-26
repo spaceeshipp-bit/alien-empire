@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Puts the painted heroes together for the owner, on numbered sheets in docs/art/concept/heroes/:
-heroes.jpg (the first eight, with the Harrier the owner turned down), heroes_14.jpg (all fourteen) and
-harrier_options.jpg (three new ideas for Harrier).
+heroes_approved.jpg (all fourteen, as the owner approved them), and what led there: heroes.jpg (the first eight, with
+the Harrier the owner turned down), heroes_14.jpg (fourteen, Harrier open) and harrier_options.jpg (three ideas for it).
 
 The pictures are in tools/art/source/heroes/: <id>.webp is the whole figure, <id>_bust.webp the portrait made from it
 (docs/HEROES.md, docs/ASSET_LOG.md). Run: python3 tools/art/heroes.py
@@ -94,6 +94,8 @@ def sheet(name: str, title: str, cells: list, columns: int) -> None:
 
 def main() -> None:
     now = [("", *hero[1:]) if hero[0] == "harrier" else hero for hero in FIRST] + NEW
+    done = [("harrier_3b", *hero[1:]) if hero[0] == "harrier" else hero for hero in FIRST] + NEW
+    sheet("heroes_approved.jpg", "The 14 heroes, looks approved on 2026-12-26", [cell(str(i + 1), hero) for i, hero in enumerate(done)], 5)
     sheet("heroes.jpg", "Heroes: ideas, not in the game yet", [cell(str(i + 1), hero) for i, hero in enumerate(FIRST)], 4)
     sheet("heroes_14.jpg", "All 14 heroes: ideas, not in the game yet", [cell(str(i + 1), hero) for i, hero in enumerate(now)], 5)
     sheet("harrier_options.jpg", "Harrier, front line: three new ideas", [cell(option[1], (option[0], option[2], "Harrier leads Aegis Walkers", option[3]), False) for option in OPTIONS], 3)
