@@ -1,5 +1,5 @@
 {
- "config_hash": "fb63a227a2be646f2e15fb1c547e57cfcc537eb6769dee32f5a5bd6067efb19c",
+ "config_hash": "7f0d065ad0ad7bceed94eeeafc991d4c10082e4b291282909052df98e71634fd",
  "data": {
   "counters": {
    "counters": {
@@ -913,7 +913,7 @@
     "scout_energy": 15,
     "scout_sight_tiles": 25,
     "scout_slots": 1,
-    "scout_speed_bp": 20000,
+    "scout_speed_bp": 25000,
     "slots": 2,
     "watchtower_levels_per_scout": 4
    },

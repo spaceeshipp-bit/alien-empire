@@ -340,6 +340,8 @@ static func _scouting(expect: Callable) -> void:
 	expect.call(e.send("scout", rival, {}), "", "a scout")
 	expect.call(int(e.resources()["energy"]["amount"]) < energy, true, "costs energy")
 	expect.call([e.send("scout", rival, {}), e.march_slots()["used"]], ["no_scouts", 0], "one scout, and no army's slot")
+	var fastest: int = e._units.values().map(func(unit: Dictionary) -> int: return int(unit["speed_bp"])).max()
+	expect.call(int(e._c["march"]["scout_speed_bp"]) > fastest, true, "a scout outruns every troop")
 	expect.call(_kinds(e.advance(int(e.marches()[0]["arrives"]))), ["march_arrived", "scouted"], "seen")
 	var known: Dictionary = _site(e, "rival")["known"]
 	expect.call([known["army"], known["towers"].is_empty(), known["at"]], [e._clean(e._site(rival)["units"]), false, e.clock()], "troops, towers and when")

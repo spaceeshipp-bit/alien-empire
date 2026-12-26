@@ -1,4 +1,6 @@
-"""Renders the two scout ideas for the map: python scouts.py <drone|runner> <model.glb> <folder for the cells> <turns, as 0,1,15> [first frame] [every nth frame]
+"""Renders the scout for the map, and the drone that was the other idea: python scout.py <drone|runner> <model.glb> <folder for the cells> <turns, as 0,1,15> [first frame] [every nth frame]
+
+Then: python scout.py sheet <folder with the runner's cells>, which puts them into the game.
 
 Same eye, sun, dust and size as walker.py. The models are Hyper3D's, front +Z in the file. The runner's joints were
 measured on the model; each point follows one of them, so its metal stays stiff.
@@ -11,7 +13,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from studio import eye, light, node, picture
 from vehicles import CELL, SPAN, TURNS
 from walker import FILE, about, dress, phi, smooth, turn_x
@@ -209,5 +211,32 @@ def main(kind, model, cells, turns, first=0, nth=1):
     print("STEP", round(2 * REACH / PLANTED * z / SPAN * 67.0, 2))
 
 
+def sheet(cells: str) -> None:
+    """Lays the runner's cells into the right half of the game's picture. Run it again after walker.py, which makes the left half."""
+    import numpy as np
+    from PIL import Image
+
+    from finish import shine
+
+    game = Path(__file__).resolve().parents[3] / "client/art/region/vehicles_walk.webp"
+    left = Image.open(game).convert("RGBA").crop((0, 0, 96 * TURNS, 96 * (8 + FRAMES)))
+    y, x = np.mgrid[0:96, 0:96]
+    edge = np.clip(np.minimum.reduce([x, y, 95 - x, 95 - y]) / 14, 0, 1)[..., None]
+    right = Image.new("RGBA", (96 * TURNS, 96 * FRAMES))
+    for frame in range(FRAMES):
+        for turn in range(TURNS):
+            cell = np.asarray(Image.open(Path(cells) / f"{frame}_{turn:02d}.png").convert("RGBA").resize((96, 96), Image.LANCZOS), float).copy()
+            shade = cell[..., :3].max(-1, keepdims=True) < 40  # its shadow fades out where the cell ends
+            cell[..., 3:] *= np.where(shade, edge, 1)
+            right.paste(Image.fromarray(cell.astype(np.uint8)), (turn * 96, frame * 96))
+    both = Image.new("RGBA", (left.width * 2, left.height))
+    both.paste(left, (0, 0))
+    both.paste(Image.fromarray(shine(np.asarray(right, float)).astype(np.uint8)), (left.width, 96 * 8))
+    both.save(game, quality=95, method=6)
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "sheet":
+        sheet(sys.argv[2])
+        sys.exit()
     main(sys.argv[1], sys.argv[2], sys.argv[3], [int(x) for x in sys.argv[4].split(",")], *(int(x) for x in sys.argv[5:7]))

@@ -906,6 +906,12 @@ The owner wanted more kinds of buildings and loved the plan for sixteen. (D-070 
 - **Decision (2026-12-25):** the owner chose the heavier warship as the Fallen Ship on the map, and the new walking Aegis Walker in place of today's there. This changes what D-110 says about the first ship. Both were compared side by side: [ships](handoff/ships_side_by_side.png), [walkers](handoff/walker_side_by_side.png).
 - **Both are live.** The heaviest view with three ships has 112,424 triangles (limit 115,000), after ships change to simpler models as far off as craters do. The walk has 32 pictures a step, because 8 looked jerky to the owner; the map's sheet grew from 1.5 to 7.5 MB of video memory. The first ship and the still walker keep their files; `walks` in `columns.gd` shows the still one.
 
+## D-122: The scout is a four-legged runner
+
+- **Decision (2026-12-26):** the owner saw S2 (drone) and S3 (runner) moving on the map and chose S3, "maybe increase his speed a little bit".
+- **Look:** a scout on the map is the runner, at the size the owner saw, in 32 frames a stride from 16 sides. It stands in the right half of `vehicles_walk.webp`, so all armies stay one picture and one draw; that picture's video memory doubles, from 7.5 to 15 MB. It replaces the Hornet's picture for scouts only. The drone's files are kept.
+- **Speed:** `march.scout_speed_bp` goes from 20000 to 25000: 2.5 times an army's basic speed instead of twice. It holds for rivals' scouts too. The film also showed three times today's speed; that is not what was built.
+
 ## Open questions for the owner
 
 | # | Question | Current default | Needed by |

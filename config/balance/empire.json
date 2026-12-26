@@ -295,7 +295,7 @@
     "max_s": 7200,
     "slots": 2,
     "extra_slot_nexus": 15,
-    "scout_speed_bp": 20000,
+    "scout_speed_bp": 25000,
     "scout_slots": 1,
     "watchtower_levels_per_scout": 4,
     "scout_energy": 15,

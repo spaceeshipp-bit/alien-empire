@@ -1099,6 +1099,9 @@ static func _a_fight_replayed(host: Node, expect: Callable) -> void:
 	expect.call(Columns.machines({"trooper_squad": 16, "breacher_titan": 15}, 5, false, {"trooper_squad": 8, "breacher_titan": 1}), [2, 0, 0, 0, 0], "never more of a kind than there are")
 	var walker: int = Columns.ROWS["aegis_walker"]
 	expect.call([Columns.frame_of(walker, 0.0), Columns.frame_of(walker, Columns.STEP * Columns.SIZES[walker] * 1.51), Columns.walks], [0, Columns.FRAMES / 2, true], "the walker takes steps, and they follow the ground")
+	var scout: int = Columns.ROWS["scout"]
+	expect.call([Columns.frame_of(scout, 0.0), Columns.frame_of(scout, Columns.LEAP * Columns.SIZES[scout] * 1.51)], [0, Columns.FRAMES / 2], "so does the scout as it runs")
+	expect.call(Columns.sheet().get_size(), Vector2(Columns.CELL * Columns.TURNS * 2, Columns.CELL * (Columns.WALK_ROW + Columns.FRAMES)), "the picture has the walker's steps and the scout's beside them")
 	expect.call([Columns.machines({}, 4, false), Columns.machines({"trooper_squad": 9}, 4, true)], [[0], [0, 6, 0, 6]], "carriers for an army nobody has seen, and haulers with whoever gathers")
 	expect.call(BattleShow.pictures_of(sides["you"]), {"trooper_squad": 6, "bulwark_mech": 1}, "pictures by numbers, one at least")
 	var show := BattleShow.new()

@@ -13,7 +13,7 @@ const CELL := 96.0
 const TURNS := 16
 const LONG := 67.0  # land units a cell shows
 ## The rows of the picture. Infiltrators ride as the troopers do; a turret stands for any gun in a battle.
-const ROWS := {"trooper_squad": 0, "ghost_infiltrator": 0, "bulwark_mech": 1, "breacher_titan": 2, "aegis_walker": 3, "hornet_gunship": 4, "turret": 5, "hauler": 6}
+const ROWS := {"trooper_squad": 0, "ghost_infiltrator": 0, "bulwark_mech": 1, "breacher_titan": 2, "aegis_walker": 3, "hornet_gunship": 4, "turret": 5, "hauler": 6, "scout": 7}
 const EXTRAS := 7  # the row of the dust and the beast
 ## The walker that takes steps (tools/art/region/walker.py): its picture has all of the above, and under it a row for each
 ## frame of a step. The owner chose it over the still one (D-121); off shows that one.
@@ -21,8 +21,10 @@ static var walks: bool = true
 const WALK_ROW := 8
 const FRAMES := 32
 const STEP := 14.4  # land units one step covers, for a machine of size 1
+## The scout, a four-legged runner (tools/art/region/scout.py), has the same frames in the right half of that picture (D-122).
+const LEAP := 25.2  # land units one bound of it covers
 ## How large each of them is drawn. None is more than a fifth of a base across: the sign beside a column says what the machines are too small to.
-const SIZES := [1.0, 1.1, 1.35, 1.05, 1.15, 1.0, 1.0]
+const SIZES := [1.0, 1.1, 1.35, 1.05, 1.15, 1.0, 1.0, 1.05]
 ## The machines' tint is their owner's lights, its alpha how near they are; dust and beasts are drawn as they come.
 ## Light is added to what it falls on: its tint has LIGHT added, to tell it from dust.
 const LIGHT := 4.0
@@ -86,7 +88,7 @@ static func sheet() -> Texture2D:
 
 ## Which frame of its step a machine is in after some way over the land, so that its feet stay where they're put.
 static func frame_of(kind: int, gone: float) -> int:
-	return posmod(floori(gone / (STEP * SIZES[kind]) * FRAMES), FRAMES)
+	return posmod(floori(gone / ((LEAP if kind == ROWS["scout"] else STEP) * SIZES[kind]) * FRAMES), FRAMES)
 
 
 ## The machines of a column, the heaviest first: as many of each kind as its share of the army, one at least.
@@ -145,7 +147,9 @@ static func draw_glow(on: CanvasItem, sheet: Texture2D, at: Vector2, size: float
 
 static func draw_machine(on: CanvasItem, sheet: Texture2D, at: Vector2, size: float, kind: int, turn: int, lights: Color, fade: float, frame: int = 0) -> void:
 	size *= SIZES[kind]
-	var row: int = WALK_ROW + frame if walks and kind == ROWS["aegis_walker"] else kind
+	var runs: bool = kind == ROWS["scout"]
+	var row: int = WALK_ROW + frame if walks and (runs or kind == ROWS["aegis_walker"]) else ROWS["hornet_gunship"] if runs else kind
+	turn += TURNS if walks and runs else 0
 	on.draw_texture_rect_region(sheet, Rect2(at - Vector2.ONE * size / 2.0, Vector2.ONE * size), Rect2(turn * CELL, row * CELL, CELL, CELL), Color(lights, 0.35 + 0.65 * fade))
 
 
