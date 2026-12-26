@@ -22,7 +22,7 @@ Then read, in this order: this section, [GAME_DIRECTION.md](GAME_DIRECTION.md) (
 2. Which looks change? Suggested: T1 and T2 are too alike, and so are A2 and A3; A5 and A6 grew arms and should have only guns; H5 has two rotors after H4 has four.
 3. The Trooper on the map is a small six-wheeled carrier today. Suggested: soldiers on foot, drawn larger than life.
 
-4. What does the scout look like? It must be fast. Ideas [S1 to S4](art/concept/scouts/scouts.jpg), not approved; suggested: S4, the one-wheeled racer. S1 looks too much like a famous film's bike as drawn. Today a scout on the map is the Hornet's picture. It moves at twice an army's basic speed.
+4. What does the scout look like? It must be fast. Ideas [S1 to S4](art/concept/scouts/scouts.jpg), not approved. The owner asked to see S2 (drone) and S3 (runner) moving on the map and was shown a film on 2026-12-26, at today's speed and three times faster. Models are in `tools/art/source/scouts/`; the movement, the sheets for turns 0, 1, 2 and 15 only, and the film scene are in `tools/art/region/scouts_wip/`. Nothing of it is in the game: a scout there is still the Hornet's picture, at twice an army's basic speed.
 
 **The plan once they have answered**
 
