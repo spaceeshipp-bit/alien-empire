@@ -1,0 +1,2 @@
+S=/tmp/claude-0/s/892799492259/scratchpad; cd $S/r20/cu; export PATH=$S/env/godot-4.7.2-stable/bin:$PATH
+XDG_DATA_HOME=$(mktemp -d -p $S) timeout 3000 xvfb-run -a -s "-screen 0 1100x1400x24" godot --path $S/r20/w3d/proj --rendering-driver opengl3 --resolution 1080x1350 -s $S/r20/cu/army.gd -- $S/r20/cu/f $1 $2 2>&1 | grep -A3 "SCRIPT\|rror" | grep -v -i "alsa\|status <\|init_output"; ls f_*.jpg | wc -l

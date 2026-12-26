@@ -1,0 +1,7 @@
+cd /tmp/claude-0/s/892799492259/scratchpad/r20/st; T=", large flat matte black stealth armor plates with subtle worn dark steel edges, thin panel lines"
+gen(){ n=$1; p=$2; shift 2; a=(); for i in "$@"; do a+=(--image $i.png); done; [ -s ../m/$n.gen ] || hyper3d generate --prompt "$p$T" "${a[@]}" --tier Gen-2.5-High --mesh-mode Quad --quality 18000 --format glb > ../m/$n.gen 2>&1; id=$(grep -o 'ID: [0-9a-f-]*' ../m/$n.gen | head -1 | cut -d' ' -f2); echo "$n $id"; [ -n "$id" ] && bash ../flow.sh $n $id; }
+gen sw "two-legged stealth war walker, closed faceted shell with one thin glowing cyan line across the front, a closed faceted pod on each side, long slim reverse-jointed mechanical legs with round joints and small clawed feet" wq wf ws &
+gen sk "heavy broad stealth war mech, faceted shell torso with a low domed head and one thin glowing cyan slit, two tall shield plates closed in front of the torso like folded wings, thick legs with round joints and clawed feet" kq kf kb &
+gen sb "stealth siege vehicle, long closed faceted shell with a blunt faceted cone in front and a thin glowing cyan ring around it, on four big ribbed wheels standing clear of the body" bq bf bs &
+gen sh "small stealth gunship, slim faceted closed body with a sharp nose and thin glowing cyan edge lines, slim tail with two fins, two big twelve-sided ring rotors left and right lying flat, each with five blades and open air between them" hq ht hs &
+wait; ls -la ../m/s[wkbh].glb ../m/s[wk]_rig.glb

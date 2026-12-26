@@ -1,0 +1,81 @@
+diff --git a/client/game/region/columns.gd b/client/game/region/columns.gd
+index 0aaed22..89ed36a 100644
+--- a/client/game/region/columns.gd
++++ b/client/game/region/columns.gd
+@@ -20,7 +20,7 @@ const EXTRAS := 7  # the row of the dust and the beast
+ static var walks: bool = true
+ const WALK_ROW := 8
+ const FRAMES := 32
+-const STEP := 14.4  # land units one step covers, for a machine of size 1
++static var STEP := 20.61  # land units one step covers, for a machine of size 1
+ ## The scout, a four-legged runner (tools/art/region/scout.py), has the same frames in the right half of that picture (D-122).
+ const LEAP := 25.2  # land units one bound of it covers
+ ## How large each of them is drawn. None is more than a fifth of a base across: the sign beside a column says what the machines are too small to.
+@@ -48,10 +48,10 @@ void fragment() {
+ 		COLOR = vec4((steel + tint.rgb * lamp + 0.12 * smoothstep(0.75, 0.95, lamp)) * c.a * tint.a, c.a * tint.a);
+ 	}
+ }"
+-const GAP := 52.0  # from one vehicle to the next, for those of size 1
++const GAP := 58.0  # from one vehicle to the next, for those of size 1
+ const MOST := 9
+ const WITHIN := 0.56  # of a base's width: closer to its middle, its rock hides what drives
+-const PUFFS := 3  # behind each vehicle
++static var PUFFS := 3  # behind each vehicle
+ const DUST := Color(0.62, 0.51, 0.41)
+ const HAZE := Land.HAZE
+ 
+@@ -78,7 +78,7 @@ static func lamps() -> ShaderMaterial:
+ 		_material.shader = Shader.new()
+ 		_material.shader.code = SHADER
+ 		_material.set_shader_parameter("haze", Vector3(HAZE.r, HAZE.g, HAZE.b) * 1.6)
+-	_material.set_shader_parameter("rows", float(WALK_ROW + FRAMES) if walks else 8.0)
++	_material.set_shader_parameter("rows", 8.0 if plain else 104.0)
+ 	return _material
+ 
+ 
+@@ -87,7 +87,12 @@ static func sheet() -> Texture2D:
+ 
+ 
+ ## Which frame of its step a machine is in after some way over the land, so that its feet stay where they're put.
++static var clock_now := 0.0
++static var wave := false
++static var plain := false
+ static func frame_of(kind: int, gone: float) -> int:
++	if kind == 4: return posmod(floori(clock_now * 26.0 + float(kind)), FRAMES)
++	if kind == 1 or kind == 2: return posmod(floori(gone / ({1: 14.43, 2: 8.40}[kind] * SIZES[kind]) * FRAMES), FRAMES)
+ 	return posmod(floori(gone / ((LEAP if kind == ROWS["scout"] else STEP) * SIZES[kind]) * FRAMES), FRAMES)
+ 
+ 
+@@ -150,6 +155,14 @@ static func draw_machine(on: CanvasItem, sheet: Texture2D, at: Vector2, size: fl
+ 	var runs: bool = kind == ROWS["scout"]
+ 	var row: int = WALK_ROW + frame if walks and (runs or kind == ROWS["aegis_walker"]) else ROWS["hornet_gunship"] if runs else kind
+ 	turn += TURNS if walks and runs else 0
++	if plain:
++		row = kind
++		turn = turn % TURNS
++		on.draw_texture_rect_region(sheet, Rect2(at - Vector2.ONE * size / 2.0, Vector2.ONE * size), Rect2(turn * CELL, row * CELL, CELL, CELL), Color(lights, 0.35 + 0.65 * fade))
++		return
++	if kind == 1: row = 40 + frame
++	if kind == 2: row = 40 + frame; turn += TURNS
++	if kind == 4: row = 72 + frame
+ 	on.draw_texture_rect_region(sheet, Rect2(at - Vector2.ONE * size / 2.0, Vector2.ONE * size), Rect2(turn * CELL, row * CELL, CELL, CELL), Color(lights, 0.35 + 0.65 * fade))
+ 
+ 
+@@ -176,7 +189,7 @@ static func along(path: PackedVector2Array, far: PackedFloat32Array, gone: float
+ 
+ 
+ func _draw() -> void:
+-	var clock: float = Time.get_ticks_msec() / 1000.0
++	var clock: float = clock_now
+ 	var window: Rect2 = get_viewport_rect().grow(60.0)
+ 	var seen: Array = []  # [spot on screen, size, direction, kind, seed, nearness, lights, frame of its step]
+ 	var beasts: Array = []  # [spot on screen, size, whether it goes right, nearness]
+@@ -202,7 +215,7 @@ func _draw() -> void:
+ 			var near: float = lens.nearness(here[0])
+ 			if near < 0.24 or not window.has_point(at):
+ 				continue
+-			seen.append([at, scale_at(lens, here[0]), here[1], army["mix"][i % army["mix"].size()], i * 1.7, near, WorldArt.LIGHTS[army["side"]], frame_of(army["mix"][i % army["mix"].size()], gone + i * STEP * 0.37)])
++			seen.append([at, scale_at(lens, here[0]), here[1], army["mix"][i % army["mix"].size()], i * 1.7, near, WorldArt.LIGHTS[army["side"]], frame_of(army["mix"][i % army["mix"].size()], gone + i * STEP * 0.37 * (0.0 if army["mix"][i % army["mix"].size()] == 2 else 1.0))])
+ 	seen.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)
+ 	for one: Array in shine:
+ 		draw_texture_rect_region(_sheet, one[0], Rect2(0, CELL * EXTRAS, CELL, CELL), Color(one[1].r + LIGHT, one[1].g + LIGHT, one[1].b + LIGHT, one[1].a))

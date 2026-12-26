@@ -8,26 +8,38 @@ Say: "Continue Alien Empire on branch `ccr-edeea856-qdqkn8`. Read `docs/HANDOFF.
 
 Then read, in this order: this section, [GAME_DIRECTION.md](GAME_DIRECTION.md) (what the owner wants), [the approved look](art/approved/README.md), [milestones/EMPIRE.md](milestones/EMPIRE.md) (the rules' contract), `docs/BUILDINGS.md` (only on `wt-rules` until it is merged; see "What is not merged yet"), and [DECISIONS.md](DECISIONS.md) from D-060 on.
 
-### Where it stopped (2026-12-26)
+### Where it stopped (2026-12-26, evening)
 
-**The army is settled: Aegis Walker, Bulwark, Hornet, Breacher (D-123), and the scout is the runner (D-122).** Both are in the game: the new strengths, the Walker as the first troop from the Barracks, Troopers and Ghosts retired with all files kept.
+**Paused by the owner, who will answer about the stealth troops when they are back.** Ask nothing new before that answer; start with "The next step" below.
 
-- Evolution looks, **all 24 confirmed by the owner on 2026-12-26**: [Walker A1 to A6](art/concept/evolutions/walker_v3.jpg), [Bulwark K1 to K6](art/concept/evolutions/bulwark_v3.jpg), [Hornet H1 to H6](art/concept/evolutions/hornet_v3.jpg), [Breacher B1 to B6](art/concept/evolutions/breacher_v2.jpg). None is in the game yet: it still shows the first Walker.
+**The army:** Aegis Walker, Bulwark, Hornet, Breacher (D-123); the scout is the runner (D-122). All 24 evolution looks are confirmed: [Walker](art/concept/evolutions/walker_v3.jpg), [Bulwark](art/concept/evolutions/bulwark_v3.jpg), [Hornet](art/concept/evolutions/hornet_v3.jpg), [Breacher](art/concept/evolutions/breacher_v2.jpg). All six Walkers and the first Bulwark, Hornet and Breacher are moving models in `tools/art/source/`. **The game still shows the old pictures.**
+
+**Generic troops.** The owner sees a benefit in marches that hide a troop's level, disliked the old generic vehicles, and asked for a better set. Three styles were drawn ([shrouded](art/concept/generics/shrouded.jpg), [stealth](art/concept/generics/stealth.jpg), [shadow](art/concept/generics/shadow.jpg)). The owner then asked to see stealth in motion, and after that for **two stealth sets**:
+
+- **Set 1, cyan, for evolutions 1 to 3:** the stealth shell set. Its four moving models are in `tools/art/source/stealth_*`; the clips are in [handoff/film](handoff/film/README.md).
+- **Set 2, purple, for evolutions 4 to 6, "more badass":** mockups only, in three directions: [1 Blade](art/concept/generics/set2_blade.jpg), [2 Cracked](art/concept/generics/set2_cracked.jpg), [3 Crowned](art/concept/generics/set2_crowned.jpg). Suggested to the owner: a mix, Blade's shapes with Cracked's glow.
+
+**Heroes.** All 14 champions are in the game's screens with approved looks (D-124); 11 are locked. Specialties and gear in place of stars are a proposal only: [HERO_ENHANCEMENT.md](HERO_ENHANCEMENT.md).
+
+**The next step: the owner's answer on set 2**
+
+1. If it is the mix, draw it for all four troops first and get a yes; there is no picture of it yet. If it is 1, 2 or 3, use the mockups in `tools/art/source/generics/set2_*`.
+2. Draw the two other views of each troop, make the models and skeletons by [tools/art/hyper3d](../tools/art/hyper3d/README.md), and film set 2 beside set 1, close up and on the map, with the kit in [handoff/film](handoff/film/README.md).
+3. After a yes to both sets, and to the second question below: render every direction and put the troops in the game. Set 1 has only directions 8 to 11 so far. A sheet may not pass 4096 pixels a side on phones, so this needs a second texture, or loading by evolution.
+4. Send a new phone build, then make the 15 evolution models still missing: K2 to K6, H2 to H6, B2 to B6, each shown first.
 
 **What the owner has to answer**
 
-1. What brings an evolution? Suggested: the level of the building that trains the troop, one evolution every few levels, purple as the sign of the late game.
-2. Purple is also the Chorus's color. On the map the lamps show whose an army is, so there the owner's color would stay and purple only show in portraits and in the base. Is that fine?
+1. Set 2: the mix, or 1, 2 or 3 as shown.
+2. May the new moving troops go into the game? Suggested: real looks for your own, your guild's and scouted armies; stealth for enemies the Watchtower spots; plain carriers for unknown ones. The carrier, turret and hauler still need new looks.
+3. Heroes: should Bastion be drawn with all four pieces of gear at each of four stages, before any of it is built?
+4. Heroes: calling champions. Suggested: the player picks whom to call, the first in week one, all 14 in about three months, and one of Keystone and Loom stays at home.
+5. What brings an evolution? Suggested: the level of the building that trains the troop, purple as the sign of the late game.
+6. Purple is also the Chorus's color. On the map the lamps show whose an army is. The purple set makes this more pressing: suggested is purple plates and cracks, with the ring on top in the owner's color.
 
-**The plan after that**
+**Also open:** hero bonuses keep 16% for speed, gathering and loot, while attack and defense stop at 14%; and fewer fights were lost with the new lineup (22 against 49), which needs a look when the balance is measured.
 
-1. Write the evolutions' rules: what each costs and adds, next to weapons research and veteran ranks. Measure the balance again.
-2. **Started 2026-12-26:** A1 is a moving model (`tools/art/source/walker_a1/`, numbers in `tools/art/hyper3d/walker_a1.json`); its map pictures come from `walker.py <glb> <out> 0 <that json>`. Not in the game yet. Heroes are being designed at the same time, in a branch of their own.
-   Make the Walker first, all six looks, by the recipe in [tools/art/hyper3d](../tools/art/hyper3d/README.md) with 32 frames a step. Show it walking beside today's, and replace nothing before a yes. Check the memory on phones: six looks at the Walker's size don't fit in one sheet.
-3. Then the Bulwark, the Hornet and the Breacher, one at a time, each shown first.
-4. The unmerged branches below change the same rules; merge them with the balance work, so it is measured once.
-
-`handoff/film/` has the scene and script that filmed the walk in the game at 60 frames a second; its paths are those of the old machine.
+**After that:** write the evolutions' rules (what each costs and adds, next to weapons research and veteran ranks), and merge the branches below with the balance work, so it is measured once.
 
 ### What the owner has settled
 
@@ -44,7 +56,8 @@ Then read, in this order: this section, [GAME_DIRECTION.md](GAME_DIRECTION.md) (
 - Panels for the Deep Shelter, the Salvage Yard and the Veil Spire, which can't open before the rules below are merged.
 - The heavier Fallen Ship and the walking Aegis Walker on the map (D-121). The owner saw the walk and likes it.
 - Three touch checks that failed now and then are fixed; the faults were in the checks. "12 hours catch up quickly" fails only on an overloaded machine: 365 ms on a calm one, limit 3,000.
-- The phone file is `aetd-m0-debug.apk`, from the newest green CI run of this branch.
+- The hero screens with 14 champions, and the hero skills in the Rift.
+- The phone file is `aetd-m0-debug.apk`, from the newest green CI run of this branch. The last one sent to the owner is from commit 2fc0ddb; only pictures and notes have changed since.
 
 ### What is not merged yet
 
@@ -68,14 +81,14 @@ git fetch docs/handoff/branches.bundle 'refs/heads/*:refs/heads/*'
 
 1. **Merge the rules.** Settle D-106, then merge `wt-rules`, then `wt-sim`. `building_panel.gd` needs one `WINGS` list of all six panels. Keep both sides in `DECISIONS.md`. Never merge the config bundle by hand: run `python3 tools/gen_battles.py`. Then the full checks. `handoff/empire_only.gd` runs only the rule checks: `godot --headless --path client --script <its full path>`.
 2. **Measure.** Losses for good and the ship: 4 worlds each at 1, 4 and 12 hours a day; the commands are at the end of EMPIRE.md on `wt-sim`. The first try let slightly too many raids break in (27% against a limit of 26%, and 30% against 25%). If they still miss, lower `graves.per_level_bp` first. Then 60 days with all buildings open.
-3. **The troops.** On hold for the owner's answer; the plan is under "Where it stopped". The Walker's own rows take 1536x3072 of the map's sheet, and phones are safe only up to 4096 a side, so the next unit needs its own sheet or smaller cells.
+3. **The troops.** The plan is under "Where it stopped", and comes first. The Walker's own rows take 1536x3072 of the map's sheet, and phones are safe only up to 4096 a side, so the next unit needs its own sheet or smaller cells.
 4. **Screens still missing:** panels for the Listening Post, Defense Grid, Glassworks and the last seven; earning the Fallen Ship; the warning before troops are lost for good; the research times; sending a march for debris.
 5. **Open the buildings**, one or two at a time, each only with its rules, panel, picture and texts.
 6. **Going online:** [milestones/ONLINE.md](milestones/ONLINE.md).
 
 ### Waiting on the owner
 
-- Which troops stay and how their evolutions look ("Where it stopped", above).
+- The questions under "Where it stopped", above.
 - Which phone they use, and whether the base and the map feel smooth on it.
 - The M0 phone check ("Owner actions outstanding", below).
 - Before release: Higgsfield's and Hyper3D's commercial-use terms.
