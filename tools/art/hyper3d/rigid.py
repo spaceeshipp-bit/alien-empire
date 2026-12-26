@@ -28,6 +28,7 @@ if __name__=='__main__':
     for c in f[1:]: parent[find(c)]=a
   comp=np.array([find(x) for x in range(len(parent))]); print('loose pieces',len(set(comp)))
   d=V.argmax(1)[w]; print({n:int((d==i).sum()) for i,n in enumerate(names)})
-  pel,bod=names.index('pelvis'),names.index('body'); d[(d==pel)&(P[:,1]>-0.10)]=bod; d[(d==bod)&(P[:,1]<-0.12)]=pel
+  cut=float(sys.argv[3]) if len(sys.argv)>3 else -0.11  # the height that parts hips from body: look at each new unit
+  pel,bod=names.index('pelvis'),names.index('body'); d[(d==pel)&(P[:,1]>cut+0.01)]=bod; d[(d==bod)&(P[:,1]<cut-0.01)]=pel
   J[:]=0; W[:]=0; J[:,0]=d; W[:,0]=np.array(1 if W.dtype.kind=='f' else 255,W.dtype)
   open(sys.argv[2],'wb').write(b)

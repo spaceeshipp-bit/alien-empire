@@ -22,7 +22,8 @@ Then read, in this order: this section, [GAME_DIRECTION.md](GAME_DIRECTION.md) (
 **The plan after that**
 
 1. Write the evolutions' rules: what each costs and adds, next to weapons research and veteran ranks. Measure the balance again.
-2. Make the Walker first, all six looks, by the recipe in [tools/art/hyper3d](../tools/art/hyper3d/README.md) with 32 frames a step. Show it walking beside today's, and replace nothing before a yes. Check the memory on phones: six looks at the Walker's size don't fit in one sheet.
+2. **Started 2026-12-26:** A1 is a moving model (`tools/art/source/walker_a1/`, numbers in `tools/art/hyper3d/walker_a1.json`); its map pictures come from `walker.py <glb> <out> 0 <that json>`. Not in the game yet. Heroes are being designed at the same time, in a branch of their own.
+   Make the Walker first, all six looks, by the recipe in [tools/art/hyper3d](../tools/art/hyper3d/README.md) with 32 frames a step. Show it walking beside today's, and replace nothing before a yes. Check the memory on phones: six looks at the Walker's size don't fit in one sheet.
 3. Then the Bulwark, the Hornet and the Breacher, one at a time, each shown first.
 4. The unmerged branches below change the same rules; merge them with the balance work, so it is measured once.
 

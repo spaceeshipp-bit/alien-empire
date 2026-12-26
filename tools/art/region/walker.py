@@ -1,4 +1,4 @@
-"""Renders a walking unit from 16 sides: python tools/art/region/walker.py <unit.glb> <out.webp> [frame to start with]
+"""Renders a walking unit from 16 sides: python tools/art/region/walker.py <unit.glb> <out.webp> [frame to start with] [its file in tools/art/hyper3d]
 
 The model is one that Hyper3D made and rigid.py bound (tools/art/hyper3d): stiff metal, each point on one bone, front +Z
 in the file. The steps are those of walk.gd beside this file, worked out from its joints. Same eye, sun, dust and size
@@ -6,6 +6,7 @@ as vehicles.py. The sheet has today's vehicles.webp on top, untouched, so all ar
 for each frame of a step, a column for each direction (east first, then clockwise as seen on the map).
 """
 
+import json
 import math
 import sys
 from pathlib import Path
@@ -199,4 +200,7 @@ def main(model: Path, out: Path, first: int = 0) -> None:
 
 
 if __name__ == "__main__":
+    if sys.argv[4:]:  # another build: SIZE, FLOOR, STRIDE and RING from the "map" of its file in tools/art/hyper3d
+        for name, value in json.loads(Path(sys.argv[4]).read_text())["map"].items():
+            globals()[name.upper()] = value
     main(Path(sys.argv[1]), Path(sys.argv[2]), int((sys.argv[3:] or [0])[0]))

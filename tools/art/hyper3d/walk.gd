@@ -1,5 +1,6 @@
 extends SceneTree
-# file, out prefix, frames, mode: grid | film, yaw, pitch of the camera
+# file, out prefix, frames, mode: grid | film, yaw, pitch of the camera, stride (0.23; more for long legs)
+var stride := 0.23
 const L := ["thigh_", "link_", "shin_", "foot_"]
 var rest := {}
 func _init(): go()
@@ -21,7 +22,7 @@ func pose(sk: Skeleton3D, t: float) -> void:
 		out["gun_" + s] = Transform3D(Basis(Vector3.RIGHT, lag) * r.basis, r.origin)
 		var p := fposmod(t + (0.0 if s == "L" else 0.5), 1.0)
 		var J: Array = L.map(func(n): return g[n + s].origin)
-		var H: Vector3 = move + hip + pb * (J[0] - hip); var S := 0.23; var a: Vector3 = J[3]; var pitch := 0.0; var fold := 0.0
+		var H: Vector3 = move + hip + pb * (J[0] - hip); var S := stride; var a: Vector3 = J[3]; var pitch := 0.0; var fold := 0.0
 		if p < 0.6: a.z += lerpf(S, -S, p / 0.6); pitch = 0.32 * smoothstep(0.48, 0.6, p); a.y += 0.05 * smoothstep(0.48, 0.6, p)
 		else:
 			var q := (p - 0.6) / 0.4; a.z += lerpf(-S, S, smoothstep(0.0, 1.0, q)); a.y += 0.17 * sin(PI * q) + 0.05 * (1 - q); pitch = 0.32 * (1 - smoothstep(0, 0.45, q)) - 0.16 * sin(PI * clampf((q - 0.5) * 2, 0, 1)); fold = 0.5 * sin(PI * q)
@@ -43,6 +44,7 @@ func pose(sk: Skeleton3D, t: float) -> void:
 func go():
 	await process_frame
 	var a := OS.get_cmdline_user_args(); var N := int(a[2]); var grid := a[3] == "grid"
+	if a.size() > 6: stride = float(a[6])
 	var env := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color("3a3f4c"); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("8fa0c0"); env.environment = e; root.add_child(env)
 	var doc := GLTFDocument.new(); var st := GLTFState.new(); doc.append_from_file(a[0], st); var h := 2.2; var ms := []
 	for i in (N if grid else 1):
