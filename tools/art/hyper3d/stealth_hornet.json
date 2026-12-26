@@ -1,0 +1,13 @@
+{
+  "unit": "hornet_gunship, generic, stealth shell",
+  "date": "2026-12-26",
+  "higgsfield": {
+    "three_quarter": "a9a6b1c4-a3d2-49ac-aa09-f82a985ad589",
+    "above": "7bf2de0e-1c69-4f5b-ae92-3a6d2ccaa01d",
+    "side": "33f5cf97-3709-4a45-911a-61247dc6c194"
+  },
+  "model": {
+    "id": "4d96c5d3-5842-4c28-9d65-d42f7dafdf46",
+    "settings": "Gen-2.5-High, Quad, 18000"
+  }
+}

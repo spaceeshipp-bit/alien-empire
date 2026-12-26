@@ -1,0 +1,13 @@
+{
+  "unit": "breacher_titan, generic, stealth shell",
+  "date": "2026-12-26",
+  "higgsfield": {
+    "three_quarter": "b4af899a-6701-4bc0-808c-01fae8dfc57a",
+    "front": "8c3d529e-dfe6-4b73-80b3-8e1390fff05a",
+    "side": "ae435ad5-6766-4b40-8125-057f417f77b3"
+  },
+  "model": {
+    "id": "6574e872-8d52-4d0a-861a-3deb56348586",
+    "settings": "Gen-2.5-High, Quad, 18000"
+  }
+}

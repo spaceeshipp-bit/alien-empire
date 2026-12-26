@@ -1,0 +1,18 @@
+{
+  "unit": "aegis_walker, generic, stealth shell",
+  "date": "2026-12-26",
+  "higgsfield": {
+    "three_quarter": "2baba322-eb3e-4c76-bd5a-67b43bd4aa4e",
+    "front": "bcb2cd80-87c8-414b-973f-7d24ed42b848",
+    "side": "5136c109-6cb1-4eb3-857b-f3db7542dac9"
+  },
+  "model": {
+    "id": "fe70bedc-c207-48cf-a07b-71ef6a46f4f9",
+    "settings": "Gen-2.5-High, Quad, 18000"
+  },
+  "skeleton": {
+    "id": "9fb91f9f-4077-4b47-809f-51c0438151f7",
+    "description": "A rigid two-legged war machine, not a person. No arms, no hands, no fingers, no head, no neck. Root bone 'pelvis' at the hip block between the legs. One child bone 'body' for the whole closed faceted shell, rigid. Two child bones of 'body': 'gun_L' and 'gun_R', one for each closed faceted side pod, each pod rigid, pivot at the side of the shell. Two legs, children of 'pelvis', each a chain of four rigid bones following the visible round mechanical joints: 'thigh' from the hip disc down and forward to the front knee disc, 'link' the short piece from the front knee disc back to the rear knee disc, 'shin' from the rear knee disc down to the ankle disc, 'foot' the clawed foot from the ankle disc to the claw tips. Left and right legs mirrored: thigh_L, link_L, shin_L, foot_L, thigh_R, link_R, shin_R, foot_R. Every metal part moves stiffly with one bone only."
+  },
+  "rigid_cut": 0.25
+}
