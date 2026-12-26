@@ -40,6 +40,27 @@ So a day pays for its first goal and its first two wins, not for the twentieth.
 
 **Catching up: the student.** Today the main hero reaches level 15 in under four weeks, while the others are still at 2 or 3. So one hero at a time is the student: it learns everything the leading hero earns, until it is two levels behind the best one. That works from the first day, costs nothing, and goes on when the main hero has nothing more to learn. The last two levels take fighting. The planned Command Academy fits in: whoever studies there is the student, and gets the hours of study on top.
 
+## Asked for by the owner on 2026-12-26: specialties and gear (a proposal, not built)
+
+The owner asked for "different levels of specialties" and for helmets, gauntlets, armor and weapons that can be leveled. This would **replace stars**, so there are three things to grow and not four: levels, specialties, gear. Beacons and calls stay as they are above; shards pay for gear.
+
+**Specialties.** Each hero has three paths of five ranks. A level gives one point, so level 15 has 14 of the 15 points: two full paths, and never all three. Rank 3 of a path adds a small rule, rank 5 changes the hero's Rift ability. Points can be moved at the Command Academy, for a price and some hours. Bastion as the example:
+
+| Path | Ranks 1 to 5 | Rank 5 |
+| --- | --- | --- |
+| Siegebreaker | More damage to walls and towers | Orbital Strike hits twice |
+| Shieldwall | The army holds ground better | Orbital Strike also slows what survives |
+| Field Marshal | Faster marches, more wounded saved | Orbital Strike is ready much sooner |
+
+**Gear.** Four places: helmet (march speed and sight), gauntlets (the Rift ability), armor (more fallen come home wounded), weapon (damage of the hero's own troop).
+
+- **Made from what you beat.** The Glassworks forges pieces from trophies: Chorus nests, monsters, Rift bosses, wrecks, thrones. The trophy decides what a piece is good at, and the piece keeps the date and the place.
+- **It learns by doing its job.** A weapon grows in won fights, armor in hard ones, a helmet on the road, gauntlets in the Rift. Every fifth of 20 levels it has to be reforged with shards and Xenite, and looks different: steel, cyan glow, heavier, purple.
+- **Four pieces of one kind make a set** with one bonus of its own.
+- **Risk.** A hero whose army is wiped out comes home with damaged gear, which has to be repaired. It is never stolen or lost.
+
+**Limits.** Levels, specialties and gear together reach at most 14% for damage and defense, the build prompt's own top for commanders, and count toward the soft cap. Gear, trophies and shards are never sold and never in a paid box; looks may be. The numbers have to be run through `tools/hero_growth.py` and the season simulation before anything is built.
+
 ## How long it takes
 
 Day of play for the middle player; in brackets, the day by which nine in ten are there.
@@ -71,7 +92,7 @@ Three times the hours bring heroes and stars only about a fifth sooner; a studen
 ## Limits
 
 - Bonuses count toward the same soft cap as research. No hero does two jobs at once.
-- **Left out on purpose:** gear (a third thing to collect that would add strength), rarity classes, heroes that can be won only for a week, and anything paid.
+- **Left out on purpose:** rarity classes, heroes that can be won only for a week, and anything paid.
 
 **What the test doesn't show.** The 12-hour player is one colony, the 4-hour player two, and all days after 45 are the last days repeated. A player without a guild has no goals and wars, and needs about 7 months for all 14 instead of 3. The eleven new heroes' own abilities are not measured, and Harrier's gains the least from stars, so each needs its own numbers.
 
