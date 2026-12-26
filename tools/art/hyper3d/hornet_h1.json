@@ -1,0 +1,13 @@
+{
+  "unit": "hornet_gunship, evolution H1",
+  "date": "2026-12-26",
+  "higgsfield": {
+    "three_quarter": "e916f0d6-1df5-4250-8a4f-68f15b6d3ae5",
+    "above": "5e3e4c95-9b28-4fd8-b71d-da6e43bcd0ec",
+    "side": "658c5521-1d14-4052-ae7a-6af4d2cb664a"
+  },
+  "model": {
+    "id": "f1bed3e2-2101-4fb9-b035-a87831f959d1",
+    "settings": "Gen-2.5-High, Quad, 18000"
+  }
+}

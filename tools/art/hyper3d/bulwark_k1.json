@@ -1,0 +1,18 @@
+{
+  "unit": "bulwark_mech, evolution K1",
+  "date": "2026-12-26",
+  "higgsfield": {
+    "three_quarter": "2eeaf6a2-f9e6-4be1-8e1b-f7bfa445aae5",
+    "front": "b45b1cb0-2940-4ca5-9ee3-33dcea3f66e1",
+    "back": "361baafb-4932-4fb1-9b9a-37c71dc1d390"
+  },
+  "model": {
+    "id": "662bd976-94bb-46ca-9a91-2e8ee8a2df76",
+    "settings": "Gen-2.5-High, Quad, 18000"
+  },
+  "skeleton": {
+    "id": "8277db4a-5b78-41af-a470-1f736533a1c1",
+    "description": "A rigid heavy two-legged war mech made of metal, not a person. No fingers, no neck. Root bone 'pelvis' at the hip block between the legs. One child bone 'body' for the whole torso with the domed head, rigid. Two arms, children of 'body', each a chain of two rigid bones: 'arm' from the round shoulder disc to the elbow, 'fore' from the elbow down, holding the whole forearm, the hand and the tall shield plate. Two legs, children of 'pelvis', each a chain of three rigid bones following the visible round joints: 'thigh' from the hip to the knee disc, 'shin' from the knee disc to the ankle, 'foot' the clawed foot. Left and right mirrored: arm_L, fore_L, arm_R, fore_R, thigh_L, shin_L, foot_L, thigh_R, shin_R, foot_R. Every metal part moves stiffly with one bone only."
+  },
+  "rigid_cut": 0.06
+}

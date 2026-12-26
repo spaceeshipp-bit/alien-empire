@@ -1,0 +1,19 @@
+{
+  "unit": "aegis_walker, evolution A2",
+  "date": "2026-12-26",
+  "higgsfield": {
+    "three_quarter": "c3aea6f7-8132-4425-bea3-7bbf79a6bf02",
+    "front": "116acf10-34e1-4cc5-a0b0-6c65b500cfcd",
+    "side": "686ce212-1db4-4761-a8c0-01e86cde92da"
+  },
+  "model": {
+    "id": "5c5cf8a1-a1ef-433c-9ea0-cbcc22d8ba17",
+    "settings": "Gen-2.5-High, Quad, 18000"
+  },
+  "skeleton": {
+    "id": "63e3e8d6-215a-4865-b259-e7c3abbca82e",
+    "description": "A rigid two-legged war machine, not a person. No arms, no hands, no fingers, no head, no neck. Root bone 'pelvis' at the hip block between the legs. One child bone 'body' for the whole spherical torso with the lens, rigid. Two child bones of 'body': 'gun_L' and 'gun_R', one for each box-shaped gun pod with its two barrels, each pod rigid, pivot at the side of the sphere. Two legs, children of 'pelvis', each a chain of four rigid bones following the visible round mechanical joints: 'thigh' from the hip disc down and forward to the front knee disc, 'link' the short piece from the front knee disc back to the rear knee disc, 'shin' from the rear knee disc down to the ankle disc, 'foot' the clawed foot from the ankle disc to the claw tips. Left and right legs mirrored: thigh_L, link_L, shin_L, foot_L, thigh_R, link_R, shin_R, foot_R. Every metal part moves stiffly with one bone only."
+  },
+  "rigid_cut": 0.25,
+  "stride": 0.28
+}
