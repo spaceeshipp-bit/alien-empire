@@ -22,6 +22,8 @@ Then read, in this order: this section, [GAME_DIRECTION.md](GAME_DIRECTION.md) (
 2. Which looks change? Suggested: T1 and T2 are too alike, and so are A2 and A3; A5 and A6 grew arms and should have only guns; H5 has two rotors after H4 has four.
 3. The Trooper on the map is a small six-wheeled carrier today. Suggested: soldiers on foot, drawn larger than life.
 
+4. What does the scout look like? It must be fast. Ideas [S1 to S4](art/concept/scouts/scouts.jpg), not approved; suggested: S4, the one-wheeled racer. S1 looks too much like a famous film's bike as drawn. Today a scout on the map is the Hornet's picture. It moves at twice an army's basic speed.
+
 **The plan once they have answered**
 
 1. Record the answer as a decision, with what was turned down.
