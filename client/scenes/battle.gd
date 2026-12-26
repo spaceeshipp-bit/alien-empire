@@ -19,6 +19,7 @@ const Campaign := preload("res://game/campaign.gd")
 const EmpireRun := preload("res://game/empire_run.gd")
 const Autoplay := preload("res://game/autoplay.gd")
 const Hints := preload("res://game/hints.gd")
+const AbilityText := preload("res://game/ability_text.gd")
 const Matchups := preload("res://game/matchups.gd")
 const Look := preload("res://game/base/look.gd")
 const BossBar := preload("res://game/boss_bar.gd")
@@ -55,6 +56,7 @@ var _wave_bosses: PackedStringArray = PackedStringArray()
 var _boss: Dictionary = {}
 ## The commander's ability in a Rift level, as the spec has it; {} without one.
 var _ability: Dictionary = {}
+var _ability_id: String = ""  # what the rules call it
 
 
 func _ready() -> void:
@@ -132,6 +134,9 @@ func _start() -> String:
 	if not EmpireRun.rift_run.is_empty():  # its real difficulty, and what the commander brings
 		_spec_data["rift"] = Stage.whole(EmpireRun.current().rift_battle(int(EmpireRun.rift_run["level"]), str(EmpireRun.rift_run["commander"]))["rift"])
 		_ability = _spec_data["rift"].get("ability", {})
+		for one: Dictionary in EmpireRun.current().commanders():
+			if str(one["id"]) == str(EmpireRun.rift_run["commander"]):
+				_ability_id = one["ability"]
 	var made: Dictionary = BattleRun.set_up(_config, _spec_data)
 	if not made["problem"].is_empty():
 		return made["problem"]
@@ -146,14 +151,14 @@ func _start() -> String:
 	_map.setup(_battle, _config, _stage, place["tile"])
 	_map.tile_tapped.connect(_on_tile)
 	if not _ability.is_empty():
-		_hud.add_ability(str(_ability["type"]))
+		_hud.add_ability(str(_ability["type"]), _ability_id)
 		_map.set_ability(int(_ability["radius_mt"]), int(_ability["duration_ms"]))
 		_map.aimed.connect(func(tile: Vector2i, done: bool) -> void:
 			if done:
 				_use_ability(tile))
 		_map.ability_used.connect(func(hits: int) -> void:
 			var type: String = _ability["type"]
-			_hud.toast(S.t("ability.%s.done" % type if hits > 0 or type == "rally" else "ability.missed", [hits]), "ability"))
+			_hud.toast(S.t("ability.%s.done" % type if hits > 0 or type == "rally" else "ability.missed", [hits, AbilityText.called(_ability_id)]), "ability"))
 	_started = _autoplay
 	if not _started:
 		_hud.show_start()
@@ -278,7 +283,7 @@ func _show_hints(next: int, next_seconds: int) -> void:
 		"call": _started and next > 0 and (_hud.banner() == "call" or (next_seconds > 5 and _field_quiet(next))),
 	})
 	if id == "ability":
-		_hud.show_hint_banner(id, S.t("ability.%s.how" % _ability["type"]))
+		_hud.show_hint_banner(id, S.t("ability.%s.how" % _ability["type"], [AbilityText.called(_ability_id)]))
 		return
 	var names: Array = []
 	match id:
@@ -371,8 +376,8 @@ func _on_ability() -> void:
 		_hud.toast(S.t("ability.not_yet"), "ability")
 	elif not _hud.ability.ready_now():
 		_hud.toast(S.t("ability.wait"), "ability")
-	elif int(_ability["radius_mt"]) <= 0:
-		_use_ability(Vector2i.ZERO)
+	elif AbilityText.everywhere(_ability):
+		_use_ability(Vector2i(int(_stage["width"]) / 2, int(_stage["height"]) / 2) if int(_ability["radius_mt"]) > 0 else Vector2i.ZERO)
 	else:
 		_deselect()
 		_map.aim_radius = int(_ability["radius_mt"]) * _map.k

@@ -7,6 +7,7 @@ signal pressed
 
 const Palette := preload("res://art/palette.gd")
 const S := preload("res://game/strings.gd")
+const AbilityText := preload("res://game/ability_text.gd")
 
 const SIZE := Vector2(132, 150)
 const RADIUS := 56.0
@@ -15,6 +16,7 @@ const LOCK_MS := 300
 const COLORS := {"orbital_strike": Palette.HEAT, "emp_pulse": Palette.ION, "rally": Palette.EYE}
 
 var kind: String = ""
+var _id: String = ""
 var aiming: bool = false
 var enabled: bool = false
 var _wait: float = 0.0  # the share of the cooldown left
@@ -27,8 +29,10 @@ var _locked_until: int = 0
 var _name: Label
 
 
-func setup(ability: String) -> void:
+## id: which of the abilities with this effect it is, for its name.
+func setup(ability: String, id: String = "") -> void:
 	kind = ability
+	_id = id if not id.is_empty() else ability
 	name = "Ability"
 	custom_minimum_size = SIZE
 	size = SIZE
@@ -66,7 +70,7 @@ func set_aiming(on: bool) -> void:
 
 
 func _say() -> void:
-	_name.text = S.t("ability.cancel" if aiming else "ability.%s.short" % kind)
+	_name.text = S.t("ability.cancel") if aiming else AbilityText.short_name(_id)
 
 
 func _process(delta: float) -> void:

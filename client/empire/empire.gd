@@ -954,6 +954,11 @@ func commanders() -> Array:
 	return Rift.commanders(self)
 
 
+## Everyone there is, the ones the player doesn't have with "locked" true.
+func heroes() -> Array:
+	return Rift.everyone(self)
+
+
 ## The Chorus's swarm (invasion.gd): the one on its way, or when the next may set out.
 func invasion() -> Dictionary:
 	return Invasion.status(self)

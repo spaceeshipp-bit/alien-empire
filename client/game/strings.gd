@@ -25,6 +25,18 @@ static func has(key: String) -> bool:
 	return _table.has(key)
 
 
+## What the game calls its heroes stands once in the table ("word.hero", "word.heroes"); the texts say {hero}, {heroes} or {Heroes}.
+static func _words() -> void:
+	var words: Dictionary = {}
+	for id: String in ["hero", "heroes"]:
+		var word: String = _table.get("word." + id, id)
+		words["{%s}" % id] = word
+		words["{%s}" % id.capitalize()] = word.left(1).to_upper() + word.substr(1)
+	for key: String in _table:
+		if (_table[key] as String).containsn("{hero"):
+			_table[key] = (_table[key] as String).format(words, "_")
+
+
 static func _load() -> void:
 	var file := FileAccess.open(PATH, FileAccess.READ)
 	if file == null:
@@ -33,5 +45,6 @@ static func _load() -> void:
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	if typeof(parsed) == TYPE_DICTIONARY and typeof(parsed.get("strings")) == TYPE_DICTIONARY:
 		_table = parsed["strings"]
+		_words()
 	else:
 		push_error("strings: %s has no strings table" % PATH)

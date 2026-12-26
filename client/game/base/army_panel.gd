@@ -4,6 +4,7 @@ extends "res://game/base/panel.gd"
 const Chances := preload("res://game/base/chances.gd")
 const BuildingPanel := preload("res://game/base/building_panel.gd")
 const Rank := preload("res://game/base/rank.gd")
+const HeroPortrait := preload("res://game/hero_portrait.gd")
 
 var _how: bool = false  # the rules of the ranks are open
 
@@ -17,6 +18,7 @@ func build() -> void:
 	var status: Dictionary = empire().status()
 	note(S.t("army.limit", [int(status["army_supply"]), int(status["army_limit"])]))
 	_veterans()
+	_heroes()
 	var any: bool = false
 	for unit: String in troops:
 		var t: Dictionary = troops[unit]
@@ -103,6 +105,27 @@ func _veterans() -> void:
 		rebuild(), Palette.MUTED)
 	how.name = "HowRanksWork"
 	box.add_child(how)
+
+
+## Who can lead them, and the way to all of them.
+func _heroes() -> void:
+	var all: Array = empire().heroes()
+	var mine: Array = all.filter(func(c: Dictionary) -> bool: return not c["locked"])
+	var out: Button = Look.button("", func() -> void: shell.open("heroes"), Palette.YOU, 124)
+	out.name = "Heroes"
+	add_child(out)
+	var row: HBoxContainer = Look.row(10)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	out.add_child(row)
+	var words: VBoxContainer = Look.column(2)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(words)
+	words.add_child(Look.label(S.t("heroes.title"), 25))
+	words.add_child(Look.label(S.t("heroes.count", [mine.size(), all.size()]), 22, Palette.MUTED))
+	for c: Dictionary in mine.slice(0, 5):
+		row.add_child(HeroPortrait.make(c["id"], 92))
 
 
 func _march(m: Dictionary) -> void:

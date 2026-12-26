@@ -4,6 +4,7 @@ extends "res://game/base/panel.gd"
 const Art := preload("res://game/art.gd")
 const AbilityText := preload("res://game/ability_text.gd")
 const AbilityButton := preload("res://game/ability_button.gd")
+const HeroPortrait := preload("res://game/hero_portrait.gd")
 const Raids := preload("res://game/base/raids.gd")
 const Threats := preload("res://game/base/threats.gd")
 const Advice := preload("res://game/base/advice.gd")
@@ -384,10 +385,7 @@ func _rift() -> void:
 	reward.add_child(Look.label(S.t("rift.first"), 21, Palette.MUTED))
 	reward.add_child(Look.price(rift["first_clear"]))
 	reward.add_child(Look.label(S.t("rift.xp", [int(rift["first_clear"]["xp"])]), 21))
-	var row: HBoxContainer = Look.row(8)
-	box.add_child(row)
-	for c: Dictionary in empire().commanders():
-		row.add_child(_commander(c))
+	_leaders(box)
 	_what_to_expect(rift, box)
 	var enter: Button = Look.button(S.t("rift.open", [int(rift["level"])]), func() -> void:
 		EmpireRun.rift_run = {"level": int(rift["level"]), "commander": _leader()}
@@ -472,7 +470,7 @@ func _spell_out(rift: Dictionary, spec: Dictionary, box: Control) -> void:
 		for stage: Dictionary in EmpireRun.config()["stages"]["stages"]:
 			if str(stage["id"]) == str(rift["stage"]) and not towers.any(func(t: Variant) -> bool: return stage["towers"].has(t)):
 				note(S.t("rift.no_tower", [AbilityText.names(towers)]), Palette.MUTED, box)
-		note(AbilityText.does(spec["ability"]), AbilityButton.COLORS[str(spec["ability"]["type"])], box)
+		note(AbilityText.does(spec["ability"], c["ability"]), AbilityButton.COLORS[str(spec["ability"]["type"])], box)
 		for higher: int in ([level + 1, most] if level + 1 < most else ([most] if level < most else [])):
 			var there: Dictionary = AbilityText.at_level(id, higher)
 			var text: String = S.t("rift.stronger", [higher, AbilityText.bonus(there, towers)])
@@ -489,26 +487,24 @@ func _leader() -> String:
 	return _picked if free.has(_picked) else ("" if free.is_empty() else str(free[0]))
 
 
-func _commander(c: Dictionary) -> Control:
-	var id: String = c["id"]
-	var on: bool = id == _leader()
-	var out: Button = Look.button("", func() -> void:
-		_picked = id
-		rebuild(), Palette.YOU if on else Palette.MUTED, 118)
-	out.name = "Commander_" + id
-	out.disabled = not str(c["busy"]).is_empty()
-	out.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var column: VBoxContainer = Look.column(2)
-	column.set_anchors_preset(Control.PRESET_FULL_RECT)
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	out.add_child(column)
-	for line: Array in [[S.t("commander." + id), 23, Palette.TEXT], [S.t("commander.level", [int(c["level"])]), 19, Palette.EYE],
-			[S.t("commander.busy") if out.disabled else S.t("commander.strong", [S.t("class." + str(c["passive"]["class"]))]), 17, Palette.MUTED]]:
-		var text: Label = Look.label(line[0], line[1], line[2])
-		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(text)
-	return out
+## Everyone who could lead the next level, a few large or all fourteen small, and the way to their own screen.
+func _leaders(box: Control) -> void:
+	var all: Array = empire().commanders()
+	var few: bool = all.size() <= 4
+	var grid := GridContainer.new()
+	grid.name = "Leaders"
+	grid.columns = all.size() if few else 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	box.add_child(grid)
+	for c: Dictionary in all:
+		var id: String = c["id"]
+		grid.add_child(HeroPortrait.tile(c, id == _leader(), func() -> void:
+			_picked = id
+			rebuild(), 120 if few else 84, few))
+	var more: Button = Look.button("%s  ·  %s" % [S.t("heroes.all"), S.t("heroes.count", [all.size(), empire().heroes().size()])], func() -> void: shell.open("heroes", _leader()), Palette.MUTED)
+	more.name = "Heroes"
+	box.add_child(more)
 
 
 func _next_nexus(b: Dictionary) -> void:

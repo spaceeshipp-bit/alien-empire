@@ -4,12 +4,14 @@ heroes_approved.jpg (all fourteen, as the owner approved them), and what led the
 the Harrier the owner turned down), heroes_14.jpg (fourteen, Harrier open) and harrier_options.jpg (three ideas for it).
 
 The pictures are in tools/art/source/heroes/: <id>.webp is the whole figure, <id>_bust.webp the portrait made from it
-(docs/HEROES.md, docs/ASSET_LOG.md). Run: python3 tools/art/heroes.py
+(docs/HEROES.md, docs/ASSET_LOG.md). It also makes the game's one sheet of small portraits, client/art/portraits/heroes.webp,
+in the order of ORDER in client/game/hero_portrait.gd. Another picture for a hero: put it in place of its portrait and run
+this again. Run: python3 tools/art/heroes.py
 """
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "tools/art/source/heroes"
@@ -40,6 +42,10 @@ OPTIONS = [
     ("harrier_3b", "3B", "The alien", "A runner behind a prow of bone"),
     ("harrier_3c", "3C", "The human", "Nobody has seen the face"),
 ]
+
+GAME = ROOT / "client/art/portraits/heroes.webp"
+SMALL, COLUMNS = 256, 5
+LOOKS = {"harrier": "harrier_3b"}  # the approved one
 
 CELL = (600, 1130)
 FIGURE = 900
@@ -92,7 +98,17 @@ def sheet(name: str, title: str, cells: list, columns: int) -> None:
     print(SHEETS / name, out.size)
 
 
+def portraits() -> Image.Image:
+    heroes = [hero[0] for hero in FIRST + NEW]
+    out = Image.new("RGB", (SMALL * COLUMNS, SMALL * -(-len(heroes) // COLUMNS)), PANEL)
+    for i, id_ in enumerate(heroes):
+        one = Image.open(SOURCE / f"{LOOKS.get(id_, id_)}_bust.webp").convert("RGB").resize((SMALL, SMALL), Image.LANCZOS)
+        out.paste(one.filter(ImageFilter.UnsharpMask(1.2, 60, 2)), (i % COLUMNS * SMALL, i // COLUMNS * SMALL))
+    return out
+
+
 def main() -> None:
+    portraits().save(GAME, quality=88, method=6)
     now = [("", *hero[1:]) if hero[0] == "harrier" else hero for hero in FIRST] + NEW
     done = [("harrier_3b", *hero[1:]) if hero[0] == "harrier" else hero for hero in FIRST] + NEW
     sheet("heroes_approved.jpg", "The 14 heroes, looks approved on 2026-12-26", [cell(str(i + 1), hero) for i, hero in enumerate(done)], 5)

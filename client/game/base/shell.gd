@@ -52,6 +52,7 @@ const PANELS := {
 	"chances": "res://game/base/chances_panel.gd",
 	"thrones": "res://game/base/thrones_panel.gd",
 	"more": "res://game/base/more_panel.gd",
+	"heroes": "res://game/base/heroes_panel.gd",
 }
 
 const TOP := 92.0
@@ -780,7 +781,7 @@ func refresh() -> void:
 	_badge.visible = unread > 0
 	_badge.text = str(mini(unread, 99))
 	for id: String in _nav:
-		var on: bool = id == (_panel_name if _nav.has(_panel_name) else current)
+		var on: bool = id == (_panel_name if _nav.has(_panel_name) else "army" if _panel_name == "heroes" else current)
 		(_nav[id] as Button).modulate = Color.WHITE if on else Color(0.62, 0.70, 0.82, 0.85)
 	_show_alarm()
 	_show_chances()

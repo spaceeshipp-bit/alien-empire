@@ -28,7 +28,7 @@ func _run() -> void:
 	_shots = _arg("--shots")
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await _open("Base")
-	for section: String in ["_at_home", "_look_around", "_on_the_map", "_reports", "_rift", "_come_back", "_under_attack", "_many_threats", "_together", "_out_there", "_lost_camp", "_others_first", "_guild_goal", "_lab", "_wreck", "_convoy", "_lose_to_a_swarm", "_lose_a_raid", "_breached", "_bad_night", "_developer", "_trials", "_thrones"]:
+	for section: String in ["_at_home", "_look_around", "_on_the_map", "_reports", "_heroes", "_rift", "_come_back", "_under_attack", "_many_threats", "_together", "_out_there", "_lost_camp", "_others_first", "_guild_goal", "_lab", "_wreck", "_convoy", "_lose_to_a_swarm", "_lose_a_raid", "_breached", "_bad_night", "_developer", "_trials", "_thrones"]:
 		if not _arg("--only").is_empty() and not _arg("--only").split(",").has(section):
 			continue
 		await call(section)
@@ -461,6 +461,25 @@ func _a_long_wait() -> void:
 	_shell._guide._rift_after = rested
 
 
+## The army's screen leads to all fourteen; eleven are locked, and a tap shows any of them.
+func _heroes() -> void:
+	_shell.open("army")
+	await _wait(0.4)
+	await _press_node("Heroes")
+	await _wait(0.4)
+	_expect(_shell.open_name() == "heroes", "the army's screen leads to the heroes")
+	var locked: Array = _empire().heroes().filter(func(c: Dictionary) -> bool: return c["locked"])
+	_expect(locked.size() == 11 and _empire().commanders().size() == 3, "three are in the colony, eleven are not")
+	_expect(not _says(_shell, S.t("heroes.locked")), "the first one shown is one of yours")
+	await _shot("heroes")
+	await _press_node("Hero_knell")
+	await _wait(0.4)
+	_expect(_says(_shell, S.t("hero.knell.role")) and _says(_shell, S.t("heroes.locked")), "a locked one can be read about, and says so")
+	await _shot("heroes_locked")
+	await _press_node("Close")
+	_ended["_heroes"] = true
+
+
 func _rift() -> void:
 	await _nothing_else_to_do()
 	_base.colony.look_at_place(_base.colony.view_of("rift_gate").position, 0.4, true)
@@ -527,7 +546,7 @@ func _enter_the_rift(leader: String) -> Node:
 		await _press_node("RiftDetails")
 	var rift: Dictionary = _empire().rift()
 	var spec: Dictionary = _empire().rift_battle(int(rift["level"]), leader)["rift"]
-	_expect(_says(_shell, AbilityText.does(spec["ability"])), "the gate says what %s's ability does" % leader)
+	_expect(_says(_shell, AbilityText.does(spec["ability"], _commander(leader)["ability"])), "the gate says what %s's ability does" % leader)
 	_expect(_says(_shell, S.t("rift.adds").get_slice("{0}", 1).get_slice("{", 0)) and _says(_shell, S.t("rift.stronger").get_slice("{", 0)), "and what they add, now and later")
 	if int(rift["difficulty_bp"]) > 10000:
 		_expect(_says(_shell, S.t("rift.harder", [AbilityText.percent(int(rift["difficulty_bp"]) - 10000)])), "and how much tougher the aliens are")

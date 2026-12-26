@@ -65,9 +65,9 @@ func _ready() -> void:
 
 
 ## The commander's button, in the corner beside the Core, where no map has a pad.
-func add_ability(kind: String) -> void:
+func add_ability(kind: String, id: String) -> void:
 	ability = AbilityButton.new()
-	ability.setup(kind)
+	ability.setup(kind, id)
 	add_child(ability)
 	move_child(ability, _toast.get_index())  # under the pause and end screens
 	ability.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)

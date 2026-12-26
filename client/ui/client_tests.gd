@@ -17,6 +17,8 @@ const SimConfig := preload("res://sim/core/sim_config.gd")
 const S := preload("res://game/strings.gd")
 const WorldView := preload("res://game/world/world_view.gd")
 const WorldHud := preload("res://game/world/world_hud.gd")
+const HeroPortrait := preload("res://game/hero_portrait.gd")
+const AbilityText := preload("res://game/ability_text.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
 const EmpireRun := preload("res://game/empire_run.gd")
 const Lens := preload("res://game/region/lens.gd")
@@ -223,7 +225,41 @@ static func run(host: Node) -> PackedStringArray:
 	_many_threats_at_once(host, expect)
 	await _orders_on_the_map(host, expect)
 	await _a_camp_in_the_way(host, expect)
+	await _heroes(host, bundle, expect)
 	return failures
+
+
+## Every hero in the rules has a portrait and words, and the map's picker takes one, nobody, or changes nothing.
+static func _heroes(host: Node, bundle: Dictionary, expect: Callable) -> void:
+	var rules: Dictionary = bundle["data"]["empire"]["commanders"]
+	expect.call(HeroPortrait.ORDER, rules["list"].map(func(row: Dictionary) -> String: return row["id"]), "a portrait for every hero, in the rules' order")
+	var cells: Dictionary = {}
+	for row: Dictionary in rules["list"]:
+		var id: String = row["id"]
+		var spec: Dictionary = AbilityText.of(id, 1)
+		cells[HeroPortrait.cell(id)] = true
+		for key: String in ["commander.%s", "hero.%s.role", "hero.%s.about", "hero.%s.skill", "hero.%s.does"]:
+			expect.call(S.has(key % id), true, "words for " + key % id)
+		expect.call(S.has("ability.%s.name" % row["ability"]) and not AbilityText.does(spec, row["ability"]).contains("{"), true, "%s's ability is put in words" % id)
+		expect.call(AbilityText.everywhere(spec), spec["type"] == "rally" or row["ability"] == "lockdown", "%s's ability is aimed, or it reaches everyone" % id)
+	expect.call(cells.size(), rules["list"].size(), "each has a cell of their own")
+	expect.call(S.t("heroes.title"), S.t("word.heroes").capitalize(), "the word for heroes stands in one place")
+	expect.call(S.t("reason.commander_busy").contains("{") or not S.t("reason.commander_busy").contains(S.t("word.hero")), false, "and the texts take it from there")
+
+	var hud := WorldHud.new()
+	host.add_child(hud)
+	var free: Array = ["bastion", "harrier"].map(func(id: String) -> Dictionary: return {"id": id, "level": 3, "busy": "", "passive": {}})
+	hud.config = SimConfig.new()
+	hud.config.load_bundle(bundle)
+	hud.show_army("attack", "", {"trooper_squad": 9}, {}, free)
+	for step: Array in [["Commander_harrier", "harrier"], ["Beside", "harrier"], ["Commander_nobody", ""], ["Commander_bastion", "bastion"]]:
+		(hud.find_child("leader", true, false) as Button).pressed.emit()
+		(hud._picker.find_child(step[0], true, false) as Button).pressed.emit()
+		expect.call([hud.commander, hud._picker], [step[1], null], "a tap on %s" % step[0])
+	(hud.find_child("leader", true, false) as Button).pressed.emit()
+	hud.close_card()
+	expect.call(hud._picker, null, "the picker goes with its card")
+	hud.free()
 
 
 ## A tap that comes too early mustn't swallow the next one; a double tap on a ready ability is one tap.

@@ -60,6 +60,22 @@ def test_the_sector_map_has_words_for_everything():
     assert [key for key in wanted if key not in table] == []
 
 
+def test_the_heroes_portraits_are_in_the_rules_order():
+    """The sheet is made by tools/art/heroes.py and cut up by hero_portrait.gd: both must go by the rules' order."""
+    rules = json.loads((REPO / "config" / "balance" / "empire.json").read_text(encoding="utf-8"))["commanders"]
+    ids = [row["id"] for row in rules["list"]]
+    order = re.search(r"const ORDER := (\[.*\])", (CLIENT / "game" / "hero_portrait.gd").read_text(encoding="utf-8"))
+    assert json.loads(order.group(1)) == ids
+    tool = (REPO / "tools" / "art" / "heroes.py").read_text(encoding="utf-8")
+    assert re.findall(r'^    \("([a-z]+)", "[A-Z]', tool, re.M)[:len(ids)] == ids
+
+
+def test_texts_take_the_word_for_heroes_from_one_place():
+    table = json.loads((CLIENT / "strings" / "en.json").read_text(encoding="utf-8"))["strings"]
+    said = [key for key, text in table.items() if re.search(r"\b(hero|heroes|champions?)\b", re.sub(r"\{.*?\}", "", text), re.I)]
+    assert sorted(said) == ["word.hero", "word.heroes"]
+
+
 def test_the_base_has_words_for_everything():
     """The rules' refusals and reasons are checked in Godot (client_tests.gd); these come from the config."""
     table = json.loads((CLIENT / "strings" / "en.json").read_text(encoding="utf-8"))["strings"]

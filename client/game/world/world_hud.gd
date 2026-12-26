@@ -19,6 +19,7 @@ signal card_closed
 
 const EmpireRun := preload("res://game/empire_run.gd")
 const UnitPortrait := preload("res://game/unit_portrait.gd")
+const HeroPortrait := preload("res://game/hero_portrait.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
 const WorldText := preload("res://game/world/world_text.gd")
 const Clock := preload("res://game/world/clock.gd")
@@ -39,6 +40,7 @@ var army: Dictionary = {}
 var commander: String = ""  # who leads it, or ""
 var _leaders: Array = []  # commanders free to lead, as the empire lists them
 var _leader: Button
+var _picker: Control  # who leads, over everything, while it is open
 var _card: PanelContainer
 var _slide: float = 0.0
 var _rows: Dictionary = {}
@@ -170,6 +172,7 @@ func card_height() -> float:
 
 
 func close_card() -> void:
+	_close_picker()
 	_order = ""
 	_hold = []
 	_timers.clear()
@@ -524,11 +527,11 @@ func show_army(order: String, target_name: String, troops: Dictionary, last: Dic
 	line.add_child(_bar)
 	column.add_child(line)
 	if not leaders.is_empty():
-		_leader = _button("", _next_leader)
+		_leader = _button("", _pick_leader)
 		_leader.name = "leader"
 		_leader.custom_minimum_size = Vector2(0, 52)
 		_leader.add_theme_font_size_override("font_size", 21)
-		_leader.add_theme_constant_override("icon_max_width", 26)
+		_leader.add_theme_constant_override("icon_max_width", 40)
 		_leader.expand_icon = true
 		_compact(_leader)
 		column.add_child(_leader)
@@ -616,10 +619,59 @@ func show_detour(words: String, camp: String) -> void:
 	_detour.get_parent().add_theme_constant_override("separation", 10 if words.is_empty() else 6)  # so a full card still clears the frame on the shortest phones
 
 
-## The next free commander, and after the last one nobody.
-func _next_leader() -> void:
-	var ids: Array = _leaders.map(func(one: Dictionary) -> String: return one["id"]) + [""]
-	commander = ids[(ids.find(commander) + 1) % ids.size()]
+## Everyone who is free, and nobody, over the card. A tap beside them changes nothing.
+func _pick_leader() -> void:
+	_close_picker()
+	_picker = Control.new()
+	_picker.name = "LeaderPicker"
+	_picker.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_picker)
+	var shade := Button.new()
+	shade.name = "Beside"
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		var dark := StyleBoxFlat.new()
+		dark.bg_color = Color(0, 0, 0, 0.45)
+		shade.add_theme_stylebox_override(state, dark)
+	shade.pressed.connect(_close_picker)
+	_picker.add_child(shade)
+	var sheet := PanelContainer.new()
+	var style := _panel_style(Color(Palette.PANEL, 0.99), 0)
+	style.border_color = Color(Palette.YOU, 0.75)
+	style.border_width_top = 3
+	style.content_margin_bottom = 18
+	sheet.add_theme_stylebox_override("panel", style)
+	sheet.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	sheet.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	sheet.offset_bottom = -BOTTOM
+	_picker.add_child(sheet)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	sheet.add_child(column)
+	column.add_child(_label(S.t("heroes.pick"), 26))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	column.add_child(grid)
+	for one: Dictionary in _leaders:
+		grid.add_child(HeroPortrait.tile(one, one["id"] == commander, _lead_with.bind(one["id"]), 116))
+	var nobody := _button(S.t("heroes.nobody"), _lead_with.bind(""))
+	nobody.name = "Commander_nobody"
+	nobody.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nobody.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.add_child(nobody)
+
+
+func _close_picker() -> void:
+	if _picker != null:
+		_picker.queue_free()
+		_picker = null
+
+
+func _lead_with(who: String) -> void:
+	_close_picker()
+	commander = who
 	_show_leader()
 	army_changed.emit(army)
 
@@ -629,7 +681,7 @@ func _show_leader() -> void:
 	_leader.text = S.t("world.no_leader")
 	for one: Dictionary in _leaders:
 		if one["id"] == commander:
-			_leader.icon = Art.icon(one["passive"]["class"])
+			_leader.icon = HeroPortrait.icon(commander)
 			_leader.text = S.t("world.leader", [S.t("commander." + commander), int(one["level"])])
 
 

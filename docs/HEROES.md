@@ -2,7 +2,7 @@
 
 **The owner approved all 14 looks on 2026-12-26** ("all champions you made look phemominal"), with Harrier as the alien, idea 3B ("I like the alien for the harrier"). Nothing about these looks changes without the owner's yes (D-124). The pictures may go into the game.
 
-The game's files call heroes commanders. Bastion, Tempest and Harrier have rules today (D-054); the other eleven are new and stay locked. How heroes are won and how they grow is still open: [HERO_ENHANCEMENT.md](HERO_ENHANCEMENT.md) is the proposal.
+The game's files call heroes commanders. All fourteen have rules, a portrait and a place on the heroes' screen in the game (D-124). Every colony has Bastion, Tempest and Harrier (D-054); the other eleven are locked. How heroes are won and how they grow is still open: [HERO_ENHANCEMENT.md](HERO_ENHANCEMENT.md) is the proposal.
 
 - **The approved fourteen on one numbered sheet: [heroes_approved.jpg](art/concept/heroes/heroes_approved.jpg)**
 - What led there: [the first eight](art/concept/heroes/heroes.jpg), with the Harrier that was turned down, [fourteen with Harrier open](art/concept/heroes/heroes_14.jpg), and [three ideas for Harrier](art/concept/heroes/harrier_options.jpg)
@@ -26,7 +26,7 @@ The game's files call heroes commanders. Bastion, Tempest and Harrier have rules
 | 13 | **Quorum** | Helping the guild | Any | One of Us: troops that stand with a guildmate fight 5% better, 8% at level 15 | All Together: the longest strong boost for towers, and the longest wait; stronger Pulse Turrets | Undertow, on the road to the guildmate, and whoever finds the home base empty |
 | 14 | **Loom** | Building and research | Nobody | Steady Hands: while Loom is at home, building and research finish 5% sooner, 8% at level 15 | Snare: a small circle of aliens stops for a long time, seldom; stronger Plasma Torches | A raid: Loom defends nothing, and takes the post Keystone would have |
 
-**One post at home.** Keystone or Loom can hold it, never both, so a player chooses between a safe base and a fast one.
+**One post at home.** The idea is that Keystone or Loom can hold it, never both, so a player chooses between a safe base and a fast one. It is a question to the owner and not built: in the rules both work while they lead no march.
 
 Bastion, Harrier and Tempest beat each other in a ring, as their troops do: Bulwarks beat Walkers, Walkers beat Hornets, Hornets beat Bulwarks (D-123).
 
@@ -93,5 +93,7 @@ Bastion, Harrier and Tempest beat each other in a ring, as their troops do: Bulw
 - Weak spots: Millstone's portrait is dark at the smallest size, because its head is small under the wheel. Suture's top arm holds an odd, crossed tool. Latch's gold eye is lost at the smallest size. Suture and Loom both have a pale, blank head with a cyan light, one of ceramic and one of stone. In Harrier's portrait the two lights are drawn a little larger than in the figure, or they would be lost at the smallest size. Quorum's tail leaves the picture on the left.
 
 ## The files
+
+The game uses one small sheet, `client/art/portraits/heroes.webp`, 256 pixels for each portrait, made by `tools/art/heroes.py` in the order of the rules. Names and texts are in `client/strings/en.json` (`commander.<id>`, `hero.<id>.*`); the word "hero" itself stands there once, in `word.hero` and `word.heroes`. `tools/ci/shot_heroes.gd` takes pictures of the screens, with three heroes and with all fourteen.
 
 `tools/art/source/heroes/` holds the full figures and the portraits made from them; `hark_not_chosen.webp` is a second idea for Hark's head, Harrier is `harrier_3b.webp` with `harrier_3b_bust.webp`; `harrier.webp` with its portrait is the one that was turned down, `harrier_3a.webp` and `harrier_3c.webp` are the ideas not chosen. They are kept. `tools/art/heroes.py` puts the sheets together. The jobs are in [ASSET_LOG.md](ASSET_LOG.md).
