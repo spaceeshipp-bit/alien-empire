@@ -1,0 +1,13 @@
+{
+  "unit": "breacher_titan, evolution B1",
+  "date": "2026-12-26",
+  "higgsfield": {
+    "three_quarter": "a5ca6a9c-499e-4a49-a0cf-8eb716ae0f59",
+    "front": "8a0b261d-1a4c-4d96-9b62-c11661f6772c",
+    "side": "e31aca72-246a-4031-b035-dd3a7059850e"
+  },
+  "model": {
+    "id": "f7af5fbe-c33c-425a-bb94-c8026f0343c0",
+    "settings": "Gen-2.5-High, Quad, 18000"
+  }
+}

@@ -12,3 +12,5 @@ How a moving unit is made (D-120). First done for the Aegis Walker.
 Prices seen on 2026-12-25: 0.5 credit a model. Rigging costs a few credits; read the balance before and after.
 
 `walker.json` has the prompts and ids. The Walker's model is in `tools/art/source/walker/`, and `tools/art/region/walker.py` draws the map's sheet from it: 32 frames a step, from 16 sides.
+
+Every later model has its own file here (`walker_a2.json` and so on) and its folder in `tools/art/source/`. `slim.py` stores its picture as JPEG, which halves the file. What only rolls or spins needs no skeleton: `tools/art/region/units.py` finds the Breacher's wheels and drill and the Hornet's rotors by where they are, and draws the map cells of those two and the Bulwark. Energy shields, rings and domes are left out of the pictures and added as light.

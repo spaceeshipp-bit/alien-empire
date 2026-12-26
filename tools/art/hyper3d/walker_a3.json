@@ -1,0 +1,19 @@
+{
+  "unit": "aegis_walker, evolution A3",
+  "date": "2026-12-26",
+  "higgsfield": {
+    "three_quarter": "68f3203c-aa0a-4aea-924e-6398bbf3bbe2",
+    "front": "02e72f15-a46c-4b09-968f-ade13bf904c0",
+    "side": "ffd43f3c-a935-4d80-a137-165f8061ba5a"
+  },
+  "model": {
+    "id": "588a39ed-f1c1-4d9d-ab17-a57d231203c0",
+    "settings": "Gen-2.5-High, Quad, 18000"
+  },
+  "skeleton": {
+    "id": "5ffcdb58-bdd0-4a51-aeba-21eebbe69686",
+    "description": "A rigid two-legged war machine, not a person. No arms, no hands, no fingers, no head, no neck. Root bone 'pelvis' at the hip block between the legs. One child bone 'body' for the whole spherical torso with the lens, rigid. The three back fins and the long cannon under the body belong rigidly to 'body'. Two child bones of 'body': 'gun_L' and 'gun_R', one for each shield projector block with its short arm, each rigid, pivot at the side of the sphere. Two legs, children of 'pelvis', each a chain of four rigid bones following the visible round mechanical joints: 'thigh' from the hip disc down and forward to the front knee disc, 'link' the short piece from the front knee disc back to the rear knee disc, 'shin' from the rear knee disc down to the ankle disc, 'foot' the clawed foot from the ankle disc to the claw tips. Left and right legs mirrored: thigh_L, link_L, shin_L, foot_L, thigh_R, link_R, shin_R, foot_R. Every metal part moves stiffly with one bone only."
+  },
+  "rigid_cut": 0.25,
+  "stride": 0.28
+}
