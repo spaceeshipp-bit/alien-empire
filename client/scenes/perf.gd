@@ -325,7 +325,7 @@ func _start_region(zoom: float) -> Callable:
 		var from: Dictionary = near[(i * 7) % 24]
 		var to: Dictionary = near[(i * 7 + 5 + i % 3) % 24]
 		marches.append({"id": i, "owner": ["home", "x", "x"][i % 3], "order": ["attack", "gather", "camp", "reinforce", "scout"][i % 5], "phase": "out", "from": [from["x"], from["y"]], "to": [to["x"], to["y"]],
-			"to_site": region.home_id if i == 1 else "", "departs": -40 * (i % 4), "arrives": 120 + i, "army": {"trooper_squad": 40}})
+			"to_site": region.home_id if i == 1 else "", "departs": -40 * (i % 4), "arrives": 120 + i, "army": {"aegis_walker": 40}})
 	region.show_marches(marches, 0)
 	_entities = marches.size()
 	_time = 0.0

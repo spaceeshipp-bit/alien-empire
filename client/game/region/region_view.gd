@@ -275,7 +275,7 @@ func _supply(march: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for unit: String in march.get("army", {}):
 		if config != null and config.unit_ids().has(unit) and int(march["army"][unit]) > 0:
-			out[unit] = int(march["army"][unit]) * int(config.unit(unit).supply)
+			out[unit] = int(march["army"][unit]) * EmpireRun.supply(unit)
 	return out
 
 

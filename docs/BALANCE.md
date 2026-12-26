@@ -6,6 +6,8 @@ This is the balance record for the empire game (D-048 to D-052). It says what wa
 
 Every number the build prompt does not give is **provisional**: it is a starting point from a model, not from players.
 
+**Since D-123 (2026-12-26) there are four kinds of troops with a new table of strengths.** Every number below about kinds of troops is from the six before; what was measured since is in D-123.
+
 ## 0. Where it stands now (wt-sim `df88395`)
 
 Sections 2 to 7 describe the game at `a2e91a7`, before the package in section 4 went in. They are kept because they are the evidence for it. This section is the current state. It is measured in the real game with `tools/empire_balance_pace.py` (the rules agent's pace player, 4 hours a day, 12 days, 3 seeds per setting) and in the model, which agrees with the game at `df88395`.

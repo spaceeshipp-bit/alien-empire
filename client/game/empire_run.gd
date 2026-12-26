@@ -133,6 +133,8 @@ static func rules() -> Dictionary:
 			_rules = data["empire"]
 			for unit: Dictionary in data["raids"]["units"]:
 				_supply[unit["id"]] = int(unit["supply"])
+			for unit: Dictionary in _rules["units"]:  # some take another share on the map
+				_supply[unit["id"]] = int(unit.get("supply", _supply[unit["id"]]))
 	return _rules
 
 

@@ -1,0 +1,47 @@
+{
+  "unit": "aegis_walker, evolution A1",
+  "date": "2026-12-26",
+  "higgsfield": {
+    "three_quarter": "757eb557-66c7-44cf-a3dd-cb3bc975ab1a",
+    "front": "228e50c4-a482-4fb4-9e8d-0d0fc27c5948",
+    "side": "a69b2557-ccc8-412f-8c5a-4eaae0093602"
+  },
+  "model": {
+    "id": "9e4082b8-ce15-49d7-a89b-944a6cb1d3aa",
+    "prompt": "two-legged armored war machine, athletic and light, spherical body with a round glowing cyan lens, two box-shaped gun pods each with one barrel pointing forward, long slim digitigrade mechanical legs with round joints and small clawed feet, dark worn gunmetal steel with scratched bright edges"
+  },
+  "skeleton": {
+    "id": "dbc87482-8501-4040-998f-a8b08ed9ea27",
+    "bones": [
+      "pelvis",
+      "body",
+      "gun_L",
+      "gun_R",
+      "thigh_L",
+      "link_L",
+      "shin_L",
+      "foot_L",
+      "thigh_R",
+      "link_R",
+      "shin_R",
+      "foot_R"
+    ],
+    "description": "A rigid two-legged war machine, not a person. No arms, no hands, no fingers, no head, no neck. Root bone 'pelvis' at the hip block between the legs. One child bone 'body' for the whole spherical torso with the lens, rigid. Two child bones of 'body': 'gun_L' and 'gun_R', one for each box-shaped gun pod with its barrel, each pod rigid, pivot at the side of the sphere. Two legs, children of 'pelvis', each a chain of four rigid bones following the visible round mechanical joints: 'thigh' from the hip disc down and forward to the front knee disc, 'link' the short piece from the front knee disc back to the rear knee disc, 'shin' from the rear knee disc down to the ankle disc, 'foot' the clawed foot from the ankle disc to the claw tips. Left and right legs mirrored: thigh_L, link_L, shin_L, foot_L, thigh_R, link_R, shin_R, foot_R. Every metal part moves stiffly with one bone only."
+  },
+  "rigid_cut": 0.25,
+  "stride": 0.33,
+  "map": {
+    "size": 0.33,
+    "floor": -0.95,
+    "stride": 0.33,
+    "ring": [
+      [
+        0.0,
+        0.88,
+        -0.02
+      ],
+      0.17,
+      0.026
+    ]
+  }
+}

@@ -1,5 +1,5 @@
 {
- "config_hash": "7f0d065ad0ad7bceed94eeeafc991d4c10082e4b291282909052df98e71634fd",
+ "config_hash": "1f61c6ae77b1d577043436237787840a7a005fb7c15afc912c07e3e614fa7ef0",
  "data": {
   "counters": {
    "counters": {
@@ -395,7 +395,7 @@
       "ability": "rally",
       "id": "harrier",
       "passive": {
-       "class": "swarm",
+       "class": "shielded",
        "first_bp": 500,
        "max_bp": 800,
        "step_bp": 100,
@@ -726,14 +726,14 @@
       "id": "light_weapons",
       "units": [
        "trooper_squad",
-       "hornet_gunship"
+       "aegis_walker"
       ]
      },
      {
       "id": "tech_weapons",
       "units": [
        "ghost_infiltrator",
-       "aegis_walker"
+       "hornet_gunship"
       ]
      },
      {
@@ -911,6 +911,7 @@
     "reinforce_s": 14400,
     "report_stale_s": 3600,
     "scout_energy": 15,
+    "scout_min_s": 45,
     "scout_sight_tiles": 25,
     "scout_slots": 1,
     "scout_speed_bp": 25000,
@@ -1135,7 +1136,7 @@
      "glass": 20
     },
     "units": {
-     "trooper_squad": 16
+     "aegis_walker": 11
     },
     "waiting_s": 3600
    },
@@ -1166,6 +1167,7 @@
      "hp_x100": 10000,
      "id": "trooper_squad",
      "load": 40,
+     "retired": true,
      "speed_bp": 10000,
      "threat_bp": 10000,
      "train_s": 8
@@ -1181,29 +1183,31 @@
      "hp_x100": 17000,
      "id": "ghost_infiltrator",
      "load": 30,
+     "retired": true,
      "speed_bp": 11000,
      "threat_bp": 6000,
      "train_s": 22
     },
     {
-     "attack_x100": 1800,
-     "building": "vehicle_factory",
+     "attack_x100": 1400,
+     "building": "barracks",
      "building_level": 1,
      "cost": {
-      "alloy": 56,
-      "energy": 34
+      "alloy": 36,
+      "energy": 16
      },
-     "hp_x100": 35000,
+     "hp_x100": 18000,
      "id": "aegis_walker",
-     "load": 60,
-     "speed_bp": 9000,
-     "threat_bp": 20000,
-     "train_s": 22
+     "load": 50,
+     "speed_bp": 10000,
+     "supply": 3,
+     "threat_bp": 14000,
+     "train_s": 12
     },
     {
      "attack_x100": 2100,
      "building": "vehicle_factory",
-     "building_level": 2,
+     "building_level": 1,
      "cost": {
       "alloy": 80,
       "energy": 28
@@ -1246,6 +1250,56 @@
      "train_s": 90
     }
    ],
+   "versus": {
+    "air": {
+     "air": "neutral",
+     "armored": "strong",
+     "cloaked": "neutral",
+     "shielded": "weak",
+     "swarm": "neutral",
+     "titan": "strong"
+    },
+    "armored": {
+     "air": "weak",
+     "armored": "neutral",
+     "cloaked": "neutral",
+     "shielded": "strong",
+     "swarm": "strong",
+     "titan": "neutral"
+    },
+    "cloaked": {
+     "air": "neutral",
+     "armored": "neutral",
+     "cloaked": "neutral",
+     "shielded": "neutral",
+     "swarm": "weak",
+     "titan": "neutral"
+    },
+    "shielded": {
+     "air": "strong",
+     "armored": "weak",
+     "cloaked": "strong",
+     "shielded": "neutral",
+     "swarm": "neutral",
+     "titan": "neutral"
+    },
+    "swarm": {
+     "air": "neutral",
+     "armored": "weak",
+     "cloaked": "neutral",
+     "shielded": "neutral",
+     "swarm": "neutral",
+     "titan": "neutral"
+    },
+    "titan": {
+     "air": "weak",
+     "armored": "weak",
+     "cloaked": "weak",
+     "shielded": "weak",
+     "swarm": "weak",
+     "titan": "weak"
+    }
+   },
    "veterans": {
     "bp_per_rank": 200,
     "cost_first": 60,

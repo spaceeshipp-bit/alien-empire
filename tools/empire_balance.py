@@ -236,7 +236,7 @@ def typical_open_stock(rules: Rules, level: int) -> int:
 
 def rival_bases(rules: Rules, level: int) -> list[tuple[dict[str, int], list[str]]]:
     """Every garrison a rival can have (two favorites and a third: 50, 30, 20) with every set of towers it can have."""
-    plain = [u for u in rules.unit_ids if rules.units[u]["max_per_army"] == 0]
+    plain = [u for u in rules.unit_ids if rules.units[u]["max_per_army"] == 0 and not rules.units[u].get("retired")]
     count = sum(rules.towers_of(level).values())
     order = rules.c["base_defense"]["order"]
     tower_sets = sorted({tuple(sorted(p[:count])) for p in itertools.permutations(order)}) if count < len(order) else [tuple(order)]
@@ -380,16 +380,16 @@ def exploits(rules: Rules, level: int = 9) -> dict[str, Any]:
                           "two_halves": [{"breach": r["breach"], "damage": r["base_damage_bp"], "lost_supply": rules.supply_of(r["fallen"])} for r in (first, second)]}
 
     # One-unit attacks: what they cost, what they do, whether they count as hits.
-    one = rules.battle({"trooper_squad": 1}, level, home, level)
+    one = rules.battle({"aegis_walker": 1}, level, home, level)
     out["one_unit_attack"] = {"breach": one["breach"], "counts_as_hit": bool(one["won"] or 2 * 2 >= limit), "defender_lost": one["their_fallen"],
                               "cost": rules.loss_cost(one["fallen"], one["wounded"], level), "scout_costs_energy": rules.c["march"]["scout_energy"]}
-    alone = rules.battle({"trooper_squad": 1}, level, {}, level)
+    alone = rules.battle({"aegis_walker": 1}, level, {}, level)
     out["one_unit_attack_on_an_empty_base"] = {"breach": alone["breach"], "damage": alone["base_damage_bp"]}
 
     # The cheapest losing attack that still counts as a hit: what a friend pays to dig a colony in and use up its hit budget.
-    cheap = {"trooper_squad": 1}
+    cheap = {"aegis_walker": 1}
     while rules.supply_of(cheap) * 2 < limit:
-        cheap["trooper_squad"] += 1
+        cheap["aegis_walker"] += 1
     sham = rules.battle(cheap, level, home, level)
     per_hit = rules.loss_cost(sham["fallen"], sham["wounded"], level)
     fair, mods = rules.c["fairness"], rules.c["modifiers"]
@@ -430,7 +430,7 @@ def snowball(rules: Rules, level: int = 9) -> dict[str, Any]:
     """Does winning make the next win easier? The same attacker hits the same rival again and again with what it has
     left, healing nothing; the rival regrows a quarter of what it is missing in between and digs in."""
     army = mixed(rules, level, rules.supply_limit(level))
-    garrison = rules.rival_garrison(level, {"trooper_squad": 50, "aegis_walker": 30, "bulwark_mech": 20})
+    garrison = rules.rival_garrison(level, {"aegis_walker": 50, "bulwark_mech": 30, "hornet_gunship": 20})
     full = dict(garrison)
     regrow = rules.c["rivals"]["regrow_bp"]
     rows = []

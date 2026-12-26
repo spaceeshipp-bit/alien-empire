@@ -20,7 +20,7 @@ const HOME := "home"
 static func settle_in(e: RefCounted, site: Dictionary) -> void:
 	var rules: Dictionary = e._c["rivals"]
 	var now: int = e._s["clock"]
-	var kinds: Array = e._units.keys().filter(func(id: String) -> bool: return int(e._units[id]["max_per_army"]) == 0)
+	var kinds: Array = e._units.keys().filter(func(id: String) -> bool: return int(e._units[id]["max_per_army"]) == 0 and not e._units[id]["retired"])
 	# Two favorite units make most of the army, so scouting tells you what to bring.
 	var first: String = kinds[e._roll(kinds.size())]
 	kinds.erase(first)
@@ -79,7 +79,7 @@ static func settle(e: RefCounted, site: Dictionary, now: int) -> void:
 
 static func _can_train(e: RefCounted, site: Dictionary, unit: String) -> bool:
 	var level: int = site["level"]
-	return level >= int(e._units[unit]["building_level"]) and level >= int(e._buildings[e._units[unit]["building"]]["unlock_nexus"])
+	return not e._units[unit]["retired"] and level >= int(e._units[unit]["building_level"]) and level >= int(e._buildings[e._units[unit]["building"]]["unlock_nexus"])
 
 
 ## The army this level keeps, in supply. One that means to attack the player gathers more, and a scout can see that.
@@ -97,7 +97,7 @@ static func _train(e: RefCounted, site: Dictionary, share_bp: int) -> void:
 			mix[id] = int(site["mix"][id])
 			sum += int(site["mix"][id])
 	if mix.is_empty():
-		mix = {"trooper_squad": 100}
+		mix = {"aegis_walker": 100}
 		sum = 100
 	for id: String in mix:
 		var wanted: int = maxi(_keeps(e, site) * int(mix[id]) / sum / int(e._units[id]["supply"]), 1)
@@ -146,6 +146,9 @@ static func act(e: RefCounted, site: Dictionary, now: int) -> void:
 	settle(e, site, now)
 	site["units"] = e._plus(site["units"], site["wounded"])
 	site["wounded"] = {}
+	for unit: String in site["units"].keys():  # from a save before they retired: the new ones take their place
+		if e._units[unit]["retired"]:
+			site["units"].erase(unit)
 	_train(e, site, rules["regrow_bp"])  # free: what it has is what a raid can take
 	if int(site["next_level"]) <= now:
 		if int(site["level"]) < int(e._c["max_level"]):

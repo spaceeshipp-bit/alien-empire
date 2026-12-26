@@ -5,6 +5,7 @@ extends "empire_pace.gd"
 ##
 ##   godot --headless --path client -s "$PWD/tools/empire_trials.gd" -- seeds=0
 ##
+## With day=7 or day=21 it makes only that one, and with from=3 it starts at the third colony, so both can run at once.
 ## The times in the files are far in the future, so loading one moves them back to the phone's clock.
 
 const LATER := 2200000000
@@ -13,8 +14,13 @@ const OUT := "res://data/trial_day_%d.json"
 
 
 func _init() -> void:
+	var only: Dictionary = {}
+	for arg: String in OS.get_cmdline_user_args():
+		only[arg.get_slice("=", 0)] = int(arg.get_slice("=", 1))
 	for day: int in [7, 21]:
-		var which: int = 1  # the first colony worth showing: far enough along, with its army at home
+		if only.get("day", day) != day:
+			continue
+		var which: int = int(only.get("from", 1))  # the first colony worth showing: far enough along, with its army at home
 		while which <= TRIES and not _make(day, 7 * DAY + 60 if day == 7 else 0, which):
 			which += 1
 		if which > TRIES:
@@ -38,7 +44,7 @@ func _make(day: int, until: int, which: int) -> bool:
 	for unit: String in _e.troops():
 		ready += int(_e.troops()[unit]["home"]) * int(_e._units[unit]["supply"])
 	print("day %d, colony %d: nexus %d, %d supply at home of %d" % [day, which, _e.nexus(), ready, _e.status()["army_limit"]])
-	if _e.nexus() < mini(day, 9) or ready * 10 < int(_e.status()["army_limit"]) * 8:
+	if _e.nexus() < mini(day - 1, 9) or ready * 10 < int(_e.status()["army_limit"]) * 8:
 		return false
 	for report: Dictionary in _e._s["reports"]:
 		report["read"] = true

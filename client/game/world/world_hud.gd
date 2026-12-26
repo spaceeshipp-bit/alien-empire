@@ -17,8 +17,7 @@ signal base_chosen
 signal rift_chosen
 signal card_closed
 
-const RaidLog := preload("res://game/raid_log.gd")
-const Matchups := preload("res://game/matchups.gd")
+const EmpireRun := preload("res://game/empire_run.gd")
 const UnitPortrait := preload("res://game/unit_portrait.gd")
 const WorldArt := preload("res://game/world/world_art.gd")
 const WorldText := preload("res://game/world/world_text.gd")
@@ -588,7 +587,7 @@ func show_preview(preview: Dictionary, now: int, reason: String) -> void:
 	if used == 0:
 		_matchup.add_child(_label(S.t("world.pick_army"), 20, Palette.MUTED))
 	elif _order in ["attack", "ambush", "camp", "reinforce"]:
-		var facing: Dictionary = Matchups.by_army(config, army)
+		var facing: Dictionary = EmpireRun.current().matchups(army)
 		for grade: String in ["strong", "weak"]:
 			if facing[grade].is_empty():
 				continue
@@ -665,7 +664,7 @@ func set_army(new_army: Dictionary) -> void:
 ## The strongest mix that fits: units in turns, the heaviest first.
 func _fill() -> void:
 	var ids: Array = _troops.keys()
-	ids.sort_custom(func(a: String, b: String) -> bool: return config.unit(a).supply > config.unit(b).supply)
+	ids.sort_custom(func(a: String, b: String) -> bool: return EmpireRun.supply(a) > EmpireRun.supply(b))
 	var added: bool = true
 	while added:
 		added = false
@@ -676,8 +675,15 @@ func _fill() -> void:
 	army_changed.emit(army)
 
 
+func _supply_used() -> int:
+	var sum: int = 0
+	for id: String in army:
+		sum += int(army[id]) * EmpireRun.supply(id)
+	return sum
+
+
 func _can_add(id: String) -> bool:
-	return int(army.get(id, 0)) < int(_troops.get(id, 0)) and RaidLog.supply_used(config, army) + config.unit(id).supply <= _limit \
+	return int(army.get(id, 0)) < int(_troops.get(id, 0)) and _supply_used() + EmpireRun.supply(id) <= _limit \
 			and (config.unit(id).max_per_army <= 0 or int(army.get(id, 0)) < config.unit(id).max_per_army)
 
 
@@ -707,7 +713,7 @@ func _unit_row(id: String) -> Control:
 	words.add_theme_constant_override("separation", -4)
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_child(_label(S.t("unit." + id), 23))
-	words.add_child(_label(S.t("world.unit_home", [int(_troops[id]), config.unit(id).supply]), 17, Palette.MUTED))
+	words.add_child(_label(S.t("world.unit_home", [int(_troops[id]), EmpireRun.supply(id)]), 17, Palette.MUTED))
 	about.add_child(words)
 	row.add_child(about)
 	var less := _button("−", func() -> void: pass)
@@ -738,7 +744,7 @@ func _unit_row(id: String) -> Control:
 
 func _draw_bar() -> void:
 	var whole := Rect2(Vector2.ZERO, _bar.size)
-	var share: float = clampf(float(RaidLog.supply_used(config, army)) / maxf(1.0, _limit), 0.0, 1.0)
+	var share: float = clampf(float(_supply_used()) / maxf(1.0, _limit), 0.0, 1.0)
 	_bar.draw_rect(whole, Color(0, 0, 0, 0.5))
 	_bar.draw_rect(Rect2(Vector2.ZERO, Vector2(whole.size.x * share, whole.size.y)), Palette.YOU)
 	_bar.draw_rect(whole, Color(Palette.YOU, 0.6), false, 2.0)

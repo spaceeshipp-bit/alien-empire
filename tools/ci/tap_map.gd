@@ -15,14 +15,14 @@ func _run() -> void:
 	await _open("Base")
 	EmpireRun.mark_done("guide_closed")
 	for unit: String in _empire()._s["units"]:
-		_empire()._s["units"][unit]["home"] = 0 if unit != "trooper_squad" else 9
+		_empire()._s["units"][unit]["home"] = 0 if unit != "aegis_walker" else 9
 	for building: Dictionary in _empire()._s["buildings"]:
 		if building["type"] in ["command_nexus", "watchtower", "relay_hall"]:
 			building["level"] = 3
 	change_scene_to_file("res://scenes/world.tscn")
 	await _open("World")
 	for one: Array in [["scout", "rival"], ["attack", "monster"], ["gather", "deposit"], ["reinforce", "guild"], ["camp", ""], ["attack", "gate"]]:
-		_empire()._s["units"]["trooper_squad"]["home"] = 9  # whatever the last fight cost
+		_empire()._s["units"]["aegis_walker"]["home"] = 9  # whatever the last fight cost
 		await _order(one[0], one[1])
 	await _ambush()
 	_done()
@@ -38,11 +38,11 @@ func _ambush() -> void:
 	var view: Node = world._view
 	var home: Vector2 = view.spot_of(view.home_id)
 	var e: RefCounted = _empire()
-	e._s["units"]["trooper_squad"]["home"] = 12
+	e._s["units"]["aegis_walker"]["home"] = 8
 	e._s["protected_until"] = 0
 	var rivals: Array = view.sites.keys().filter(func(id: String) -> bool: return view.sites[id]["kind"] == "rival" and view.spot_of(id).distance_to(home) > 2200.0)
 	rivals.sort_custom(func(a: String, b: String) -> bool: return view.spot_of(a).distance_to(home) < view.spot_of(b).distance_to(home))
-	e.Rivals._send(e, e._s["sites"][rivals[0]], "attack", "home", {"trooper_squad": 2})
+	e.Rivals._send(e, e._s["sites"][rivals[0]], "attack", "home", {"aegis_walker": 2})
 	EmpireRun.skip(20)
 	_shell.beat()
 	world._refresh()
